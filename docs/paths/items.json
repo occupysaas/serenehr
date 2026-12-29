@@ -1,0 +1,546 @@
+[
+ {
+  "id": "F1",
+  "title": "F1: Source policy and project rules",
+  "slug": "f1-source-policy",
+  "needs": [],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ },
+ {
+  "id": "F2",
+  "title": "F2: Talk to HR managers",
+  "slug": "f2-interviews",
+  "needs": [],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ },
+ {
+  "id": "F3",
+  "title": "F3: Server and app skeleton from Gidora",
+  "slug": "f3-skeleton-from-gidora",
+  "needs": [
+   "F1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "F4",
+  "title": "F4: API contract and mock server",
+  "slug": "f4-api-contract",
+  "needs": [
+   "F3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E1",
+  "title": "E1: Employees and their fields",
+  "slug": "e1-employees",
+  "needs": [
+   "F4"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E2",
+  "title": "E2: Job, pay and status history",
+  "slug": "e2-employment-history",
+  "needs": [
+   "E1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E3",
+  "title": "E3: Custom fields and tables",
+  "slug": "e3-custom-fields",
+  "needs": [
+   "E2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E4",
+  "title": "E4: Directory, org chart and photos",
+  "slug": "e4-directory-org-chart",
+  "needs": [
+   "E2",
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E5",
+  "title": "E5: Employee files",
+  "slug": "e5-employee-files",
+  "needs": [
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E6",
+  "title": "E6: People update their own details",
+  "slug": "e6-change-requests",
+  "needs": [
+   "A2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E7",
+  "title": "E7: Reports and export",
+  "slug": "e7-reports",
+  "needs": [
+   "E2",
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "A1",
+  "title": "A1: Roles and access by field",
+  "slug": "a1-roles-access",
+  "needs": [
+   "E2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "A2",
+  "title": "A2: Approvals",
+  "slug": "a2-approvals",
+  "needs": [
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "A3",
+  "title": "A3: Log of changes and sensitive views",
+  "slug": "a3-access-log",
+  "needs": [
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "A4",
+  "title": "A4: Keeping and deleting records",
+  "slug": "a4-retention",
+  "needs": [
+   "A3",
+   "E5"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "T1",
+  "title": "T1: Policies and balances",
+  "slug": "t1-time-off-balances",
+  "needs": [
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "T2",
+  "title": "T2: Holidays and working days",
+  "slug": "t2-holidays",
+  "needs": [
+   "E2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "T3",
+  "title": "T3: Requests and approval",
+  "slug": "t3-time-off-requests",
+  "needs": [
+   "T1",
+   "T2",
+   "A2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "T4",
+  "title": "T4: Accrual and carry-over",
+  "slug": "t4-accrual",
+  "needs": [
+   "T1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "T5",
+  "title": "T5: Who is away",
+  "slug": "t5-whos-out",
+  "needs": [
+   "T3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "R1",
+  "title": "R1: Goals",
+  "slug": "r1-goals",
+  "needs": [
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "R2",
+  "title": "R2: Review cycles and forms",
+  "slug": "r2-review-cycles",
+  "needs": [
+   "A1",
+   "N1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "R3",
+  "title": "R3: Self-review and manager review",
+  "slug": "r3-writing-reviews",
+  "needs": [
+   "R2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "R4",
+  "title": "R4: Feedback from colleagues",
+  "slug": "r4-peer-feedback",
+  "needs": [
+   "R3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "R5",
+  "title": "R5: Sharing and sign-off",
+  "slug": "r5-share-sign-off",
+  "needs": [
+   "R3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "R6",
+  "title": "R6: Comparing ratings",
+  "slug": "r6-calibration",
+  "needs": [
+   "R5"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "N1",
+  "title": "N1: Notifications and email",
+  "slug": "n1-notifications",
+  "needs": [
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "H1",
+  "title": "H1: Job openings and careers page",
+  "slug": "h1-jobs-careers-page",
+  "needs": [
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "H2",
+  "title": "H2: Apply without an account",
+  "slug": "h2-apply",
+  "needs": [
+   "H1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "H3",
+  "title": "H3: Hiring pipeline",
+  "slug": "h3-pipeline",
+  "needs": [
+   "H2",
+   "N1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "H4",
+  "title": "H4: Interviews and scorecards",
+  "slug": "h4-interviews-scorecards",
+  "needs": [
+   "H3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "H5",
+  "title": "H5: From offer to employee",
+  "slug": "h5-offer-to-hire",
+  "needs": [
+   "H4",
+   "O2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "H6",
+  "title": "H6: Voluntary equal-opportunity questions",
+  "slug": "h6-equal-opportunity",
+  "needs": [
+   "H2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "H7",
+  "title": "H7: Open way to apply for programs",
+  "slug": "h7-open-apply",
+  "needs": [
+   "H2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "O1",
+  "title": "O1: Joining and leaving checklists",
+  "slug": "o1-checklists",
+  "needs": [
+   "N1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "O2",
+  "title": "O2: Signatures with SignXLine",
+  "slug": "o2-signatures",
+  "needs": [
+   "E5"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I1",
+  "title": "I1: Import people from files",
+  "slug": "i1-import-files",
+  "needs": [
+   "E3",
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I2",
+  "title": "I2: Import from a BambooHR account",
+  "slug": "i2-import-bamboohr",
+  "needs": [
+   "I1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I3",
+  "title": "I3: Import time off and files",
+  "slug": "i3-import-time-off-files",
+  "needs": [
+   "I2",
+   "T3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I4",
+  "title": "I4: Try a real move, and a guide",
+  "slug": "i4-real-import-check",
+  "needs": [
+   "I3"
+  ],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ },
+ {
+  "id": "C1",
+  "title": "C1: Checks with BambooHR's own libraries",
+  "slug": "c1-client-checks",
+  "needs": [
+   "E1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "C2",
+  "title": "C2: Webhooks",
+  "slug": "c2-webhooks",
+  "needs": [
+   "E2",
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "C3",
+  "title": "C3: The rest of the compatible API",
+  "slug": "c3-rest-of-api",
+  "needs": [
+   "E3",
+   "T3",
+   "R1",
+   "C2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "P1",
+  "title": "P1: Export for payroll",
+  "slug": "p1-payroll-export",
+  "needs": [
+   "T3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "L1",
+  "title": "L1: Releases, upgrade and backup",
+  "slug": "l1-release-pipeline",
+  "needs": [
+   "F3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "L2",
+  "title": "L2: Security and privacy review",
+  "slug": "l2-security-privacy-review",
+  "needs": [
+   "A4",
+   "R5",
+   "I3",
+   "T5",
+   "E6",
+   "E7"
+  ],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ },
+ {
+  "id": "L3",
+  "title": "L3: Release 0.1.0",
+  "slug": "l3-first-release",
+  "needs": [
+   "F2",
+   "C1",
+   "E4",
+   "T4",
+   "R1",
+   "I4",
+   "L1",
+   "L2"
+  ],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ }
+]
