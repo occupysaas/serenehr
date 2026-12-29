@@ -106,7 +106,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, _ *Viewer) error 
 		if f.Table != nil {
 			group = f.Table.Name
 		}
-		catalog = append(catalog, field{f.Name, group, f.Writable()})
+		catalog = append(catalog, field{f.Name, group, f.Writable() || f.Separate})
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"roles": all, "fields": catalog, "permissions": Permissions})
 	return nil

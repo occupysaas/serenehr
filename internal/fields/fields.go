@@ -54,6 +54,8 @@ type Field struct {
 	Options  []string
 	Required bool
 	Max      int
+	// Separate says that it can be changed, but with an operation of its own.
+	Separate bool
 }
 
 // Writable says whether it can be changed.
@@ -98,6 +100,9 @@ var All = []*Field{
 	{ID: 4, Name: "preferredName", Also: []string{"nickName"}, Label: "Preferred Name", Type: Text, Group: "name", Column: "preferred_name", Max: 100},
 	{ID: 5, Name: "pronouns", Label: "Pronouns", Type: Text, Group: "name", Column: "pronouns", Max: 50},
 	{ID: 6, Name: "displayName", Also: []string{"employeeName"}, Label: "Display Name", Type: Text, Group: "name", SQL: displayName, Needs: []string{"firstName", "lastName", "preferredName"}},
+
+	{ID: 7, Name: "photoUrl", Label: "Photo", Type: URL, Group: "name", Separate: true,
+		SQL: "(SELECT '/api/v1/employees/' || p.employee_id || '/photo/medium?v=' || p.version FROM photos p WHERE p.employee_id = e.id AND p.size = 'medium')"},
 
 	{ID: 10, Name: "employeeNumber", Label: "Employee #", Type: Text, Group: "employment", Column: "employee_number", Max: 50},
 	{ID: 11, Name: "status", Label: "Status", Type: List, Group: "employment", Options: []string{"Active", "Inactive"},

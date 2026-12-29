@@ -10,7 +10,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F3 | Nothing sends email yet except `serenehr test-email`. | |
 | F3 | Pull requests aren't checked against GitHub's list of vulnerable packages. | `security.yml` checks each week and when packages change on `main`. |
 | F3 | If a proxy isn't named in `SERENEHR_PROXIES`, or someone on your own private network pretends to be one, wrong passwords are only counted for each account, not for each network. Counting them for the proxy would lock everyone out at once. | Name your proxies. The log warns when one isn't named. |
-| F3 | Files and S3 storage weren't copied. | E5 copies them, when there are employees to put them on. |
+| F3 | Files and S3 storage weren't copied. Photos are in the database. | E5 copies them. |
 | F3 | Five languages, of Gidora's 31. | Later items add more once the pages have settled. |
 | F4 | BambooHR's API can also answer in XML, and does so for some operations when a program names no format. SereneHR always answers in JSON. | Ask for JSON, as BambooHR's own libraries do. |
 | F4 | Programs can't get access with OAuth yet, only with an API token. | C3 decides. |
@@ -23,3 +23,5 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E2 | Pay schedules, overtime rates and teams aren't kept. | |
 | A1 | Someone who may change a field for everyone may also change it for themselves, such as their own pay. | Every correction keeps what was there. A2 brings approvals. |
 | A1 | Changes to roles aren't recorded. | A3 brings a log. |
+| E4 | A photo that a program uploads isn't turned the right way up, if the camera only noted how it was held. | The web app turns it. |
+| E4 | The directory and chart are sent as a whole, which is fine for some thousands of people. | |
