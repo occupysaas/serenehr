@@ -22,11 +22,14 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E2 | Only the status that came as Terminated ends employment. It can be renamed, but there can't be a second one. | Use the reason and the kind of ending to tell them apart. |
 | E2 | Pay schedules, overtime rates and teams aren't kept. | |
 | A1 | Someone who may change a field for everyone may also change it for themselves, such as their own pay or time off. | Every correction keeps what was there. A2 brings approvals. |
-| A1 | Changes to roles aren't recorded. | A3 brings a log. |
 | E4 | A photo that a program uploads isn't turned the right way up, if the camera only noted how it was held. | The web app turns it. |
 | E4 | The directory and chart are sent as a whole, which is fine for some thousands of people. | |
 | T2 | Holidays are entered by hand, each year again. There is no catalog, so `globalHolidayUuid` answers 404. | |
 | T2 | The country of an address must be a code or the English name to match a holiday. | Choose by location instead. |
 | T2 | A change to the company's usual week also changes how the past counts. | Give people their own week from the day it changes. |
 | T1 | Balances don't grow by themselves, and `accrualStartDate` isn't kept. | Adjust balances by hand until T4. |
-| T1 | It isn't kept when someone had which policy. | A3 brings a log. |
+| T1 | The log says that someone's time off policy changed, not from which to which. | |
+| A3 | Signing in isn't in the log, and neither are requests that were refused. | |
+| A3 | Whoever runs the database can still remove the log's protection. | Give that access to few people, and keep backups elsewhere. |
+| A3 | A connection pooler such as PgBouncer must keep a connection for a whole session (`pool_mode = session`). Otherwise the log can name the wrong person. | |
+| A3 | The log grows forever. | A4 decides how long it is kept. |

@@ -27,6 +27,7 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/time-off/policies', meta: { title: 'timeOff.policies', permission: 'timeoff.manage' }, component: () => import('./timeoff/PoliciesPage.vue') },
   { path: '/lists', meta: { title: 'lists.title', permission: 'lists.manage' }, component: () => import('./admin/ListsPage.vue') },
   { path: '/roles', meta: { title: 'roles.title', administrators: true }, component: () => import('./admin/RolesPage.vue') },
+  { path: '/log', meta: { title: 'log.title', permission: 'log.view' }, component: () => import('./log/LogPage.vue') },
 ]
 
 export const router = createRouter({

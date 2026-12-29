@@ -70,7 +70,8 @@ type Row struct {
 
 // Rows reads the rows of a table, oldest first. ids limits the employees, nil is everyone
 // that v may see. Only someone who may change a table sees its rows for days to come:
-// otherwise people would learn here that they are about to be dismissed.
+// otherwise people would learn here that they are about to be dismissed. What v gets to see is
+// noted in the log.
 func Rows(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, t *fields.Table, ids []int64) ([]Row, error) {
 	columns := []string{t.Alias + ".id", t.Alias + ".employee_id", "to_char(" + t.Alias + ".starts, 'YYYY-MM-DD')"}
 	for _, c := range t.Columns {
@@ -86,6 +87,7 @@ func Rows(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, t *fields.Tab
 		return nil, err
 	}
 	defer rows.Close()
+	var opened access.Opened
 	all := []Row{}
 	for rows.Next() {
 		row := Row{Values: map[string]*string{}}
@@ -106,6 +108,9 @@ func Rows(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, t *fields.Tab
 		for i, c := range t.Columns {
 			if v.Field(row.Employee, c.Field) >= access.View {
 				row.Values[c.Name] = values[i]
+				if values[i] != nil {
+					opened.Add(v, row.Employee, c.Field)
+				}
 			} else if c.Name == "reportsTo" {
 				row.Manager = nil
 			}
@@ -115,7 +120,10 @@ func Rows(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, t *fields.Tab
 			all = append(all, row)
 		}
 	}
-	return all, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return all, opened.Save(ctx, db, v)
 }
 
 // flat is a row in the form of BambooHR's API.
@@ -440,6 +448,16 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request, v *access.View
 				return c, json.Unmarshal(before, &c.Before)
 			}); err != nil {
 				return err
+			}
+			// The rows can all be gone while this still shows them.
+			if len(one.Changes) > 0 && len(found) == 0 {
+				var opened access.Opened
+				for _, c := range t.Columns {
+					opened.Add(v, employee, c.Field)
+				}
+				if err := opened.Save(r.Context(), s.DB, v); err != nil {
+					return err
+				}
 			}
 		}
 		all = append(all, one)

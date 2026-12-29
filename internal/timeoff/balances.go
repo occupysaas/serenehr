@@ -357,6 +357,14 @@ func (s *Service) entries(w http.ResponseWriter, r *http.Request, v *access.View
 	if err != nil {
 		return err
 	}
+	// The notes can say why someone is away.
+	if len(all) > 0 {
+		var opened access.Opened
+		opened.Add(v, id, fields.TimeOff)
+		if err := opened.Save(r.Context(), s.DB, v); err != nil {
+			return err
+		}
+	}
 	more := len(all) > pageSize
 	httpapi.JSON(w, http.StatusOK, map[string]any{"entries": all[:min(len(all), pageSize)], "hasMore": more})
 	return nil

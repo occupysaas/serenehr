@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/store"
 )
 
 const (
@@ -62,6 +63,9 @@ func (s *Service) Require(h func(http.ResponseWriter, *http.Request, User) error
 				return s.wrongSecret(w, r, errSignIn)
 			}
 			return errSignIn
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			r = r.WithContext(store.As(r.Context(), user.ID))
 		}
 		return h(w, r, user)
 	})

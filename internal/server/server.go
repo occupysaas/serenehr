@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
+	"github.com/occupysaas/serenehr/internal/audit"
 	"github.com/occupysaas/serenehr/internal/auth"
 	"github.com/occupysaas/serenehr/internal/calendar"
 	"github.com/occupysaas/serenehr/internal/company"
@@ -117,6 +118,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	rows := &history.Service{DB: c.DB, Company: c.Company}
 	rows.Routes(mux, as)
 	(&employees.Service{DB: c.DB, History: rows}).Routes(mux, as)
+	(&audit.Service{DB: c.DB}).Routes(mux, as)
 	(&calendar.Service{DB: c.DB}).Routes(mux, as)
 	(&timeoff.Service{DB: c.DB}).Routes(mux, as)
 	(&directory.Service{DB: c.DB}).Routes(mux, as)

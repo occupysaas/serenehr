@@ -175,10 +175,10 @@ func (s *Service) setFields(w http.ResponseWriter, r *http.Request, v *access.Vi
 		}
 	}
 	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(r.Context(), "DELETE FROM directory_fields"); err != nil {
+		if _, err := tx.Exec(r.Context(), "DELETE FROM directory_fields WHERE field <> ALL ($1::text[])", append([]string{}, body.Fields...)); err != nil {
 			return err
 		}
-		_, err := tx.Exec(r.Context(), "INSERT INTO directory_fields SELECT DISTINCT unnest($1::text[])", append([]string{}, body.Fields...))
+		_, err := tx.Exec(r.Context(), "INSERT INTO directory_fields SELECT DISTINCT unnest($1::text[]) ON CONFLICT DO NOTHING", append([]string{}, body.Fields...))
 		return err
 	})
 	if err != nil {

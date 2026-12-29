@@ -35,3 +35,5 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 29 | 2026-12-29 | T1 | Time off that isn't limited has a balance of 0, whatever was used. | The description doesn't say, and a number below zero would look like a debt. |
 | 30 | 2026-12-29 | T1 | Without the permission to manage time off, the list of types has those that the person has a policy for. | The description says that the list depends on the role, not how. A category's name can say something about others. |
 | 31 | 2026-12-29 | T1 | Managers see the balances of everyone below them until a role says otherwise. | They will decide on requests. In BambooHR it has to be given. An administrator can take it away. |
+| 32 | 2026-12-29 | A3 | The log has pay, birth date, gender, marital status, home address and the notes on time off as sensitive. | What the brief names, with what the catalog has. [Design](../superpowers/specs/2026-12-29-a3-access-log-design.md) |
+| 33 | 2026-12-29 | A3 | The log has the names of fields and no values. | It can't be corrected or erased. What a row in the job, pay or status tables said before is kept beside the table. |
