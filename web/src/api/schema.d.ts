@@ -298,6 +298,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The holidays of a year */
+        get: operations["getHolidays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/work-week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the hours of everyone without hours of their own */
+        put: operations["setWorkWeek"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/workdays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How long someone works on each day */
+        get: operations["getWorkdays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -1402,7 +1453,7 @@ export interface components {
             name: string;
             group: string;
             /** @enum {string} */
-            type: "text" | "email" | "phone" | "date" | "list" | "url" | "money" | "person";
+            type: "text" | "email" | "phone" | "date" | "list" | "url" | "money" | "person" | "week";
             value: string | null;
             editable: boolean;
             required: boolean;
@@ -1431,7 +1482,7 @@ export interface components {
             /** @description The field that access to it is given for. */
             field: string;
             /** @enum {string} */
-            type: "text" | "list" | "money" | "person";
+            type: "text" | "list" | "money" | "person" | "week";
             required: boolean;
             editable: boolean;
             options: string[];
@@ -1459,7 +1510,7 @@ export interface components {
         };
         HistoryTable: {
             /** @enum {string} */
-            name: "jobInfo" | "compensation" | "employmentStatus";
+            name: "jobInfo" | "compensation" | "employmentStatus" | "workWeek";
             canAdd: boolean;
             columns: components["schemas"]["HistoryColumn"][];
             /** @description Newest first. */
@@ -1476,7 +1527,7 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
         };
         /** @enum {string} */
-        Permission: "employees.add" | "lists.manage";
+        Permission: "employees.add" | "lists.manage" | "holidays.manage";
         Grant: {
             /** @enum {string} */
             scope: "self" | "reports" | "below" | "department" | "everyone";
@@ -1540,6 +1591,45 @@ export interface components {
         };
         DirectoryFields: {
             fields: string[];
+        };
+        YearHoliday: {
+            id: string;
+            name: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string | null;
+            isPublic: boolean;
+            /** @description Whether the person who asks has it. Null without an employee record. */
+            applies: boolean | null;
+        };
+        HolidayOption: {
+            id: number;
+            list: string;
+            name: string;
+        };
+        Holidays: {
+            year: number;
+            canManage: boolean;
+            /** @description The company's hours from Monday to Sunday, such as 8,8,8,8,8,0,0. */
+            workWeek: string;
+            holidays: components["schemas"]["YearHoliday"][];
+            /** @description What an audience can be made of. Empty for whoever can't manage holidays. */
+            options: components["schemas"]["HolidayOption"][];
+        };
+        WorkWeek: {
+            hours: string;
+        };
+        Workday: {
+            /** Format: date */
+            date: string;
+            hours: number;
+            holiday: string | null;
+        };
+        Workdays: {
+            days: components["schemas"]["Workday"][];
+            /** @description All of them together. */
+            hours: number;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -3261,6 +3351,165 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHolidays: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Holidays"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setWorkWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkWeek"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWorkdays: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workdays"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             /** @description Nobody is signed in. */
             401: {

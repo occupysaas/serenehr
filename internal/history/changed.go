@@ -35,9 +35,12 @@ func parseTime(text string) (time.Time, bool) {
 // changedSince finds the employees that v may see and that changed. A row that takes effect
 // is a change too, at midnight of its day.
 func (s *Service) changedSince(r *http.Request, v *access.Viewer, since time.Time) ([]changedEmployee, error) {
+	var dated []string
+	for _, t := range fields.Tables {
+		dated = append(dated, "SELECT employee_id, starts FROM "+t.SQL)
+	}
 	rows, err := s.DB.Query(r.Context(), `SELECT * FROM (SELECT e.id, e.created_at, greatest(e.changed_at,
-			(SELECT max(d.starts) FROM (SELECT employee_id, starts FROM job_rows UNION ALL SELECT employee_id, starts FROM pay_rows
-				UNION ALL SELECT employee_id, starts FROM status_rows) d WHERE d.employee_id = e.id AND d.starts <= $2::date)::timestamp AT TIME ZONE $3) AS last
+			(SELECT max(d.starts) FROM (`+strings.Join(dated, " UNION ALL ")+`) d WHERE d.employee_id = e.id AND d.starts <= $2::date)::timestamp AT TIME ZONE $3) AS last
 		FROM employees e) c WHERE last > $1 ORDER BY id`, since, v.Today, s.Company.ZoneName())
 	if err != nil {
 		return nil, err

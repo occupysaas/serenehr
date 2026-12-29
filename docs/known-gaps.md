@@ -25,3 +25,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | A1 | Changes to roles aren't recorded. | A3 brings a log. |
 | E4 | A photo that a program uploads isn't turned the right way up, if the camera only noted how it was held. | The web app turns it. |
 | E4 | The directory and chart are sent as a whole, which is fine for some thousands of people. | |
+| T2 | Holidays are entered by hand, each year again. There is no catalog, so `globalHolidayUuid` answers 404. | |
+| T2 | The country of an address must be a code or the English name to match a holiday. | Choose by location instead. |
+| T2 | A change to the company's usual week also changes how the past counts. | Give people their own week from the day it changes. |

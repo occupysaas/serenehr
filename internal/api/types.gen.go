@@ -675,31 +675,31 @@ func (e GetEmployeesFilterRequestObjectGender) Valid() bool {
 
 // Defines values for GetEmployeesFilterRequestObjectPaidPer.
 const (
-	Day       GetEmployeesFilterRequestObjectPaidPer = "Day"
-	Month     GetEmployeesFilterRequestObjectPaidPer = "Month"
-	PayPeriod GetEmployeesFilterRequestObjectPaidPer = "PayPeriod"
-	Piece     GetEmployeesFilterRequestObjectPaidPer = "Piece"
-	Quarter   GetEmployeesFilterRequestObjectPaidPer = "Quarter"
-	Week      GetEmployeesFilterRequestObjectPaidPer = "Week"
-	Year      GetEmployeesFilterRequestObjectPaidPer = "Year"
+	GetEmployeesFilterRequestObjectPaidPerDay       GetEmployeesFilterRequestObjectPaidPer = "Day"
+	GetEmployeesFilterRequestObjectPaidPerMonth     GetEmployeesFilterRequestObjectPaidPer = "Month"
+	GetEmployeesFilterRequestObjectPaidPerPayPeriod GetEmployeesFilterRequestObjectPaidPer = "PayPeriod"
+	GetEmployeesFilterRequestObjectPaidPerPiece     GetEmployeesFilterRequestObjectPaidPer = "Piece"
+	GetEmployeesFilterRequestObjectPaidPerQuarter   GetEmployeesFilterRequestObjectPaidPer = "Quarter"
+	GetEmployeesFilterRequestObjectPaidPerWeek      GetEmployeesFilterRequestObjectPaidPer = "Week"
+	GetEmployeesFilterRequestObjectPaidPerYear      GetEmployeesFilterRequestObjectPaidPer = "Year"
 )
 
 // Valid indicates whether the value is a known member of the GetEmployeesFilterRequestObjectPaidPer enum.
 func (e GetEmployeesFilterRequestObjectPaidPer) Valid() bool {
 	switch e {
-	case Day:
+	case GetEmployeesFilterRequestObjectPaidPerDay:
 		return true
-	case Month:
+	case GetEmployeesFilterRequestObjectPaidPerMonth:
 		return true
-	case PayPeriod:
+	case GetEmployeesFilterRequestObjectPaidPerPayPeriod:
 		return true
-	case Piece:
+	case GetEmployeesFilterRequestObjectPaidPerPiece:
 		return true
-	case Quarter:
+	case GetEmployeesFilterRequestObjectPaidPerQuarter:
 		return true
-	case Week:
+	case GetEmployeesFilterRequestObjectPaidPerWeek:
 		return true
-	case Year:
+	case GetEmployeesFilterRequestObjectPaidPerYear:
 		return true
 	default:
 		return false
@@ -832,6 +832,7 @@ const (
 	HistoryColumnTypeMoney  HistoryColumnType = "money"
 	HistoryColumnTypePerson HistoryColumnType = "person"
 	HistoryColumnTypeText   HistoryColumnType = "text"
+	HistoryColumnTypeWeek   HistoryColumnType = "week"
 )
 
 // Valid indicates whether the value is a known member of the HistoryColumnType enum.
@@ -844,6 +845,8 @@ func (e HistoryColumnType) Valid() bool {
 	case HistoryColumnTypePerson:
 		return true
 	case HistoryColumnTypeText:
+		return true
+	case HistoryColumnTypeWeek:
 		return true
 	default:
 		return false
@@ -873,19 +876,22 @@ func (e HistoryRowState) Valid() bool {
 
 // Defines values for HistoryTableName.
 const (
-	Compensation     HistoryTableName = "compensation"
-	EmploymentStatus HistoryTableName = "employmentStatus"
-	JobInfo          HistoryTableName = "jobInfo"
+	HistoryTableNameCompensation     HistoryTableName = "compensation"
+	HistoryTableNameEmploymentStatus HistoryTableName = "employmentStatus"
+	HistoryTableNameJobInfo          HistoryTableName = "jobInfo"
+	HistoryTableNameWorkWeek         HistoryTableName = "workWeek"
 )
 
 // Valid indicates whether the value is a known member of the HistoryTableName enum.
 func (e HistoryTableName) Valid() bool {
 	switch e {
-	case Compensation:
+	case HistoryTableNameCompensation:
 		return true
-	case EmploymentStatus:
+	case HistoryTableNameEmploymentStatus:
 		return true
-	case JobInfo:
+	case HistoryTableNameJobInfo:
+		return true
+	case HistoryTableNameWorkWeek:
 		return true
 	default:
 		return false
@@ -984,14 +990,17 @@ func (e ListFieldValuesOptionsArchived) Valid() bool {
 
 // Defines values for Permission.
 const (
-	EmployeesAdd Permission = "employees.add"
-	ListsManage  Permission = "lists.manage"
+	EmployeesAdd   Permission = "employees.add"
+	HolidaysManage Permission = "holidays.manage"
+	ListsManage    Permission = "lists.manage"
 )
 
 // Valid indicates whether the value is a known member of the Permission enum.
 func (e Permission) Valid() bool {
 	switch e {
 	case EmployeesAdd:
+		return true
+	case HolidaysManage:
 		return true
 	case ListsManage:
 		return true
@@ -1010,6 +1019,7 @@ const (
 	ProfileFieldTypePhone  ProfileFieldType = "phone"
 	ProfileFieldTypeText   ProfileFieldType = "text"
 	ProfileFieldTypeUrl    ProfileFieldType = "url"
+	ProfileFieldTypeWeek   ProfileFieldType = "week"
 )
 
 // Valid indicates whether the value is a known member of the ProfileFieldType enum.
@@ -1030,6 +1040,8 @@ func (e ProfileFieldType) Valid() bool {
 	case ProfileFieldTypeText:
 		return true
 	case ProfileFieldTypeUrl:
+		return true
+	case ProfileFieldTypeWeek:
 		return true
 	default:
 		return false
@@ -2648,6 +2660,26 @@ type HolidayUpdateCompanyHolidayRequestV1 struct {
 	StartDate    *openapi_types.Date              `json:"startDate,omitempty"`
 }
 
+// HolidayOption defines model for HolidayOption.
+type HolidayOption struct {
+	Id   int    `json:"id"`
+	List string `json:"list"`
+	Name string `json:"name"`
+}
+
+// Holidays defines model for Holidays.
+type Holidays struct {
+	CanManage bool          `json:"canManage"`
+	Holidays  []YearHoliday `json:"holidays"`
+
+	// Options What an audience can be made of. Empty for whoever can't manage holidays.
+	Options []HolidayOption `json:"options"`
+
+	// WorkWeek The company's hours from Monday to Sunday, such as 8,8,8,8,8,0,0.
+	WorkWeek string `json:"workWeek"`
+	Year     int    `json:"year"`
+}
+
 // LinkedAccount defines model for LinkedAccount.
 type LinkedAccount struct {
 	Email string `json:"email"`
@@ -3096,6 +3128,37 @@ type WhosOutV1 struct {
 	TimeOffTypeId *int                `json:"timeOffTypeId,omitempty"`
 }
 
+// WorkWeek defines model for WorkWeek.
+type WorkWeek struct {
+	Hours string `json:"hours"`
+}
+
+// Workday defines model for Workday.
+type Workday struct {
+	Date    openapi_types.Date `json:"date"`
+	Holiday *string            `json:"holiday"`
+	Hours   float32            `json:"hours"`
+}
+
+// Workdays defines model for Workdays.
+type Workdays struct {
+	Days []Workday `json:"days"`
+
+	// Hours All of them together.
+	Hours float32 `json:"hours"`
+}
+
+// YearHoliday defines model for YearHoliday.
+type YearHoliday struct {
+	// Applies Whether the person who asks has it. Null without an employee record.
+	Applies   *bool               `json:"applies"`
+	EndDate   *openapi_types.Date `json:"endDate"`
+	Id        string              `json:"id"`
+	IsPublic  bool                `json:"isPublic"`
+	Name      string              `json:"name"`
+	StartDate openapi_types.Date  `json:"startDate"`
+}
+
 // PostNewEmployee defines model for postNewEmployee.
 type PostNewEmployee struct {
 	Department           *string                                          `json:"department,omitempty"`
@@ -3158,6 +3221,17 @@ type Request struct {
 
 // RequestStatus defines model for Request.Status.
 type RequestStatus string
+
+// GetWorkdaysParams defines parameters for GetWorkdays.
+type GetWorkdaysParams struct {
+	Start openapi_types.Date `form:"start" json:"start"`
+	End   openapi_types.Date `form:"end" json:"end"`
+}
+
+// GetHolidaysParams defines parameters for GetHolidays.
+type GetHolidaysParams struct {
+	Year *int `form:"year,omitempty" json:"year,omitempty"`
+}
 
 // FinishSingleSignOnParams defines parameters for FinishSingleSignOn.
 type FinishSingleSignOnParams struct {
@@ -3710,6 +3784,9 @@ type SignInJSONRequestBody = Credentials
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenDetails
+
+// SetWorkWeekJSONRequestBody defines body for SetWorkWeek for application/json ContentType.
+type SetWorkWeekJSONRequestBody = WorkWeek
 
 // CreateEmployeeJSONRequestBody defines body for CreateEmployee for application/json ContentType.
 type CreateEmployeeJSONRequestBody = PostNewEmployee

@@ -29,12 +29,13 @@ var levels = map[string]Level{"view": View, "edit": Edit}
 
 // Permissions that aren't about a field.
 const (
-	AddEmployees = "employees.add"
-	ManageLists  = "lists.manage"
+	AddEmployees   = "employees.add"
+	ManageLists    = "lists.manage"
+	ManageHolidays = "holidays.manage"
 )
 
 // Permissions lists them, for the page about roles.
-var Permissions = []string{AddEmployees, ManageLists}
+var Permissions = []string{AddEmployees, ManageLists, ManageHolidays}
 
 // Scopes are the employees that access can be for: oneself, who reports to the person,
 // everyone below, the person's department, or everyone.
