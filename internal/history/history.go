@@ -238,7 +238,7 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	w.WriteHeader(http.StatusOK)
+	httpapi.Nothing(w, http.StatusOK)
 	return nil
 }
 
@@ -336,7 +336,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	w.WriteHeader(http.StatusOK)
+	httpapi.Nothing(w, http.StatusOK)
 	return nil
 }
 

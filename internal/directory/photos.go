@@ -1,6 +1,7 @@
 package directory
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/base64"
 	"errors"
@@ -76,6 +77,20 @@ func resize(file []byte) (map[string][]byte, error) {
 // uploaded reads the file from a form or from JSON.
 func uploaded(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if r.Header.Get("Content-Type") == "" {
+		// BambooHR's PHP library sends a form without saying so. Its first line is the boundary.
+		body := bufio.NewReader(r.Body)
+		r.Body = struct {
+			io.Reader
+			io.Closer
+		}{body, r.Body}
+		start, _ := body.Peek(2 + 70 + 2) // dashes, the longest boundary, end of the line
+		line, _, found := bytes.Cut(start, []byte("\r\n"))
+		if boundary, dashes := bytes.CutPrefix(line, []byte("--")); found && dashes {
+			kind = "multipart/form-data"
+			r.Header.Set("Content-Type", mime.FormatMediaType(kind, map[string]string{"boundary": string(boundary)}))
+		}
+	}
 	if kind != "multipart/form-data" {
 		body, err := httpapi.ReadUpTo[struct {
 			File string `json:"fileBase64"`
@@ -149,7 +164,7 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	w.WriteHeader(http.StatusCreated)
+	httpapi.Nothing(w, http.StatusCreated)
 	return nil
 }
 

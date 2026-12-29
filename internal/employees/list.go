@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -33,6 +35,44 @@ type listQuery struct {
 	sort          []string
 	limit         int
 	after, before *position
+	values        url.Values // all of the above, in the form of the description
+}
+
+// unpack changes filter={"city":"Porto"} into filter[city]=Porto, and page likewise. The
+// description has the second form, and BambooHR's Python library sends the first.
+func unpack(values url.Values, wrong map[string]string) {
+	for _, name := range []string{"filter", "page"} {
+		if !values.Has(name) {
+			continue
+		}
+		var inside map[string]any
+		read := json.NewDecoder(strings.NewReader(values.Get(name)))
+		read.UseNumber()
+		if err := read.Decode(&inside); err != nil || inside == nil || read.More() || len(values[name]) > 1 {
+			wrong[name] = "Send it as " + name + "[name]=value, or once as a JSON object."
+			continue
+		}
+		values.Del(name)
+		for key, value := range inside {
+			full := name + "[" + key + "]"
+			if values.Has(full) {
+				wrong[full] = "Send it once."
+			}
+			several, isList := value.([]any)
+			if !isList {
+				several = []any{value}
+			}
+			for _, one := range several {
+				switch one := one.(type) {
+				case nil:
+				case string, json.Number, bool:
+					values.Add(full, fmt.Sprint(one))
+				default:
+					wrong[full] = "It must be a text or a number."
+				}
+			}
+		}
+	}
 }
 
 func readList(r *http.Request) (listQuery, error) {
@@ -42,6 +82,8 @@ func readList(r *http.Request) (listQuery, error) {
 	if err != nil {
 		wrong["query"] = "The address isn't encoded correctly."
 	}
+	unpack(values, wrong)
+	q.values = values
 	cursor := func(name, text string) *position {
 		var p position
 		data, err := base64.RawURLEncoding.DecodeString(text)
@@ -51,6 +93,9 @@ func readList(r *http.Request) (listQuery, error) {
 		return &p
 	}
 	for name, all := range values {
+		if wrong[name] != "" {
+			continue
+		}
 		value := all[0]
 		switch inner, isFilter := strings.CutPrefix(name, "filter["); {
 		case name == "fields" || name == "fields[]":
@@ -227,7 +272,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	page := map[string]any{"limit": q.limit, "nextCursor": nil, "prevCursor": nil}
 	links := map[string]any{"self": map[string]string{"href": r.URL.RequestURI()}}
 	link := func(rel, name, at string) {
-		values := r.URL.Query()
+		values := maps.Clone(q.values)
 		values.Del("page[after]")
 		values.Del("page[before]")
 		values.Set(name, at)

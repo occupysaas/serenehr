@@ -1,0 +1,115 @@
+<?php
+// Uses BambooHR's PHP library, as it is published, against SereneHR. The only thing about
+// SereneHR here is the address. clients_test.go starts the server, and checks that every
+// operation that SereneHR has was used.
+
+require __DIR__ . '/vendor/autoload.php';
+
+use BhrSdk\ApiException;
+use BhrSdk\Client\ApiClient;
+use BhrSdk\Model;
+
+function same(string $what, mixed $got, mixed $wanted): void {
+    if ($got !== $wanted) {
+        throw new Exception("$what: got " . var_export($got, true) . ', wanted ' . var_export($wanted, true));
+    }
+}
+
+function connect(string $key): ApiClient {
+    return (new ApiClient())->withApiKey($key)->withHost(getenv('SITE'))->withRetries(0)->build();
+}
+
+$client = connect(getenv('API_KEY'));
+$policy = (int) getenv('POLICY');
+$category = (int) getenv('CATEGORY');
+$start = '2020-01-01T00:00:00Z'; // the library can't put a DateTime in an address, here and below
+
+// What there is
+$fields = $client->fieldMetadata();
+$names = [];
+foreach ($fields->listFields() as $f) {
+    $names[$f->getAlias()] = $f->getName();
+}
+same('a field', $names['firstName'], 'First Name');
+$department = null;
+foreach ($fields->listListFields() as $list) {
+    if ($list->getAlias() === 'department') {
+        $department = (string) $list->getFieldId();
+    }
+}
+$changed = $fields->updateListFieldValues($department, new Model\ListFieldValues(['options' => [new Model\ListFieldValuesOptionsInner(['value' => 'Workshop H'])]]));
+$options = $changed->getOptions();
+same('a new department', end($options)->getName(), 'Workshop H');
+same('tables', in_array('jobInfo', array_map(fn($t) => $t->getAlias(), $fields->listTabularFields()), true), true);
+same('accounts', array_values(array_map(fn($u) => $u->getEmail(), $client->accountInformation()->listUsers())), ['ada@example.com']);
+
+// People
+$people = $client->employees();
+$new = $people->createEmployee(new Model\PostNewEmployee(['first_name' => 'Jonas', 'last_name' => 'Weber', 'work_email' => 'jonas.h@example.com', 'department' => 'Workshop H', 'hire_date' => new DateTime('2024-02-01')]));
+$id = $new['id'];
+$jonas = $people->getEmployee($id, 'firstName,lastName,hireDate,department,status');
+same('first name', $jonas['first_name'], 'Jonas');
+same('status', $jonas['status'], 'Active');
+$people->updateEmployee($id, ['preferredName' => 'Jon']);
+same('preferred name', $people->getEmployee($id, 'preferredName')['preferred_name'], 'Jon');
+// The library can't put its own model objects in an address, only arrays.
+$found = $people->listEmployees(['displayName' => 'Jon Weber'], null, ['workEmail'], ['limit' => 5]);
+same('found', array_map(fn($e) => [$e->getEmployeeId(), $e->getWorkEmail()], $found->getData()), [[$id, 'jonas.h@example.com']]);
+same('directory', in_array('Jon Weber', array_map(fn($e) => $e['displayName'], $people->getEmployeesDirectory()->getEmployees()), true), true);
+
+// Rows by date
+$tables = $client->employeeTables();
+$row = fn(array $values) => new Model\TableRowUpdate($values);
+$tables->createTableRowV1($id, 'jobInfo', $row(['date' => new DateTime('2025-01-01'), 'department' => 'Workshop H']));
+$tables->createTableRowV11($id, 'jobInfo', $row(['date' => new DateTime('2025-02-01')]));
+$rows = $tables->getEmployeeTableData($id, 'jobInfo');
+same('rows', count($rows), 3);
+$last = end($rows)['id'];
+$tables->updateTableRowV1($id, 'jobInfo', $last, $row(['department' => 'Workshop H']));
+$tables->updateTableRowV11($id, 'jobInfo', $last, $row(['date' => new DateTime('2025-03-01')]));
+$changes = $client->changeTracking();
+same('changed', isset($changes->getChangedEmployeeIds($start)->getEmployees()[$id]), true);
+same('changed rows', isset($changes->getChangedEmployeeTableData('jobInfo', $start)->getEmployees()[$id]), true);
+$tables->deleteEmployeeTableRow($id, 'jobInfo', $last);
+same('a row less', count($tables->getEmployeeTableData($id, 'jobInfo')), 2);
+
+// Photos
+$photos = $client->photos();
+$photos->uploadEmployeePhoto((int) $id, fopen('/site/photo.png', 'r'));
+// Without Async the library takes every answer for JSON: also a picture, and the empty one of a 204.
+$photos->getEmployeePhotoAsync((int) $id, 'small')->wait();
+
+// Holidays
+$holidays = $client->holidays();
+$day = $holidays->createCompanyHoliday(new Model\HolidayCreateCompanyHolidayRequestV1(['name' => "Founders' Day H", 'start_date' => new DateTime('2026-07-01'),
+    'audience' => new Model\HolidayCompanyHolidayAudienceV1(['mode' => 'ALL_EMPLOYEES'])]));
+$holidays->updateCompanyHoliday($day->getId(), new Model\HolidayUpdateCompanyHolidayRequestV1(['end_date' => new DateTime('2026-07-02')]));
+same('last day', $holidays->getCompanyHoliday($day->getId())->getEndDate()->format('Y-m-d'), '2026-07-02');
+$listed = $holidays->listCompanyHolidays('startDate ge 2026-06-01', 'startDate asc', null, 1, 5);
+same('holidays', in_array($day->getId(), array_map(fn($h) => $h->getId(), $listed->getData()), true), true);
+$holidays->deleteCompanyHolidayAsync($day->getId())->wait();
+
+// Time off
+$timeOff = $client->timeOff();
+same('types', array_map(fn($t) => $t->getId(), $timeOff->listTimeOffTypes()->getTimeOffTypes()), [(string) $category]);
+same('policies', array_map(fn($p) => $p->getId(), $timeOff->listTimeOffPolicies()), [$policy]);
+$timeOff->assignTimeOffPoliciesV11((int) $id, [['timeOffPolicyId' => $policy, 'accrualStartDate' => null]]);
+same('assigned', $timeOff->listEmployeeTimeOffPoliciesV11($id)[0]->getTimeOffPolicyId(), (string) $policy);
+$timeOff->adjustTimeOffBalance((int) $id, new Model\AdjustTimeOffBalance(['date' => new DateTime('2026-01-01'), 'time_off_type_id' => $category, 'amount' => 12.5, 'note' => 'Agreed']));
+$balance = $timeOff->getTimeOffBalance($id, null, '2026-12-31')[0];
+same('balance', [$balance->getBalance(), $balance->getUnits()], ['12.50', 'days']);
+
+// What goes wrong
+foreach ([
+    'nobody' => [404, fn() => $people->getEmployee('999999', 'firstName')],
+    'a wrong key' => [401, fn() => connect('serenehr_wrong')->fieldMetadata()->listFields()],
+] as $what => [$status, $call]) {
+    try {
+        $call();
+    } catch (ApiException $e) {
+        same($what, $e->getCode(), $status);
+        continue;
+    }
+    throw new Exception("$what: no error");
+}
+echo "done\n";

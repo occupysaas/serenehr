@@ -101,8 +101,9 @@ contract, also for operations that aren't built.
 
 ## Running the tests
 
-Until CI runs by itself, `scripts/test-local.sh` runs what it would: Go and web checks side by
-side, then the browser tests. It needs Docker, Go, Node 22.12 or later and, once,
+Until CI runs by itself, `scripts/test-local.sh` runs what it would: Go and web checks and
+BambooHR's own libraries side by side, then the browser tests. An operation that you add from
+BambooHR's API also goes into both scripts in `compat/clients`. It needs Docker, Go, Node 22.12 or later and, once,
 `npx playwright install chromium` in `web/`. `scripts/smoke-compose.sh` builds and tries the
 image.
 

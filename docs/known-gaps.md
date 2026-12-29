@@ -18,7 +18,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E1 | Social security numbers and ethnicity aren't kept. The first needs encryption in the database, the second separate access. | Don't put them in other fields. |
 | E1 | Ending someone's employment doesn't stop their account from signing in. | Empty the account in the employee's profile, so that it shows no record. An account can't be removed yet. |
 | E1 | The list and `get employee` say nothing for BambooHR fields that SereneHR doesn't have yet. | `GET /api/v1/meta/fields` lists those it has. |
-| E2 | The names of the columns in the pay and employment status tables aren't in the description. SereneHR's are our guess, and it also takes the names of the fields. | C1 checks them with real programs. `GET /api/v1/meta/tables` lists them. |
+| E2 | The names of the columns in the pay and employment status tables aren't in the description. SereneHR's are our guess, and it also takes the names of the fields. | BambooHR's libraries accept any name, so C1 couldn't confirm them. `GET /api/v1/meta/tables` lists them. |
 | E2 | Only the status that came as Terminated ends employment. It can be renamed, but there can't be a second one. | Use the reason and the kind of ending to tell them apart. |
 | E2 | Pay schedules, overtime rates and teams aren't kept. | |
 | A1 | Someone who may change a field for everyone may also change it for themselves, such as their own pay or time off. | Every correction keeps what was there. A2 brings approvals. |

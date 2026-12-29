@@ -1,0 +1,8 @@
+{
+    "name": "occupysaas/serenehr-client-check",
+    "description": "Runs BambooHR's PHP library against SereneHR.",
+    "license": "Apache-2.0",
+    "require": {
+        "bamboohr/api": "3.0.0"
+    }
+}

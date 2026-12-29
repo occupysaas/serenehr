@@ -17,6 +17,16 @@ updates:
     groups:
       npm: {update-types: [minor, patch]}
 
+  # BambooHR's libraries, which the compat checks run.
+  - package-ecosystem: pip
+    directory: /compat/clients/python
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}
+  - package-ecosystem: composer
+    directory: /compat/clients/php
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}
+
   # Pinned to commits, which never change by themselves.
   - package-ecosystem: github-actions
     directory: /
@@ -25,9 +35,9 @@ updates:
     groups:
       actions: {update-types: [minor, patch]}
 
-  # The images that build and run Sophidora, and its database.
+  # The images that build and run SereneHR, its database, and those that try BambooHR's libraries.
   - package-ecosystem: docker
-    directory: /
+    directories: [/, /compat/clients/python, /compat/clients/php]
     schedule: {interval: weekly}
     cooldown: {default-days: 7}
   - package-ecosystem: docker-compose

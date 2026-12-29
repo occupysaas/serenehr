@@ -119,11 +119,11 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 // compatible is BambooHR's own form of the directory.
 func (s *Service) compatible(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
 	q := httpapi.ReadQuery(r)
-	current := q.OneOf("onlyCurrent", "true", "false")
+	current := q.Bool("onlyCurrent") || !q.Has("onlyCurrent")
 	if err := q.Err(); err != nil {
 		return err
 	}
-	list, err := s.read(r, v, nil, current != "false")
+	list, err := s.read(r, v, nil, current)
 	if err != nil {
 		return err
 	}
