@@ -105,7 +105,8 @@ func TestHealth(t *testing.T) {
 	s.anonymous().want(503, "GET", "/healthz", "")
 }
 
-// Every operation in the contract has a route, and every route is in it.
+// Every operation in the contract has a route unless it is planned, and every
+// route is in it. What follows BambooHR's API names its source.
 func TestContract(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile("../../api/openapi.json")
@@ -113,15 +114,23 @@ func TestContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	var contract struct {
-		Paths map[string]map[string]any `json:"paths"`
+		Paths map[string]map[string]struct {
+			Planned string `json:"x-planned"`
+			Source  string `json:"x-source"`
+		} `json:"paths"`
 	}
 	if err := json.Unmarshal(data, &contract); err != nil {
 		t.Fatal(err)
 	}
 	var want []string
 	for path, operations := range contract.Paths {
-		for method := range operations {
-			want = append(want, strings.ToUpper(method)+" "+path)
+		for method, operation := range operations {
+			if strings.HasPrefix(path, "/api/v1") != (operation.Source != "") {
+				t.Errorf("%s %s: only operations under /api/v1, v1_1 and v1_2 have an x-source, and all of them", method, path)
+			}
+			if operation.Planned == "" {
+				want = append(want, strings.ToUpper(method)+" "+path)
+			}
 		}
 	}
 	slices.Sort(want)
@@ -161,4 +170,25 @@ func declared(t *testing.T) []string {
 		}
 	}
 	return all
+}
+
+func TestOldAddress(t *testing.T) {
+	t.Parallel()
+	for path, want := range map[string]string{
+		"/api/gateway.php/acme/v1/employees/1":     "/api/v1/employees/1",
+		"/api/gateway.php/acme/v1_1/employees/1":   "/api/v1_1/employees/1",
+		"/api/gateway.php/acme/serenehr/1/session": "/api/gateway.php/acme/serenehr/1/session",
+		"/api/gateway.php/acme/v1":                 "/api/gateway.php/acme/v1",
+		"/api/gateway.php//v1/employees/1":         "/api/gateway.php//v1/employees/1",
+		"/api/gateway.php/acme/../healthz":         "/api/gateway.php/acme/../healthz",
+		"/api/v1/employees/1":                      "/api/v1/employees/1",
+		"/x/api/gateway.php/acme/v1/employees/1":   "/x/api/gateway.php/acme/v1/employees/1",
+	} {
+		got, _ := withoutGateway(path)
+		equal(t, path, got, want)
+	}
+	// The reason is in a header too, in what headers can hold.
+	rec := get(t, fstest.MapFS{}, "GET", "/api/gateway.php/acme/v1/nothing")
+	equal(t, "status", rec.Code, 404)
+	equal(t, "header", rec.Header().Get("X-BambooHR-Error-Message"), "There is nothing at this address.")
 }
