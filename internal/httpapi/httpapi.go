@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -150,4 +151,22 @@ func read[T any](w http.ResponseWriter, r *http.Request, most int64, known bool)
 		}
 	}
 	return body, Fail(http.StatusBadRequest, "The request body is not valid JSON for this operation.")
+}
+
+// Text reads a value from JSON as text. Numbers and yes or no are text too; null is nil.
+func Text(value any) (*string, bool) {
+	var t string
+	switch value := value.(type) {
+	case nil:
+		return nil, true
+	case string:
+		t = value
+	case float64:
+		t = strconv.FormatFloat(value, 'f', -1, 64)
+	case bool:
+		t = strconv.FormatBool(value)
+	default:
+		return nil, false
+	}
+	return &t, true
 }

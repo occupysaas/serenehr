@@ -21,3 +21,6 @@ export async function checkPage(page: Page) {
   const axe = new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } })
   expect((await axe.analyze()).violations).toEqual([])
 }
+
+/** For names that no other test has. Tests run side by side, so the time isn't enough. */
+export const unique = () => crypto.randomUUID().slice(0, 8)

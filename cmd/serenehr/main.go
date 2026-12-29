@@ -16,12 +16,14 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/mail"
 	"github.com/occupysaas/serenehr/internal/server"
 	"github.com/occupysaas/serenehr/internal/store"
@@ -47,6 +49,9 @@ Settings, from the environment:
   SERENEHR_ADDR                the address to listen on, 127.0.0.1:8080 by default
   SERENEHR_URL                 the site's public address, needed behind a proxy, for HTTPS, email or
                                 OpenID Connect
+  SERENEHR_TIME_ZONE           the company's time zone, such as America/Denver, UTC by default. A change
+                                takes effect at midnight there
+  SERENEHR_CURRENCY            the currency for amounts that name none, such as EUR, USD by default
   SERENEHR_PROXIES             networks of your proxies, such as 172.18.0.0/16. Their X-Forwarded-For
                                 header says where a request comes from, which limits sign-in attempts
   SERENEHR_OIDC_ISSUER         provider URL, paired with SERENEHR_OIDC_CLIENT_ID
@@ -138,6 +143,22 @@ func proxies() ([]netip.Prefix, error) {
 	return all, nil
 }
 
+// ourCompany reads the settings of the company.
+func ourCompany() (*company.Company, error) {
+	c := &company.Company{Currency: os.Getenv("SERENEHR_CURRENCY")}
+	if c.Currency != "" && !regexp.MustCompile("^[A-Z]{3}$").MatchString(c.Currency) {
+		return nil, errors.New("SERENEHR_CURRENCY must be three capital letters, such as EUR")
+	}
+	name := os.Getenv("SERENEHR_TIME_ZONE")
+	zone, err := time.LoadLocation(name)
+	// "Local" would be the time zone of the computer, and PostgreSQL doesn't know it.
+	if err != nil || name == "Local" {
+		return nil, errors.New("SERENEHR_TIME_ZONE must be the name of a time zone, such as America/Denver")
+	}
+	c.Zone = zone
+	return c, nil
+}
+
 func provider() (auth.OIDCConfig, error) {
 	c := auth.OIDCConfig{
 		Issuer:       os.Getenv("SERENEHR_OIDC_ISSUER"),
@@ -194,6 +215,10 @@ func run(ctx context.Context, ready func(address string)) error {
 	if err != nil {
 		return err
 	}
+	ours, err := ourCompany()
+	if err != nil {
+		return err
+	}
 	addr := os.Getenv("SERENEHR_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
@@ -208,7 +233,7 @@ func run(ctx context.Context, ready func(address string)) error {
 		return err
 	}
 	defer db.Close()
-	handler, err := server.New(server.Config{App: web.Dist(), DB: db, URL: site, OIDC: oidc, Proxies: networks})
+	handler, err := server.New(server.Config{App: web.Dist(), DB: db, URL: site, OIDC: oidc, Proxies: networks, Company: ours})
 	if err != nil {
 		return err
 	}

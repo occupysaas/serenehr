@@ -6,6 +6,9 @@ export type ProfileField = Schemas['ProfileField']
 /** A day like 2026-12-31 as people write it. */
 export const showDate = (day: string) => new Intl.DateTimeFormat(i18n.global.locale.value, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
 
+/** A moment, with the time of day. */
+export const showTime = (at: string) => new Intl.DateTimeFormat(i18n.global.locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(at))
+
 /** The name of a value from one of our own lists. Values that people made up stay. */
 export function choiceName(t: (key: string) => string, value: string) {
   const key = `choice.${value.replace(/\W/g, '')}`

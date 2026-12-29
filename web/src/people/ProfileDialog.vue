@@ -12,6 +12,7 @@ import { useTabs } from '../ui/tabs'
 import AccountDialog from './AccountDialog.vue'
 import FieldsDialog from './FieldsDialog.vue'
 import FieldGroup from './FieldGroup.vue'
+import HistoryTables from './HistoryTables.vue'
 import type { ProfileField } from './fields'
 
 // Everything about one employee that the person may see, over the list.
@@ -36,6 +37,7 @@ watch(() => props.employee, () => {
 
 const value = (name: string) => profile.value?.fields.find((f) => f.name === name)?.value ?? ''
 const title = computed(() => value('displayName') || t('people.employee'))
+const work = computed(() => ['jobTitle', 'department', 'location'].map(value).filter(Boolean).join(' · '))
 const groups = { personal: ['name', 'contact', 'address', 'personal'], job: ['employment'] } as const
 const inGroup = (group: string) => profile.value?.fields.filter((f) => f.group === group) ?? []
 const tab = ref('personal')
@@ -59,6 +61,7 @@ function saved() {
 <template>
   <AppDialog v-model:open="open" :title="title" large>
     <template #title><bdi class="tracking-normal normal-case">{{ title }}</bdi></template>
+    <p v-if="profile && work" class="mb-3 text-muted wrap-anywhere"><bdi>{{ work }}</bdi></p>
     <LoadingSpinner v-if="state === 'loading'" />
     <EmptyState v-else-if="state === 'hidden'" :title="t('people.hidden')" :text="t('people.hiddenText')" />
     <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
@@ -68,6 +71,7 @@ function saved() {
         <template v-for="name in names" :key="name">
           <FieldGroup v-if="inGroup(name).length" :title="t(`group.${name}`)" :fields="inGroup(name)" @edit="edit(name)" />
         </template>
+        <HistoryTables v-if="key === 'job'" :employee="profile.id" @changed="saved" />
         <section v-if="key === 'job' && profile.canSetAccount" class="mb-6">
           <div class="mb-2 flex flex-wrap items-center gap-4">
             <h3 class="grow text-lg font-bold">{{ t('group.account') }}</h3>

@@ -2,7 +2,6 @@
   "commit": "fc42f13a26808132c8adea7d199c853cfb6eee48",
   "sha256": "dff838251d6120cf1f0f0f720d942dadb31ff14fea21f011da9c29fdf3d09d55",
   "planned": {
-    "E2": ["get-employee-table-data", "create-table-row-v1", "create-table-row-v1_1", "update-table-row-v1", "update-table-row-v1_1", "delete-employee-table-row", "list-tabular-fields", "list-list-fields", "update-list-field-values", "get-changed-employee-ids", "get-changed-employee-table-data"],
     "A1": ["list-users"],
     "A4": ["delete-employee"],
     "E3": ["list-custom-field-types", "list-custom-fields", "create-public-custom-field", "get-custom-field", "edit-public-custom-field", "archive-public-custom-field", "list-archived-custom-fields", "unarchive-public-custom-fields", "list-custom-field-list-values", "add-custom-field-list-value", "edit-custom-field-list-value", "delete-custom-field-list-value", "list-custom-tables", "create-public-custom-table", "get-custom-table", "update-public-custom-table", "create-public-custom-table-field", "delete-public-custom-table-field", "reorder-public-custom-table-fields"],
@@ -15,6 +14,7 @@
     "R1": ["list-goals", "create-goal", "update-goal-v1_1", "delete-goal", "update-goal-progress", "update-goal-milestone-progress", "update-goal-sharing", "close-goal", "reopen-goal", "get-goal-aggregate", "get-goals-aggregate-v1_2", "get-goals-filters-v1_2", "get-goal-creation-permission", "list-goal-share-options", "get-alignable-goal-options", "list-goal-comments", "create-goal-comment", "update-goal-comment", "delete-goal-comment"]
   },
   "built": {
-    "E1": ["list-employees", "get-employee", "create-employee", "update-employee", "list-fields"]
+    "E1": ["list-employees", "get-employee", "create-employee", "update-employee", "list-fields"],
+    "E2": ["get-employee-table-data", "create-table-row-v1", "create-table-row-v1_1", "update-table-row-v1", "update-table-row-v1_1", "delete-employee-table-row", "list-tabular-fields", "list-list-fields", "update-list-field-values", "get-changed-employee-ids", "get-changed-employee-table-data"]
   }
 }

@@ -16,3 +16,9 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 10 | 2026-12-29 | E1 | Someone who may not see an employee gets 403 whether or not the employee exists. Administrators get 404. | The answer must not say who works here. |
 | 11 | 2026-12-29 | E1 | A filter never finds an employee by a field that the reader may not see. | Trying values would give the field away. |
 | 12 | 2026-12-29 | E1 | Field ids are our own. Programs should use names. | Ids aren't in the description, and differ between BambooHR's customers. |
+| 13 | 2026-12-29 | E2 | A change takes effect at midnight in the company's time zone, for everyone. | The description says "today in the company's time zone". A day for each location would make reports disagree. [Design](../superpowers/specs/2026-12-29-e2-employment-history-design.md) |
+| 14 | 2026-12-29 | E2 | Job and pay fields sent to `update employee` add a row from today, as the description says of the employment status. The same values again add nothing. | One rule for all three tables. |
+| 15 | 2026-12-29 | E2 | Rows dated in the future are left out for someone who may not change them. | A planned dismissal or raise isn't theirs to find out from a table. |
+| 16 | 2026-12-29 | E2 | A list only takes names that it has. Others are refused with 406, or 409 on the employee. | A typing mistake must not make a new department. |
+| 17 | 2026-12-29 | E2 | `status` can't be written. It follows from the employment status. | Two places would disagree. |
+| 18 | 2026-12-29 | E2 | Pay is text such as `52000.00 USD` in `get employee` and tables, and an object with `amount` and `currency` in the list. | The description has the object for the list and only plain values for tables. |

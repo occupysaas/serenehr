@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/store/storetest"
 )
 
@@ -28,8 +29,14 @@ type site struct {
 
 func newSite(t *testing.T) *site {
 	t.Helper()
+	return newSiteOf(t, nil)
+}
+
+// newSiteOf is newSite for a company with settings of its own.
+func newSiteOf(t *testing.T, c *company.Company) *site {
+	t.Helper()
 	db := storetest.New(t)
-	handler, err := New(Config{App: fstest.MapFS{}, DB: db})
+	handler, err := New(Config{App: fstest.MapFS{}, DB: db, Company: c})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -53,6 +53,7 @@ func TestEmployees(t *testing.T) {
 		`{"linkedinUrl":"javascript:x()"}`:               409,
 		`{"city":"a\u0007b"}`:                            409,
 		`{"city":["a"]}`:                                 409,
+		`{"status":"Inactive"}`:                          400, // follows from the employment status
 		`{"displayName":"x"}`:                            400, // made of other fields
 		`{"shoeSize":"44"}`:                              400,
 		`{"marital":"Single","maritalStatus":"Married"}`: 400,
@@ -83,7 +84,7 @@ func TestListEmployees(t *testing.T) {
 	for _, name := range []string{"Mei", "jonas", "Noa", "Rosa", "Ada"} {
 		s.hire(ada, name, "Example", "")
 	}
-	ada.want(200, "POST", people+"/4", `{"status":"inactive","city":"Portland"}`)
+	ada.want(200, "POST", people+"/4", `{"employmentHistoryStatus":"terminated","city":"Portland"}`)
 	names := func(query string) string {
 		t.Helper()
 		var all []string
@@ -155,7 +156,7 @@ func TestEmployeesAreHidden(t *testing.T) {
 	mei.want(403, "GET", profile(other), "")
 	mei.want(403, "POST", people, `{"firstName":"A","lastName":"B"}`)
 	mei.want(403, "POST", people+"/"+other, `{"city":"x"}`)
-	mei.want(403, "POST", people+"/"+own, `{"status":"Inactive"}`)
+	mei.want(403, "POST", people+"/"+own, `{"city":"x"}`)
 	mei.want(403, "PUT", "/api/serenehr/1/employees/"+other+"/account", `{"email":"mei@example.com"}`)
 	s.anonymous().want(401, "GET", people, "")
 	s.anonymous().want(401, "GET", profile(own), "")
