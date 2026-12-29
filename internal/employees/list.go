@@ -16,10 +16,10 @@ import (
 )
 
 // standard are the fields that every record of the list has, by the names it uses.
-var standard = []string{"firstName", "lastName", "preferredName", "status"}
+var standard = []string{"firstName", "lastName", "preferredName", "jobTitleName", "status"}
 
 // sortable are the fields that the list can be sorted by, besides employeeId.
-var sortable = []string{"firstName", "lastName", "preferredName", "displayName", "status"}
+var sortable = []string{"firstName", "lastName", "preferredName", "displayName", "jobTitleName", "status"}
 
 type position struct {
 	ID int64 `json:"i"` // the item beside the wanted part
@@ -108,7 +108,7 @@ func matches(record *Record, filters map[string]string) bool {
 		if record.Can(f) < access.View || value == nil {
 			return false
 		}
-		if f.Type == fields.List || f.Type == fields.Date {
+		if f.Type == fields.List && !f.List || f.Type == fields.Date {
 			if !strings.EqualFold(*value, wanted) {
 				return false
 			}
@@ -126,7 +126,8 @@ func compare(a, b *Record, sort []string) int {
 		if name == "employeeId" {
 			result = cmp.Compare(a.ID, b.ID)
 		} else {
-			x, y := a.Values[name], b.Values[name]
+			f := fields.Find(name).Name
+			x, y := a.Values[f], b.Values[f]
 			switch {
 			case x == nil && y == nil:
 			case x == nil:
@@ -241,14 +242,19 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 }
 
 func listed(record *Record, names []string) map[string]any {
-	item := map[string]any{"employeeId": strconv.FormatInt(record.ID, 10), "photoUrl": nil, "jobTitleName": nil}
+	item := map[string]any{"employeeId": strconv.FormatInt(record.ID, 10), "photoUrl": nil}
 	restricted := []string{}
 	for _, name := range slices.Concat(standard, names) {
 		f := fields.Find(name)
 		if _, done := item[name]; done || f == nil {
 			continue
 		}
-		item[name] = record.Values[f.Name]
+		value := record.Values[f.Name]
+		item[name] = value
+		if f.Type == fields.Money && value != nil {
+			amount, currency, _ := strings.Cut(*value, " ")
+			item[name] = map[string]string{"amount": amount, "currency": currency}
+		}
 		if record.Can(f) < access.View {
 			restricted = append(restricted, name)
 		}

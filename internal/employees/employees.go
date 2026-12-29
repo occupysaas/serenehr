@@ -18,25 +18,18 @@ import (
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
 	"github.com/occupysaas/serenehr/internal/fields"
+	"github.com/occupysaas/serenehr/internal/history"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
 // Service answers the operations on employees.
-type Service struct{ DB *pgxpool.Pool }
-
-type handler func(http.ResponseWriter, *http.Request, *access.Viewer) error
+type Service struct {
+	DB      *pgxpool.Pool
+	History *history.Service
+}
 
 // Routes adds the operations.
-func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
-	as := func(h handler) http.HandlerFunc {
-		return accounts.Require(func(w http.ResponseWriter, r *http.Request, u auth.User) error {
-			v, err := access.Load(r.Context(), s.DB, u)
-			if err != nil {
-				return err
-			}
-			return h(w, r, v)
-		})
-	}
+func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.HandlerFunc) {
 	mux.HandleFunc("GET /api/v1/employees", as(s.list))
 	mux.HandleFunc("POST /api/v1/employees", as(s.create))
 	mux.HandleFunc("GET /api/v1/employees/{id}", as(s.get))
@@ -64,7 +57,7 @@ func Load(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, wanted []*fie
 	for _, f := range wanted {
 		columns = append(columns, f.Select())
 	}
-	rows, err := db.Query(ctx, "SELECT "+strings.Join(columns, ", ")+" FROM employees e WHERE $1::bigint[] IS NULL OR e.id = ANY($1) ORDER BY e.id", ids)
+	rows, err := db.Query(ctx, "SELECT "+strings.Join(columns, ", ")+" FROM "+fields.From+" WHERE $2::bigint[] IS NULL OR e.id = ANY($2) ORDER BY e.id", v.Today, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -93,10 +86,7 @@ func Load(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, wanted []*fie
 	return all, rows.Err()
 }
 
-var errHidden = httpapi.Fail(http.StatusForbidden, "You don't have permission to see this employee.")
-
-// one loads the employee that the path names. Only administrators learn that someone
-// doesn't exist.
+// one loads the employee that the path names.
 func (s *Service) one(r *http.Request, v *access.Viewer, wanted []*fields.Field) (*Record, error) {
 	id, ok := httpapi.ParseID(r.PathValue("id"))
 	if ok {
@@ -108,10 +98,7 @@ func (s *Service) one(r *http.Request, v *access.Viewer, wanted []*fields.Field)
 			return &found[0], nil
 		}
 	}
-	if v.User.Administrator {
-		return nil, httpapi.Fail(http.StatusNotFound, "There is no employee with this id.")
-	}
-	return nil, errHidden
+	return nil, v.Hidden()
 }
 
 func (s *Service) get(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
@@ -184,18 +171,31 @@ func splitList(text string) []string {
 type change struct {
 	columns []string
 	values  []any
+	// rows are the values for tables with dated rows.
+	rows map[*fields.Table]map[string]any
+	// statusDate is when a new employment status starts, or empty.
+	statusDate string
+	hireDate   *string
 }
 
-// photos are names that BambooHR's API ignores here, because a photo has its own operation.
-var photos = []string{"photo", "photoUrl", "photoUploaded", "canUploadPhoto"}
+// ignored are names that BambooHR's API ignores here, because a photo has its own operation.
+// The last two belong to the rows of the employment status.
+var ignored = []string{"photo", "photoUrl", "photoUploaded", "canUploadPhoto", "employmentType", "terminationDate"}
 
 // readChange checks a body against the fields. may says whether a field can be written.
 func readChange(body map[string]any, may func(*fields.Field) bool) (change, error) {
-	var c change
+	c := change{rows: map[*fields.Table]map[string]any{}}
 	unknown, wrong := map[string]string{}, map[string]string{}
 	seen := map[string]bool{}
 	for _, name := range slices.Sorted(maps.Keys(body)) {
-		if slices.Contains(photos, name) {
+		if slices.Contains(ignored, name) {
+			continue
+		}
+		if name == "employeeStatusDate" {
+			c.statusDate, _ = body[name].(string)
+			if !fields.ValidDate(c.statusDate) {
+				wrong[name] = "It must be a date such as 2026-12-31."
+			}
 			continue
 		}
 		f := fields.Find(name)
@@ -211,7 +211,14 @@ func readChange(body map[string]any, may func(*fields.Field) bool) (change, erro
 		if !may(f) {
 			return c, httpapi.Fail(http.StatusForbidden, "You don't have permission to change "+f.Name+".")
 		}
-		value, ok := text(body[name])
+		if f.Table != nil {
+			if c.rows[f.Table] == nil {
+				c.rows[f.Table] = map[string]any{}
+			}
+			c.rows[f.Table][name] = body[name]
+			continue
+		}
+		value, ok := httpapi.Text(body[name])
 		if !ok {
 			wrong[name] = "It must be text."
 			continue
@@ -220,6 +227,9 @@ func readChange(body map[string]any, may func(*fields.Field) bool) (change, erro
 		if problem != "" {
 			wrong[name] = problem
 			continue
+		}
+		if f.Name == "hireDate" {
+			c.hireDate = clean
 		}
 		c.columns = append(c.columns, f.Column)
 		c.values = append(c.values, clean)
@@ -238,21 +248,28 @@ func conflict(problems map[string]string) error {
 	return &httpapi.Error{Status: http.StatusConflict, Message: "Some fields need another value.", Fields: problems}
 }
 
-func text(value any) (*string, bool) {
-	var t string
-	switch value := value.(type) {
-	case nil:
-		return nil, true
-	case string:
-		t = value
-	case float64:
-		t = strconv.FormatFloat(value, 'f', -1, 64)
-	case bool:
-		t = strconv.FormatBool(value)
-	default:
-		return nil, false
+// addRows adds the rows that a change asks for. dates has their days, if not today.
+func (s *Service) addRows(ctx context.Context, tx pgx.Tx, employee int64, c change, dates map[string]string, today string) error {
+	for _, t := range fields.Tables {
+		if c.rows[t] == nil {
+			continue
+		}
+		date := today
+		if dates[t.Name] != "" {
+			date = dates[t.Name]
+		}
+		if t.Name == "employmentStatus" && c.statusDate != "" {
+			date = c.statusDate
+		}
+		wrong, err := s.History.Append(ctx, tx, employee, t, date, c.rows[t])
+		if err != nil {
+			return err
+		}
+		if len(wrong) > 0 {
+			return conflict(wrong)
+		}
 	}
-	return &t, true
+	return nil
 }
 
 // taken turns an error about a value that must be unique into an answer.
@@ -294,14 +311,27 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	for i := range places {
 		places[i] = "$" + strconv.Itoa(i+1)
 	}
-	var id string
-	err = s.DB.QueryRow(r.Context(), fmt.Sprintf("INSERT INTO employees (%s) VALUES (%s) RETURNING id::text",
-		strings.Join(c.columns, ", "), strings.Join(places, ", ")), c.values...).Scan(&id)
+	var id int64
+	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		err := tx.QueryRow(r.Context(), fmt.Sprintf("INSERT INTO employees (%s) VALUES (%s) RETURNING id",
+			strings.Join(c.columns, ", "), strings.Join(places, ", ")), c.values...).Scan(&id)
+		if err != nil {
+			return taken(err)
+		}
+		dates := map[string]string{}
+		if c.hireDate != nil {
+			for _, t := range fields.Tables {
+				dates[t.Name] = *c.hireDate
+			}
+		}
+		return s.addRows(r.Context(), tx, id, c, dates, v.Today)
+	})
 	if err != nil {
-		return taken(err)
+		return err
 	}
-	w.Header().Set("Location", "/api/v1/employees/"+id)
-	httpapi.JSON(w, http.StatusCreated, map[string]string{"id": id})
+	text := strconv.FormatInt(id, 10)
+	w.Header().Set("Location", "/api/v1/employees/"+text)
+	httpapi.JSON(w, http.StatusCreated, map[string]string{"id": text})
 	return nil
 }
 
@@ -310,7 +340,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	record, err := s.one(r, v, nil)
+	record, err := s.one(r, v, []*fields.Field{fields.Find("hireDate")})
 	if err != nil {
 		return err
 	}
@@ -318,19 +348,26 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	if len(c.columns) == 0 {
+	if len(c.columns) == 0 && len(c.rows) == 0 {
 		return httpapi.Fail(http.StatusBadRequest, "There is nothing to change.")
 	}
 	sets := []string{"changed_at = now()"}
 	for i, column := range c.columns {
 		sets = append(sets, column+" = $"+strconv.Itoa(i+2))
 	}
-	tag, err := s.DB.Exec(r.Context(), "UPDATE employees SET "+strings.Join(sets, ", ")+" WHERE id = $1", append([]any{record.ID}, c.values...)...)
+	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(r.Context(), "UPDATE employees SET "+strings.Join(sets, ", ")+" WHERE id = $1", append([]any{record.ID}, c.values...)...); err != nil {
+			return taken(err)
+		}
+		dates := map[string]string{}
+		// The status starts with the hire date only if that changes too.
+		if was := record.Values["hireDate"]; c.hireDate != nil && (was == nil || *was != *c.hireDate) {
+			dates["employmentStatus"] = *c.hireDate
+		}
+		return s.addRows(r.Context(), tx, record.ID, c, dates, v.Today)
+	})
 	if err != nil {
-		return taken(err)
-	}
-	if tag.RowsAffected() == 0 {
-		return httpapi.Fail(http.StatusNotFound, "There is no employee with this id.")
+		return err
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]string{"id": strconv.FormatInt(record.ID, 10)})
 	return nil

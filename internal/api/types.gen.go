@@ -781,6 +781,72 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for HistoryColumnType.
+const (
+	HistoryColumnTypeList   HistoryColumnType = "list"
+	HistoryColumnTypeMoney  HistoryColumnType = "money"
+	HistoryColumnTypePerson HistoryColumnType = "person"
+	HistoryColumnTypeText   HistoryColumnType = "text"
+)
+
+// Valid indicates whether the value is a known member of the HistoryColumnType enum.
+func (e HistoryColumnType) Valid() bool {
+	switch e {
+	case HistoryColumnTypeList:
+		return true
+	case HistoryColumnTypeMoney:
+		return true
+	case HistoryColumnTypePerson:
+		return true
+	case HistoryColumnTypeText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HistoryRowState.
+const (
+	Current HistoryRowState = "current"
+	Future  HistoryRowState = "future"
+	Past    HistoryRowState = "past"
+)
+
+// Valid indicates whether the value is a known member of the HistoryRowState enum.
+func (e HistoryRowState) Valid() bool {
+	switch e {
+	case Current:
+		return true
+	case Future:
+		return true
+	case Past:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HistoryTableName.
+const (
+	Compensation     HistoryTableName = "compensation"
+	EmploymentStatus HistoryTableName = "employmentStatus"
+	JobInfo          HistoryTableName = "jobInfo"
+)
+
+// Valid indicates whether the value is a known member of the HistoryTableName enum.
+func (e HistoryTableName) Valid() bool {
+	switch e {
+	case Compensation:
+		return true
+	case EmploymentStatus:
+		return true
+	case JobInfo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListFieldDetailManageable.
 const (
 	ListFieldDetailManageableNo  ListFieldDetailManageable = "no"
@@ -873,12 +939,14 @@ func (e ListFieldValuesOptionsArchived) Valid() bool {
 
 // Defines values for ProfileFieldType.
 const (
-	ProfileFieldTypeDate  ProfileFieldType = "date"
-	ProfileFieldTypeEmail ProfileFieldType = "email"
-	ProfileFieldTypeList  ProfileFieldType = "list"
-	ProfileFieldTypePhone ProfileFieldType = "phone"
-	ProfileFieldTypeText  ProfileFieldType = "text"
-	ProfileFieldTypeUrl   ProfileFieldType = "url"
+	ProfileFieldTypeDate   ProfileFieldType = "date"
+	ProfileFieldTypeEmail  ProfileFieldType = "email"
+	ProfileFieldTypeList   ProfileFieldType = "list"
+	ProfileFieldTypeMoney  ProfileFieldType = "money"
+	ProfileFieldTypePerson ProfileFieldType = "person"
+	ProfileFieldTypePhone  ProfileFieldType = "phone"
+	ProfileFieldTypeText   ProfileFieldType = "text"
+	ProfileFieldTypeUrl    ProfileFieldType = "url"
 )
 
 // Valid indicates whether the value is a known member of the ProfileFieldType enum.
@@ -889,6 +957,10 @@ func (e ProfileFieldType) Valid() bool {
 	case ProfileFieldTypeEmail:
 		return true
 	case ProfileFieldTypeList:
+		return true
+	case ProfileFieldTypeMoney:
+		return true
+	case ProfileFieldTypePerson:
 		return true
 	case ProfileFieldTypePhone:
 		return true
@@ -2324,6 +2396,68 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// History defines model for History.
+type History struct {
+	Tables []HistoryTable `json:"tables"`
+}
+
+// HistoryChange defines model for HistoryChange.
+type HistoryChange struct {
+	At      time.Time     `json:"at"`
+	Before  HistoryValues `json:"before"`
+	By      *string       `json:"by"`
+	Removed bool          `json:"removed"`
+	RowId   string        `json:"rowId"`
+}
+
+// HistoryColumn defines model for HistoryColumn.
+type HistoryColumn struct {
+	Editable bool `json:"editable"`
+
+	// Field The field that access to it is given for.
+	Field    string            `json:"field"`
+	Name     string            `json:"name"`
+	Options  []string          `json:"options"`
+	Required bool              `json:"required"`
+	Type     HistoryColumnType `json:"type"`
+}
+
+// HistoryColumnType defines model for HistoryColumn.Type.
+type HistoryColumnType string
+
+// HistoryRow defines model for HistoryRow.
+type HistoryRow struct {
+	Date openapi_types.Date `json:"date"`
+	Id   string             `json:"id"`
+
+	// ManagerId The id behind reportsTo.
+	ManagerId *string         `json:"managerId"`
+	State     HistoryRowState `json:"state"`
+	Values    HistoryValues   `json:"values"`
+}
+
+// HistoryRowState defines model for HistoryRow.State.
+type HistoryRowState string
+
+// HistoryTable defines model for HistoryTable.
+type HistoryTable struct {
+	CanAdd bool `json:"canAdd"`
+
+	// Changes What rows said before they were corrected or removed. Empty for whoever can't do that.
+	Changes []HistoryChange  `json:"changes"`
+	Columns []HistoryColumn  `json:"columns"`
+	Name    HistoryTableName `json:"name"`
+
+	// Rows Newest first.
+	Rows []HistoryRow `json:"rows"`
+}
+
+// HistoryTableName defines model for HistoryTable.Name.
+type HistoryTableName string
+
+// HistoryValues defines model for HistoryValues.
+type HistoryValues map[string]*string
 
 // HolidayCompanyHolidayV1 defines model for Holiday-CompanyHoliday-V1.
 type HolidayCompanyHolidayV1 struct {

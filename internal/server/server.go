@@ -10,8 +10,11 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/employees"
+	"github.com/occupysaas/serenehr/internal/history"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
@@ -26,6 +29,8 @@ type Config struct {
 	OIDC auth.OIDCConfig
 	// Proxies are the networks of proxies whose X-Forwarded-For is true.
 	Proxies []netip.Prefix
+	// Company has the time zone and currency. Without it they are UTC and USD.
+	Company *company.Company
 }
 
 // New returns the handler for the whole site.
@@ -93,7 +98,21 @@ func routes(c Config) (*http.ServeMux, error) {
 		return "http://" + r.Host
 	}}
 	accounts.Routes(mux)
-	(&employees.Service{DB: c.DB}).Routes(mux, accounts)
+	if c.Company == nil {
+		c.Company = &company.Company{}
+	}
+	as := func(h access.Handler) http.HandlerFunc {
+		return accounts.Require(func(w http.ResponseWriter, r *http.Request, u auth.User) error {
+			v, err := access.Load(r.Context(), c.DB, u, c.Company.Today())
+			if err != nil {
+				return err
+			}
+			return h(w, r, v)
+		})
+	}
+	rows := &history.Service{DB: c.DB, Company: c.Company}
+	rows.Routes(mux, as)
+	(&employees.Service{DB: c.DB, History: rows}).Routes(mux, as)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}

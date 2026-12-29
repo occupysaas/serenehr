@@ -597,6 +597,64 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/employees/{id}/history": {
+      "get": {
+        "operationId": "getHistory",
+        "summary": "Job, pay and employment status by date",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -843,7 +901,9 @@
               "phone",
               "date",
               "list",
-              "url"
+              "url",
+              "money",
+              "person"
             ]
           },
           "value": {
@@ -933,6 +993,181 @@
               "null"
             ],
             "description": "The address of the account, or null for none."
+          }
+        }
+      },
+      "HistoryColumn": {
+        "type": "object",
+        "required": [
+          "name",
+          "field",
+          "type",
+          "required",
+          "editable",
+          "options"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string",
+            "description": "The field that access to it is given for."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "list",
+              "money",
+              "person"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "HistoryValues": {
+        "type": "object",
+        "additionalProperties": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "HistoryRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "state",
+          "managerId",
+          "values"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "past",
+              "current",
+              "future"
+            ]
+          },
+          "managerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id behind reportsTo."
+          },
+          "values": {
+            "$ref": "#/components/schemas/HistoryValues"
+          }
+        }
+      },
+      "HistoryChange": {
+        "type": "object",
+        "required": [
+          "rowId",
+          "removed",
+          "by",
+          "at",
+          "before"
+        ],
+        "properties": {
+          "rowId": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "boolean"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "before": {
+            "$ref": "#/components/schemas/HistoryValues"
+          }
+        }
+      },
+      "HistoryTable": {
+        "type": "object",
+        "required": [
+          "name",
+          "canAdd",
+          "columns",
+          "rows",
+          "changes"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "jobInfo",
+              "compensation",
+              "employmentStatus"
+            ]
+          },
+          "canAdd": {
+            "type": "boolean"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryColumn"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryRow"
+            },
+            "description": "Newest first."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryChange"
+            },
+            "description": "What rows said before they were corrected or removed. Empty for whoever can't do that."
+          }
+        }
+      },
+      "History": {
+        "type": "object",
+        "required": [
+          "tables"
+        ],
+        "properties": {
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryTable"
+            }
           }
         }
       }

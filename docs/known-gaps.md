@@ -16,5 +16,8 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F4 | Programs can't get access with OAuth yet, only with an API token. | C3 decides. |
 | F3 | CI only starts by hand, until the first dozen or so items have merged. | Run the tests locally: see [CONTRIBUTING.md](../CONTRIBUTING.md#running-the-tests). |
 | E1 | Social security numbers and ethnicity aren't kept. The first needs encryption in the database, the second separate access. | Don't put them in other fields. |
-| E1 | Making an employee inactive doesn't stop their account from signing in. | Empty the account in the employee's profile, so that it shows no record. An account can't be removed yet. |
+| E1 | Ending someone's employment doesn't stop their account from signing in. | Empty the account in the employee's profile, so that it shows no record. An account can't be removed yet. |
 | E1 | The list and `get employee` say nothing for BambooHR fields that SereneHR doesn't have yet. | `GET /api/v1/meta/fields` lists those it has. |
+| E2 | The names of the columns in the pay and employment status tables aren't in the description. SereneHR's are our guess, and it also takes the names of the fields. | C1 checks them with real programs. `GET /api/v1/meta/tables` lists them. |
+| E2 | Only the status that came as Terminated ends employment. It can be renamed, but there can't be a second one. | Use the reason and the kind of ending to tell them apart. |
+| E2 | Pay schedules, overtime rates and teams aren't kept. | |

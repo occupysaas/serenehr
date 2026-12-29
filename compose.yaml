@@ -21,6 +21,10 @@ services:
     environment:
       SERENEHR_DATABASE_URL: postgres://serenehr@db/serenehr?passfile=/run/database-password/pgpass
       SERENEHR_URL: ${SERENEHR_URL:-}
+      # A change takes effect at midnight in this time zone, such as America/Denver.
+      SERENEHR_TIME_ZONE: ${SERENEHR_TIME_ZONE:-}
+      # For amounts that name no currency.
+      SERENEHR_CURRENCY: ${SERENEHR_CURRENCY:-}
       # Networks of proxies in front of SereneHR.
       SERENEHR_PROXIES: ${SERENEHR_PROXIES:-}
       # Sign-in with an OpenID Connect provider. It also needs SERENEHR_URL.

@@ -177,6 +177,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/employees/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job, pay and employment status by date */
+        get: operations["getHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -1281,7 +1298,7 @@ export interface components {
             name: string;
             group: string;
             /** @enum {string} */
-            type: "text" | "email" | "phone" | "date" | "list" | "url";
+            type: "text" | "email" | "phone" | "date" | "list" | "url" | "money" | "person";
             value: string | null;
             editable: boolean;
             required: boolean;
@@ -1304,6 +1321,50 @@ export interface components {
         AccountChoice: {
             /** @description The address of the account, or null for none. */
             email: string | null;
+        };
+        HistoryColumn: {
+            name: string;
+            /** @description The field that access to it is given for. */
+            field: string;
+            /** @enum {string} */
+            type: "text" | "list" | "money" | "person";
+            required: boolean;
+            editable: boolean;
+            options: string[];
+        };
+        HistoryValues: {
+            [key: string]: string | null;
+        };
+        HistoryRow: {
+            id: string;
+            /** Format: date */
+            date: string;
+            /** @enum {string} */
+            state: "past" | "current" | "future";
+            /** @description The id behind reportsTo. */
+            managerId: string | null;
+            values: components["schemas"]["HistoryValues"];
+        };
+        HistoryChange: {
+            rowId: string;
+            removed: boolean;
+            by: string | null;
+            /** Format: date-time */
+            at: string;
+            before: components["schemas"]["HistoryValues"];
+        };
+        HistoryTable: {
+            /** @enum {string} */
+            name: "jobInfo" | "compensation" | "employmentStatus";
+            canAdd: boolean;
+            columns: components["schemas"]["HistoryColumn"][];
+            /** @description Newest first. */
+            rows: components["schemas"]["HistoryRow"][];
+            /** @description What rows said before they were corrected or removed. Empty for whoever can't do that. */
+            changes: components["schemas"]["HistoryChange"][];
+        };
+        History: {
+            tables: components["schemas"]["HistoryTable"][];
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -2616,6 +2677,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["History"];
                 };
             };
             /** @description Nobody is signed in. */

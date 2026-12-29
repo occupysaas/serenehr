@@ -21,6 +21,10 @@ const (
 	Date  = "date"
 	List  = "list"
 	URL   = "url"
+	// Money is an amount with its currency, such as 52000.00 USD.
+	Money = "money"
+	// Person is another employee.
+	Person = "person"
 )
 
 // Field is one thing that is known about an employee.
@@ -39,6 +43,12 @@ type Field struct {
 	Column string
 	// SQL reads it as text, from employees as e, for a field that is made of others.
 	SQL string
+	// Table is the table with dated rows that the field is in, if it is in one. Its value is
+	// the one from the row that counts today.
+	Table *Table
+	// List says that the options of a List are the company's own. They are in list_options
+	// under Name.
+	List bool
 	// Needs are the fields that SQL reads. Whoever may not see one can't see this.
 	Needs    []string
 	Options  []string
@@ -49,15 +59,31 @@ type Field struct {
 // Writable says whether it can be changed.
 func (f *Field) Writable() bool { return f.Column != "" }
 
+// alias is what the field's table is called in From.
+func (f *Field) alias() string {
+	if f.Table != nil {
+		return f.Table.Alias
+	}
+	return "e"
+}
+
 // Select is the SQL expression that reads the field as text.
 func (f *Field) Select() string {
-	switch {
-	case f.SQL != "":
+	if f.SQL != "" {
 		return f.SQL
+	}
+	column := f.alias() + "." + f.Column
+	switch {
 	case f.Type == Date:
-		return "to_char(e." + f.Column + ", 'YYYY-MM-DD')"
+		return "to_char(" + column + ", 'YYYY-MM-DD')"
+	case f.List:
+		return "(SELECT o.name FROM list_options o WHERE o.id = " + column + ")"
+	case f.Type == Money:
+		return column + "::text || ' ' || " + f.alias() + ".currency"
+	case f.Type == Person:
+		return "(SELECT coalesce(m.preferred_name, m.first_name) || ' ' || m.last_name FROM employees m WHERE m.id = " + column + ")"
 	default:
-		return "e." + f.Column
+		return column
 	}
 }
 
@@ -74,9 +100,13 @@ var All = []*Field{
 	{ID: 6, Name: "displayName", Also: []string{"employeeName"}, Label: "Display Name", Type: Text, Group: "name", SQL: displayName, Needs: []string{"firstName", "lastName", "preferredName"}},
 
 	{ID: 10, Name: "employeeNumber", Label: "Employee #", Type: Text, Group: "employment", Column: "employee_number", Max: 50},
-	{ID: 11, Name: "status", Label: "Status", Type: List, Group: "employment", Column: "status", Required: true, Options: []string{"Active", "Inactive"}},
+	{ID: 11, Name: "status", Label: "Status", Type: List, Group: "employment", Options: []string{"Active", "Inactive"},
+		SQL: "CASE WHEN (SELECT o.ends FROM list_options o WHERE o.id = status.status_id) THEN 'Inactive' ELSE 'Active' END"},
 	{ID: 12, Name: "hireDate", Label: "Hire Date", Type: Date, Group: "employment", Column: "hire_date"},
 	{ID: 13, Name: "originalHireDate", Label: "Original Hire Date", Type: Date, Group: "employment", Column: "original_hire_date"},
+
+	{ID: 14, Name: "terminationDate", Label: "Termination Date", Type: Date, Group: "employment",
+		SQL: "(SELECT to_char(status.starts, 'YYYY-MM-DD') FROM list_options o WHERE o.id = status.status_id AND o.ends)", Needs: []string{"employmentHistoryStatus"}},
 
 	{ID: 20, Name: "workEmail", Label: "Work Email", Type: Email, Group: "contact", Column: "work_email", Max: 254},
 	{ID: 21, Name: "workPhone", Label: "Work Phone", Type: Phone, Group: "contact", Column: "work_phone", Max: 50},
@@ -97,6 +127,28 @@ var All = []*Field{
 	{ID: 43, Name: "state", Label: "State", Type: Text, Group: "address", Column: "state", Max: 100},
 	{ID: 44, Name: "zipcode", Label: "ZIP Code", Type: Text, Group: "address", Column: "zipcode", Max: 20},
 	{ID: 45, Name: "country", Label: "Country", Type: Text, Group: "address", Column: "country", Max: 100},
+
+	{ID: 50, Name: "jobTitle", Also: []string{"jobTitleName"}, Label: "Job Title", Type: List, List: true, Table: job, Column: "job_title_id"},
+	{ID: 51, Name: "department", Also: []string{"departmentName"}, Label: "Department", Type: List, List: true, Table: job, Column: "department_id"},
+	{ID: 52, Name: "division", Also: []string{"divisionName"}, Label: "Division", Type: List, List: true, Table: job, Column: "division_id"},
+	{ID: 53, Name: "location", Also: []string{"locationName"}, Label: "Location", Type: List, List: true, Table: job, Column: "location_id"},
+	{ID: 54, Name: "supervisor", Also: []string{"reportsTo", "reportsToName"}, Label: "Reporting to", Type: Person, Table: job, Column: "manager_id"},
+	{ID: 55, Name: "supervisorEid", Also: []string{"supervisorId", "reportsToId"}, Label: "Supervisor EID", Type: Text, SQL: "job.manager_id::text", Needs: []string{"supervisor"}},
+	{ID: 56, Name: "jobInformationEffectiveDate", Label: "Job Information: Effective Date", Type: Date, SQL: "to_char(job.starts, 'YYYY-MM-DD')", Needs: []string{"jobTitle"}},
+
+	{ID: 60, Name: "payRate", Label: "Pay Rate", Type: Money, Table: pay, Column: "rate", Required: true},
+	{ID: 61, Name: "payType", Label: "Pay Type", Type: List, Table: pay, Column: "type", Required: true, Options: []string{"Salary", "Hourly", "Commission"}},
+	{ID: 62, Name: "paidPer", Also: []string{"payPer"}, Label: "Paid per", Type: List, Table: pay, Column: "paid_per", Required: true, Options: []string{"Hour", "Day", "Week", "Month", "Quarter", "Year", "PayPeriod", "Piece"}},
+	{ID: 63, Name: "exempt", Label: "Overtime Status", Type: List, Table: pay, Column: "exempt", Options: []string{"Exempt", "Non-exempt"}},
+	{ID: 64, Name: "compensationChangeReason", Label: "Compensation Change Reason", Type: List, List: true, Table: pay, Column: "reason_id"},
+	{ID: 65, Name: "compensationComment", Label: "Compensation Change Comment", Type: Text, Table: pay, Column: "comment", Max: 1000},
+	{ID: 66, Name: "compensationEffectiveDate", Label: "Compensation: Effective Date", Type: Date, SQL: "to_char(pay.starts, 'YYYY-MM-DD')", Needs: []string{"payRate"}},
+
+	{ID: 70, Name: "employmentHistoryStatus", Also: []string{"employmentStatus", "employmentStatusName"}, Label: "Employment Status", Type: List, List: true, Table: status, Column: "status_id", Required: true},
+	{ID: 71, Name: "terminationType", Label: "Termination Type", Type: List, Table: status, Column: "termination_type", Options: []string{"Voluntary", "Involuntary", "Other"}},
+	{ID: 72, Name: "terminationReason", Label: "Termination Reason", Type: List, List: true, Table: status, Column: "termination_reason_id"},
+	{ID: 73, Name: "employmentStatusComment", Label: "Employment Status Comment", Type: Text, Table: status, Column: "comment", Max: 1000},
+	{ID: 74, Name: "employmentStatusEffectiveDate", Label: "Employment Status: Effective Date", Type: Date, SQL: "to_char(status.starts, 'YYYY-MM-DD')", Needs: []string{"employmentHistoryStatus"}},
 }
 
 var byName = func() map[string]*Field {

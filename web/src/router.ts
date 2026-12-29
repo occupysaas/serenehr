@@ -18,6 +18,7 @@ declare module 'vue-router' {
 export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/', meta: { title: 'nav.home' }, component: () => import('./pages/HomePage.vue') },
   { path: '/people', meta: { title: 'people.title' }, component: () => import('./people/PeoplePage.vue') },
+  { path: '/lists', meta: { title: 'lists.title', administrators: true }, component: () => import('./admin/ListsPage.vue') },
 ]
 
 export const router = createRouter({

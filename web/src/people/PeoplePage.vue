@@ -27,7 +27,7 @@ const status = ref('active')
 type Person = Schemas['GetEmployeesEmployeeResponse']
 const list = useCursorList<Person>(async (after) => {
   const { data } = await api.GET('/api/v1/employees', {
-    params: { query: { fields: ['displayName', 'workEmail'], sort: 'displayName', page: { limit: 50, after }, filter: { ...(name.value.trim() && { displayName: name.value.trim() }), ...(status.value && { status: status.value as 'active' }) } } },
+    params: { query: { fields: ['displayName', 'departmentName'], sort: 'displayName', page: { limit: 50, after }, filter: { ...(name.value.trim() && { displayName: name.value.trim() }), ...(status.value && { status: status.value as 'active' }) } } },
   })
   const next = data?.meta.page.nextCursor
   return data && { results: data.data, _links: next ? { next: `/?cursor=${encodeURIComponent(next)}` } : {} }
@@ -70,7 +70,7 @@ function added(id: string) {
     <li v-for="p in list.items" :key="p.employeeId">
       <button type="button" class="flex min-h-14 w-full cursor-pointer flex-wrap items-center gap-x-4 px-2 py-2 text-start hover:bg-tag focus-visible:-outline-offset-3" @click="show(p.employeeId)">
         <span class="min-w-48 grow font-bold wrap-anywhere"><bdi>{{ p.displayName ?? t('people.employee') }}</bdi></span>
-        <span class="text-muted wrap-anywhere"><bdi>{{ p.workEmail }}</bdi></span>
+        <span class="text-muted wrap-anywhere"><bdi>{{ [p.jobTitleName, p.departmentName].filter(Boolean).join(' · ') }}</bdi></span>
         <span v-if="p.status === 'Inactive'" class="rounded bg-tag px-2 py-0.5 text-sm">{{ choiceName(t, p.status) }}</span>
       </button>
     </li>
