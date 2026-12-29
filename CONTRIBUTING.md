@@ -85,6 +85,13 @@ Most of SereneHR is built with AI coding agents.
 building and reviewing. Whichever tools you use, the model that built a change
 shouldn't be the one that reviews it.
 
+## Running the tests
+
+Until CI runs by itself, `scripts/test-local.sh` runs what it would: Go and web checks side by
+side, then the browser tests. It needs Docker, Go, Node 22.12 or later and, once,
+`npx playwright install chromium` in `web/`. `scripts/smoke-compose.sh` builds and tries the
+image.
+
 ## Licence and sign-off
 
 SereneHR is licensed under the

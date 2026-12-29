@@ -1,0 +1,15 @@
+# Known gaps
+
+What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by itself.
+
+| Since | Gap | Until then |
+|---|---|---|
+| F3 | People can't change or reset their own password. | Whoever runs the server uses `serenehr set-password`. |
+| F3 | There are no pages for accounts or API tokens. | `serenehr add-user`, and the API for tokens. |
+| F3 | One sign-in provider, without groups from it. Someone needs an account before their first single sign-on. | `serenehr add-user -no-password` |
+| F3 | Nothing sends email yet except `serenehr test-email`. | |
+| F3 | Pull requests aren't checked against GitHub's list of vulnerable packages. | `security.yml` checks each week and when packages change on `main`. |
+| F3 | If a proxy isn't named in `SERENEHR_PROXIES`, or someone on your own private network pretends to be one, wrong passwords are only counted for each account, not for each network. Counting them for the proxy would lock everyone out at once. | Name your proxies. The log warns when one isn't named. |
+| F3 | Files and S3 storage weren't copied. | E5 copies them, when there are employees to put them on. |
+| F3 | Five languages, of Gidora's 31. | Later items add more once the pages have settled. |
+| F3 | CI only starts by hand, until the first dozen or so items have merged. | Run the tests locally: see [CONTRIBUTING.md](../CONTRIBUTING.md#running-the-tests). |
