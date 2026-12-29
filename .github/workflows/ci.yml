@@ -1,9 +1,10 @@
 name: ci
 # Merge when `gate` is green. Every job has a 15 minute limit: split a job that
 # gets close to it.
-# Until the first dozen or so roadmap items have merged, it only starts by hand and
-# the tests run locally. Then pull_request and push to main come back here.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions: {}

@@ -6,7 +6,7 @@ Closes #
 
 ## Checks
 
-- [ ] New behavior has a test that fails without it, and the tests pass (locally until CI runs by itself).
+- [ ] New behavior has a test that fails without it, and the tests pass.
 - [ ] Access checks are tested with someone who isn't allowed.
 - [ ] New interface text is translatable, and new pages work with a keyboard.
 - [ ] Screenshots are attached for interface changes.
