@@ -766,6 +766,51 @@ func (e GoalFiltersV11FiltersId) Valid() bool {
 	}
 }
 
+// Defines values for GrantLevel.
+const (
+	GrantLevelEdit GrantLevel = "edit"
+	GrantLevelView GrantLevel = "view"
+)
+
+// Valid indicates whether the value is a known member of the GrantLevel enum.
+func (e GrantLevel) Valid() bool {
+	switch e {
+	case GrantLevelEdit:
+		return true
+	case GrantLevelView:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GrantScope.
+const (
+	Below      GrantScope = "below"
+	Department GrantScope = "department"
+	Everyone   GrantScope = "everyone"
+	Reports    GrantScope = "reports"
+	Self       GrantScope = "self"
+)
+
+// Valid indicates whether the value is a known member of the GrantScope enum.
+func (e GrantScope) Valid() bool {
+	switch e {
+	case Below:
+		return true
+	case Department:
+		return true
+	case Everyone:
+		return true
+	case Reports:
+		return true
+	case Self:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	Ok HealthStatus = "ok"
@@ -937,6 +982,24 @@ func (e ListFieldValuesOptionsArchived) Valid() bool {
 	}
 }
 
+// Defines values for Permission.
+const (
+	EmployeesAdd Permission = "employees.add"
+	ListsManage  Permission = "lists.manage"
+)
+
+// Valid indicates whether the value is a known member of the Permission enum.
+func (e Permission) Valid() bool {
+	switch e {
+	case EmployeesAdd:
+		return true
+	case ListsManage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProfileFieldType.
 const (
 	ProfileFieldTypeDate   ProfileFieldType = "date"
@@ -967,6 +1030,27 @@ func (e ProfileFieldType) Valid() bool {
 	case ProfileFieldTypeText:
 		return true
 	case ProfileFieldTypeUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoleKind.
+const (
+	Custom    RoleKind = "custom"
+	Employees RoleKind = "employees"
+	Managers  RoleKind = "managers"
+)
+
+// Valid indicates whether the value is a known member of the RoleKind enum.
+func (e RoleKind) Valid() bool {
+	switch e {
+	case Custom:
+		return true
+	case Employees:
+		return true
+	case Managers:
 		return true
 	default:
 		return false
@@ -1668,19 +1752,19 @@ func (e ListGoalsParamsFilter) Valid() bool {
 
 // Defines values for ListTimeOffRequestsParamsAction.
 const (
-	Approve    ListTimeOffRequestsParamsAction = "approve"
-	MyRequests ListTimeOffRequestsParamsAction = "myRequests"
-	View       ListTimeOffRequestsParamsAction = "view"
+	ListTimeOffRequestsParamsActionApprove    ListTimeOffRequestsParamsAction = "approve"
+	ListTimeOffRequestsParamsActionMyRequests ListTimeOffRequestsParamsAction = "myRequests"
+	ListTimeOffRequestsParamsActionView       ListTimeOffRequestsParamsAction = "view"
 )
 
 // Valid indicates whether the value is a known member of the ListTimeOffRequestsParamsAction enum.
 func (e ListTimeOffRequestsParamsAction) Valid() bool {
 	switch e {
-	case Approve:
+	case ListTimeOffRequestsParamsActionApprove:
 		return true
-	case MyRequests:
+	case ListTimeOffRequestsParamsActionMyRequests:
 		return true
-	case View:
+	case ListTimeOffRequestsParamsActionView:
 		return true
 	default:
 		return false
@@ -2389,6 +2473,20 @@ type GoalFiltersV11 struct {
 // GoalFiltersV11FiltersId defines model for GoalFiltersV11.Filters.Id.
 type GoalFiltersV11FiltersId string
 
+// Grant defines model for Grant.
+type Grant struct {
+	// Field The name of a field, or * for all.
+	Field string     `json:"field"`
+	Level GrantLevel `json:"level"`
+	Scope GrantScope `json:"scope"`
+}
+
+// GrantLevel defines model for Grant.Level.
+type GrantLevel string
+
+// GrantScope defines model for Grant.Scope.
+type GrantScope string
+
 // Health defines model for Health.
 type Health struct {
 	Status HealthStatus `json:"status"`
@@ -2577,6 +2675,11 @@ type ListFieldValues struct {
 // ListFieldValuesOptionsArchived defines model for ListFieldValues.Options.Archived.
 type ListFieldValuesOptionsArchived string
 
+// NewId defines model for NewId.
+type NewId struct {
+	Id string `json:"id"`
+}
+
 // NewToken defines model for NewToken.
 type NewToken struct {
 	Created  time.Time  `json:"created"`
@@ -2586,6 +2689,13 @@ type NewToken struct {
 
 	// Token The secret.
 	Token string `json:"token"`
+}
+
+// OwnAccess defines model for OwnAccess.
+type OwnAccess struct {
+	// EmployeeId The person's own employee record.
+	EmployeeId  *string      `json:"employeeId"`
+	Permissions []Permission `json:"permissions"`
 }
 
 // PagedResponse defines model for PagedResponse.
@@ -2602,6 +2712,9 @@ type PaginationMetaData struct {
 	TotalItems *int `json:"totalItems,omitempty"`
 	TotalPages *int `json:"totalPages,omitempty"`
 }
+
+// Permission defines model for Permission.
+type Permission string
 
 // PersonInfoApiTransformer defines model for PersonInfoApiTransformer.
 type PersonInfoApiTransformer struct {
@@ -2665,6 +2778,54 @@ type PublicListValuesCustomFieldSettingsResponse struct {
 type ReorderCustomTableFieldsRequest struct {
 	Columns []int `json:"columns"`
 	Id      *int  `json:"id,omitempty"`
+}
+
+// Role defines model for Role.
+type Role struct {
+	Access []Grant `json:"access"`
+	Id     string  `json:"id"`
+
+	// Kind The first two are for everyone they fit. A custom one has members.
+	Kind        RoleKind     `json:"kind"`
+	Members     []RoleMember `json:"members"`
+	Name        string       `json:"name"`
+	Permissions []Permission `json:"permissions"`
+}
+
+// RoleKind The first two are for everyone they fit. A custom one has members.
+type RoleKind string
+
+// RoleChange defines model for RoleChange.
+type RoleChange struct {
+	Access []Grant `json:"access"`
+
+	// Members Numbers of accounts.
+	Members     []string     `json:"members"`
+	Name        string       `json:"name"`
+	Permissions []Permission `json:"permissions"`
+}
+
+// RoleField defines model for RoleField.
+type RoleField struct {
+	Editable bool   `json:"editable"`
+	Group    string `json:"group"`
+	Name     string `json:"name"`
+}
+
+// RoleMember defines model for RoleMember.
+type RoleMember struct {
+	Email string `json:"email"`
+
+	// Id The number of the account, as in the list of users.
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Roles defines model for Roles.
+type Roles struct {
+	Fields      []RoleField  `json:"fields"`
+	Permissions []Permission `json:"permissions"`
+	Roles       []Role       `json:"roles"`
 }
 
 // Session defines model for Session.
@@ -3508,6 +3669,12 @@ type GetGoalsAggregateV12Params struct {
 
 // SetEmployeeAccountJSONRequestBody defines body for SetEmployeeAccount for application/json ContentType.
 type SetEmployeeAccountJSONRequestBody = AccountChoice
+
+// CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
+type CreateRoleJSONRequestBody = RoleChange
+
+// UpdateRoleJSONRequestBody defines body for UpdateRole for application/json ContentType.
+type UpdateRoleJSONRequestBody = RoleChange
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials

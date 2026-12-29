@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouteMeta, type RouteRecordRaw } from 'vue-router'
+import type { Schemas } from './api/client'
 import NotFoundPage from './pages/NotFoundPage.vue'
 import SignInPage from './pages/SignInPage.vue'
 import { useSessionStore } from './stores/session'
@@ -11,6 +12,8 @@ declare module 'vue-router' {
     public?: boolean
     /** Only in the navigation of administrators. */
     administrators?: boolean
+    /** Only in the navigation of people with this permission. */
+    permission?: Schemas['Permission']
   }
 }
 
@@ -18,7 +21,8 @@ declare module 'vue-router' {
 export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/', meta: { title: 'nav.home' }, component: () => import('./pages/HomePage.vue') },
   { path: '/people', meta: { title: 'people.title' }, component: () => import('./people/PeoplePage.vue') },
-  { path: '/lists', meta: { title: 'lists.title', administrators: true }, component: () => import('./admin/ListsPage.vue') },
+  { path: '/lists', meta: { title: 'lists.title', permission: 'lists.manage' }, component: () => import('./admin/ListsPage.vue') },
+  { path: '/roles', meta: { title: 'roles.title', administrators: true }, component: () => import('./admin/RolesPage.vue') },
 ]
 
 export const router = createRouter({

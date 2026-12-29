@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,6 +25,21 @@ const (
 	Edit
 )
 
+var levels = map[string]Level{"view": View, "edit": Edit}
+
+// Permissions that aren't about a field.
+const (
+	AddEmployees = "employees.add"
+	ManageLists  = "lists.manage"
+)
+
+// Permissions lists them, for the page about roles.
+var Permissions = []string{AddEmployees, ManageLists}
+
+// Scopes are the employees that access can be for: oneself, who reports to the person,
+// everyone below, the person's department, or everyone.
+var Scopes = []string{"self", "reports", "below", "department", "everyone"}
+
 // Viewer is a person who asks, with what they may do.
 type Viewer struct {
 	User auth.User
@@ -31,31 +47,127 @@ type Viewer struct {
 	Employee int64
 	// Today is the company's day, which decides what counts now.
 	Today string
+
+	permissions []string
+	// grants has the levels of fields by scope. * is every field.
+	grants map[string]map[string]Level
+	// people has who is in the scopes that depend on the job.
+	people map[string]map[int64]bool
 }
 
 // Load finds out what u may do. Ask again for each request, so that a change counts at once.
 func Load(ctx context.Context, db *pgxpool.Pool, u auth.User, today string) (*Viewer, error) {
 	v := &Viewer{User: u, Today: today}
-	err := db.QueryRow(ctx, "SELECT id FROM employees WHERE user_id = $1", u.ID).Scan(&v.Employee)
+	active := true
+	err := db.QueryRow(ctx, "SELECT e.id, "+fields.Find("status").Select()+" = 'Active' FROM "+fields.From+" WHERE e.user_id = $2", today, u.ID).Scan(&v.Employee, &active)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	return v, nil
+	if u.Administrator {
+		return v, nil
+	}
+	if v.Employee != 0 && active {
+		if err := v.findPeople(ctx, db); err != nil {
+			return nil, err
+		}
+	}
+	// Whoever doesn't work here anymore only has what is for all employees about
+	// themselves, whatever roles they were given.
+	const roles = `FROM roles r WHERE r.kind = 'employees' AND $2 OR r.kind = 'managers' AND $3
+		OR $4 AND EXISTS (SELECT FROM role_members m WHERE m.role_id = r.id AND m.user_id = $1)`
+	args := []any{u.ID, v.Employee != 0, len(v.people["reports"]) > 0, active}
+	if err := db.QueryRow(ctx, "SELECT coalesce(array_agg(DISTINCT p), '{}') FROM (SELECT unnest(r.permissions) AS p "+roles+") x", args...).Scan(&v.permissions); err != nil {
+		return nil, err
+	}
+	rows, err := db.Query(ctx, "SELECT a.scope, a.field, a.level FROM role_access a WHERE a.role_id IN (SELECT r.id "+roles+")", args...)
+	if err != nil {
+		return nil, err
+	}
+	v.grants = map[string]map[string]Level{}
+	var scope, field, level string
+	_, err = pgx.ForEachRow(rows, []any{&scope, &field, &level}, func() error {
+		if !active && scope != "self" {
+			return nil
+		}
+		if v.grants[scope] == nil {
+			v.grants[scope] = map[string]Level{}
+		}
+		v.grants[scope][field] = max(v.grants[scope][field], levels[level])
+		return nil
+	})
+	return v, err
 }
 
-// Field says what the viewer may do with a field of an employee. For now administrators
-// may do everything, and others may see their own record.
+// findPeople finds who is below the viewer and in the same department today.
+func (v *Viewer) findPeople(ctx context.Context, db *pgxpool.Pool) error {
+	rows, err := db.Query(ctx, `SELECT DISTINCT ON (employee_id) employee_id, coalesce(manager_id, 0), coalesce(department_id, 0)
+		FROM job_rows WHERE starts <= $1::date ORDER BY employee_id, starts DESC, id DESC`, v.Today)
+	if err != nil {
+		return err
+	}
+	reports, departments := map[int64][]int64{}, map[int64]int64{}
+	var employee, manager, department int64
+	if _, err := pgx.ForEachRow(rows, []any{&employee, &manager, &department}, func() error {
+		reports[manager] = append(reports[manager], employee)
+		departments[employee] = department
+		return nil
+	}); err != nil {
+		return err
+	}
+	v.people = map[string]map[int64]bool{"reports": {}, "below": {}, "department": {}}
+	for _, id := range reports[v.Employee] {
+		v.people["reports"][id] = true
+	}
+	next := slices.Clone(reports[v.Employee])
+	for len(next) > 0 {
+		id := next[0]
+		next = next[1:]
+		// Rows for different days can still make a circle.
+		if id != v.Employee && !v.people["below"][id] {
+			v.people["below"][id] = true
+			next = append(next, reports[id]...)
+		}
+	}
+	if own := departments[v.Employee]; own != 0 {
+		for id, department := range departments {
+			if department == own && id != v.Employee {
+				v.people["department"][id] = true
+			}
+		}
+	}
+	return nil
+}
+
+// in says whether an employee is in a scope.
+func (v *Viewer) in(scope string, employee int64) bool {
+	switch scope {
+	case "everyone":
+		return true
+	case "self":
+		return employee != 0 && employee == v.Employee
+	default:
+		return v.people[scope][employee]
+	}
+}
+
+// Field says what the viewer may do with a field of an employee.
 func (v *Viewer) Field(employee int64, f *fields.Field) Level {
 	level := None
 	switch {
 	case v.User.Administrator:
 		level = Edit
-	case employee != 0 && employee == v.Employee:
+	case len(f.Needs) > 0:
+		// What is made of other fields shows them, so it follows from access to those.
 		level = View
-	}
-	// What is made of other fields shows them.
-	for _, name := range f.Needs {
-		level = min(level, v.Field(employee, fields.Find(name)))
+		for _, name := range f.Needs {
+			level = min(level, v.Field(employee, fields.Find(name)))
+		}
+	default:
+		for scope, granted := range v.grants {
+			if v.in(scope, employee) {
+				level = max(level, granted[f.Name], granted["*"])
+			}
+		}
 	}
 	if !f.Writable() {
 		level = min(level, View)
@@ -65,14 +177,21 @@ func (v *Viewer) Field(employee int64, f *fields.Field) Level {
 
 // Sees says whether the viewer may see anything of an employee.
 func (v *Viewer) Sees(employee int64) bool {
-	return v.User.Administrator || employee != 0 && employee == v.Employee
+	if v.User.Administrator {
+		return true
+	}
+	for scope, granted := range v.grants {
+		if len(granted) > 0 && v.in(scope, employee) {
+			return true
+		}
+	}
+	return false
 }
 
-// AddEmployees says whether the viewer may add employees.
-func (v *Viewer) AddEmployees() bool { return v.User.Administrator }
-
-// ManageLists says whether the viewer may change the choices of lists, such as job titles.
-func (v *Viewer) ManageLists() bool { return v.User.Administrator }
+// May says whether the viewer has a permission that isn't about a field.
+func (v *Viewer) May(permission string) bool {
+	return v.User.Administrator || slices.Contains(v.permissions, permission)
+}
 
 // Handler answers a request of someone who is signed in.
 type Handler func(http.ResponseWriter, *http.Request, *Viewer) error

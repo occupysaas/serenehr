@@ -1,0 +1,298 @@
+package access
+
+import (
+	"errors"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/fields"
+	"github.com/occupysaas/serenehr/internal/httpapi"
+)
+
+// Service answers the operations on roles and accounts.
+type Service struct{ DB *pgxpool.Pool }
+
+// Routes adds the operations. as asks for a person who is signed in.
+func (s *Service) Routes(mux *http.ServeMux, as func(Handler) http.HandlerFunc) {
+	mux.HandleFunc("GET "+auth.Path+"/access", as(s.own))
+	mux.HandleFunc("GET "+auth.Path+"/roles", as(administrators(s.list)))
+	mux.HandleFunc("POST "+auth.Path+"/roles", as(administrators(s.create)))
+	mux.HandleFunc("PUT "+auth.Path+"/roles/{id}", as(administrators(s.update)))
+	mux.HandleFunc("DELETE "+auth.Path+"/roles/{id}", as(administrators(s.remove)))
+	mux.HandleFunc("GET /api/v1/meta/users", as(administrators(s.users)))
+}
+
+// administrators keeps everyone else out: whoever changes a role could give themselves
+// anything.
+func administrators(h Handler) Handler {
+	return func(w http.ResponseWriter, r *http.Request, v *Viewer) error {
+		if !v.User.Administrator {
+			return httpapi.Fail(http.StatusForbidden, "Only administrators can do this.")
+		}
+		return h(w, r, v)
+	}
+}
+
+// own is for the interface, which shows what the person can use.
+func (s *Service) own(w http.ResponseWriter, _ *http.Request, v *Viewer) error {
+	answer := struct {
+		Employee    *string  `json:"employeeId"`
+		Permissions []string `json:"permissions"`
+	}{Permissions: []string{}}
+	if v.Employee != 0 {
+		id := strconv.FormatInt(v.Employee, 10)
+		answer.Employee = &id
+	}
+	for _, p := range Permissions {
+		if v.May(p) {
+			answer.Permissions = append(answer.Permissions, p)
+		}
+	}
+	httpapi.JSON(w, http.StatusOK, answer)
+	return nil
+}
+
+type grant struct {
+	Scope string `json:"scope"`
+	Field string `json:"field"`
+	Level string `json:"level"`
+}
+type member struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+type role struct {
+	ID          string   `json:"id"`
+	Kind        string   `json:"kind"`
+	Name        string   `json:"name"`
+	Permissions []string `json:"permissions"`
+	Members     []member `json:"members"`
+	Access      []grant  `json:"access"`
+}
+
+func (s *Service) list(w http.ResponseWriter, r *http.Request, _ *Viewer) error {
+	rows, err := s.DB.Query(r.Context(), `SELECT r.id::text, r.kind, r.name, r.permissions,
+			coalesce((SELECT jsonb_agg(jsonb_build_object('id', u.number::text, 'name', u.name, 'email', u.email) ORDER BY u.name, u.number)
+				FROM role_members m JOIN users u ON u.id = m.user_id WHERE m.role_id = r.id), '[]'),
+			coalesce((SELECT jsonb_agg(jsonb_build_object('scope', a.scope, 'field', a.field, 'level', a.level) ORDER BY a.scope, a.field)
+				FROM role_access a WHERE a.role_id = r.id), '[]')
+		FROM roles r ORDER BY r.kind = 'custom', lower(r.name)`)
+	if err != nil {
+		return err
+	}
+	all, err := pgx.AppendRows([]role{}, rows, pgx.RowToStructByPos[role])
+	if err != nil {
+		return err
+	}
+	type field struct {
+		Name     string `json:"name"`
+		Group    string `json:"group"`
+		Editable bool   `json:"editable"`
+	}
+	catalog := []field{}
+	for _, f := range fields.All {
+		// Access to what is made of other fields follows from those.
+		if len(f.Needs) > 0 {
+			continue
+		}
+		group := f.Group
+		if f.Table != nil {
+			group = f.Table.Name
+		}
+		catalog = append(catalog, field{f.Name, group, f.Writable()})
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"roles": all, "fields": catalog, "permissions": Permissions})
+	return nil
+}
+
+type roleChange struct {
+	Name        string
+	Permissions []string
+	Members     []string
+	Access      []grant
+}
+
+func (c *roleChange) check() error {
+	c.Name = strings.TrimSpace(c.Name)
+	wrong := map[string]string{}
+	if c.Name == "" || len([]rune(c.Name)) > 100 {
+		wrong["name"] = "It must be a name of at most 100 characters."
+	}
+	for _, p := range c.Permissions {
+		if !slices.Contains(Permissions, p) {
+			wrong["permissions"] = "There is no permission called " + p + "."
+		}
+	}
+	seen := map[[2]string]bool{}
+	for _, g := range c.Access {
+		f := fields.Find(g.Field)
+		key := [2]string{g.Scope, g.Field}
+		if !slices.Contains(Scopes, g.Scope) || levels[g.Level] == None || seen[key] || g.Field != "*" && (f == nil || f.Name != g.Field || len(f.Needs) > 0) {
+			wrong["access"] = "Something is wrong about " + g.Scope + " " + g.Field + " " + g.Level + "."
+		}
+		seen[key] = true
+	}
+	if len(wrong) > 0 {
+		return httpapi.Invalid(wrong)
+	}
+	return nil
+}
+
+// write replaces everything about a role except its kind.
+func (c *roleChange) write(r *http.Request, tx pgx.Tx, id int64, kind string) error {
+	ctx := r.Context()
+	if c.Permissions == nil {
+		c.Permissions = []string{}
+	}
+	if _, err := tx.Exec(ctx, "UPDATE roles SET name = $2, permissions = $3 WHERE id = $1", id, c.Name, c.Permissions); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM role_access WHERE role_id = $1", id); err != nil {
+		return err
+	}
+	for _, g := range c.Access {
+		if _, err := tx.Exec(ctx, "INSERT INTO role_access (role_id, scope, field, level) VALUES ($1, $2, $3, $4)", id, g.Scope, g.Field, g.Level); err != nil {
+			return err
+		}
+	}
+	if kind != "custom" {
+		if len(c.Members) > 0 {
+			return httpapi.Invalid(map[string]string{"members": "Nobody can be chosen for this role: it follows from the job."})
+		}
+		return nil
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM role_members WHERE role_id = $1", id); err != nil {
+		return err
+	}
+	slices.Sort(c.Members)
+	c.Members = slices.Compact(c.Members)
+	tag, err := tx.Exec(ctx, "INSERT INTO role_members (role_id, user_id) SELECT $1, id FROM users WHERE number::text = ANY($2)", id, c.Members)
+	if err == nil && int(tag.RowsAffected()) != len(c.Members) {
+		return httpapi.Invalid(map[string]string{"members": "One of the accounts doesn't exist."})
+	}
+	return err
+}
+
+func nameTaken(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.ConstraintName == "roles_name_key" {
+		return httpapi.Invalid(map[string]string{"name": "Another role has this name."})
+	}
+	return err
+}
+
+func (s *Service) create(w http.ResponseWriter, r *http.Request, _ *Viewer) error {
+	c, err := httpapi.ReadKnown[roleChange](w, r)
+	if err != nil {
+		return err
+	}
+	if err := c.check(); err != nil {
+		return err
+	}
+	var id int64
+	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(r.Context(), "INSERT INTO roles (name) VALUES ($1) RETURNING id", c.Name).Scan(&id); err != nil {
+			return err
+		}
+		return c.write(r, tx, id, "custom")
+	})
+	if err != nil {
+		return nameTaken(err)
+	}
+	httpapi.JSON(w, http.StatusCreated, map[string]string{"id": strconv.FormatInt(id, 10)})
+	return nil
+}
+
+var errRole = httpapi.Fail(http.StatusNotFound, "There is no role with this id.")
+
+func (s *Service) update(w http.ResponseWriter, r *http.Request, _ *Viewer) error {
+	c, err := httpapi.ReadKnown[roleChange](w, r)
+	if err != nil {
+		return err
+	}
+	if err := c.check(); err != nil {
+		return err
+	}
+	id, ok := httpapi.ParseID(r.PathValue("id"))
+	if !ok {
+		return errRole
+	}
+	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		var kind string
+		err := tx.QueryRow(r.Context(), "SELECT kind FROM roles WHERE id = $1 FOR UPDATE", id).Scan(&kind)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errRole
+		}
+		if err != nil {
+			return err
+		}
+		return c.write(r, tx, id, kind)
+	})
+	if err != nil {
+		return nameTaken(err)
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Service) remove(w http.ResponseWriter, r *http.Request, _ *Viewer) error {
+	id, ok := httpapi.ParseID(r.PathValue("id"))
+	if !ok {
+		return errRole
+	}
+	tag, err := s.DB.Exec(r.Context(), "DELETE FROM roles WHERE id = $1 AND kind = 'custom'", id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return errRole
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// users are the accounts, in the form of BambooHR's API.
+func (s *Service) users(w http.ResponseWriter, r *http.Request, _ *Viewer) error {
+	q := httpapi.ReadQuery(r)
+	status := q.Text("status")
+	if err := q.Err(); err != nil {
+		return err
+	}
+	type user struct {
+		ID        int64  `json:"id"`
+		Employee  int64  `json:"employeeId"`
+		FirstName string `json:"firstName"`
+		LastName  string `json:"lastName"`
+		Email     string `json:"email"`
+		Status    string `json:"status"`
+	}
+	all := map[string]user{}
+	wanted := strings.Split(status, ",")
+	enabled, disabled := slices.Contains(wanted, "enabled"), slices.Contains(wanted, "disabled")
+	if !enabled && !disabled {
+		enabled, disabled = true, true
+	}
+	rows, err := s.DB.Query(r.Context(), `SELECT u.number, coalesce(e.id, 0),
+			coalesce(e.first_name, split_part(u.name, ' ', 1)), coalesce(e.last_name, ltrim(substr(u.name, length(split_part(u.name, ' ', 1)) + 1))),
+			coalesce(e.work_email, e.home_email, u.email), CASE WHEN u.active THEN 'enabled' ELSE 'disabled' END
+		FROM users u LEFT JOIN employees e ON e.user_id = u.id WHERE CASE WHEN u.active THEN $1::boolean ELSE $2 END`, enabled, disabled)
+	if err != nil {
+		return err
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[user])
+	if err != nil {
+		return err
+	}
+	for _, u := range found {
+		all[strconv.FormatInt(u.ID, 10)] = u
+	}
+	httpapi.JSON(w, http.StatusOK, all)
+	return nil
+}

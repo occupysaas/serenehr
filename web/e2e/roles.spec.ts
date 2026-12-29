@@ -1,0 +1,35 @@
+import { expect, test } from '@playwright/test'
+import { checkPage, open, unique } from './helpers'
+
+test('an administrator makes a role and gives it to someone', async ({ page }) => {
+  const name = `Payroll ${unique()}`
+  await open(page, '/roles')
+  await expect(page.getByText('Everyone who has someone reporting to them')).toBeVisible()
+  await checkPage(page)
+  await page.getByRole('button', { name: 'Add a role' }).click()
+  const role = page.getByRole('dialog', { name: 'Add a role' })
+  await role.getByRole('button', { name: 'Save' }).click()
+  await expect(role.getByText('Fill this in.')).toBeVisible()
+  await role.getByLabel('Name of the role').fill(name)
+  await role.getByRole('combobox', { name: 'Give it to someone' }).fill('Ada')
+  await role.getByRole('option', { name: /^Ada/ }).first().click()
+  await expect(role.getByRole('list', { name: 'People with this role' }).getByRole('listitem')).toHaveCount(1)
+  await role.getByRole('tab', { name: 'Everyone', exact: true }).click()
+  await role.getByText('Pay history').filter({ visible: true }).click()
+  await role.getByLabel('All of these').filter({ visible: true }).selectOption('Can see')
+  await expect(role.getByLabel('Paid per').filter({ visible: true })).toHaveValue('view')
+  await role.getByLabel('Paid per').filter({ visible: true }).selectOption('No access')
+  await checkPage(page)
+  await role.getByRole('button', { name: 'Save' }).click()
+  await expect(role).toHaveCount(0)
+
+  await page.getByRole('button', { name: `Edit: ${name}` }).click()
+  const again = page.getByRole('dialog', { name })
+  await again.getByText('Pay history').filter({ visible: true }).click()
+  await expect(again.getByLabel('Kind of pay').filter({ visible: true })).toHaveValue('view')
+  await expect(again.getByLabel('Paid per').filter({ visible: true })).toHaveValue('')
+  await again.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: `Remove the role ${name}` }).click()
+  await page.locator('dialog[open]').getByRole('button', { name: 'Remove' }).click()
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: name })).toHaveCount(0)
+})
