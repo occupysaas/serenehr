@@ -33,3 +33,4 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | A3 | Whoever runs the database can still remove the log's protection. | Give that access to few people, and keep backups elsewhere. |
 | A3 | A connection pooler such as PgBouncer must keep a connection for a whole session (`pool_mode = session`). Otherwise the log can name the wrong person. | |
 | A3 | The log grows forever. | A4 decides how long it is kept. |
+| A2 | Rules and stand-ins can be set, but there are no requests yet. | T3 brings the first. |

@@ -51,6 +51,6 @@ const who = (r: Schemas['Role']) => (r.kind === 'custom' ? r.members.map((m) => 
     </li>
   </ul>
   <RoleDialog v-if="data" v-model:open="editing" :role="role" :fields="data.fields" :permissions="data.permissions" @saved="load" />
-  <RemoveDialog v-if="role" v-model:open="removing" :title="t('roles.remove', { name: role.name })" :text="t('roles.removeText')"
+  <RemoveDialog v-if="role" v-model:open="removing" :title="t('roles.remove', { name: role.name })" :text="t('roles.removeText')" :conflict="t('roles.approves')"
     :remove="() => api.DELETE('/api/serenehr/1/roles/{id}', { params: { path: { id: role!.id } } })" @removed="load" />
 </template>

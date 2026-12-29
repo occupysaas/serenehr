@@ -6,7 +6,7 @@ import CheckBox from '../ui/CheckBox.vue'
 import FormField from '../ui/FormField.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import TextInput from '../ui/TextInput.vue'
-import FormDialog from './FormDialog.vue'
+import FormDialog from '../ui/FormDialog.vue'
 
 // Adds, renames or archives a policy of a category.
 const props = defineProps<{ type: Schemas['TimeOffType']; policy?: Schemas['TimeOffPolicy'] }>()

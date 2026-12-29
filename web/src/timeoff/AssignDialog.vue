@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import FormField from '../ui/FormField.vue'
 import SelectInput from '../ui/SelectInput.vue'
-import FormDialog from './FormDialog.vue'
+import FormDialog from '../ui/FormDialog.vue'
 
 // Gives someone a policy. It takes the place of the one they have in the same category.
 const props = defineProps<{ employee: string; policies: Schemas['TimeOffChoice'][] }>()

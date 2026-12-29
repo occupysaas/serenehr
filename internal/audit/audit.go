@@ -30,13 +30,14 @@ var subjects = map[string]string{
 	"employees": "employee", "photos": "photo", "list_options": "listOption", "directory_fields": "directory", "company_settings": "settings",
 	"holidays": "holiday", "time_off_types": "timeOffType", "time_off_policies": "timeOffPolicy", "time_off_assignments": "timeOffAssignment",
 	"time_off_entries": "timeOffEntry", "roles": "role", "role_access": "roleAccess", "role_members": "roleMember", "users": "account",
-	"api_tokens": "token", "oidc_links": "signInLink",
+	"api_tokens": "token", "oidc_links": "signInLink", "approval_rules": "approvalRule", "approvals": "approval", "stand_ins": "standIn",
 }
 
 // other are columns that aren't fields of an employee and are worth telling.
 var other = map[string]string{
 	"starts": "date", "day": "date", "user_id": "account", "password_hash": "password", "administrator": "administrator", "active": "active",
 	"email": "email", "name": "name", "archived": "archived", "permissions": "permissions", "amount": "amount", "note": "note",
+	"ends": "lastDay", "state": "state",
 }
 
 // names turns columns into the names that the interface knows. The others are left out.

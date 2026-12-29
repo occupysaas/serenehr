@@ -13,6 +13,45 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ApprovalRuleKind.
+const (
+	ApprovalRuleKindTimeOff ApprovalRuleKind = "timeOff"
+)
+
+// Valid indicates whether the value is a known member of the ApprovalRuleKind enum.
+func (e ApprovalRuleKind) Valid() bool {
+	switch e {
+	case ApprovalRuleKindTimeOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApproverKind.
+const (
+	ApproverKindManager         ApproverKind = "manager"
+	ApproverKindManagersManager ApproverKind = "managersManager"
+	ApproverKindPerson          ApproverKind = "person"
+	ApproverKindRole            ApproverKind = "role"
+)
+
+// Valid indicates whether the value is a known member of the ApproverKind enum.
+func (e ApproverKind) Valid() bool {
+	switch e {
+	case ApproverKindManager:
+		return true
+	case ApproverKindManagersManager:
+		return true
+	case ApproverKindPerson:
+		return true
+	case ApproverKindRole:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AvailableActionMethod.
 const (
 	AvailableActionMethodDELETE      AvailableActionMethod = "DELETE"
@@ -1992,6 +2031,45 @@ type AdjustTimeOffBalance struct {
 	TimeOffTypeId int                `json:"timeOffTypeId"`
 }
 
+// ApprovalChoice defines model for ApprovalChoice.
+type ApprovalChoice struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ApprovalRule defines model for ApprovalRule.
+type ApprovalRule struct {
+	Kind  ApprovalRuleKind `json:"kind"`
+	Steps []ApprovalStep   `json:"steps"`
+}
+
+// ApprovalRuleKind defines model for ApprovalRule.Kind.
+type ApprovalRuleKind string
+
+// ApprovalRules defines model for ApprovalRules.
+type ApprovalRules struct {
+	People []ApprovalChoice `json:"people"`
+	Roles  []ApprovalChoice `json:"roles"`
+	Rules  []ApprovalRule   `json:"rules"`
+}
+
+// ApprovalStep defines model for ApprovalStep.
+type ApprovalStep struct {
+	// All Whether every approver is needed. Otherwise the first answer counts.
+	All       bool       `json:"all"`
+	Approvers []Approver `json:"approvers"`
+}
+
+// Approver defines model for Approver.
+type Approver struct {
+	// Id The number of the account or the id of the role, and empty for managers.
+	Id   string       `json:"id"`
+	Kind ApproverKind `json:"kind"`
+}
+
+// ApproverKind defines model for Approver.Kind.
+type ApproverKind string
+
 // AvailableAction defines model for AvailableAction.
 type AvailableAction struct {
 	Fields *[]map[string]any      `json:"fields"`
@@ -2949,6 +3027,15 @@ type NewId struct {
 	Id string `json:"id"`
 }
 
+// NewStandIn defines model for NewStandIn.
+type NewStandIn struct {
+	// EmployeeId Who is away. Without it, whoever asks.
+	EmployeeId *string            `json:"employeeId,omitempty"`
+	Ends       openapi_types.Date `json:"ends"`
+	StandInId  string             `json:"standInId"`
+	Starts     openapi_types.Date `json:"starts"`
+}
+
 // NewToken defines model for NewToken.
 type NewToken struct {
 	Created  time.Time  `json:"created"`
@@ -3114,6 +3201,29 @@ type SignIn struct {
 type SignedOut struct {
 	// Url Where to go on to sign out at the provider too, or empty.
 	Url string `json:"url"`
+}
+
+// StandIn defines model for StandIn.
+type StandIn struct {
+	Employee StandInPerson      `json:"employee"`
+	Ends     openapi_types.Date `json:"ends"`
+	Id       int                `json:"id"`
+	StandIn  StandInPerson      `json:"standIn"`
+	Starts   openapi_types.Date `json:"starts"`
+}
+
+// StandInPerson defines model for StandInPerson.
+type StandInPerson struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// StandIns defines model for StandIns.
+type StandIns struct {
+	UnderscoreLinks struct {
+		Next *string `json:"next,omitempty"`
+	} `json:"_links"`
+	Results []StandIn `json:"results"`
 }
 
 // TableName defines model for TableName.
@@ -3544,6 +3654,11 @@ type Request struct {
 // RequestStatus defines model for Request.Status.
 type RequestStatus string
 
+// ChangeApprovalRuleJSONBody defines body for ChangeApprovalRule for application/json ContentType.
+type ChangeApprovalRuleJSONBody struct {
+	Steps []ApprovalStep `json:"steps"`
+}
+
 // GetTimeOffEntriesParams defines parameters for GetTimeOffEntries.
 type GetTimeOffEntriesParams struct {
 	Page *int `form:"page,omitempty" json:"page,omitempty"`
@@ -3596,6 +3711,11 @@ type SignedOutParams struct {
 type StartSingleSignOnParams struct {
 	// Return The page to open afterwards, a path on this site.
 	Return *string `form:"return,omitempty" json:"return,omitempty"`
+}
+
+// ListStandInsParams defines parameters for ListStandIns.
+type ListStandInsParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListEmployeesParams defines parameters for ListEmployees.
@@ -4105,6 +4225,9 @@ type GetGoalsAggregateV12Params struct {
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 }
 
+// ChangeApprovalRuleJSONRequestBody defines body for ChangeApprovalRule for application/json ContentType.
+type ChangeApprovalRuleJSONRequestBody ChangeApprovalRuleJSONBody
+
 // SetDirectoryFieldsJSONRequestBody defines body for SetDirectoryFields for application/json ContentType.
 type SetDirectoryFieldsJSONRequestBody = DirectoryFields
 
@@ -4119,6 +4242,9 @@ type UpdateRoleJSONRequestBody = RoleChange
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials
+
+// AddStandInJSONRequestBody defines body for AddStandIn for application/json ContentType.
+type AddStandInJSONRequestBody = NewStandIn
 
 // ChangeTimeOffPolicyJSONRequestBody defines body for ChangeTimeOffPolicy for application/json ContentType.
 type ChangeTimeOffPolicyJSONRequestBody = TimeOffPolicyChange
