@@ -98,19 +98,21 @@ func TestListEmployees(t *testing.T) {
 		"sort=firstName":           "Ada jonas Mei Noa Rosa",
 		"sort=-status,-employeeId": "Rosa Ada Noa jonas Mei",
 		"filter%5BfirstName%5D=O":  "jonas Noa Rosa",
-		"filter[status]=active&filter[displayName]=a": "Mei jonas Noa Ada",
-		"filter[city]=port":                           "Rosa",
-		"filter[ids]=3,1":                             "Mei Noa",
-		"filter[ids][]=3&filter[ids][]=2":             "jonas Noa",
+		"filter[status]=active&filter[displayName]=a":  "Mei jonas Noa Ada",
+		"filter[city]=port":                            "Rosa",
+		"filter[ids]=3,1":                              "Mei Noa",
+		"filter[ids][]=3&filter[ids][]=2":              "jonas Noa",
+		`filter={"status":"active","displayName":"a"}`: "Mei jonas Noa Ada",
+		`filter={"ids":[3,1],"city":null}`:             "Mei Noa",
 	} {
 		equal(t, query, names(query), want)
 	}
-	for _, query := range []string{"sort=city", "filter[shoe]=1", "page[limit]=0", "page[after]=x", "limit=3", "filter[ids]=a"} {
+	for _, query := range []string{"sort=city", "filter[shoe]=1", "page[limit]=0", "page[after]=x", "limit=3", "filter[ids]=a", "filter=x", "filter=null", `filter={"shoe":"1"}`, `filter={"city":{}}`, `filter={"city":"a"}&filter[city]=b`, `page={"limit":0}`} {
 		ada.want(400, "GET", people+"?"+query, "")
 	}
 
 	// Forward to the end and back again, with someone leaving the list on the way.
-	seen, next := []string{}, people+"?sort=firstName&page[limit]=2&fields=city,nothing"
+	seen, next := []string{}, people+`?sort=firstName&page={"limit":2}&fields=city,nothing`
 	var back string
 	for next != "" {
 		page := ada.want(200, "GET", next, "")

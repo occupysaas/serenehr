@@ -58,8 +58,12 @@ func (q *Query) Has(name string) bool { return q.values.Has(name) }
 // Wrong remembers a problem that the caller found.
 func (q *Query) Wrong(name, message string) { q.problems[name] = message }
 
-// Bool returns a parameter that is true or false, and false if it wasn't sent.
-func (q *Query) Bool(name string) bool { return q.OneOf(name, "true", "false") == "true" }
+// Bool returns a parameter that is true or false, and false if it wasn't sent. BambooHR's PHP
+// library sends 1 and 0.
+func (q *Query) Bool(name string) bool {
+	value := q.OneOf(name, "true", "false", "1", "0")
+	return value == "true" || value == "1"
+}
 
 // Refuse is for a parameter that only works if it is false so far.
 func (q *Query) Refuse(name, message string) {

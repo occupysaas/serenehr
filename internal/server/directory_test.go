@@ -146,21 +146,25 @@ func TestPhotos(t *testing.T) {
 	mei.want(403, "GET", photo("999")+"/small", "")
 	s.anonymous().want(401, "GET", photo(own)+"/small", "")
 
-	// As a form.
-	var body bytes.Buffer
-	form := multipart.NewWriter(&body)
-	part, _ := form.CreateFormFile("file", "me.png")
-	_, _ = part.Write(picture(t, 200, 200))
-	_ = form.Close()
-	r, _ := http.NewRequestWithContext(t.Context(), "POST", s.url+photo(own), &body)
-	r.Header.Set("Content-Type", form.FormDataContentType())
-	reply, err := mei.http.Do(r)
-	if err != nil {
-		t.Fatal(err)
+	// As a form, also from a program that doesn't say that it is one.
+	for _, says := range []bool{true, false} {
+		var body bytes.Buffer
+		form := multipart.NewWriter(&body)
+		part, _ := form.CreateFormFile("file", "me.png")
+		_, _ = part.Write(picture(t, 200, 200))
+		_ = form.Close()
+		r, _ := http.NewRequestWithContext(t.Context(), "POST", s.url+photo(own), &body)
+		if says {
+			r.Header.Set("Content-Type", form.FormDataContentType())
+		}
+		reply, err := mei.http.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer, _ := io.ReadAll(reply.Body)
+		_ = reply.Body.Close()
+		equal(t, "form "+string(answer), reply.StatusCode, 201)
 	}
-	answer, _ := io.ReadAll(reply.Body)
-	_ = reply.Body.Close()
-	equal(t, "form "+string(answer), reply.StatusCode, 201)
 
 	mei.want(204, "DELETE", "/api/serenehr/1/employees/"+own+"/photo", "")
 	mei.want(404, "GET", photo(own)+"/small", "")

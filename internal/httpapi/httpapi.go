@@ -107,6 +107,10 @@ func JSON(w http.ResponseWriter, status int, body any) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
+// Nothing answers an operation of BambooHR's API whose description has no answer besides a
+// 200 or 201. An empty one makes BambooHR's PHP library fail after the work is done.
+func Nothing(w http.ResponseWriter, status int) { JSON(w, status, struct{}{}) }
+
 // Read decodes the request body into a T.
 func Read[T any](w http.ResponseWriter, r *http.Request) (T, error) {
 	return read[T](w, r, maxBody, false)

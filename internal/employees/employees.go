@@ -134,7 +134,7 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, v *access.Viewer) 
 	if len(names) > 400 {
 		q.Wrong("fields", "It can have at most 400 names.")
 	}
-	q.OneOf("onlyCurrent", "true", "false")
+	q.Bool("onlyCurrent")
 	if err := q.Err(); err != nil {
 		return err
 	}
