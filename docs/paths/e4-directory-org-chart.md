@@ -1,6 +1,6 @@
 # E4: Directory, org chart and photos
 
-Issue: {{issue:E4}}
+Issue: [#8](https://github.com/occupysaas/serenehr/issues/8)
 
 - **Area:** People
 - **Size:** Medium
@@ -33,4 +33,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-e4-directory-org-chart-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-e4-directory-org-chart.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `e4-directory-org-chart`. The pull request says `Closes {{ref:E4}}`.
+5. Branch: `e4-directory-org-chart`. The pull request says `Closes #8`.

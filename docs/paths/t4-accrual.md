@@ -1,6 +1,6 @@
 # T4: Accrual and carry-over
 
-Issue: {{issue:T4}}
+Issue: [#19](https://github.com/occupysaas/serenehr/issues/19)
 
 - **Area:** Time off
 - **Size:** Large
@@ -34,4 +34,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-t4-accrual-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-t4-accrual.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `t4-accrual`. The pull request says `Closes {{ref:T4}}`.
+5. Branch: `t4-accrual`. The pull request says `Closes #19`.

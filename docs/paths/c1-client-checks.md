@@ -1,6 +1,6 @@
 # C1: Checks with BambooHR's own libraries
 
-Issue: {{issue:C1}}
+Issue: [#41](https://github.com/occupysaas/serenehr/issues/41)
 
 - **Area:** Compatible API
 - **Size:** Medium
@@ -32,4 +32,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-c1-client-checks-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-c1-client-checks.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `c1-client-checks`. The pull request says `Closes {{ref:C1}}`.
+5. Branch: `c1-client-checks`. The pull request says `Closes #41`.

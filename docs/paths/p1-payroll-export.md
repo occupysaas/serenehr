@@ -1,6 +1,6 @@
 # P1: Export for payroll
 
-Issue: {{issue:P1}}
+Issue: [#44](https://github.com/occupysaas/serenehr/issues/44)
 
 - **Area:** Payroll
 - **Size:** Medium
@@ -31,4 +31,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-p1-payroll-export-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-p1-payroll-export.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `p1-payroll-export`. The pull request says `Closes {{ref:P1}}`.
+5. Branch: `p1-payroll-export`. The pull request says `Closes #44`.
