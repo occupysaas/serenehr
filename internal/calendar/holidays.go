@@ -550,7 +550,7 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		List string `json:"list"`
 		Name string `json:"name"`
 	}
-	week, err := companyWeek(r.Context(), s.DB)
+	week, err := CompanyWeek(r.Context(), s.DB)
 	if err != nil {
 		return err
 	}

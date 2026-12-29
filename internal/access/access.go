@@ -32,10 +32,11 @@ const (
 	AddEmployees   = "employees.add"
 	ManageLists    = "lists.manage"
 	ManageHolidays = "holidays.manage"
+	ManageTimeOff  = "timeoff.manage"
 )
 
 // Permissions lists them, for the page about roles.
-var Permissions = []string{AddEmployees, ManageLists, ManageHolidays}
+var Permissions = []string{AddEmployees, ManageLists, ManageHolidays, ManageTimeOff}
 
 // Scopes are the employees that access can be for: oneself, who reports to the person,
 // everyone below, the person's department, or everyone.

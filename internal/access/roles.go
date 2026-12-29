@@ -97,11 +97,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, _ *Viewer) error 
 		Editable bool   `json:"editable"`
 	}
 	catalog := []field{}
-	for _, f := range fields.All {
-		// Access to what is made of other fields follows from those.
-		if len(f.Needs) > 0 {
-			continue
-		}
+	for _, f := range fields.ForAccess() {
 		group := f.Group
 		if f.Table != nil {
 			group = f.Table.Name
@@ -132,9 +128,9 @@ func (c *roleChange) check() error {
 	}
 	seen := map[[2]string]bool{}
 	for _, g := range c.Access {
-		f := fields.Find(g.Field)
+		known := g.Field == "*" || slices.ContainsFunc(fields.ForAccess(), func(f *fields.Field) bool { return f.Name == g.Field })
 		key := [2]string{g.Scope, g.Field}
-		if !slices.Contains(Scopes, g.Scope) || levels[g.Level] == None || seen[key] || g.Field != "*" && (f == nil || f.Name != g.Field || len(f.Needs) > 0) {
+		if !slices.Contains(Scopes, g.Scope) || levels[g.Level] == None || seen[key] || !known {
 			wrong["access"] = "Something is wrong about " + g.Scope + " " + g.Field + " " + g.Level + "."
 		}
 		seen[key] = true

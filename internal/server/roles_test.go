@@ -71,6 +71,10 @@ func TestRoles(t *testing.T) {
 			c.want(status, "GET", people+"/"+id+"/tables/jobInfo", "")
 			c.want(status, "GET", "/api/serenehr/1/employees/"+id+"/profile", "")
 			c.want(status, "GET", "/api/serenehr/1/employees/"+id+"/history", "")
+			if status == 403 {
+				c.want(status, "GET", "/api/serenehr/1/employees/"+id+"/time-off", "")
+				c.want(status, "GET", "/api/v1/employees/"+id+"/time_off/calculator", "")
+			}
 		}
 		equal(t, "changed", len(c.want(200, "GET", people+"/changed?since=2000-01-01", "").at("employees").(map[string]any)), len(all))
 		rows := map[any]bool{}
