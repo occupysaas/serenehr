@@ -1,6 +1,6 @@
 # O2: Signatures with SignXLine
 
-Issue: {{issue:O2}}
+Issue: [#36](https://github.com/occupysaas/serenehr/issues/36)
 
 - **Area:** Onboarding
 - **Size:** Large
@@ -33,4 +33,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-o2-signatures-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-o2-signatures.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `o2-signatures`. The pull request says `Closes {{ref:O2}}`.
+5. Branch: `o2-signatures`. The pull request says `Closes #36`.

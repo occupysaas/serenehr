@@ -1,6 +1,6 @@
 # E6: People update their own details
 
-Issue: {{issue:E6}}
+Issue: [#10](https://github.com/occupysaas/serenehr/issues/10)
 
 - **Area:** People
 - **Size:** Medium
@@ -33,4 +33,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-e6-change-requests-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-e6-change-requests.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `e6-change-requests`. The pull request says `Closes {{ref:E6}}`.
+5. Branch: `e6-change-requests`. The pull request says `Closes #10`.
