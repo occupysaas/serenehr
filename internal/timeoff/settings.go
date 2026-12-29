@@ -121,6 +121,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request, _ *access.Vie
 		Kind     string `json:"kind"`
 		Archived bool   `json:"archived"`
 		People   int    `json:"people"`
+		Below    string `json:"below"`
 	}
 	type kind struct {
 		ID       string   `json:"id"`
@@ -130,8 +131,8 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request, _ *access.Vie
 		Fixed    bool     `json:"unitsFixed"`
 		Policies []policy `json:"policies"`
 	}
-	rows, err := s.DB.Query(r.Context(), `SELECT t.id::text, t.name, t.units, t.archived, EXISTS (SELECT FROM time_off_entries e WHERE e.type_id = t.id),
-			coalesce((SELECT jsonb_agg(jsonb_build_object('id', p.id::text, 'name', p.name, 'kind', p.kind, 'archived', p.archived,
+	rows, err := s.DB.Query(r.Context(), `SELECT t.id::text, t.name, t.units, t.archived, EXISTS (SELECT FROM time_off_entries e WHERE e.type_id = t.id) OR EXISTS (SELECT FROM time_off_requests q WHERE q.type_id = t.id),
+			coalesce((SELECT jsonb_agg(jsonb_build_object('id', p.id::text, 'name', p.name, 'kind', p.kind, 'archived', p.archived, 'below', trim_scale(p.below)::text,
 					'people', (SELECT count(*) FROM time_off_assignments a WHERE a.policy_id = p.id)) ORDER BY p.archived, lower(p.name))
 				FROM time_off_policies p WHERE p.type_id = t.id), '[]')
 		FROM time_off_types t ORDER BY t.archived, lower(t.name)`)
@@ -210,11 +211,11 @@ func (s *Service) changeType(w http.ResponseWriter, r *http.Request, _ *access.V
 			return err
 		}
 		var used bool
-		if err := tx.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM time_off_entries WHERE type_id = $1)", id).Scan(&used); err != nil {
+		if err := tx.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM time_off_entries WHERE type_id = $1) OR EXISTS (SELECT FROM time_off_requests WHERE type_id = $1)", id).Scan(&used); err != nil {
 			return err
 		}
 		if used && units != body.Units {
-			return httpapi.Fail(http.StatusConflict, "The units can't change anymore, because there are entries in them.")
+			return httpapi.Fail(http.StatusConflict, "The units can't change anymore, because there are entries or requests in them.")
 		}
 		_, err := tx.Exec(r.Context(), "UPDATE time_off_types SET name = $2, units = $3, archived = $4 WHERE id = $1", id, body.Name, body.Units, body.Archived)
 		return taken(err)
@@ -226,8 +227,19 @@ func (s *Service) changeType(w http.ResponseWriter, r *http.Request, _ *access.V
 	return nil
 }
 
+// checkBelow checks how far below zero a balance may go. Nothing leaves it as it is.
+func checkBelow(below *string) error {
+	if below != nil && (!amounts.MatchString(*below) || strings.HasPrefix(*below, "-")) {
+		return httpapi.Invalid(map[string]string{"below": "It must be a number from 0 to 99999 with at most 4 decimals."})
+	}
+	return nil
+}
+
 func (s *Service) addPolicy(w http.ResponseWriter, r *http.Request, _ *access.Viewer) error {
-	body, err := httpapi.ReadKnown[struct{ Name, Kind string }](w, r)
+	body, err := httpapi.ReadKnown[struct {
+		Name, Kind string
+		Below      *string
+	}](w, r)
 	if err != nil {
 		return err
 	}
@@ -237,9 +249,12 @@ func (s *Service) addPolicy(w http.ResponseWriter, r *http.Request, _ *access.Vi
 	if err := cleanName(&body.Name); err != nil {
 		return err
 	}
+	if err := checkBelow(body.Below); err != nil {
+		return err
+	}
 	kind, _ := httpapi.ParseID(r.PathValue("id"))
 	var id string
-	err = s.DB.QueryRow(r.Context(), "INSERT INTO time_off_policies (type_id, name, kind) SELECT id, $2, $3 FROM time_off_types WHERE id = $1 RETURNING id::text", kind, body.Name, body.Kind).Scan(&id)
+	err = s.DB.QueryRow(r.Context(), "INSERT INTO time_off_policies (type_id, name, kind, below) SELECT id, $2, $3, coalesce($4::text::numeric, 0) FROM time_off_types WHERE id = $1 RETURNING id::text", kind, body.Name, body.Kind, body.Below).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errType
 	}
@@ -255,6 +270,7 @@ func (s *Service) changePolicy(w http.ResponseWriter, r *http.Request, _ *access
 	body, err := httpapi.ReadKnown[struct {
 		Name     string
 		Archived bool
+		Below    *string
 	}](w, r)
 	if err != nil {
 		return err
@@ -262,8 +278,11 @@ func (s *Service) changePolicy(w http.ResponseWriter, r *http.Request, _ *access
 	if err := cleanName(&body.Name); err != nil {
 		return err
 	}
+	if err := checkBelow(body.Below); err != nil {
+		return err
+	}
 	id, _ := httpapi.ParseID(r.PathValue("id"))
-	done, err := s.DB.Exec(r.Context(), "UPDATE time_off_policies SET name = $2, archived = $3 WHERE id = $1", id, body.Name, body.Archived)
+	done, err := s.DB.Exec(r.Context(), "UPDATE time_off_policies SET name = $2, archived = $3, below = coalesce($4::text::numeric, below) WHERE id = $1", id, body.Name, body.Archived, body.Below)
 	if err != nil {
 		return taken(err)
 	}

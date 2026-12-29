@@ -10971,7 +10971,8 @@
           "name",
           "kind",
           "archived",
-          "people"
+          "people",
+          "below"
         ],
         "properties": {
           "id": {
@@ -10993,6 +10994,10 @@
           "people": {
             "type": "integer",
             "description": "How many have it."
+          },
+          "below": {
+            "type": "string",
+            "description": "How far below zero a balance may go, in the units of the category."
           }
         }
       },
@@ -11073,6 +11078,9 @@
               "manual",
               "discretionary"
             ]
+          },
+          "below": {
+            "type": "string"
           }
         }
       },
@@ -11088,6 +11096,9 @@
           },
           "archived": {
             "type": "boolean"
+          },
+          "below": {
+            "type": "string"
           }
         }
       },

@@ -163,3 +163,36 @@ func TestTimeOff(t *testing.T) {
 	mei.want(201, "PUT", adjust(other), entry(vacation, "2026-01-01", "3"))
 	mei.want(200, "GET", types, "")
 }
+
+func TestTimeOffLimit(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	const types, policies = "/api/serenehr/1/time-off/types", "/api/serenehr/1/time-off/policies/"
+	vacation := ada.want(201, "POST", types, `{"name":"Vacation","units":"days"}`).at("id").(string)
+	add := func(body string) string {
+		t.Helper()
+		return ada.want(201, "POST", types+"/"+vacation+"/policies", body).at("id").(string)
+	}
+	full := add(`{"name":"Full-time","kind":"manual","below":"2.5"}`)
+	add(`{"name":"Part-time","kind":"manual"}`)
+	below := func(at int) any {
+		t.Helper()
+		return ada.want(200, "GET", types, "").at("types", 0, "policies", at, "below")
+	}
+	equal(t, "given", below(0), "2.5")
+	equal(t, "not given", below(1), "0")
+	for _, bad := range []string{"-1", "x", "1.23456", "", "100000"} {
+		ada.want(400, "POST", types+"/"+vacation+"/policies", fmt.Sprintf(`{"name":"Other","kind":"manual","below":%q}`, bad))
+		ada.want(400, "PUT", policies+full, fmt.Sprintf(`{"name":"Full-time","archived":false,"below":%q}`, bad))
+	}
+	ada.want(204, "PUT", policies+full, `{"name":"Full-time","archived":false}`)
+	equal(t, "kept", below(0), "2.5")
+	ada.want(204, "PUT", policies+full, `{"name":"Full-time","archived":false,"below":"0"}`)
+	equal(t, "changed", below(0), "0")
+
+	// What waits is in the units of the category too.
+	id := s.hire(ada, "Mei", "Tanaka", "")
+	s.exec(`INSERT INTO time_off_requests (employee_id, type_id, state, starts, ends) VALUES ($1::text::bigint, $2::text::bigint, 'requested', '2026-01-05', '2026-01-05')`, id, vacation)
+	ada.want(409, "PUT", types+"/"+vacation, `{"name":"Vacation","units":"hours"}`)
+}

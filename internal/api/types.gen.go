@@ -3361,10 +3361,13 @@ type TimeOffHistoryEventType string
 
 // TimeOffPolicy defines model for TimeOffPolicy.
 type TimeOffPolicy struct {
-	Archived bool              `json:"archived"`
-	Id       string            `json:"id"`
-	Kind     TimeOffPolicyKind `json:"kind"`
-	Name     string            `json:"name"`
+	Archived bool `json:"archived"`
+
+	// Below How far below zero a balance may go, in the units of the category.
+	Below string            `json:"below"`
+	Id    string            `json:"id"`
+	Kind  TimeOffPolicyKind `json:"kind"`
+	Name  string            `json:"name"`
 
 	// People How many have it.
 	People int `json:"people"`
@@ -3375,14 +3378,16 @@ type TimeOffPolicyKind string
 
 // TimeOffPolicyChange defines model for TimeOffPolicyChange.
 type TimeOffPolicyChange struct {
-	Archived bool   `json:"archived"`
-	Name     string `json:"name"`
+	Archived bool    `json:"archived"`
+	Below    *string `json:"below,omitempty"`
+	Name     string  `json:"name"`
 }
 
 // TimeOffPolicyNew defines model for TimeOffPolicyNew.
 type TimeOffPolicyNew struct {
-	Kind TimeOffPolicyNewKind `json:"kind"`
-	Name string               `json:"name"`
+	Below *string              `json:"below,omitempty"`
+	Kind  TimeOffPolicyNewKind `json:"kind"`
+	Name  string               `json:"name"`
 }
 
 // TimeOffPolicyNewKind defines model for TimeOffPolicyNew.Kind.

@@ -7,6 +7,7 @@ import EmptyState from '../ui/EmptyState.vue'
 import IconButton from '../ui/IconButton.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import PageHeader from '../ui/PageHeader.vue'
+import { showAmount } from './amounts'
 import PolicyDialog from './PolicyDialog.vue'
 import TypeDialog from './TypeDialog.vue'
 
@@ -57,7 +58,7 @@ function editPolicy(of: Type, one?: Policy) {
         <li v-for="p in of.policies" :key="p.id" class="flex min-h-14 items-center gap-4 py-2">
           <div class="min-w-0 grow wrap-anywhere">
             <p class="font-bold"><bdi>{{ p.name }}</bdi></p>
-            <p class="text-muted">{{ t(`timeOff.${p.kind}`) }} · {{ t('timeOff.people', { n: p.people }, p.people) }}</p>
+            <p class="text-muted">{{ t(`timeOff.${p.kind}`) }} · {{ t('timeOff.people', { n: p.people }, p.people) }}<template v-if="p.kind !== 'discretionary' && Number(p.below)"> · {{ t('timeOff.upToBelow', { amount: showAmount(p.below, of.units) }) }}</template></p>
           </div>
           <span v-if="p.archived" class="rounded bg-tag px-2 py-0.5 text-sm">{{ t('lists.archived') }}</span>
           <IconButton icon="edit" :label="t('people.editGroup', { group: `${of.name}, ${p.name}` })" @click="editPolicy(of, p)" />

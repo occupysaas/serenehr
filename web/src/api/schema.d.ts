@@ -1846,6 +1846,8 @@ export interface components {
             archived: boolean;
             /** @description How many have it. */
             people: number;
+            /** @description How far below zero a balance may go, in the units of the category. */
+            below: string;
         };
         TimeOffType: {
             id: string;
@@ -1867,10 +1869,12 @@ export interface components {
             name: string;
             /** @enum {string} */
             kind: "manual" | "discretionary";
+            below?: string;
         };
         TimeOffPolicyChange: {
             name: string;
             archived: boolean;
+            below?: string;
         };
         TimeOffBalance: {
             typeId: string;
