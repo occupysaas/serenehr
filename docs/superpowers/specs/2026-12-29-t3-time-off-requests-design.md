@@ -1,6 +1,6 @@
 # T3: Requests and approval of time off
 
-Status: spec, waiting for the maintainer's approval. The plan comes after that.
+Status: approved by the maintainer (2026-12-29), with the five calls at the end.
 
 Issue: [#18](https://github.com/occupysaas/serenehr/issues/18). Needs T1 (balances), T2 (working
 days) and A2 (approvals), which are built.
@@ -68,7 +68,7 @@ with its spelling.
 - **Deciding:** as A2 says. Refusing asks for a note, approving can have one.
 - **Changing:** makes a new request that replaces the old one, as in BambooHR's API. If the old one
   was approved, its days come back only when the new one is approved. Until then the old one stands.
-- **Cancelling:** the person, until the first day. After that, whoever may change their time off.
+- **Cancelling:** the person, while it waits, and once approved until the first day. After that, whoever may change their time off.
   Cancelling approved time writes entries that give it back. Nothing is removed.
 
 ## Who sees what
@@ -116,7 +116,7 @@ All four are added to both scripts in `compat/clients`.
 
 ## Calls made here
 
-These are mine and not yet the maintainer's. Say so if one is wrong:
+Approved by the maintainer with the rest:
 
 1. A short working day costs a whole day in categories that are counted in days.
 2. Approved time can be cancelled by the person until its first day, without asking again.
