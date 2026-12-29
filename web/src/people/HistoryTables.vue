@@ -9,6 +9,7 @@ import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import RemoveDialog from './RemoveDialog.vue'
 import RowDialog from './RowDialog.vue'
 import { choiceName, showDate, showTime } from './fields'
+import { showWeek } from './week'
 
 // Job, pay and employment status of one employee by date, newest first.
 const props = defineProps<{ employee: string }>()
@@ -46,7 +47,10 @@ function saved() {
   void load()
   emit('changed')
 }
-const show = (of: Table, name: string, value: string) => (of.columns.find((c) => c.name === name)?.type === 'list' ? choiceName(t, value) : value)
+function show(of: Table, name: string, value: string) {
+  const type = of.columns.find((c) => c.name === name)?.type
+  return type === 'list' ? choiceName(t, value) : type === 'week' ? showWeek(value) : value
+}
 // Values in the order of the columns, without the empty ones.
 const values = (of: Table, all: Record<string, string | null>) => of.columns.filter((c) => all[c.name]).map((c) => ({ name: c.name, label: t(`field.${c.field}`), text: show(of, c.name, all[c.name]!) }))
 </script>
@@ -59,7 +63,7 @@ const values = (of: Table, all: Record<string, string | null>) => of.columns.fil
       <h3 class="grow text-lg font-bold">{{ t(`table.${of.name}`) }}</h3>
       <AppButton v-if="of.canAdd" :aria-label="t('history.addTo', { table: t(`table.${of.name}`) })" @click="edit(of)">{{ t('history.add') }}</AppButton>
     </div>
-    <p v-if="!of.rows.length" class="text-muted">{{ t('history.none') }}</p>
+    <p v-if="!of.rows.length" class="text-muted">{{ t(of.name === 'workWeek' ? 'week.none' : 'history.none') }}</p>
     <ol v-else class="divide-y divide-hair border-y border-hair">
       <li v-for="one in of.rows" :key="one.id" class="flex items-start gap-4 py-3">
         <div class="min-w-0 grow">

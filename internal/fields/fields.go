@@ -25,6 +25,8 @@ const (
 	Money = "money"
 	// Person is another employee.
 	Person = "person"
+	// Week is hours for each weekday: see Hours.
+	Week = "week"
 )
 
 // Field is one thing that is known about an employee.
@@ -154,6 +156,8 @@ var All = []*Field{
 	{ID: 72, Name: "terminationReason", Label: "Termination Reason", Type: List, List: true, Table: status, Column: "termination_reason_id"},
 	{ID: 73, Name: "employmentStatusComment", Label: "Employment Status Comment", Type: Text, Table: status, Column: "comment", Max: 1000},
 	{ID: 74, Name: "employmentStatusEffectiveDate", Label: "Employment Status: Effective Date", Type: Date, SQL: "to_char(status.starts, 'YYYY-MM-DD')", Needs: []string{"employmentHistoryStatus"}},
+
+	{ID: 80, Name: "workWeek", Label: "Work Week", Type: Week, Table: week, Column: "hours", Required: true},
 }
 
 var byName = func() map[string]*Field {
@@ -205,6 +209,12 @@ func (f *Field) Clean(value *string) (*string, string) {
 			return nil, "It must be one of: " + strings.Join(f.Options, ", ") + "."
 		}
 		text = f.Options[at]
+	case Week:
+		week, ok := ParseWeek(text)
+		if !ok {
+			return nil, "It must be hours from Monday to Sunday, such as 8,8,8,8,8,0,0."
+		}
+		text = week.String()
 	case URL:
 		// It becomes a link, so nothing but a web address.
 		if u, err := url.Parse(text); err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" {

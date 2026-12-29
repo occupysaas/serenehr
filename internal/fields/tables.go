@@ -21,10 +21,11 @@ var (
 	job    = &Table{Name: "jobInfo", SQL: "job_rows", Alias: "job"}
 	pay    = &Table{Name: "compensation", SQL: "pay_rows", Alias: "pay"}
 	status = &Table{Name: "employmentStatus", SQL: "status_rows", Alias: "status"}
+	week   = &Table{Name: "workWeek", SQL: "week_rows", Alias: "week"}
 )
 
 // Tables lists the tables with dated rows, in the order that the interface shows them.
-var Tables = []*Table{job, pay, status}
+var Tables = []*Table{job, pay, status, week}
 
 func init() {
 	columns := func(t *Table, names ...string) {
@@ -35,6 +36,7 @@ func init() {
 	columns(job, "jobTitle", "jobTitle", "department", "department", "division", "division", "location", "location", "reportsTo", "supervisor")
 	columns(pay, "rate", "payRate", "type", "payType", "paidPer", "paidPer", "exempt", "exempt", "reason", "compensationChangeReason", "comment", "compensationComment")
 	columns(status, "employmentStatus", "employmentHistoryStatus", "terminationType", "terminationType", "terminationReason", "terminationReason", "comment", "employmentStatusComment")
+	columns(week, "hours", "workWeek")
 }
 
 // FindTable returns the table with this name, or nil.

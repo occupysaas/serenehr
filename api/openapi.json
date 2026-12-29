@@ -1038,6 +1038,200 @@
         }
       }
     },
+    "/api/serenehr/1/holidays": {
+      "get": {
+        "operationId": "getHolidays",
+        "summary": "The holidays of a year",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Holidays"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/work-week": {
+      "put": {
+        "operationId": "setWorkWeek",
+        "summary": "Set the hours of everyone without hours of their own",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkWeek"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/workdays": {
+      "get": {
+        "operationId": "getWorkdays",
+        "summary": "How long someone works on each day",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workdays"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/employees": {
       "post": {
         "operationId": "create-employee",
@@ -3494,8 +3688,7 @@
               }
             }
           }
-        },
-        "x-planned": "T2"
+        }
       },
       "get": {
         "operationId": "list-company-holidays",
@@ -3649,8 +3842,7 @@
               }
             }
           }
-        },
-        "x-planned": "T2"
+        }
       }
     },
     "/api/v1/holidays/{id}": {
@@ -3692,8 +3884,7 @@
               }
             }
           }
-        },
-        "x-planned": "T2"
+        }
       },
       "get": {
         "operationId": "get-company-holiday",
@@ -3750,8 +3941,7 @@
               }
             }
           }
-        },
-        "x-planned": "T2"
+        }
       },
       "patch": {
         "operationId": "update-company-holiday",
@@ -3848,8 +4038,7 @@
               }
             }
           }
-        },
-        "x-planned": "T2"
+        }
       }
     },
     "/api/v1/hris/custom-fields": {
@@ -9043,7 +9232,8 @@
               "list",
               "url",
               "money",
-              "person"
+              "person",
+              "week"
             ]
           },
           "value": {
@@ -9160,7 +9350,8 @@
               "text",
               "list",
               "money",
-              "person"
+              "person",
+              "week"
             ]
           },
           "required": {
@@ -9269,7 +9460,8 @@
             "enum": [
               "jobInfo",
               "compensation",
-              "employmentStatus"
+              "employmentStatus",
+              "workWeek"
             ]
           },
           "canAdd": {
@@ -9337,7 +9529,8 @@
         "type": "string",
         "enum": [
           "employees.add",
-          "lists.manage"
+          "lists.manage",
+          "holidays.manage"
         ]
       },
       "Grant": {
@@ -9600,6 +9793,153 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "YearHoliday": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "startDate",
+          "endDate",
+          "isPublic",
+          "applies"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "isPublic": {
+            "type": "boolean"
+          },
+          "applies": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the person who asks has it. Null without an employee record."
+          }
+        }
+      },
+      "HolidayOption": {
+        "type": "object",
+        "required": [
+          "id",
+          "list",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "list": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Holidays": {
+        "type": "object",
+        "required": [
+          "year",
+          "canManage",
+          "workWeek",
+          "holidays",
+          "options"
+        ],
+        "properties": {
+          "year": {
+            "type": "integer"
+          },
+          "canManage": {
+            "type": "boolean"
+          },
+          "workWeek": {
+            "type": "string",
+            "description": "The company's hours from Monday to Sunday, such as 8,8,8,8,8,0,0."
+          },
+          "holidays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearHoliday"
+            }
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HolidayOption"
+            },
+            "description": "What an audience can be made of. Empty for whoever can't manage holidays."
+          }
+        }
+      },
+      "WorkWeek": {
+        "type": "object",
+        "required": [
+          "hours"
+        ],
+        "properties": {
+          "hours": {
+            "type": "string"
+          }
+        }
+      },
+      "Workday": {
+        "type": "object",
+        "required": [
+          "date",
+          "hours",
+          "holiday"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "hours": {
+            "type": "number"
+          },
+          "holiday": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Workdays": {
+        "type": "object",
+        "required": [
+          "days",
+          "hours"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Workday"
+            }
+          },
+          "hours": {
+            "type": "number",
+            "description": "All of them together."
           }
         }
       },

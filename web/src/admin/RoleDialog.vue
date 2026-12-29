@@ -73,7 +73,7 @@ function add(option: Choice) {
   queueMicrotask(() => (adding.value = ''))
 }
 
-const groups = computed(() => [...new Set(props.fields.map((f) => f.group))].map((key) => ({ key, title: t(['jobInfo', 'compensation', 'employmentStatus'].includes(key) ? `table.${key}` : `group.${key}`), fields: props.fields.filter((f) => f.group === key) })))
+const groups = computed(() => [...new Set(props.fields.map((f) => f.group))].map((key) => ({ key, title: t(['jobInfo', 'compensation', 'employmentStatus', 'workWeek'].includes(key) ? `table.${key}` : `group.${key}`), fields: props.fields.filter((f) => f.group === key) })))
 const options = (editable = true) => [{ value: '', label: t('level.none') }, { value: 'view', label: t('level.view') }, ...(editable ? [{ value: 'edit', label: t('level.edit') }] : [])]
 // What all fields of a group have, or - if they differ.
 const ofGroup = (scope: string, fields: Schemas['RoleField'][]) => {
