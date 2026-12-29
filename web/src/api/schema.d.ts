@@ -469,6 +469,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who changed what and who opened sensitive fields, newest first */
+        get: operations["listLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -1648,7 +1665,7 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
         };
         /** @enum {string} */
-        Permission: "employees.add" | "lists.manage" | "holidays.manage" | "timeoff.manage";
+        Permission: "employees.add" | "lists.manage" | "holidays.manage" | "timeoff.manage" | "log.view";
         Grant: {
             /** @enum {string} */
             scope: "self" | "reports" | "below" | "department" | "everyone";
@@ -1827,6 +1844,30 @@ export interface components {
             by: string | null;
             /** Format: date-time */
             at: string;
+        };
+        LogPerson: {
+            id: string;
+            /** @description Null if the reader may not see it. */
+            name: string | null;
+        };
+        LogEntry: {
+            id: number;
+            /** Format: date-time */
+            at: string;
+            /** @description Null for the server itself, or its command line. */
+            by: string | null;
+            /** @enum {string} */
+            action: "add" | "change" | "remove" | "view";
+            /** @description What changed. Empty for a view. */
+            subject: string;
+            /** @description At most 5 of them. */
+            people: components["schemas"]["LogPerson"][];
+            peopleCount: number;
+            /** @description The account that it is about. */
+            account: string | null;
+            label: string;
+            /** @description Names only. The log has no values. */
+            fields: string[];
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -4202,6 +4243,63 @@ export interface operations {
             };
             /** @description It doesn't exist, or the person may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLog: {
+        parameters: {
+            query?: {
+                employee?: string;
+                by?: string;
+                kind?: "changes" | "views";
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: components["schemas"]["LogEntry"][];
+                        _links: {
+                            next?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

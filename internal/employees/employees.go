@@ -100,6 +100,19 @@ func LoadAll(ctx context.Context, db *pgxpool.Pool, today string, wanted []*fiel
 	return all, rows.Err()
 }
 
+// opened notes in the log which sensitive fields of records the viewer gets to see.
+func (s *Service) opened(ctx context.Context, v *access.Viewer, records []Record, shown []*fields.Field) error {
+	var o access.Opened
+	for _, record := range records {
+		for _, f := range shown {
+			if record.Values[f.Name] != nil {
+				o.Add(v, record.ID, f)
+			}
+		}
+	}
+	return o.Save(ctx, s.DB, v)
+}
+
 // one loads the employee that the path names.
 func (s *Service) one(r *http.Request, v *access.Viewer, wanted []*fields.Field) (*Record, error) {
 	id, ok := httpapi.ParseID(r.PathValue("id"))
@@ -142,6 +155,9 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, v *access.Viewer) 
 	}
 	record, err := s.one(r, v, slices.Collect(maps.Values(wanted)))
 	if err != nil {
+		return err
+	}
+	if err := s.opened(r.Context(), v, []Record{*record}, slices.Collect(maps.Values(wanted))); err != nil {
 		return err
 	}
 	answer := map[string]*string{}
@@ -400,6 +416,9 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request, v *access.View
 	if err != nil {
 		return err
 	}
+	if err := s.opened(r.Context(), v, []Record{*record}, fields.All); err != nil {
+		return err
+	}
 	type field struct {
 		Name     string   `json:"name"`
 		Group    string   `json:"group"`
@@ -410,11 +429,11 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request, v *access.View
 		Options  []string `json:"options"`
 	}
 	answer := struct {
-		ID     string  `json:"id"`
-		Own    bool    `json:"own"`
-		Fields []field `json:"fields"`
+		ID      string  `json:"id"`
+		Own     bool    `json:"own"`
+		Fields  []field `json:"fields"`
+		TimeOff bool    `json:"canSeeTimeOff"`
 		// Account is only there for administrators, who can change it.
-		TimeOff       bool     `json:"canSeeTimeOff"`
 		CanSetAccount bool     `json:"canSetAccount"`
 		Account       *account `json:"account"`
 	}{ID: strconv.FormatInt(record.ID, 10), Own: record.ID == v.Employee, Fields: []field{}, CanSetAccount: v.User.Administrator, TimeOff: v.Field(record.ID, fields.TimeOff) >= access.View}

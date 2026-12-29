@@ -58,6 +58,8 @@ type Field struct {
 	Max      int
 	// Separate says that it can be changed, but with an operation of its own.
 	Separate bool
+	// Sensitive says that the log notes who opened it: pay, and what is private about a person.
+	Sensitive bool
 }
 
 // Writable says whether it can be changed.
@@ -124,16 +126,16 @@ var All = []*Field{
 	{ID: 26, Name: "bestEmail", Label: "Best Email", Type: Email, Group: "contact", SQL: "coalesce(e.work_email, e.home_email)", Needs: []string{"workEmail", "homeEmail"}},
 	{ID: 27, Name: "linkedinUrl", Also: []string{"linkedIn"}, Label: "LinkedIn URL", Type: URL, Group: "contact", Column: "linkedin_url", Max: 300},
 
-	{ID: 30, Name: "birthDate", Also: []string{"dateOfBirth"}, Label: "Birth Date", Type: Date, Group: "personal", Column: "birth_date"},
-	{ID: 31, Name: "gender", Label: "Gender", Type: List, Group: "personal", Column: "gender", Options: []string{"Male", "Female", "Non-Binary"}},
-	{ID: 32, Name: "marital", Also: []string{"maritalStatus"}, Label: "Marital Status", Type: List, Group: "personal", Column: "marital_status", Options: []string{"Single", "Married", "Domestic Partnership", "Separated", "Divorced", "Widowed"}},
+	{ID: 30, Name: "birthDate", Also: []string{"dateOfBirth"}, Label: "Birth Date", Type: Date, Group: "personal", Column: "birth_date", Sensitive: true},
+	{ID: 31, Name: "gender", Label: "Gender", Type: List, Group: "personal", Column: "gender", Options: []string{"Male", "Female", "Non-Binary"}, Sensitive: true},
+	{ID: 32, Name: "marital", Also: []string{"maritalStatus"}, Label: "Marital Status", Type: List, Group: "personal", Column: "marital_status", Options: []string{"Single", "Married", "Domestic Partnership", "Separated", "Divorced", "Widowed"}, Sensitive: true},
 
-	{ID: 40, Name: "address1", Also: []string{"addressLine1"}, Label: "Address Line 1", Type: Text, Group: "address", Column: "address1", Max: 200},
-	{ID: 41, Name: "address2", Also: []string{"addressLine2"}, Label: "Address Line 2", Type: Text, Group: "address", Column: "address2", Max: 200},
-	{ID: 42, Name: "city", Label: "City", Type: Text, Group: "address", Column: "city", Max: 100},
-	{ID: 43, Name: "state", Label: "State", Type: Text, Group: "address", Column: "state", Max: 100},
-	{ID: 44, Name: "zipcode", Label: "ZIP Code", Type: Text, Group: "address", Column: "zipcode", Max: 20},
-	{ID: 45, Name: "country", Label: "Country", Type: Text, Group: "address", Column: "country", Max: 100},
+	{ID: 40, Name: "address1", Also: []string{"addressLine1"}, Label: "Address Line 1", Type: Text, Group: "address", Column: "address1", Max: 200, Sensitive: true},
+	{ID: 41, Name: "address2", Also: []string{"addressLine2"}, Label: "Address Line 2", Type: Text, Group: "address", Column: "address2", Max: 200, Sensitive: true},
+	{ID: 42, Name: "city", Label: "City", Type: Text, Group: "address", Column: "city", Max: 100, Sensitive: true},
+	{ID: 43, Name: "state", Label: "State", Type: Text, Group: "address", Column: "state", Max: 100, Sensitive: true},
+	{ID: 44, Name: "zipcode", Label: "ZIP Code", Type: Text, Group: "address", Column: "zipcode", Max: 20, Sensitive: true},
+	{ID: 45, Name: "country", Label: "Country", Type: Text, Group: "address", Column: "country", Max: 100, Sensitive: true},
 
 	{ID: 50, Name: "jobTitle", Also: []string{"jobTitleName"}, Label: "Job Title", Type: List, List: true, Table: job, Column: "job_title_id"},
 	{ID: 51, Name: "department", Also: []string{"departmentName"}, Label: "Department", Type: List, List: true, Table: job, Column: "department_id"},
@@ -143,13 +145,13 @@ var All = []*Field{
 	{ID: 55, Name: "supervisorEid", Also: []string{"supervisorId", "reportsToId"}, Label: "Supervisor EID", Type: Text, SQL: "job.manager_id::text", Needs: []string{"supervisor"}},
 	{ID: 56, Name: "jobInformationEffectiveDate", Label: "Job Information: Effective Date", Type: Date, SQL: "to_char(job.starts, 'YYYY-MM-DD')", Needs: []string{"jobTitle"}},
 
-	{ID: 60, Name: "payRate", Label: "Pay Rate", Type: Money, Table: pay, Column: "rate", Required: true},
-	{ID: 61, Name: "payType", Label: "Pay Type", Type: List, Table: pay, Column: "type", Required: true, Options: []string{"Salary", "Hourly", "Commission"}},
-	{ID: 62, Name: "paidPer", Also: []string{"payPer"}, Label: "Paid per", Type: List, Table: pay, Column: "paid_per", Required: true, Options: []string{"Hour", "Day", "Week", "Month", "Quarter", "Year", "PayPeriod", "Piece"}},
-	{ID: 63, Name: "exempt", Label: "Overtime Status", Type: List, Table: pay, Column: "exempt", Options: []string{"Exempt", "Non-exempt"}},
-	{ID: 64, Name: "compensationChangeReason", Label: "Compensation Change Reason", Type: List, List: true, Table: pay, Column: "reason_id"},
-	{ID: 65, Name: "compensationComment", Label: "Compensation Change Comment", Type: Text, Table: pay, Column: "comment", Max: 1000},
-	{ID: 66, Name: "compensationEffectiveDate", Label: "Compensation: Effective Date", Type: Date, SQL: "to_char(pay.starts, 'YYYY-MM-DD')", Needs: []string{"payRate"}},
+	{ID: 60, Name: "payRate", Label: "Pay Rate", Type: Money, Table: pay, Column: "rate", Required: true, Sensitive: true},
+	{ID: 61, Name: "payType", Label: "Pay Type", Type: List, Table: pay, Column: "type", Required: true, Options: []string{"Salary", "Hourly", "Commission"}, Sensitive: true},
+	{ID: 62, Name: "paidPer", Also: []string{"payPer"}, Label: "Paid per", Type: List, Table: pay, Column: "paid_per", Required: true, Options: []string{"Hour", "Day", "Week", "Month", "Quarter", "Year", "PayPeriod", "Piece"}, Sensitive: true},
+	{ID: 63, Name: "exempt", Label: "Overtime Status", Type: List, Table: pay, Column: "exempt", Options: []string{"Exempt", "Non-exempt"}, Sensitive: true},
+	{ID: 64, Name: "compensationChangeReason", Label: "Compensation Change Reason", Type: List, List: true, Table: pay, Column: "reason_id", Sensitive: true},
+	{ID: 65, Name: "compensationComment", Label: "Compensation Change Comment", Type: Text, Table: pay, Column: "comment", Max: 1000, Sensitive: true},
+	{ID: 66, Name: "compensationEffectiveDate", Label: "Compensation: Effective Date", Type: Date, SQL: "to_char(pay.starts, 'YYYY-MM-DD')", Needs: []string{"payRate"}, Sensitive: true},
 
 	{ID: 70, Name: "employmentHistoryStatus", Also: []string{"employmentStatus", "employmentStatusName"}, Label: "Employment Status", Type: List, List: true, Table: status, Column: "status_id", Required: true},
 	{ID: 71, Name: "terminationType", Label: "Termination Type", Type: List, Table: status, Column: "termination_type", Options: []string{"Voluntary", "Involuntary", "Other"}},

@@ -988,11 +988,36 @@ func (e ListFieldValuesOptionsArchived) Valid() bool {
 	}
 }
 
+// Defines values for LogEntryAction.
+const (
+	LogEntryActionAdd    LogEntryAction = "add"
+	LogEntryActionChange LogEntryAction = "change"
+	LogEntryActionRemove LogEntryAction = "remove"
+	LogEntryActionView   LogEntryAction = "view"
+)
+
+// Valid indicates whether the value is a known member of the LogEntryAction enum.
+func (e LogEntryAction) Valid() bool {
+	switch e {
+	case LogEntryActionAdd:
+		return true
+	case LogEntryActionChange:
+		return true
+	case LogEntryActionRemove:
+		return true
+	case LogEntryActionView:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Permission.
 const (
 	EmployeesAdd   Permission = "employees.add"
 	HolidaysManage Permission = "holidays.manage"
 	ListsManage    Permission = "lists.manage"
+	LogView        Permission = "log.view"
 	TimeoffManage  Permission = "timeoff.manage"
 )
 
@@ -1004,6 +1029,8 @@ func (e Permission) Valid() bool {
 	case HolidaysManage:
 		return true
 	case ListsManage:
+		return true
+	case LogView:
 		return true
 	case TimeoffManage:
 		return true
@@ -1324,6 +1351,24 @@ func (e RequestStatus) Valid() bool {
 	case RequestStatusDeclined:
 		return true
 	case RequestStatusDenied:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListLogParamsKind.
+const (
+	Changes ListLogParamsKind = "changes"
+	Views   ListLogParamsKind = "views"
+)
+
+// Valid indicates whether the value is a known member of the ListLogParamsKind enum.
+func (e ListLogParamsKind) Valid() bool {
+	switch e {
+	case Changes:
+		return true
+	case Views:
 		return true
 	default:
 		return false
@@ -2865,6 +2910,40 @@ type ListFieldValues struct {
 // ListFieldValuesOptionsArchived defines model for ListFieldValues.Options.Archived.
 type ListFieldValuesOptionsArchived string
 
+// LogEntry defines model for LogEntry.
+type LogEntry struct {
+	// Account The account that it is about.
+	Account *string        `json:"account"`
+	Action  LogEntryAction `json:"action"`
+	At      time.Time      `json:"at"`
+
+	// By Null for the server itself, or its command line.
+	By *string `json:"by"`
+
+	// Fields Names only. The log has no values.
+	Fields []string `json:"fields"`
+	Id     int      `json:"id"`
+	Label  string   `json:"label"`
+
+	// People At most 5 of them.
+	People      []LogPerson `json:"people"`
+	PeopleCount int         `json:"peopleCount"`
+
+	// Subject What changed. Empty for a view.
+	Subject string `json:"subject"`
+}
+
+// LogEntryAction defines model for LogEntry.Action.
+type LogEntryAction string
+
+// LogPerson defines model for LogPerson.
+type LogPerson struct {
+	Id string `json:"id"`
+
+	// Name Null if the reader may not see it.
+	Name *string `json:"name"`
+}
+
 // NewId defines model for NewId.
 type NewId struct {
 	Id string `json:"id"`
@@ -3480,6 +3559,17 @@ type GetWorkdaysParams struct {
 type GetHolidaysParams struct {
 	Year *int `form:"year,omitempty" json:"year,omitempty"`
 }
+
+// ListLogParams defines parameters for ListLog.
+type ListLogParams struct {
+	Employee *string            `form:"employee,omitempty" json:"employee,omitempty"`
+	By       *string            `form:"by,omitempty" json:"by,omitempty"`
+	Kind     *ListLogParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Cursor   *string            `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListLogParamsKind defines parameters for ListLog.
+type ListLogParamsKind string
 
 // FinishSingleSignOnParams defines parameters for FinishSingleSignOn.
 type FinishSingleSignOnParams struct {

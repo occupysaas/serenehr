@@ -212,6 +212,10 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	}
 	to = min(to, from+q.limit)
 
+	// Someone who is found by a value shows it too.
+	if err := s.opened(r.Context(), v, records[from:to], wanted); err != nil {
+		return err
+	}
 	data := make([]map[string]any, 0, to-from)
 	for i := range records[from:to] {
 		data = append(data, listed(&records[from+i], q.names))

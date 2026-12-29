@@ -32,6 +32,7 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 			return err
 		}
 	}
+	config.PrepareConn = sayWho
 	db, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, fmt.Errorf("connect to the database: %w", err)

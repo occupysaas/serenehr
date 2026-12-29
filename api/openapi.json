@@ -1828,6 +1828,109 @@
         }
       }
     },
+    "/api/serenehr/1/log": {
+      "get": {
+        "operationId": "listLog",
+        "summary": "Who changed what and who opened sensitive fields, newest first",
+        "parameters": [
+          {
+            "name": "employee",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "changes",
+                "views"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "results",
+                    "_links"
+                  ],
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LogEntry"
+                      }
+                    },
+                    "_links": {
+                      "type": "object",
+                      "required": [],
+                      "properties": {
+                        "next": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/employees": {
       "post": {
         "operationId": "create-employee",
@@ -10125,7 +10228,8 @@
           "employees.add",
           "lists.manage",
           "holidays.manage",
-          "timeoff.manage"
+          "timeoff.manage",
+          "log.view"
         ]
       },
       "Grant": {
@@ -10824,6 +10928,96 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "LogPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null if the reader may not see it."
+          }
+        }
+      },
+      "LogEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "by",
+          "action",
+          "subject",
+          "people",
+          "peopleCount",
+          "account",
+          "label",
+          "fields"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null for the server itself, or its command line."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "add",
+              "change",
+              "remove",
+              "view"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "description": "What changed. Empty for a view."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogPerson"
+            },
+            "description": "At most 5 of them."
+          },
+          "peopleCount": {
+            "type": "integer"
+          },
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account that it is about."
+          },
+          "label": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names only. The log has no values."
           }
         }
       },

@@ -150,13 +150,17 @@ func (c *roleChange) write(r *http.Request, tx pgx.Tx, id int64, kind string) er
 	if _, err := tx.Exec(ctx, "UPDATE roles SET name = $2, permissions = $3 WHERE id = $1", id, c.Name, c.Permissions); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "DELETE FROM role_access WHERE role_id = $1", id); err != nil {
+	// Only what differs is written, because each change is in the log.
+	scopes, names, given := []string{}, []string{}, []string{}
+	for _, g := range c.Access {
+		scopes, names, given = append(scopes, g.Scope), append(names, g.Field), append(given, g.Level)
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM role_access WHERE role_id = $1 AND (scope, field) NOT IN (SELECT * FROM unnest($2::text[], $3::text[]))", id, scopes, names); err != nil {
 		return err
 	}
-	for _, g := range c.Access {
-		if _, err := tx.Exec(ctx, "INSERT INTO role_access (role_id, scope, field, level) VALUES ($1, $2, $3, $4)", id, g.Scope, g.Field, g.Level); err != nil {
-			return err
-		}
+	if _, err := tx.Exec(ctx, `INSERT INTO role_access (role_id, scope, field, level) SELECT $1, * FROM unnest($2::text[], $3::text[], $4::text[])
+		ON CONFLICT (role_id, scope, field) DO UPDATE SET level = excluded.level WHERE role_access.level <> excluded.level`, id, scopes, names, given); err != nil {
+		return err
 	}
 	if kind != "custom" {
 		if len(c.Members) > 0 {
@@ -164,15 +168,19 @@ func (c *roleChange) write(r *http.Request, tx pgx.Tx, id int64, kind string) er
 		}
 		return nil
 	}
-	if _, err := tx.Exec(ctx, "DELETE FROM role_members WHERE role_id = $1", id); err != nil {
+	slices.Sort(c.Members)
+	c.Members = append([]string{}, slices.Compact(c.Members)...)
+	var known int
+	if err := tx.QueryRow(ctx, "SELECT count(*) FROM users WHERE number::text = ANY($1)", c.Members).Scan(&known); err != nil {
 		return err
 	}
-	slices.Sort(c.Members)
-	c.Members = slices.Compact(c.Members)
-	tag, err := tx.Exec(ctx, "INSERT INTO role_members (role_id, user_id) SELECT $1, id FROM users WHERE number::text = ANY($2)", id, c.Members)
-	if err == nil && int(tag.RowsAffected()) != len(c.Members) {
+	if known != len(c.Members) {
 		return httpapi.Invalid(map[string]string{"members": "One of the accounts doesn't exist."})
 	}
+	if _, err := tx.Exec(ctx, "DELETE FROM role_members WHERE role_id = $1 AND user_id NOT IN (SELECT id FROM users WHERE number::text = ANY($2))", id, c.Members); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, "INSERT INTO role_members (role_id, user_id) SELECT $1, id FROM users WHERE number::text = ANY($2) ON CONFLICT DO NOTHING", id, c.Members)
 	return err
 }
 
