@@ -12,6 +12,8 @@ import { useTabs } from '../ui/tabs'
 import AccountDialog from './AccountDialog.vue'
 import FieldsDialog from './FieldsDialog.vue'
 import FieldGroup from './FieldGroup.vue'
+import PersonPhoto from './PersonPhoto.vue'
+import PhotoDialog from './PhotoDialog.vue'
 import HistoryTables from './HistoryTables.vue'
 import type { ProfileField } from './fields'
 
@@ -39,7 +41,7 @@ const value = (name: string) => profile.value?.fields.find((f) => f.name === nam
 const title = computed(() => value('displayName') || t('people.employee'))
 const work = computed(() => ['jobTitle', 'department', 'location'].map(value).filter(Boolean).join(' · '))
 const groups = { personal: ['name', 'contact', 'address', 'personal'], job: ['employment'] } as const
-const inGroup = (group: string) => profile.value?.fields.filter((f) => f.group === group) ?? []
+const inGroup = (group: string) => profile.value?.fields.filter((f) => f.group === group && f.name !== 'photoUrl') ?? []
 const tab = ref('personal')
 useTabs(() => [{ key: 'personal', label: t('people.personal') }, { key: 'job', label: t('people.job') }], tab)
 
@@ -52,6 +54,8 @@ function edit(name: string) {
   editing.value = true
 }
 const linking = ref(false)
+const photo = computed(() => profile.value?.fields.find((f) => f.name === 'photoUrl'))
+const changingPhoto = ref(false)
 function saved() {
   void load()
   emit('changed')
@@ -61,7 +65,11 @@ function saved() {
 <template>
   <AppDialog v-model:open="open" :title="title" large>
     <template #title><bdi class="tracking-normal normal-case">{{ title }}</bdi></template>
-    <p v-if="profile && work" class="mb-3 text-muted wrap-anywhere"><bdi>{{ work }}</bdi></p>
+    <div v-if="profile && (work || photo)" class="mb-3 flex flex-wrap items-center gap-4">
+      <PersonPhoto v-if="photo" :name="title" :url="photo.value" large />
+      <p v-if="work" class="text-muted wrap-anywhere"><bdi>{{ work }}</bdi></p>
+      <AppButton v-if="photo?.editable" @click="changingPhoto = true">{{ t('photo.change') }}</AppButton>
+    </div>
     <LoadingSpinner v-if="state === 'loading'" />
     <EmptyState v-else-if="state === 'hidden'" :title="t('people.hidden')" :text="t('people.hiddenText')" />
     <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
@@ -81,6 +89,7 @@ function saved() {
         </section>
       </TabPanel>
       <FieldsDialog v-model:open="editing" :title="t(`group.${group}`)" :fields="editable" :employee="profile.id" @saved="saved" />
+      <PhotoDialog v-if="photo?.editable" v-model:open="changingPhoto" :employee="profile.id" :has="!!photo.value" @saved="saved" />
       <AccountDialog v-if="profile.canSetAccount" v-model:open="linking" :employee="profile.id" :email="profile.account?.email ?? ''" :suggested="value('workEmail')" @saved="saved" />
     </template>
   </AppDialog>

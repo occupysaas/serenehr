@@ -16,7 +16,7 @@ import (
 )
 
 // standard are the fields that every record of the list has, by the names it uses.
-var standard = []string{"firstName", "lastName", "preferredName", "jobTitleName", "status"}
+var standard = []string{"firstName", "lastName", "preferredName", "photoUrl", "jobTitleName", "status"}
 
 // sortable are the fields that the list can be sorted by, besides employeeId.
 var sortable = []string{"firstName", "lastName", "preferredName", "displayName", "jobTitleName", "status"}
@@ -242,7 +242,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 }
 
 func listed(record *Record, names []string) map[string]any {
-	item := map[string]any{"employeeId": strconv.FormatInt(record.ID, 10), "photoUrl": nil}
+	item := map[string]any{"employeeId": strconv.FormatInt(record.ID, 10)}
 	restricted := []string{}
 	for _, name := range slices.Concat(standard, names) {
 		f := fields.Find(name)

@@ -38,5 +38,6 @@ Copyright 2026 The Gidora, Servidora and Sophidora Authors, Apache-2.0:
   77225d05afbbfbdaa375d28a09ca4beb685da385
 - which copied Servidora, https://github.com/occupysaas/servidora
   at af3b5e9e706ef4a7d9b579605fd4cca0c76185c5
+  and web/src/ui/FileInput.vue at 42a6550ac0c128283675f06326807caec4eb1d1f
 - which copied Gidora, https://github.com/occupysaas/gidora
   at 8fbdf5e2f5da44d9308af10e8fd3e19bff8441af

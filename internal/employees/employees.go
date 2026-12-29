@@ -53,18 +53,37 @@ func (r *Record) Can(f *fields.Field) access.Level { return r.viewer.Field(r.ID,
 // Load reads fields of the employees that v may see anything of. ids limits them, nil is
 // everyone. Values that v may not see never leave this function.
 func Load(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, wanted []*fields.Field, ids []int64) ([]Record, error) {
+	all, err := LoadAll(ctx, db, v.Today, wanted, ids)
+	if err != nil {
+		return nil, err
+	}
+	all = slices.DeleteFunc(all, func(record Record) bool { return !v.Sees(record.ID) })
+	for i := range all {
+		all[i].viewer = v
+		for _, f := range wanted {
+			if all[i].Can(f) < access.View {
+				delete(all[i].Values, f.Name)
+			}
+		}
+	}
+	return all, nil
+}
+
+// LoadAll reads fields of employees without asking who may see them. Only code with a rule of
+// its own may use it, such as the directory. Everything else uses Load.
+func LoadAll(ctx context.Context, db *pgxpool.Pool, today string, wanted []*fields.Field, ids []int64) ([]Record, error) {
 	columns := []string{"e.id"}
 	for _, f := range wanted {
 		columns = append(columns, f.Select())
 	}
-	rows, err := db.Query(ctx, "SELECT "+strings.Join(columns, ", ")+" FROM "+fields.From+" WHERE $2::bigint[] IS NULL OR e.id = ANY($2) ORDER BY e.id", v.Today, ids)
+	rows, err := db.Query(ctx, "SELECT "+strings.Join(columns, ", ")+" FROM "+fields.From+" WHERE $2::bigint[] IS NULL OR e.id = ANY($2) ORDER BY e.id", today, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var all []Record
 	for rows.Next() {
-		record := Record{Values: map[string]*string{}, viewer: v}
+		record := Record{Values: map[string]*string{}}
 		values := make([]*string, len(wanted))
 		into := []any{&record.ID}
 		for i := range values {
@@ -73,13 +92,8 @@ func Load(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, wanted []*fie
 		if err := rows.Scan(into...); err != nil {
 			return nil, err
 		}
-		if !v.Sees(record.ID) {
-			continue
-		}
 		for i, f := range wanted {
-			if record.Can(f) >= access.View {
-				record.Values[f.Name] = values[i]
-			}
+			record.Values[f.Name] = values[i]
 		}
 		all = append(all, record)
 	}

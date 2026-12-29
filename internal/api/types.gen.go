@@ -1980,6 +1980,32 @@ type CustomTableViewObject struct {
 // CustomTableViewObjectSummarize defines model for CustomTableViewObject.Summarize.
 type CustomTableViewObjectSummarize string
 
+// Directory defines model for Directory.
+type Directory struct {
+	// Choices What it could show. Empty for whoever can't change that.
+	Choices []string `json:"choices"`
+
+	// Fields What the directory shows, besides the name.
+	Fields []string          `json:"fields"`
+	People []DirectoryPerson `json:"people"`
+}
+
+// DirectoryFields defines model for DirectoryFields.
+type DirectoryFields struct {
+	Fields []string `json:"fields"`
+}
+
+// DirectoryPerson defines model for DirectoryPerson.
+type DirectoryPerson struct {
+	Id        string  `json:"id"`
+	ManagerId *string `json:"managerId"`
+	Name      string  `json:"name"`
+
+	// Profile Whether the person who asks may see something of the employee's record.
+	Profile bool          `json:"profile"`
+	Values  HistoryValues `json:"values"`
+}
+
 // Employee defines model for Employee.
 type Employee struct {
 	Address1                *string                                   `json:"address1,omitempty"`
@@ -3666,6 +3692,9 @@ type UpdateGoalV11JSONBody struct {
 type GetGoalsAggregateV12Params struct {
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 }
+
+// SetDirectoryFieldsJSONRequestBody defines body for SetDirectoryFields for application/json ContentType.
+type SetDirectoryFieldsJSONRequestBody = DirectoryFields
 
 // SetEmployeeAccountJSONRequestBody defines body for SetEmployeeAccount for application/json ContentType.
 type SetEmployeeAccountJSONRequestBody = AccountChoice

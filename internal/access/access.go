@@ -48,6 +48,7 @@ type Viewer struct {
 	// Today is the company's day, which decides what counts now.
 	Today string
 
+	active      bool
 	permissions []string
 	// grants has the levels of fields by scope. * is every field.
 	grants map[string]map[string]Level
@@ -58,15 +59,15 @@ type Viewer struct {
 // Load finds out what u may do. Ask again for each request, so that a change counts at once.
 func Load(ctx context.Context, db *pgxpool.Pool, u auth.User, today string) (*Viewer, error) {
 	v := &Viewer{User: u, Today: today}
-	active := true
-	err := db.QueryRow(ctx, "SELECT e.id, "+fields.Find("status").Select()+" = 'Active' FROM "+fields.From+" WHERE e.user_id = $2", today, u.ID).Scan(&v.Employee, &active)
+	v.active = true
+	err := db.QueryRow(ctx, "SELECT e.id, "+fields.Find("status").Select()+" = 'Active' FROM "+fields.From+" WHERE e.user_id = $2", today, u.ID).Scan(&v.Employee, &v.active)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	if u.Administrator {
 		return v, nil
 	}
-	if v.Employee != 0 && active {
+	if v.Employee != 0 && v.active {
 		if err := v.findPeople(ctx, db); err != nil {
 			return nil, err
 		}
@@ -75,7 +76,7 @@ func Load(ctx context.Context, db *pgxpool.Pool, u auth.User, today string) (*Vi
 	// themselves, whatever roles they were given.
 	const roles = `FROM roles r WHERE r.kind = 'employees' AND $2 OR r.kind = 'managers' AND $3
 		OR $4 AND EXISTS (SELECT FROM role_members m WHERE m.role_id = r.id AND m.user_id = $1)`
-	args := []any{u.ID, v.Employee != 0, len(v.people["reports"]) > 0, active}
+	args := []any{u.ID, v.Employee != 0, len(v.people["reports"]) > 0, v.active}
 	if err := db.QueryRow(ctx, "SELECT coalesce(array_agg(DISTINCT p), '{}') FROM (SELECT unnest(r.permissions) AS p "+roles+") x", args...).Scan(&v.permissions); err != nil {
 		return nil, err
 	}
@@ -86,7 +87,7 @@ func Load(ctx context.Context, db *pgxpool.Pool, u auth.User, today string) (*Vi
 	v.grants = map[string]map[string]Level{}
 	var scope, field, level string
 	_, err = pgx.ForEachRow(rows, []any{&scope, &field, &level}, func() error {
-		if !active && scope != "self" {
+		if !v.active && scope != "self" {
 			return nil
 		}
 		if v.grants[scope] == nil {
@@ -169,7 +170,7 @@ func (v *Viewer) Field(employee int64, f *fields.Field) Level {
 			}
 		}
 	}
-	if !f.Writable() {
+	if !f.Writable() && !f.Separate {
 		level = min(level, View)
 	}
 	return level
@@ -187,6 +188,9 @@ func (v *Viewer) Sees(employee int64) bool {
 	}
 	return false
 }
+
+// WorksHere says whether the viewer is one of the people that the directory is for.
+func (v *Viewer) WorksHere() bool { return v.User.Administrator || v.Employee != 0 && v.active }
 
 // May says whether the viewer has a permission that isn't about a field.
 func (v *Viewer) May(permission string) bool {

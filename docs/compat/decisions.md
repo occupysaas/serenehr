@@ -26,3 +26,5 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 20 | 2026-12-29 | A1 | Access from several roles adds up. No role takes access away. | One can tell what someone may do without knowing an order. |
 | 21 | 2026-12-29 | A1 | Someone whose employment ended sees only their own record. | Forgetting to take away a role must not leave everyone's data open. |
 | 22 | 2026-12-29 | A1 | The list of users has numbers of our own, and leaves out the last sign-in. | The description wants a number. The time isn't kept. |
+| 23 | 2026-12-29 | E4 | Everyone who works here sees the same chosen fields of everyone who works here. It isn't part of the roles. | One short list is easier to check than what several roles add up to. [Design](../superpowers/specs/2026-12-29-e4-directory-org-chart-design.md) |
+| 24 | 2026-12-29 | E4 | Photos are always answered as JPEG, and `width` and `height` are ignored. `photoUrl` needs a sign-in, unlike BambooHR's signed address. | A link that works for anyone could be passed on. |
