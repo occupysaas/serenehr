@@ -29,8 +29,7 @@ unknown.
    `claimed` label and assign them instead. Never add labels for anyone else.
 2. Read its brief. Write the spec, then the plan, and get the maintainer's
    approval of each before going on. The brief's "How to start" section gives
-   the file paths and the branch name. For the first dozen or so items the
-   maintainer asked for one short page that is both, without separate approvals.
+   the file paths and the branch name.
 3. When it merges, `Closes #<issue>` closes the issue. If work stops, comment
    where it stands, and `released` if the person isn't coming back.
 
@@ -47,10 +46,8 @@ unknown.
   data** in the repository, issues, logs or an AI session. Make people up.
 - **Every path that shows employee data asks the same access rule,** and is
   tested with someone who isn't allowed.
-- **Run the tests locally for now.** Until the first dozen or so items have
-  merged, the maintainer wants local tests and quick merges, and the CI
-  workflow only starts by hand. After that, the full suite runs in GitHub
-  Actions and only a few tests run locally.
+- **The full test suite runs in GitHub Actions.** Locally, run only the tests
+  of what you change. Merge when `gate` is green.
 - **Never add a required test that measures time.**
 - **Wait for a CI run with a blocking command** such as `gh run watch`, not by
   polling it repeatedly.

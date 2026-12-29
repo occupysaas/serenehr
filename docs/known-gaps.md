@@ -14,7 +14,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F3 | Five languages, of Gidora's 31. | Later items add more once the pages have settled. |
 | F4 | BambooHR's API can also answer in XML, and does so for some operations when a program names no format. SereneHR always answers in JSON. | Ask for JSON, as BambooHR's own libraries do. |
 | F4 | Programs can't get access with OAuth yet, only with an API token. | C3 decides. |
-| F3 | CI only starts by hand, until the first dozen or so items have merged. | Run the tests locally: see [CONTRIBUTING.md](../CONTRIBUTING.md#running-the-tests). |
 | E1 | Social security numbers and ethnicity aren't kept. The first needs encryption in the database, the second separate access. | Don't put them in other fields. |
 | E1 | Ending someone's employment doesn't stop their account from signing in. | Empty the account in the employee's profile, so that it shows no record. An account can't be removed yet. |
 | E1 | The list and `get employee` say nothing for BambooHR fields that SereneHR doesn't have yet. | `GET /api/v1/meta/fields` lists those it has. |
