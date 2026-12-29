@@ -2,8 +2,8 @@
 import { ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { focusError } from '../app/focus'
-import AppButton from '../ui/AppButton.vue'
-import AppDialog from '../ui/AppDialog.vue'
+import AppButton from './AppButton.vue'
+import AppDialog from './AppDialog.vue'
 
 // A small dialog with a form. `save` checks it and sends it: it returns the answer, or
 // nothing if something in the form is wrong. `refused` can explain an answer in the form.

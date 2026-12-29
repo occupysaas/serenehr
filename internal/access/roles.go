@@ -251,6 +251,14 @@ func (s *Service) remove(w http.ResponseWriter, r *http.Request, _ *Viewer) erro
 	if !ok {
 		return errRole
 	}
+	var approves bool
+	if err := s.DB.QueryRow(r.Context(), `SELECT EXISTS (SELECT FROM approval_rules WHERE jsonb_path_exists(steps, '$[*].approvers[*] ? (@.kind == "role" && @.id == $id)', jsonb_build_object('id', $1::bigint::text)))`,
+		id).Scan(&approves); err != nil {
+		return err
+	}
+	if approves {
+		return httpapi.Fail(http.StatusConflict, "This role approves requests. Change the approval rules first.")
+	}
 	tag, err := s.DB.Exec(r.Context(), "DELETE FROM roles WHERE id = $1 AND kind = 'custom'", id)
 	if err != nil {
 		return err

@@ -199,7 +199,7 @@ func TestLogHasEveryTable(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
 	without := map[string]string{
-		"log": "is the log", "schema_migrations": "is about the server", "history_changes": "comes with a change to a row that is in the log",
+		"log": "is the log", "approval_decisions": "says itself who decided what and when, and is never changed", "schema_migrations": "is about the server", "history_changes": "comes with a change to a row that is in the log",
 		"sessions": "is signing in", "oidc_attempts": "is signing in", "sign_in_attempts": "is signing in", "known_browsers": "is signing in",
 	}
 	rows, err := s.db.Query(t.Context(), `SELECT c.relname FROM pg_class c WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace
