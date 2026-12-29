@@ -87,7 +87,8 @@ func loadPerson(ctx context.Context, db *pgxpool.Pool, id int64) (*person, error
 	return p, err
 }
 
-func companyWeek(ctx context.Context, db *pgxpool.Pool) (fields.Hours, error) {
+// CompanyWeek is how long people work who have no week of their own.
+func CompanyWeek(ctx context.Context, db *pgxpool.Pool) (fields.Hours, error) {
 	var text string
 	err := db.QueryRow(ctx, "SELECT work_week FROM company_settings").Scan(&text)
 	week, _ := fields.ParseWeek(text)
@@ -166,7 +167,7 @@ func Days(ctx context.Context, db *pgxpool.Pool, employee int64, first, last, kn
 	if err != nil {
 		return nil, err
 	}
-	usual, err := companyWeek(ctx, db)
+	usual, err := CompanyWeek(ctx, db)
 	if err != nil {
 		return nil, err
 	}

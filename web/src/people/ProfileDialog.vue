@@ -9,6 +9,7 @@ import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import TabList from '../ui/TabList.vue'
 import TabPanel from '../ui/TabPanel.vue'
 import { useTabs } from '../ui/tabs'
+import TimeOffBalances from '../timeoff/TimeOffBalances.vue'
 import AccountDialog from './AccountDialog.vue'
 import FieldsDialog from './FieldsDialog.vue'
 import FieldGroup from './FieldGroup.vue'
@@ -43,7 +44,7 @@ const work = computed(() => ['jobTitle', 'department', 'location'].map(value).fi
 const groups = { personal: ['name', 'contact', 'address', 'personal'], job: ['employment'] } as const
 const inGroup = (group: string) => profile.value?.fields.filter((f) => f.group === group && f.name !== 'photoUrl') ?? []
 const tab = ref('personal')
-useTabs(() => [{ key: 'personal', label: t('people.personal') }, { key: 'job', label: t('people.job') }], tab)
+useTabs(() => [{ key: 'personal', label: t('people.personal') }, { key: 'job', label: t('people.job') }, ...(profile.value?.canSeeTimeOff ? [{ key: 'timeOff', label: t('timeOff.title') }] : [])], tab)
 
 const editing = ref(false)
 const group = ref('name')
@@ -88,6 +89,7 @@ function saved() {
           <p class="wrap-anywhere"><bdi v-if="profile.account">{{ profile.account.email }}</bdi><span v-else class="text-muted">{{ t('account.none') }}</span></p>
         </section>
       </TabPanel>
+      <TabPanel v-if="profile.canSeeTimeOff" tab="timeOff" class="pt-4"><TimeOffBalances :employee="profile.id" /></TabPanel>
       <FieldsDialog v-model:open="editing" :title="t(`group.${group}`)" :fields="editable" :employee="profile.id" @saved="saved" />
       <PhotoDialog v-if="photo?.editable" v-model:open="changingPhoto" :employee="profile.id" :has="!!photo.value" @saved="saved" />
       <AccountDialog v-if="profile.canSetAccount" v-model:open="linking" :employee="profile.id" :email="profile.account?.email ?? ''" :suggested="value('workEmail')" @saved="saved" />

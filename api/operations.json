@@ -5,7 +5,6 @@
     "A4": ["delete-employee"],
     "E3": ["list-custom-field-types", "list-custom-fields", "create-public-custom-field", "get-custom-field", "edit-public-custom-field", "archive-public-custom-field", "list-archived-custom-fields", "unarchive-public-custom-fields", "list-custom-field-list-values", "add-custom-field-list-value", "edit-custom-field-list-value", "delete-custom-field-list-value", "list-custom-tables", "create-public-custom-table", "get-custom-table", "update-public-custom-table", "create-public-custom-table-field", "delete-public-custom-table-field", "reorder-public-custom-table-fields"],
     "E5": ["list-employee-files", "get-employee-file", "upload-employee-file", "update-employee-file", "delete-employee-file", "create-employee-file-category"],
-    "T1": ["list-time-off-types", "list-time-off-policies", "list-employee-time-off-policies-v1_1", "assign-time-off-policies-v1_1", "get-time-off-balance", "adjust-time-off-balance"],
     "T3": ["list-time-off-requests", "create-time-off-request", "update-time-off-request-status", "create-time-off-history"],
     "T5": ["list-whos-out-v1"],
     "R1": ["list-goals", "create-goal", "update-goal-v1_1", "delete-goal", "update-goal-progress", "update-goal-milestone-progress", "update-goal-sharing", "close-goal", "reopen-goal", "get-goal-aggregate", "get-goals-aggregate-v1_2", "get-goals-filters-v1_2", "get-goal-creation-permission", "list-goal-share-options", "get-alignable-goal-options", "list-goal-comments", "create-goal-comment", "update-goal-comment", "delete-goal-comment"]
@@ -15,6 +14,7 @@
     "E2": ["get-employee-table-data", "create-table-row-v1", "create-table-row-v1_1", "update-table-row-v1", "update-table-row-v1_1", "delete-employee-table-row", "list-tabular-fields", "list-list-fields", "update-list-field-values", "get-changed-employee-ids", "get-changed-employee-table-data"],
     "A1": ["list-users"],
     "E4": ["get-employees-directory", "get-employee-photo", "upload-employee-photo"],
-    "T2": ["list-company-holidays", "create-company-holiday", "get-company-holiday", "update-company-holiday", "delete-company-holiday"]
+    "T2": ["list-company-holidays", "create-company-holiday", "get-company-holiday", "update-company-holiday", "delete-company-holiday"],
+    "T1": ["list-time-off-types", "list-time-off-policies", "list-employee-time-off-policies-v1_1", "assign-time-off-policies-v1_1", "get-time-off-balance", "adjust-time-off-balance"]
   }
 }

@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test'
+import { checkPage, open, unique } from './helpers'
+
+test('a category, a policy and a balance that explains itself', async ({ page }) => {
+  const name = `Vacation ${unique()}`
+  await open(page, '/time-off/policies')
+  await page.getByRole('button', { name: 'Add a category' }).click()
+  const type = page.getByRole('dialog', { name: 'Add a category' })
+  await type.getByRole('button', { name: 'Save' }).click()
+  await expect(type.getByText('Fill this in.')).toBeVisible()
+  await type.getByLabel('Name').fill(name)
+  await checkPage(page)
+  await type.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: `${name}: add a policy` }).click()
+  const policy = page.getByRole('dialog', { name: `${name}: add a policy` })
+  await policy.getByLabel('Name').fill('Full-time')
+  await policy.getByRole('button', { name: 'Save' }).click()
+  const section = page.locator('section').filter({ hasText: name })
+  await expect(section.getByText('Balance entered by hand · 0 people')).toBeVisible()
+  await checkPage(page)
+
+  const { id } = await (await page.request.post('/api/v1/employees', { data: { firstName: 'Noa', lastName: `Levi${unique()}` } })).json()
+  await open(page, `/people?employee=${id}`, 'en', 'dark')
+  await page.getByRole('tab', { name: 'Time off' }).click()
+  const panel = page.getByRole('tabpanel', { name: 'Time off' })
+  await expect(panel.getByText('No time off policies yet')).toBeVisible()
+  await panel.getByRole('button', { name: 'Give a policy' }).click()
+  const give = page.getByRole('dialog', { name: 'Give a policy' })
+  await give.getByLabel('Policy').selectOption(`${name}: Full-time`)
+  await give.getByRole('button', { name: 'Save' }).click()
+  await expect(panel.getByText('0 days', { exact: true })).toBeVisible()
+
+  await panel.getByRole('button', { name: `${name}: adjust the balance` }).click()
+  const adjust = page.getByRole('dialog', { name: `${name}: adjust the balance` })
+  await adjust.getByLabel('Days').fill('many')
+  await adjust.getByRole('button', { name: 'Save' }).click()
+  await expect(adjust.getByText('Enter a number such as 2.5 or -1.')).toBeVisible()
+  await adjust.getByLabel('Days').fill('12,5')
+  await adjust.getByLabel('Note').fill('From the old system')
+  await checkPage(page)
+  await adjust.getByRole('button', { name: 'Save' }).click()
+  await expect(panel.getByText('12.5 days', { exact: true })).toBeVisible()
+  await checkPage(page)
+
+  await panel.getByRole('button', { name: `${name}: entries` }).click()
+  const entries = page.getByRole('dialog', { name: `${name}: entries` })
+  await expect(entries.getByText('+12.5 days')).toBeVisible()
+  await expect(entries.getByText('From the old system')).toBeVisible()
+  await checkPage(page)
+  await entries.getByRole('button', { name: 'Close' }).click()
+
+  await panel.getByRole('button', { name: `${name}: end the policy` }).click()
+  await page.locator('dialog[open]').getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(panel.getByText('No policy anymore')).toBeVisible()
+  await expect(panel.getByText('12.5 days', { exact: true })).toBeVisible()
+})
+
+test('the page about one\'s own time off', async ({ page }) => {
+  await open(page, '/time-off')
+  await expect(page.getByRole('heading', { name: 'Time off', level: 1 })).toBeVisible()
+  await checkPage(page)
+})
