@@ -87,6 +87,10 @@ func (s *Service) user(r *http.Request) (User, bool, error) {
 			return s.userByToken(r.Context(), "", token)
 		}
 		email, token, ok := r.BasicAuth()
+		// Programs written for BambooHR send the key as the name, with any password.
+		if ok && strings.HasPrefix(email, tokenPrefix) {
+			return s.userByToken(r.Context(), "", email)
+		}
 		if !ok || email == "" {
 			return User{}, false, nil
 		}

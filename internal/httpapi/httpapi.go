@@ -7,7 +7,9 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -60,7 +62,31 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		}
 		known = Fail(http.StatusInternalServerError, "Something went wrong on the server.")
 	}
+	if Compatible(r.URL.Path) {
+		// Programs written for BambooHR look for the reason in a header.
+		message := known.Message
+		for _, name := range slices.Sorted(maps.Keys(known.Fields)) {
+			message += " " + name + ": " + known.Fields[name]
+		}
+		w.Header().Set("X-BambooHR-Error-Message", headerText(message))
+	}
 	JSON(w, known.Status, problem{detail{known.Message, known.Fields}})
+}
+
+// Compatible says whether path is an operation of BambooHR's API.
+func Compatible(path string) bool {
+	return strings.HasPrefix(path, "/api/v1/") || strings.HasPrefix(path, "/api/v1_1/") || strings.HasPrefix(path, "/api/v1_2/")
+}
+
+// headerText keeps the characters that a header can have, up to 500 of them.
+func headerText(text string) string {
+	text = strings.Map(func(r rune) rune {
+		if r < ' ' || r > '~' {
+			return '?'
+		}
+		return r
+	}, text)
+	return text[:min(len(text), 500)]
 }
 
 type problem struct {

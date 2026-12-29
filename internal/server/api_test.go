@@ -236,6 +236,8 @@ func TestTokens(t *testing.T) {
 	bearer := s.anonymous()
 	bearer.header.Set("Authorization", "Bearer "+token)
 	equal(t, "bearer", bearer.who(), "mei@example.com")
+	equal(t, "as BambooHR's programs send it", s.withToken(token, "x").who(), "mei@example.com")
+	s.withToken("serenehr_wrong", token).want(401, "GET", sessionPath, "")
 	s.withToken("ada@example.com", token).want(401, "GET", sessionPath, "") // someone else's address
 	// A program can't make tokens, and a bad token never falls back to the session.
 	bearer.want(403, "POST", tokensPath, `{"name":"More"}`)

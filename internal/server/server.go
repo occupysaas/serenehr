@@ -44,7 +44,35 @@ func New(c Config) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return secureHeaders(inTime(crossOrigin.Handler(mux), grace), strings.HasPrefix(c.URL, "https://")), nil
+	return secureHeaders(inTime(crossOrigin.Handler(oldAddress(mux)), grace), strings.HasPrefix(c.URL, "https://")), nil
+}
+
+// oldAddress also answers the older form of BambooHR's addresses,
+// /api/gateway.php/{company}/v1/..., which many programs still use. This server has one
+// company, so any name works.
+func oldAddress(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if path, ok := withoutGateway(r.URL.Path); ok {
+			changed := *r.URL
+			changed.Path = path
+			// The two forms of the address must stay the same.
+			if changed.RawPath != "" {
+				changed.RawPath, _ = withoutGateway(r.URL.RawPath)
+			}
+			r = r.WithContext(r.Context())
+			r.URL = &changed
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func withoutGateway(path string) (string, bool) {
+	rest, found := strings.CutPrefix(path, "/api/gateway.php/")
+	company, rest, more := strings.Cut(rest, "/")
+	if !found || !more || company == "" || !httpapi.Compatible("/api/"+rest) {
+		return path, false
+	}
+	return "/api/" + rest, true
 }
 
 func routes(c Config) (*http.ServeMux, error) {

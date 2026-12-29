@@ -24,9 +24,15 @@ database() {
 }
 server=postgres://postgres:local@127.0.0.1:$port
 
+generated() {
+	before=$(sha256sum internal/api/types.gen.go api/openapi.json web/src/api/schema.d.ts)
+	{ [ -d api/node_modules ] || (cd api && npm ci --silent); } && (cd api && npm run -s generate >/dev/null) || return 1
+	[ "$before" = "$(sha256sum internal/api/types.gen.go api/openapi.json web/src/api/schema.d.ts)" ] ||
+		{ echo "The generated files were out of date. They are right now: commit them."; return 1; }
+}
 check_go() {
 	test -z "$(gofmt -l cmd internal web/*.go)" || { gofmt -l cmd internal web/*.go; return 1; }
-	go vet ./... && SERENEHR_TEST_DATABASE_URL=$server/postgres go test -race ./...
+	go vet ./... && generated && SERENEHR_TEST_DATABASE_URL=$server/postgres go test -race ./...
 }
 check_web() {
 	cd "$root/web" && npm run -s typecheck && npm run -s check:locales && npm run -s check:licenses && npm test --silent

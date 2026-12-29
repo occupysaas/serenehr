@@ -85,6 +85,20 @@ Most of SereneHR is built with AI coding agents.
 building and reviewing. Whichever tools you use, the model that built a change
 shouldn't be the one that reviews it.
 
+## Changing the API contract
+
+`api/openapi.json` is generated. Edit what it is made of, then run `npm ci && npm run generate`
+in `api/`:
+
+- `own.json` has our own operations, written by hand.
+- `operations.json` lists the operations that we take from BambooHR's API, by the item that
+  builds them. When you have built one, move it from `planned` to `built`.
+- `bamboohr.json` is what `npm run extract` takes from BambooHR's MIT-licensed library. Run
+  that first after adding an operation. Never edit the file.
+
+`npm run dev:mock` in `web/` runs the interface against made-up answers to the whole
+contract, also for operations that aren't built.
+
 ## Running the tests
 
 Until CI runs by itself, `scripts/test-local.sh` runs what it would: Go and web checks side by
