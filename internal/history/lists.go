@@ -84,7 +84,7 @@ func (s *Service) readList(ctx context.Context, f *fields.Field) (list, error) {
 var errLists = httpapi.Fail(http.StatusForbidden, "You don't have permission to see the lists.")
 
 func (s *Service) lists(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	if !v.ManageLists() {
+	if !v.May(access.ManageLists) {
 		return errLists
 	}
 	q := httpapi.ReadQuery(r)
@@ -108,7 +108,7 @@ func (s *Service) lists(w http.ResponseWriter, r *http.Request, v *access.Viewer
 }
 
 func (s *Service) setList(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	if !v.ManageLists() {
+	if !v.May(access.ManageLists) {
 		return errLists
 	}
 	q := httpapi.ReadQuery(r)

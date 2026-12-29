@@ -287,7 +287,7 @@ func taken(err error) error {
 }
 
 func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	if !v.AddEmployees() {
+	if !v.May(access.AddEmployees) {
 		return httpapi.Fail(http.StatusForbidden, "You don't have permission to add an employee.")
 	}
 	body, err := httpapi.Read[map[string]any](w, r)
@@ -303,7 +303,9 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if len(missing) > 0 {
 		return httpapi.Invalid(missing)
 	}
-	c, err := readChange(body, func(*fields.Field) bool { return true })
+	// Nobody has this employee in their department or below them yet, so only access to
+	// everyone counts. The name is always needed.
+	c, err := readChange(body, func(f *fields.Field) bool { return f.Required && f.Table == nil || v.Field(0, f) == access.Edit })
 	if err != nil {
 		return err
 	}

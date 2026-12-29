@@ -110,6 +110,7 @@ func routes(c Config) (*http.ServeMux, error) {
 			return h(w, r, v)
 		})
 	}
+	(&access.Service{DB: c.DB}).Routes(mux, as)
 	rows := &history.Service{DB: c.DB, Company: c.Company}
 	rows.Routes(mux, as)
 	(&employees.Service{DB: c.DB, History: rows}).Routes(mux, as)

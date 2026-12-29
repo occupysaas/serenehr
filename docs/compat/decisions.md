@@ -22,3 +22,7 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 16 | 2026-12-29 | E2 | A list only takes names that it has. Others are refused with 406, or 409 on the employee. | A typing mistake must not make a new department. |
 | 17 | 2026-12-29 | E2 | `status` can't be written. It follows from the employment status. | Two places would disagree. |
 | 18 | 2026-12-29 | E2 | Pay is text such as `52000.00 USD` in `get employee` and tables, and an object with `amount` and `currency` in the list. | The description has the object for the list and only plain values for tables. |
+| 19 | 2026-12-29 | A1 | By default managers see work contact, job and employment status of everyone below them, and not pay or private details. | Pay shouldn't be the default, and a company can add it. [Design](../superpowers/specs/2026-12-29-a1-roles-access-design.md) |
+| 20 | 2026-12-29 | A1 | Access from several roles adds up. No role takes access away. | One can tell what someone may do without knowing an order. |
+| 21 | 2026-12-29 | A1 | Someone whose employment ended sees only their own record. | Forgetting to take away a role must not leave everyone's data open. |
+| 22 | 2026-12-29 | A1 | The list of users has numbers of our own, and leaves out the last sign-in. | The description wants a number. The time isn't kept. |

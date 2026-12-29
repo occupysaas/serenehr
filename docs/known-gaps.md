@@ -21,3 +21,5 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E2 | The names of the columns in the pay and employment status tables aren't in the description. SereneHR's are our guess, and it also takes the names of the fields. | C1 checks them with real programs. `GET /api/v1/meta/tables` lists them. |
 | E2 | Only the status that came as Terminated ends employment. It can be renamed, but there can't be a second one. | Use the reason and the kind of ending to tell them apart. |
 | E2 | Pay schedules, overtime rates and teams aren't kept. | |
+| A1 | Someone who may change a field for everyone may also change it for themselves, such as their own pay. | Every correction keeps what was there. A2 brings approvals. |
+| A1 | Changes to roles aren't recorded. | A3 brings a log. |

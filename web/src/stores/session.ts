@@ -1,30 +1,38 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { api, onRefused, type User } from '../api/client'
+import { api, onRefused, type Schemas, type User } from '../api/client'
 
 /** Who is signed in. The router loads it before the first page. It only decides
  * what to show: the server checks every request itself. */
 export const useSessionStore = defineStore('session', () => {
   const status = ref<'unknown' | 'signedOut' | 'signedIn' | 'failed'>('unknown')
   const user = ref<User>()
+  const access = ref<Schemas['OwnAccess']>()
 
   function set(who: User | null) {
     status.value = who ? 'signedIn' : 'signedOut'
     user.value = who ?? undefined
+    if (!who) access.value = undefined
   }
+  async function enter(who: User | null) {
+    if (who) access.value = (await api.GET('/api/serenehr/1/access').catch(() => undefined))?.data
+    set(who)
+  }
+  /** Whether to show what needs a permission. */
+  const can = (permission: Schemas['Permission']) => !!access.value?.permissions.includes(permission)
   // The session can end while a page is open. Any refused request shows that.
   onRefused(() => set(null))
 
   async function load() {
     const { data } = await api.GET('/api/serenehr/1/session').catch(() => ({ data: undefined }))
-    if (data) set(data.user)
+    if (data) await enter(data.user)
     else status.value = 'failed'
   }
 
   async function signIn(email: string, password: string): Promise<'done' | 'wrong' | 'limited' | 'failed'> {
     try {
       const { data, response } = await api.POST('/api/serenehr/1/session', { body: { email, password } })
-      if (data) set(data.user)
+      if (data) await enter(data.user)
       return data ? 'done' : response.status === 401 ? 'wrong' : response.status === 429 ? 'limited' : 'failed'
     } catch {
       return 'failed'
@@ -39,5 +47,5 @@ export const useSessionStore = defineStore('session', () => {
     return { done: !!data, url: data?.url }
   }
 
-  return { status, user, load, signIn, signOut }
+  return { status, user, access, can, load, signIn, signOut }
 })
