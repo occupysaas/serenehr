@@ -3,3 +3,14 @@ Copyright 2026 The SereneHR Authors
 
 This product is an independent clean-room implementation. It is not affiliated
 with or endorsed by Bamboo HR LLC. "BambooHR" is a trademark of Bamboo HR LLC and is used here only nominatively to describe compatibility.
+
+The server and web app skeleton started as code of these sibling projects,
+Copyright 2026 The Gidora, Servidora and Sophidora Authors, Apache-2.0:
+
+- Sophidora, https://github.com/occupysaas/sophidora
+  skeleton at 27fe6fd, and later fixes and form components at
+  77225d05afbbfbdaa375d28a09ca4beb685da385
+- which copied Servidora, https://github.com/occupysaas/servidora
+  at af3b5e9e706ef4a7d9b579605fd4cca0c76185c5
+- which copied Gidora, https://github.com/occupysaas/gidora
+  at 8fbdf5e2f5da44d9308af10e8fd3e19bff8441af
