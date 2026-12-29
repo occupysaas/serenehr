@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { api, type Schemas } from '../api/client'
+import AppButton from '../ui/AppButton.vue'
+import AppDialog from '../ui/AppDialog.vue'
+import EmptyState from '../ui/EmptyState.vue'
+import LoadingSpinner from '../ui/LoadingSpinner.vue'
+import TabList from '../ui/TabList.vue'
+import TabPanel from '../ui/TabPanel.vue'
+import { useTabs } from '../ui/tabs'
+import AccountDialog from './AccountDialog.vue'
+import FieldsDialog from './FieldsDialog.vue'
+import FieldGroup from './FieldGroup.vue'
+import type { ProfileField } from './fields'
+
+// Everything about one employee that the person may see, over the list.
+const props = defineProps<{ employee: string }>()
+const open = defineModel<boolean>('open', { required: true })
+const emit = defineEmits<{ changed: [] }>()
+const { t } = useI18n()
+const profile = ref<Schemas['Profile']>()
+const state = ref<'loading' | 'failed' | 'hidden' | 'done'>('loading')
+async function load() {
+  const id = props.employee
+  const reply = await api.GET('/api/serenehr/1/employees/{id}/profile', { params: { path: { id } } }).catch(() => undefined)
+  if (id !== props.employee) return
+  profile.value = reply?.data
+  state.value = reply?.data ? 'done' : reply && [403, 404].includes(reply.response.status) ? 'hidden' : 'failed'
+}
+watch(() => props.employee, () => {
+  state.value = 'loading'
+  profile.value = undefined
+  void load()
+}, { immediate: true })
+
+const value = (name: string) => profile.value?.fields.find((f) => f.name === name)?.value ?? ''
+const title = computed(() => value('displayName') || t('people.employee'))
+const groups = { personal: ['name', 'contact', 'address', 'personal'], job: ['employment'] } as const
+const inGroup = (group: string) => profile.value?.fields.filter((f) => f.group === group) ?? []
+const tab = ref('personal')
+useTabs(() => [{ key: 'personal', label: t('people.personal') }, { key: 'job', label: t('people.job') }], tab)
+
+const editing = ref(false)
+const group = ref('name')
+const editable = ref<ProfileField[]>([])
+function edit(name: string) {
+  group.value = name
+  editable.value = inGroup(name).filter((f) => f.editable)
+  editing.value = true
+}
+const linking = ref(false)
+function saved() {
+  void load()
+  emit('changed')
+}
+</script>
+
+<template>
+  <AppDialog v-model:open="open" :title="title" large>
+    <template #title><bdi class="tracking-normal normal-case">{{ title }}</bdi></template>
+    <LoadingSpinner v-if="state === 'loading'" />
+    <EmptyState v-else-if="state === 'hidden'" :title="t('people.hidden')" :text="t('people.hiddenText')" />
+    <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
+    <template v-else-if="profile">
+      <TabList :label="title" />
+      <TabPanel v-for="(names, key) in groups" :key="key" :tab="key" class="pt-4">
+        <template v-for="name in names" :key="name">
+          <FieldGroup v-if="inGroup(name).length" :title="t(`group.${name}`)" :fields="inGroup(name)" @edit="edit(name)" />
+        </template>
+        <section v-if="key === 'job' && profile.canSetAccount" class="mb-6">
+          <div class="mb-2 flex flex-wrap items-center gap-4">
+            <h3 class="grow text-lg font-bold">{{ t('group.account') }}</h3>
+            <AppButton @click="linking = true">{{ t('account.link') }}</AppButton>
+          </div>
+          <p class="wrap-anywhere"><bdi v-if="profile.account">{{ profile.account.email }}</bdi><span v-else class="text-muted">{{ t('account.none') }}</span></p>
+        </section>
+      </TabPanel>
+      <FieldsDialog v-model:open="editing" :title="t(`group.${group}`)" :fields="editable" :employee="profile.id" @saved="saved" />
+      <AccountDialog v-if="profile.canSetAccount" v-model:open="linking" :employee="profile.id" :email="profile.account?.email ?? ''" :suggested="value('workEmail')" @saved="saved" />
+    </template>
+  </AppDialog>
+</template>

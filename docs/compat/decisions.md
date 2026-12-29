@@ -11,3 +11,8 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 5 | 2026-12-29 | F4 | The compatible API is at `/api/v1`, `/api/v1_1` and `/api/v1_2`, and also at the older `/api/gateway.php/{company}/v1`. Any company name works. | One server has one company, so its name can only be wrong. Refusing would only break programs that were set up with another name. |
 | 6 | 2026-12-29 | F4 | An API token works as the Basic name with any password, as well as with the person's email address. | BambooHR's libraries send the key as the name and `x` as the password. |
 | 7 | 2026-12-29 | F4 | Errors are our JSON, with the reason also in the header `X-BambooHR-Error-Message`. | The description gives most errors no body, and names this header. |
+| 8 | 2026-12-29 | E1 | An employee and a login are two records, and an administrator links them. | Not every employee signs in, and not everyone who signs in is an employee. [Design](../superpowers/specs/2026-12-29-e1-employees-design.md) |
+| 9 | 2026-12-29 | E1 | Reading a field that doesn't exist leaves it out. Writing one is refused with 400. | The description says so for reading, and nothing for writing. A typing mistake must not lose data quietly. |
+| 10 | 2026-12-29 | E1 | Someone who may not see an employee gets 403 whether or not the employee exists. Administrators get 404. | The answer must not say who works here. |
+| 11 | 2026-12-29 | E1 | A filter never finds an employee by a field that the reader may not see. | Trying values would give the field away. |
+| 12 | 2026-12-29 | E1 | Field ids are our own. Programs should use names. | Ids aren't in the description, and differ between BambooHR's customers. |

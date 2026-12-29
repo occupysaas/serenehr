@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/employees"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
@@ -92,6 +93,7 @@ func routes(c Config) (*http.ServeMux, error) {
 		return "http://" + r.Host
 	}}
 	accounts.Routes(mux)
+	(&employees.Service{DB: c.DB}).Routes(mux, accounts)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}
