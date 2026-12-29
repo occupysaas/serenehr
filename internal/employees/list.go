@@ -1,0 +1,258 @@
+package employees
+
+import (
+	"cmp"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/occupysaas/serenehr/internal/access"
+	"github.com/occupysaas/serenehr/internal/fields"
+	"github.com/occupysaas/serenehr/internal/httpapi"
+)
+
+// standard are the fields that every record of the list has, by the names it uses.
+var standard = []string{"firstName", "lastName", "preferredName", "status"}
+
+// sortable are the fields that the list can be sorted by, besides employeeId.
+var sortable = []string{"firstName", "lastName", "preferredName", "displayName", "status"}
+
+type position struct {
+	ID int64 `json:"i"` // the item beside the wanted part
+	At int   `json:"n"` // where it was, in case it is gone
+}
+
+type listQuery struct {
+	names         []string // as they were asked for, beside the standard ones
+	filters       map[string]string
+	ids           []int64
+	sort          []string
+	limit         int
+	after, before *position
+}
+
+func readList(r *http.Request) (listQuery, error) {
+	q := listQuery{filters: map[string]string{}, limit: 250}
+	wrong := map[string]string{}
+	values, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		wrong["query"] = "The address isn't encoded correctly."
+	}
+	cursor := func(name, text string) *position {
+		var p position
+		data, err := base64.RawURLEncoding.DecodeString(text)
+		if err != nil || json.Unmarshal(data, &p) != nil || p.At < 0 {
+			wrong[name] = "Use the one from the answer before."
+		}
+		return &p
+	}
+	for name, all := range values {
+		value := all[0]
+		switch inner, isFilter := strings.CutPrefix(name, "filter["); {
+		case name == "fields" || name == "fields[]":
+			q.names = append(q.names, splitList(strings.Join(all, ","))...)
+		case name == "sort":
+			q.sort = splitList(value)
+			for _, by := range q.sort {
+				if by = strings.TrimPrefix(by, "-"); by != "employeeId" && !slices.Contains(sortable, by) {
+					wrong["sort"] = "It can be: employeeId, " + strings.Join(sortable, ", ") + "."
+				}
+			}
+		case name == "page[limit]":
+			if q.limit, err = strconv.Atoi(value); err != nil || q.limit < 1 || q.limit > 2500 {
+				wrong[name] = "It must be a whole number from 1 to 2500."
+			}
+		case name == "page[after]":
+			q.after = cursor(name, value)
+		case name == "page[before]":
+			q.before = cursor(name, value)
+		case name == "filter[ids]" || name == "filter[ids][]":
+			if q.ids == nil {
+				q.ids = []int64{}
+			}
+			for _, text := range splitList(strings.Join(all, ",")) {
+				id, ok := httpapi.ParseID(text)
+				if !ok {
+					wrong[name] = "Every id must be a number."
+				}
+				q.ids = append(q.ids, id)
+			}
+		case isFilter && fields.Find(strings.TrimSuffix(inner, "]")) != nil:
+			q.filters[fields.Find(strings.TrimSuffix(inner, "]")).Name] = value
+		default:
+			wrong[name] = "This parameter isn't supported here."
+		}
+	}
+	if q.after != nil && q.before != nil {
+		wrong["page[before]"] = "Send either after or before."
+	}
+	if len(q.names) > 400 {
+		wrong["fields"] = "It can have at most 400 names."
+	}
+	if len(wrong) > 0 {
+		return q, httpapi.Invalid(wrong)
+	}
+	return q, nil
+}
+
+// matches says whether a record has what the filters ask for. A field that the viewer may
+// not see never matches: otherwise trying values would give it away.
+func matches(record *Record, filters map[string]string) bool {
+	for name, wanted := range filters {
+		f := fields.Find(name)
+		value := record.Values[name]
+		if record.Can(f) < access.View || value == nil {
+			return false
+		}
+		if f.Type == fields.List || f.Type == fields.Date {
+			if !strings.EqualFold(*value, wanted) {
+				return false
+			}
+		} else if !strings.Contains(strings.ToLower(*value), strings.ToLower(wanted)) {
+			return false
+		}
+	}
+	return true
+}
+
+func compare(a, b *Record, sort []string) int {
+	for _, by := range sort {
+		name, down := strings.CutPrefix(by, "-")
+		result := 0
+		if name == "employeeId" {
+			result = cmp.Compare(a.ID, b.ID)
+		} else {
+			x, y := a.Values[name], b.Values[name]
+			switch {
+			case x == nil && y == nil:
+			case x == nil:
+				result = -1
+			case y == nil:
+				result = 1
+			default:
+				result = cmp.Compare(strings.ToLower(*x), strings.ToLower(*y))
+			}
+		}
+		if down {
+			result = -result
+		}
+		if result != 0 {
+			return result
+		}
+	}
+	return cmp.Compare(a.ID, b.ID)
+}
+
+// list reads every record that the viewer may see, then filters, sorts and cuts. That keeps
+// the access rule in one place, and is quick for the thousands of people it is made for.
+func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	q, err := readList(r)
+	if err != nil {
+		return err
+	}
+	needed := map[*fields.Field]bool{}
+	for _, name := range slices.Concat(standard, q.names) {
+		if f := fields.Find(name); f != nil {
+			needed[f] = true
+		}
+	}
+	sortedBy := map[string]string{}
+	for _, by := range q.sort {
+		if name := strings.TrimPrefix(by, "-"); name != "employeeId" {
+			needed[fields.Find(name)] = true
+			sortedBy[name] = ""
+		}
+	}
+	for name := range q.filters {
+		needed[fields.Find(name)] = true
+	}
+	wanted := make([]*fields.Field, 0, len(needed))
+	for f := range needed {
+		wanted = append(wanted, f)
+	}
+	records, err := Load(r.Context(), s.DB, v, wanted, q.ids)
+	if err != nil {
+		return err
+	}
+	records = slices.DeleteFunc(records, func(record Record) bool {
+		// The order would give away a field that the viewer may not see.
+		for name := range sortedBy {
+			if record.Can(fields.Find(name)) < access.View {
+				return true
+			}
+		}
+		return !matches(&record, q.filters)
+	})
+	slices.SortFunc(records, func(a, b Record) int { return compare(&a, &b, q.sort) })
+
+	from, to := 0, len(records)
+	where := func(p *position) (int, bool) {
+		i := slices.IndexFunc(records, func(record Record) bool { return record.ID == p.ID })
+		return i, i >= 0
+	}
+	if q.after != nil {
+		if i, found := where(q.after); found {
+			from = i + 1
+		} else {
+			from = min(q.after.At, len(records))
+		}
+	}
+	if q.before != nil {
+		if i, found := where(q.before); found {
+			to = i
+		} else {
+			to = min(q.before.At, len(records))
+		}
+		from = max(0, to-q.limit)
+	}
+	to = min(to, from+q.limit)
+
+	data := make([]map[string]any, 0, to-from)
+	for i := range records[from:to] {
+		data = append(data, listed(&records[from+i], q.names))
+	}
+	cursor := func(at int) string {
+		text, _ := json.Marshal(position{records[at].ID, at})
+		return base64.RawURLEncoding.EncodeToString(text)
+	}
+	page := map[string]any{"limit": q.limit, "nextCursor": nil, "prevCursor": nil}
+	links := map[string]any{"self": map[string]string{"href": r.URL.RequestURI()}}
+	link := func(rel, name, at string) {
+		values := r.URL.Query()
+		values.Del("page[after]")
+		values.Del("page[before]")
+		values.Set(name, at)
+		links[rel] = map[string]string{"href": r.URL.EscapedPath() + "?" + values.Encode()}
+	}
+	if to < len(records) && to > from {
+		page["nextCursor"] = cursor(to - 1)
+		link("next", "page[after]", cursor(to-1))
+	}
+	if from > 0 && to > from {
+		page["prevCursor"] = cursor(from)
+		link("prev", "page[before]", cursor(from))
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"data": data, "meta": map[string]any{"total": len(records), "page": page}, "_links": links})
+	return nil
+}
+
+func listed(record *Record, names []string) map[string]any {
+	item := map[string]any{"employeeId": strconv.FormatInt(record.ID, 10), "photoUrl": nil, "jobTitleName": nil}
+	restricted := []string{}
+	for _, name := range slices.Concat(standard, names) {
+		f := fields.Find(name)
+		if _, done := item[name]; done || f == nil {
+			continue
+		}
+		item[name] = record.Values[f.Name]
+		if record.Can(f) < access.View {
+			restricted = append(restricted, name)
+		}
+	}
+	item["_restrictedFields"] = restricted
+	return item
+}

@@ -871,6 +871,36 @@ func (e ListFieldValuesOptionsArchived) Valid() bool {
 	}
 }
 
+// Defines values for ProfileFieldType.
+const (
+	ProfileFieldTypeDate  ProfileFieldType = "date"
+	ProfileFieldTypeEmail ProfileFieldType = "email"
+	ProfileFieldTypeList  ProfileFieldType = "list"
+	ProfileFieldTypePhone ProfileFieldType = "phone"
+	ProfileFieldTypeText  ProfileFieldType = "text"
+	ProfileFieldTypeUrl   ProfileFieldType = "url"
+)
+
+// Valid indicates whether the value is a known member of the ProfileFieldType enum.
+func (e ProfileFieldType) Valid() bool {
+	switch e {
+	case ProfileFieldTypeDate:
+		return true
+	case ProfileFieldTypeEmail:
+		return true
+	case ProfileFieldTypeList:
+		return true
+	case ProfileFieldTypePhone:
+		return true
+	case ProfileFieldTypeText:
+		return true
+	case ProfileFieldTypeUrl:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeOffHistoryEventType.
 const (
 	Override TimeOffHistoryEventType = "override"
@@ -1601,6 +1631,12 @@ func (e ListTimeOffRequests200JSONResponseBodyAmountUnit) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AccountChoice defines model for AccountChoice.
+type AccountChoice struct {
+	// Email The address of the account, or null for none.
+	Email *string `json:"email"`
 }
 
 // AdjustTimeOffBalance defines model for AdjustTimeOffBalance.
@@ -2354,6 +2390,12 @@ type HolidayUpdateCompanyHolidayRequestV1 struct {
 	StartDate    *openapi_types.Date              `json:"startDate,omitempty"`
 }
 
+// LinkedAccount defines model for LinkedAccount.
+type LinkedAccount struct {
+	Email string `json:"email"`
+	Name  string `json:"name"`
+}
+
 // ListFieldDetail defines model for ListFieldDetail.
 type ListFieldDetail struct {
 	Alias      *string                    `json:"alias"`
@@ -2438,6 +2480,34 @@ type PersonInfoApiTransformer struct {
 
 // PostNewEmployeeFileCategory defines model for PostNewEmployeeFileCategory.
 type PostNewEmployeeFileCategory = []string
+
+// Profile defines model for Profile.
+type Profile struct {
+	// Account Null unless the person can set it.
+	Account       *LinkedAccount `json:"account"`
+	CanSetAccount bool           `json:"canSetAccount"`
+
+	// Fields Only those that the person may see.
+	Fields []ProfileField `json:"fields"`
+	Id     string         `json:"id"`
+
+	// Own Whether it is the person who asks.
+	Own bool `json:"own"`
+}
+
+// ProfileField defines model for ProfileField.
+type ProfileField struct {
+	Editable bool             `json:"editable"`
+	Group    string           `json:"group"`
+	Name     string           `json:"name"`
+	Options  []string         `json:"options"`
+	Required bool             `json:"required"`
+	Type     ProfileFieldType `json:"type"`
+	Value    *string          `json:"value"`
+}
+
+// ProfileFieldType defines model for ProfileField.Type.
+type ProfileFieldType string
 
 // PublicListValuesCustomFieldSettingsResponse defines model for PublicListValuesCustomFieldSettingsResponse.
 type PublicListValuesCustomFieldSettingsResponse struct {
@@ -3301,6 +3371,9 @@ type UpdateGoalV11JSONBody struct {
 type GetGoalsAggregateV12Params struct {
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 }
+
+// SetEmployeeAccountJSONRequestBody defines body for SetEmployeeAccount for application/json ContentType.
+type SetEmployeeAccountJSONRequestBody = AccountChoice
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials

@@ -144,11 +144,11 @@ func TestContract(t *testing.T) {
 // declared reads the routes out of the source, because http.ServeMux doesn't list them.
 func declared(t *testing.T) []string {
 	t.Helper()
-	names := map[string]string{"Path": "/api/serenehr/1", "oidcPath": "/api/serenehr/1/oidc",
+	names := map[string]string{"Path": "/api/serenehr/1", "auth.Path": "/api/serenehr/1", "oidcPath": "/api/serenehr/1/oidc",
 		"callbackPath": "/api/serenehr/1/oidc/callback", "signedOutPath": "/api/serenehr/1/oidc/signed-out"}
-	route := regexp.MustCompile(`mux\.HandleFunc\("([A-Z]+) ([^"]*)"(?:\+(\w+))?(?:\+"([^"]*)")?`)
+	route := regexp.MustCompile(`mux\.HandleFunc\("([A-Z]+) ([^"]*)"(?:\+([\w.]+))?(?:\+"([^"]*)")?`)
 	var all []string
-	for _, pattern := range []string{"*.go", "../auth/*.go"} {
+	for _, pattern := range []string{"../*/*.go"} {
 		files, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)
