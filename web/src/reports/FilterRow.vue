@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { choiceName } from '../people/fields'
+import { choiceName, fieldLabel } from '../people/fields'
 import AppButton from '../ui/AppButton.vue'
 import FormField from '../ui/FormField.vue'
 import FormRow from '../ui/FormRow.vue'
@@ -19,9 +19,9 @@ const field = computed(() => props.fields.find((f) => f.name === filter.value.fi
 const change = (to: Partial<FilterDraft>) => (filter.value = { ...filter.value, ...to })
 const name = computed({ get: () => filter.value.field, set: (value) => change({ field: value, test: testsFor(props.fields.find((f) => f.name === value))[0]!, any: [], from: '', to: '', contains: '' }) })
 const test = computed({ get: () => filter.value.test, set: (value: string) => change({ test: value as Test }) })
-const options = computed(() => field.value?.options.map((o) => ({ value: o.value, label: choiceName(t, o.label) })) ?? [])
+const options = computed(() => field.value?.options.map((o) => ({ value: o.value, label: field.value?.type === 'checkbox' ? (o.value === 'true' ? t('customFields.yes') : t('customFields.no')) : choiceName(t, o.label) })) ?? [])
 // A shared list can filter by a field that this reader sees for nobody.
-const names = computed(() => [...(field.value ? [] : [{ value: filter.value.field, label: filter.value.field ? t(`field.${filter.value.field}`) : t('reports.chooseField') }]), ...props.names])
+const names = computed(() => [...(field.value ? [] : [{ value: filter.value.field, label: filter.value.field ? fieldLabel(t, { name: filter.value.field }) : t('reports.chooseField') }]), ...props.names])
 const missing = computed(() => (props.tried && !complete(filter.value) ? t('wrong.required') : undefined))
 const label = computed(() => t('reports.filter', { n: props.number }))
 </script>

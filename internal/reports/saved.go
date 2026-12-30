@@ -55,7 +55,7 @@ func readSaved(w http.ResponseWriter, r *http.Request, v *access.Viewer) (listTo
 	if err != nil {
 		return body, err
 	}
-	wrong := body.Choices.check(v.Today)
+	wrong := body.Choices.check(v.Catalog, v.Today, false)
 	if body.Choices.Filters == nil {
 		body.Choices.Filters = []Filter{}
 	}

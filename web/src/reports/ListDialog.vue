@@ -11,6 +11,7 @@ import IconButton from '../ui/IconButton.vue'
 import SearchInput from '../ui/SearchInput.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import TextInput from '../ui/TextInput.vue'
+import { fieldLabel } from '../people/fields'
 import { complete, newFilter, toDraft, toFilter, type Choices, type FilterDraft } from './choices'
 import FilterRow from './FilterRow.vue'
 
@@ -46,7 +47,8 @@ watch(open, (isOpen) => {
   tried.value = false
   before.value = JSON.stringify(result.value)
 }, { immediate: true })
-const all = computed(() => props.catalog.fields.map((f) => ({ value: f.name, label: t(`field.${f.name}`) })))
+const all = computed(() => props.catalog.fields.map((f) => ({ value: f.name, label: fieldLabel(t, f) })))
+const labelOf = (name: string) => fieldLabel(t, props.catalog.fields.find((f) => f.name === name) ?? { name })
 const left = computed(() => all.value.filter((f) => !fields.value.includes(f.value)))
 function add(option: { value: string }) {
   if (option.value) fields.value.push(option.value)
@@ -71,10 +73,10 @@ async function show() {
       <FormField :label="t('reports.addField')" :error="tried && !fields.length ? t('reports.noField') : undefined"><SearchInput v-model="adding" :options="left" @choose="add" /></FormField>
       <ol :aria-label="t('reports.fields')" class="mb-6 divide-y divide-hair border-y border-hair empty:hidden">
         <li v-for="(name, i) in fields" :key="name" class="flex items-center">
-          <span class="min-w-0 grow wrap-anywhere">{{ t(`field.${name}`) }}</span>
-          <IconButton icon="up" :disabled="!i" :label="t('reports.moveUp', { name: t(`field.${name}`) })" @click="move(i, -1)" />
-          <IconButton icon="down" :disabled="i === fields.length - 1" :label="t('reports.moveDown', { name: t(`field.${name}`) })" @click="move(i, 1)" />
-          <IconButton icon="close" :label="t('picker.remove', { name: t(`field.${name}`) })" @click="fields.splice(i, 1)" />
+          <span class="min-w-0 grow wrap-anywhere">{{ labelOf(name) }}</span>
+          <IconButton icon="up" :disabled="!i" :label="t('reports.moveUp', { name: labelOf(name) })" @click="move(i, -1)" />
+          <IconButton icon="down" :disabled="i === fields.length - 1" :label="t('reports.moveDown', { name: labelOf(name) })" @click="move(i, 1)" />
+          <IconButton icon="close" :label="t('picker.remove', { name: labelOf(name) })" @click="fields.splice(i, 1)" />
         </li>
       </ol>
       <FormRow>

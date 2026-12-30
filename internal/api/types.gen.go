@@ -130,6 +130,78 @@ func (e CustomFieldViewObjectSummarize) Valid() bool {
 	}
 }
 
+// Defines values for CustomTableKind.
+const (
+	CustomTableKindGrid    CustomTableKind = "grid"
+	CustomTableKindHistory CustomTableKind = "history"
+)
+
+// Valid indicates whether the value is a known member of the CustomTableKind enum.
+func (e CustomTableKind) Valid() bool {
+	switch e {
+	case CustomTableKindGrid:
+		return true
+	case CustomTableKindHistory:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CustomTableSortDirection.
+const (
+	CustomTableSortDirectionAsc  CustomTableSortDirection = "asc"
+	CustomTableSortDirectionDesc CustomTableSortDirection = "desc"
+)
+
+// Valid indicates whether the value is a known member of the CustomTableSortDirection enum.
+func (e CustomTableSortDirection) Valid() bool {
+	switch e {
+	case CustomTableSortDirectionAsc:
+		return true
+	case CustomTableSortDirectionDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CustomTableCreateKind.
+const (
+	CustomTableCreateKindGrid    CustomTableCreateKind = "grid"
+	CustomTableCreateKindHistory CustomTableCreateKind = "history"
+)
+
+// Valid indicates whether the value is a known member of the CustomTableCreateKind enum.
+func (e CustomTableCreateKind) Valid() bool {
+	switch e {
+	case CustomTableCreateKindGrid:
+		return true
+	case CustomTableCreateKindHistory:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CustomTableCreateSortDirection.
+const (
+	CustomTableCreateSortDirectionAsc  CustomTableCreateSortDirection = "asc"
+	CustomTableCreateSortDirectionDesc CustomTableCreateSortDirection = "desc"
+)
+
+// Valid indicates whether the value is a known member of the CustomTableCreateSortDirection enum.
+func (e CustomTableCreateSortDirection) Valid() bool {
+	switch e {
+	case CustomTableCreateSortDirectionAsc:
+		return true
+	case CustomTableCreateSortDirectionDesc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CustomTableFieldRequestSummarize.
 const (
 	CustomTableFieldRequestSummarizeAverage CustomTableFieldRequestSummarize = "average"
@@ -250,6 +322,24 @@ func (e CustomTableRequestType) Valid() bool {
 	case CustomTableRequestTypeGrid:
 		return true
 	case CustomTableRequestTypeHistory:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CustomTableUpdateSortDirection.
+const (
+	CustomTableUpdateSortDirectionAsc  CustomTableUpdateSortDirection = "asc"
+	CustomTableUpdateSortDirectionDesc CustomTableUpdateSortDirection = "desc"
+)
+
+// Valid indicates whether the value is a known member of the CustomTableUpdateSortDirection enum.
+func (e CustomTableUpdateSortDirection) Valid() bool {
+	switch e {
+	case CustomTableUpdateSortDirectionAsc:
+		return true
+	case CustomTableUpdateSortDirectionDesc:
 		return true
 	default:
 		return false
@@ -918,23 +1008,53 @@ func (e HealthStatus) Valid() bool {
 
 // Defines values for HistoryColumnType.
 const (
-	HistoryColumnTypeList   HistoryColumnType = "list"
-	HistoryColumnTypeMoney  HistoryColumnType = "money"
-	HistoryColumnTypePerson HistoryColumnType = "person"
-	HistoryColumnTypeText   HistoryColumnType = "text"
-	HistoryColumnTypeWeek   HistoryColumnType = "week"
+	HistoryColumnTypeCheckbox   HistoryColumnType = "checkbox"
+	HistoryColumnTypeDate       HistoryColumnType = "date"
+	HistoryColumnTypeDollar     HistoryColumnType = "dollar"
+	HistoryColumnTypeEmployee   HistoryColumnType = "employee"
+	HistoryColumnTypeInt        HistoryColumnType = "int"
+	HistoryColumnTypeList       HistoryColumnType = "list"
+	HistoryColumnTypeMoney      HistoryColumnType = "money"
+	HistoryColumnTypeMultilist  HistoryColumnType = "multilist"
+	HistoryColumnTypePercentage HistoryColumnType = "percentage"
+	HistoryColumnTypePerson     HistoryColumnType = "person"
+	HistoryColumnTypePhone      HistoryColumnType = "phone"
+	HistoryColumnTypeState      HistoryColumnType = "state"
+	HistoryColumnTypeText       HistoryColumnType = "text"
+	HistoryColumnTypeTextarea   HistoryColumnType = "textarea"
+	HistoryColumnTypeWeek       HistoryColumnType = "week"
 )
 
 // Valid indicates whether the value is a known member of the HistoryColumnType enum.
 func (e HistoryColumnType) Valid() bool {
 	switch e {
+	case HistoryColumnTypeCheckbox:
+		return true
+	case HistoryColumnTypeDate:
+		return true
+	case HistoryColumnTypeDollar:
+		return true
+	case HistoryColumnTypeEmployee:
+		return true
+	case HistoryColumnTypeInt:
+		return true
 	case HistoryColumnTypeList:
 		return true
 	case HistoryColumnTypeMoney:
 		return true
+	case HistoryColumnTypeMultilist:
+		return true
+	case HistoryColumnTypePercentage:
+		return true
 	case HistoryColumnTypePerson:
 		return true
+	case HistoryColumnTypePhone:
+		return true
+	case HistoryColumnTypeState:
+		return true
 	case HistoryColumnTypeText:
+		return true
+	case HistoryColumnTypeTextarea:
 		return true
 	case HistoryColumnTypeWeek:
 		return true
@@ -946,6 +1066,7 @@ func (e HistoryColumnType) Valid() bool {
 // Defines values for HistoryRowState.
 const (
 	Current HistoryRowState = "current"
+	Empty   HistoryRowState = ""
 	Future  HistoryRowState = "future"
 	Past    HistoryRowState = "past"
 )
@@ -954,6 +1075,8 @@ const (
 func (e HistoryRowState) Valid() bool {
 	switch e {
 	case Current:
+		return true
+	case Empty:
 		return true
 	case Future:
 		return true
@@ -964,24 +1087,18 @@ func (e HistoryRowState) Valid() bool {
 	}
 }
 
-// Defines values for HistoryTableName.
+// Defines values for HistoryTableKind.
 const (
-	HistoryTableNameCompensation     HistoryTableName = "compensation"
-	HistoryTableNameEmploymentStatus HistoryTableName = "employmentStatus"
-	HistoryTableNameJobInfo          HistoryTableName = "jobInfo"
-	HistoryTableNameWorkWeek         HistoryTableName = "workWeek"
+	HistoryTableKindGrid    HistoryTableKind = "grid"
+	HistoryTableKindHistory HistoryTableKind = "history"
 )
 
-// Valid indicates whether the value is a known member of the HistoryTableName enum.
-func (e HistoryTableName) Valid() bool {
+// Valid indicates whether the value is a known member of the HistoryTableKind enum.
+func (e HistoryTableKind) Valid() bool {
 	switch e {
-	case HistoryTableNameCompensation:
+	case HistoryTableKindGrid:
 		return true
-	case HistoryTableNameEmploymentStatus:
-		return true
-	case HistoryTableNameJobInfo:
-		return true
-	case HistoryTableNameWorkWeek:
+	case HistoryTableKindHistory:
 		return true
 	default:
 		return false
@@ -1191,33 +1308,57 @@ func (e Permission) Valid() bool {
 
 // Defines values for ProfileFieldType.
 const (
-	ProfileFieldTypeDate   ProfileFieldType = "date"
-	ProfileFieldTypeEmail  ProfileFieldType = "email"
-	ProfileFieldTypeList   ProfileFieldType = "list"
-	ProfileFieldTypeMoney  ProfileFieldType = "money"
-	ProfileFieldTypePerson ProfileFieldType = "person"
-	ProfileFieldTypePhone  ProfileFieldType = "phone"
-	ProfileFieldTypeText   ProfileFieldType = "text"
-	ProfileFieldTypeUrl    ProfileFieldType = "url"
-	ProfileFieldTypeWeek   ProfileFieldType = "week"
+	ProfileFieldTypeCheckbox   ProfileFieldType = "checkbox"
+	ProfileFieldTypeDate       ProfileFieldType = "date"
+	ProfileFieldTypeDollar     ProfileFieldType = "dollar"
+	ProfileFieldTypeEmail      ProfileFieldType = "email"
+	ProfileFieldTypeEmployee   ProfileFieldType = "employee"
+	ProfileFieldTypeInt        ProfileFieldType = "int"
+	ProfileFieldTypeList       ProfileFieldType = "list"
+	ProfileFieldTypeMoney      ProfileFieldType = "money"
+	ProfileFieldTypeMultilist  ProfileFieldType = "multilist"
+	ProfileFieldTypePercentage ProfileFieldType = "percentage"
+	ProfileFieldTypePerson     ProfileFieldType = "person"
+	ProfileFieldTypePhone      ProfileFieldType = "phone"
+	ProfileFieldTypeState      ProfileFieldType = "state"
+	ProfileFieldTypeText       ProfileFieldType = "text"
+	ProfileFieldTypeTextarea   ProfileFieldType = "textarea"
+	ProfileFieldTypeUrl        ProfileFieldType = "url"
+	ProfileFieldTypeWeek       ProfileFieldType = "week"
 )
 
 // Valid indicates whether the value is a known member of the ProfileFieldType enum.
 func (e ProfileFieldType) Valid() bool {
 	switch e {
+	case ProfileFieldTypeCheckbox:
+		return true
 	case ProfileFieldTypeDate:
 		return true
+	case ProfileFieldTypeDollar:
+		return true
 	case ProfileFieldTypeEmail:
+		return true
+	case ProfileFieldTypeEmployee:
+		return true
+	case ProfileFieldTypeInt:
 		return true
 	case ProfileFieldTypeList:
 		return true
 	case ProfileFieldTypeMoney:
 		return true
+	case ProfileFieldTypeMultilist:
+		return true
+	case ProfileFieldTypePercentage:
+		return true
 	case ProfileFieldTypePerson:
 		return true
 	case ProfileFieldTypePhone:
 		return true
+	case ProfileFieldTypeState:
+		return true
 	case ProfileFieldTypeText:
+		return true
+	case ProfileFieldTypeTextarea:
 		return true
 	case ProfileFieldTypeUrl:
 		return true
@@ -2988,6 +3129,9 @@ type ChangeRequest struct {
 	EmployeeId string    `json:"employeeId"`
 	Fields     []struct {
 		Asked *string `json:"asked"`
+
+		// Label Display label for custom fields.
+		Label *string `json:"label,omitempty"`
 		Name  string  `json:"name"`
 		Now   *string `json:"now"`
 		Type  string  `json:"type"`
@@ -3029,6 +3173,29 @@ type CursorPagesResponse struct {
 	PrevCursor *string `json:"prevCursor"`
 }
 
+// CustomField defines model for CustomField.
+type CustomField struct {
+	Archived  bool                `json:"archived"`
+	Group     string              `json:"group"`
+	Id        string              `json:"id"`
+	Label     string              `json:"label"`
+	Name      string              `json:"name"`
+	Options   []CustomFieldOption `json:"options"`
+	Required  bool                `json:"required"`
+	Sensitive bool                `json:"sensitive"`
+	Type      string              `json:"type"`
+}
+
+// CustomFieldCreate defines model for CustomFieldCreate.
+type CustomFieldCreate struct {
+	Group     *string   `json:"group,omitempty"`
+	Label     string    `json:"label"`
+	Options   *[]string `json:"options,omitempty"`
+	Required  *bool     `json:"required,omitempty"`
+	Sensitive *bool     `json:"sensitive,omitempty"`
+	Type      string    `json:"type"`
+}
+
 // CustomFieldDefinitionResponseObject defines model for CustomFieldDefinitionResponseObject.
 type CustomFieldDefinitionResponseObject struct {
 	CustomTableId       *string                                `json:"customTableId"`
@@ -3056,6 +3223,13 @@ type CustomFieldDefinitionResponseObject struct {
 	} `json:"values"`
 }
 
+// CustomFieldOption defines model for CustomFieldOption.
+type CustomFieldOption struct {
+	Archived bool   `json:"archived"`
+	Id       string `json:"id"`
+	Name     string `json:"name"`
+}
+
 // CustomFieldRequest defines model for CustomFieldRequest.
 type CustomFieldRequest struct {
 	Id       *string   `json:"id,omitempty"`
@@ -3074,6 +3248,14 @@ type CustomFieldTypeViewObject struct {
 	Type  *string `json:"type,omitempty"`
 }
 
+// CustomFieldUpdate defines model for CustomFieldUpdate.
+type CustomFieldUpdate struct {
+	Group     string `json:"group"`
+	Label     string `json:"label"`
+	Required  bool   `json:"required"`
+	Sensitive bool   `json:"sensitive"`
+}
+
 // CustomFieldViewObject defines model for CustomFieldViewObject.
 type CustomFieldViewObject struct {
 	Id           *int                            `json:"id,omitempty"`
@@ -3089,6 +3271,80 @@ type CustomFieldViewObject struct {
 
 // CustomFieldViewObjectSummarize defines model for CustomFieldViewObject.Summarize.
 type CustomFieldViewObjectSummarize string
+
+// CustomFieldsList defines model for CustomFieldsList.
+type CustomFieldsList struct {
+	Fields []CustomField `json:"fields"`
+	Groups []string      `json:"groups"`
+	Types  []string      `json:"types"`
+}
+
+// CustomTable defines model for CustomTable.
+type CustomTable struct {
+	AllowEdits    bool                     `json:"allowEdits"`
+	Archived      bool                     `json:"archived"`
+	Columns       []CustomTableColumn      `json:"columns"`
+	Id            string                   `json:"id"`
+	Kind          CustomTableKind          `json:"kind"`
+	Label         string                   `json:"label"`
+	Name          string                   `json:"name"`
+	SortDirection CustomTableSortDirection `json:"sortDirection"`
+}
+
+// CustomTableKind defines model for CustomTable.Kind.
+type CustomTableKind string
+
+// CustomTableSortDirection defines model for CustomTable.SortDirection.
+type CustomTableSortDirection string
+
+// CustomTableColumn defines model for CustomTableColumn.
+type CustomTableColumn struct {
+	Alias     string              `json:"alias"`
+	Archived  bool                `json:"archived"`
+	Id        string              `json:"id"`
+	Label     string              `json:"label"`
+	Name      string              `json:"name"`
+	Options   []CustomFieldOption `json:"options"`
+	Required  bool                `json:"required"`
+	Sensitive bool                `json:"sensitive"`
+	SortField bool                `json:"sortField"`
+	Type      string              `json:"type"`
+}
+
+// CustomTableColumnCreate defines model for CustomTableColumnCreate.
+type CustomTableColumnCreate struct {
+	Display   *bool     `json:"display,omitempty"`
+	Name      string    `json:"name"`
+	Required  *bool     `json:"required,omitempty"`
+	Sensitive *bool     `json:"sensitive,omitempty"`
+	SortField *bool     `json:"sortField,omitempty"`
+	Summarize *string   `json:"summarize,omitempty"`
+	Type      string    `json:"type"`
+	Values    *[]string `json:"values,omitempty"`
+}
+
+// CustomTableColumnUpdate defines model for CustomTableColumnUpdate.
+type CustomTableColumnUpdate struct {
+	Label     string `json:"label"`
+	Required  bool   `json:"required"`
+	Sensitive bool   `json:"sensitive"`
+	SortField *bool  `json:"sortField,omitempty"`
+}
+
+// CustomTableCreate defines model for CustomTableCreate.
+type CustomTableCreate struct {
+	AllowEdits    *bool                           `json:"allowEdits,omitempty"`
+	Columns       []CustomTableColumnCreate       `json:"columns"`
+	Kind          CustomTableCreateKind           `json:"kind"`
+	Label         string                          `json:"label"`
+	SortDirection *CustomTableCreateSortDirection `json:"sortDirection,omitempty"`
+}
+
+// CustomTableCreateKind defines model for CustomTableCreate.Kind.
+type CustomTableCreateKind string
+
+// CustomTableCreateSortDirection defines model for CustomTableCreate.SortDirection.
+type CustomTableCreateSortDirection string
 
 // CustomTableFieldRequest defines model for CustomTableFieldRequest.
 type CustomTableFieldRequest struct {
@@ -3125,6 +3381,11 @@ type CustomTableFieldViewObject struct {
 // CustomTableFieldViewObjectSummarize defines model for CustomTableFieldViewObject.Summarize.
 type CustomTableFieldViewObjectSummarize string
 
+// CustomTableReorder defines model for CustomTableReorder.
+type CustomTableReorder struct {
+	Columns []int `json:"columns"`
+}
+
 // CustomTableRequest defines model for CustomTableRequest.
 type CustomTableRequest struct {
 	AllowEdits         *bool                                 `json:"allowEdits,omitempty"`
@@ -3153,6 +3414,16 @@ type CustomTableRequest_Tab struct {
 // CustomTableRequestType defines model for CustomTableRequest.Type.
 type CustomTableRequestType string
 
+// CustomTableUpdate defines model for CustomTableUpdate.
+type CustomTableUpdate struct {
+	AllowEdits    *bool                          `json:"allowEdits,omitempty"`
+	Label         string                         `json:"label"`
+	SortDirection CustomTableUpdateSortDirection `json:"sortDirection"`
+}
+
+// CustomTableUpdateSortDirection defines model for CustomTableUpdate.SortDirection.
+type CustomTableUpdateSortDirection string
+
 // CustomTableViewObject defines model for CustomTableViewObject.
 type CustomTableViewObject struct {
 	Fields             *[]CustomTableFieldViewObject   `json:"fields,omitempty"`
@@ -3170,6 +3441,12 @@ type CustomTableViewObject struct {
 
 // CustomTableViewObjectSummarize defines model for CustomTableViewObject.Summarize.
 type CustomTableViewObjectSummarize string
+
+// CustomTablesList defines model for CustomTablesList.
+type CustomTablesList struct {
+	Tables []CustomTable `json:"tables"`
+	Types  []string      `json:"types"`
+}
 
 // Directory defines model for Directory.
 type Directory struct {
@@ -3925,7 +4202,10 @@ type HistoryColumn struct {
 	Editable bool `json:"editable"`
 
 	// Field The field that access to it is given for.
-	Field    string            `json:"field"`
+	Field string `json:"field"`
+
+	// Label Display label for custom columns.
+	Label    *string           `json:"label,omitempty"`
 	Name     string            `json:"name"`
 	Options  []string          `json:"options"`
 	Required bool              `json:"required"`
@@ -3937,13 +4217,19 @@ type HistoryColumnType string
 
 // HistoryRow defines model for HistoryRow.
 type HistoryRow struct {
-	Date openapi_types.Date `json:"date"`
-	Id   string             `json:"id"`
+	Date string `json:"date"`
+
+	// EmployeeIds Employee ids behind custom employee columns, keyed by column alias.
+	EmployeeIds *map[string]string `json:"employeeIds,omitempty"`
+	Id          string             `json:"id"`
 
 	// ManagerId The id behind reportsTo.
-	ManagerId *string         `json:"managerId"`
-	State     HistoryRowState `json:"state"`
-	Values    HistoryValues   `json:"values"`
+	ManagerId *string `json:"managerId"`
+
+	// Selected Selected option labels for custom multilist columns, keyed by column alias.
+	Selected *map[string][]string `json:"selected,omitempty"`
+	State    HistoryRowState      `json:"state"`
+	Values   HistoryValues        `json:"values"`
 }
 
 // HistoryRowState defines model for HistoryRow.State.
@@ -3956,14 +4242,18 @@ type HistoryTable struct {
 	// Changes What rows said before they were corrected or removed. Empty for whoever can't do that.
 	Changes []HistoryChange  `json:"changes"`
 	Columns []HistoryColumn  `json:"columns"`
-	Name    HistoryTableName `json:"name"`
+	Kind    HistoryTableKind `json:"kind"`
+
+	// Label Display title for custom tables.
+	Label *string `json:"label,omitempty"`
+	Name  string  `json:"name"`
 
 	// Rows Newest first.
 	Rows []HistoryRow `json:"rows"`
 }
 
-// HistoryTableName defines model for HistoryTable.Name.
-type HistoryTableName string
+// HistoryTableKind defines model for HistoryTable.Kind.
+type HistoryTableKind string
 
 // HistoryValues defines model for HistoryValues.
 type HistoryValues map[string]*string
@@ -4412,12 +4702,21 @@ type Profile struct {
 // ProfileField defines model for ProfileField.
 type ProfileField struct {
 	// Asks The person can ask to change it.
-	Asks     bool             `json:"asks"`
-	Editable bool             `json:"editable"`
-	Group    string           `json:"group"`
-	Name     string           `json:"name"`
-	Options  []string         `json:"options"`
-	Required bool             `json:"required"`
+	Asks     bool `json:"asks"`
+	Editable bool `json:"editable"`
+
+	// EmployeeId Employee id behind an employee custom field.
+	EmployeeId *string `json:"employeeId"`
+	Group      string  `json:"group"`
+
+	// Label Display label for custom fields.
+	Label    *string  `json:"label,omitempty"`
+	Name     string   `json:"name"`
+	Options  []string `json:"options"`
+	Required bool     `json:"required"`
+
+	// Selected Selected option labels for a multilist custom field.
+	Selected *[]string        `json:"selected,omitempty"`
 	Type     ProfileFieldType `json:"type"`
 	Value    *string          `json:"value"`
 }
@@ -4469,8 +4768,11 @@ type ReportChoicesWho string
 
 // ReportField defines model for ReportField.
 type ReportField struct {
-	Group   string `json:"group"`
-	Name    string `json:"name"`
+	Group string `json:"group"`
+
+	// Label Display label for custom fields.
+	Label   *string `json:"label,omitempty"`
+	Name    string  `json:"name"`
 	Options []struct {
 		Label string `json:"label"`
 		Value string `json:"value"`
@@ -4506,6 +4808,9 @@ type ReportRow struct {
 // ReportRows defines model for ReportRows.
 type ReportRows struct {
 	HasMore bool `json:"hasMore"`
+
+	// Labels Display labels for custom fields included in this result.
+	Labels *map[string]string `json:"labels,omitempty"`
 
 	// LeftOut People who are missing because the reader may not see a value that decides.
 	LeftOut int         `json:"leftOut"`
@@ -4543,7 +4848,13 @@ type RoleField struct {
 	Askable  bool   `json:"askable"`
 	Editable bool   `json:"editable"`
 	Group    string `json:"group"`
-	Name     string `json:"name"`
+
+	// GroupLabel Display label for custom table groups.
+	GroupLabel *string `json:"groupLabel,omitempty"`
+
+	// Label Display label for custom fields.
+	Label *string `json:"label,omitempty"`
+	Name  string  `json:"name"`
 }
 
 // RoleFileCategory defines model for RoleFileCategory.
@@ -5310,10 +5621,21 @@ type DecideOnChangeJSONBodyStatus string
 
 // ChangeDetailsJSONBody defines body for ChangeDetails for application/json ContentType.
 type ChangeDetailsJSONBody struct {
-	Fields map[string]*string `json:"fields"`
+	Fields map[string]*ChangeDetailsJSONBody_Fields_AdditionalProperties `json:"fields"`
 
 	// Note Without one, the note of what already waits stays.
 	Note *string `json:"note,omitempty"`
+}
+
+// ChangeDetailsJSONBodyFields0 defines model for ChangeDetailsJSONBody.Fields.0.
+type ChangeDetailsJSONBodyFields0 = string
+
+// ChangeDetailsJSONBodyFields1 defines model for ChangeDetailsJSONBody.Fields.1.
+type ChangeDetailsJSONBodyFields1 = []string
+
+// ChangeDetailsJSONBody_Fields_AdditionalProperties defines model for ChangeDetailsJSONBody.fields.AdditionalProperties.
+type ChangeDetailsJSONBody_Fields_AdditionalProperties struct {
+	union json.RawMessage
 }
 
 // UploadOwnEmployeeFileMultipartBody defines body for UploadOwnEmployeeFile for multipart/form-data ContentType.
@@ -6086,6 +6408,27 @@ type SetCareersSettingsJSONRequestBody = CareersSettings
 
 // DecideOnChangeJSONRequestBody defines body for DecideOnChange for application/json ContentType.
 type DecideOnChangeJSONRequestBody DecideOnChangeJSONBody
+
+// CreateOwnCustomFieldJSONRequestBody defines body for CreateOwnCustomField for application/json ContentType.
+type CreateOwnCustomFieldJSONRequestBody = CustomFieldCreate
+
+// UpdateOwnCustomFieldJSONRequestBody defines body for UpdateOwnCustomField for application/json ContentType.
+type UpdateOwnCustomFieldJSONRequestBody = CustomFieldUpdate
+
+// CreateOwnCustomTableJSONRequestBody defines body for CreateOwnCustomTable for application/json ContentType.
+type CreateOwnCustomTableJSONRequestBody = CustomTableCreate
+
+// UpdateOwnCustomTableJSONRequestBody defines body for UpdateOwnCustomTable for application/json ContentType.
+type UpdateOwnCustomTableJSONRequestBody = CustomTableUpdate
+
+// AddOwnCustomTableFieldJSONRequestBody defines body for AddOwnCustomTableField for application/json ContentType.
+type AddOwnCustomTableFieldJSONRequestBody = CustomTableColumnCreate
+
+// ReorderOwnCustomTableFieldsJSONRequestBody defines body for ReorderOwnCustomTableFields for application/json ContentType.
+type ReorderOwnCustomTableFieldsJSONRequestBody = CustomTableReorder
+
+// UpdateOwnCustomTableFieldJSONRequestBody defines body for UpdateOwnCustomTableField for application/json ContentType.
+type UpdateOwnCustomTableFieldJSONRequestBody = CustomTableColumnUpdate
 
 // SetDirectoryFieldsJSONRequestBody defines body for SetDirectoryFields for application/json ContentType.
 type SetDirectoryFieldsJSONRequestBody = DirectoryFields
@@ -8892,6 +9235,68 @@ func (t PostNewEmployee_AdditionalProperties) MarshalJSON() ([]byte, error) {
 }
 
 func (t *PostNewEmployee_AdditionalProperties) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsChangeDetailsJSONBodyFields0 returns the union data inside the ChangeDetailsJSONBody_Fields_AdditionalProperties as a ChangeDetailsJSONBodyFields0
+func (t ChangeDetailsJSONBody_Fields_AdditionalProperties) AsChangeDetailsJSONBodyFields0() (ChangeDetailsJSONBodyFields0, error) {
+	var body ChangeDetailsJSONBodyFields0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromChangeDetailsJSONBodyFields0 overwrites any union data inside the ChangeDetailsJSONBody_Fields_AdditionalProperties as the provided ChangeDetailsJSONBodyFields0
+func (t *ChangeDetailsJSONBody_Fields_AdditionalProperties) FromChangeDetailsJSONBodyFields0(v ChangeDetailsJSONBodyFields0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeChangeDetailsJSONBodyFields0 performs a merge with any union data inside the ChangeDetailsJSONBody_Fields_AdditionalProperties, using the provided ChangeDetailsJSONBodyFields0
+func (t *ChangeDetailsJSONBody_Fields_AdditionalProperties) MergeChangeDetailsJSONBodyFields0(v ChangeDetailsJSONBodyFields0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsChangeDetailsJSONBodyFields1 returns the union data inside the ChangeDetailsJSONBody_Fields_AdditionalProperties as a ChangeDetailsJSONBodyFields1
+func (t ChangeDetailsJSONBody_Fields_AdditionalProperties) AsChangeDetailsJSONBodyFields1() (ChangeDetailsJSONBodyFields1, error) {
+	var body ChangeDetailsJSONBodyFields1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromChangeDetailsJSONBodyFields1 overwrites any union data inside the ChangeDetailsJSONBody_Fields_AdditionalProperties as the provided ChangeDetailsJSONBodyFields1
+func (t *ChangeDetailsJSONBody_Fields_AdditionalProperties) FromChangeDetailsJSONBodyFields1(v ChangeDetailsJSONBodyFields1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeChangeDetailsJSONBodyFields1 performs a merge with any union data inside the ChangeDetailsJSONBody_Fields_AdditionalProperties, using the provided ChangeDetailsJSONBodyFields1
+func (t *ChangeDetailsJSONBody_Fields_AdditionalProperties) MergeChangeDetailsJSONBodyFields1(v ChangeDetailsJSONBodyFields1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ChangeDetailsJSONBody_Fields_AdditionalProperties) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ChangeDetailsJSONBody_Fields_AdditionalProperties) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

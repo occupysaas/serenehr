@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import AppButton from '../ui/AppButton.vue'
-import { showValue, type ProfileField } from './fields'
+import { fieldLabel, showValue, type ProfileField } from './fields'
 
 // Fields that belong together, with one button to change them. `asked` has the values that wait
 // for approval, by field.
@@ -18,7 +18,7 @@ const { t } = useI18n()
     </div>
     <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
       <div v-for="f in fields" :key="f.name" class="min-w-0">
-        <dt class="text-sm text-muted">{{ t(`field.${f.name}`) }}</dt>
+        <dt class="text-sm text-muted">{{ fieldLabel(t, f) }}</dt>
         <dd class="wrap-anywhere">
           <span v-if="!f.value" class="text-muted">{{ t('people.noValue') }}</span>
           <a v-else-if="f.type === 'url'" :href="f.value" target="_blank" rel="noopener noreferrer" class="text-accent underline"><bdi>{{ f.value }}</bdi></a>

@@ -14,6 +14,7 @@ import SelectInput from '../ui/SelectInput.vue'
 import TabList from '../ui/TabList.vue'
 import TabPanel from '../ui/TabPanel.vue'
 import TextInput from '../ui/TextInput.vue'
+import { fieldLabel } from '../people/fields'
 import type { Choice } from '../ui/search'
 import { useTabs } from '../ui/tabs'
 
@@ -74,7 +75,11 @@ function add(option: Choice) {
   queueMicrotask(() => (adding.value = ''))
 }
 
-const groups = computed(() => [...new Set(props.fields.map((f) => f.group))].map((key) => ({ key, title: t(['jobInfo', 'compensation', 'employmentStatus', 'workWeek'].includes(key) ? `table.${key}` : `group.${key}`), fields: props.fields.filter((f) => f.group === key) })))
+const groups = computed(() => [...new Set(props.fields.map((f) => f.group))].map((key) => {
+  const list = props.fields.filter((f) => f.group === key)
+  const customTitle = list.find((f) => f.groupLabel)?.groupLabel
+  return { key, title: customTitle ?? t(['jobInfo', 'compensation', 'employmentStatus', 'workWeek'].includes(key) ? `table.${key}` : `group.${key}`), fields: list }
+}))
 // People can only ask to change their own record.
 const options = (editable = true, askable = false) => [{ value: '', label: t('level.none') }, { value: 'view', label: t('level.view') }, ...(askable ? [{ value: 'ask', label: t('level.ask') }] : []), ...(editable ? [{ value: 'edit', label: t('level.edit') }] : [])]
 // What all fields of a group have, or - if they differ.
@@ -141,7 +146,7 @@ async function save() {
             <FormField :label="t('roles.wholeGroup')">
               <SelectInput :model-value="ofGroup(scope, g.fields)" :options="[...(ofGroup(scope, g.fields) === '-' ? [{ value: '-', label: t('roles.mixed'), disabled: true }] : []), ...options(true, scope === 'self' && g.fields.some((f) => f.askable))]" @update:model-value="setGroup(scope, g.fields, $event)" />
             </FormField>
-            <FormField v-for="f in g.fields" :key="f.name" :label="t(`field.${f.name}`)"><SelectInput v-model="levels[scope]![f.name]" :options="options(f.editable, scope === 'self' && f.askable)" /></FormField>
+            <FormField v-for="f in g.fields" :key="f.name" :label="fieldLabel(t, f)"><SelectInput v-model="levels[scope]![f.name]" :options="options(f.editable, scope === 'self' && f.askable)" /></FormField>
           </FormRow>
         </details>
         <details v-if="fileCategories.length" :key="`files-${opened}`" class="border-t border-hair py-2">

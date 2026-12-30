@@ -5,6 +5,7 @@ package fields
 import (
 	"net/mail"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,40 +16,65 @@ import (
 
 // Types of fields.
 const (
-	Text  = "text"
-	Email = "email"
-	Phone = "phone"
-	Date  = "date"
-	List  = "list"
-	URL   = "url"
-	// Money is an amount with its currency, such as 52000.00 USD.
+	Text       = "text"
+	Textarea   = "textarea"
+	Email      = "email"
+	Phone      = "phone"
+	Date       = "date"
+	List       = "list"
+	MultiList  = "multilist"
+	Checkbox   = "checkbox"
+	URL        = "url"
+	Int        = "int"
+	Percentage = "percentage"
+	State      = "state"
+	// Money is an amount with its currency, such as 52000.00 USD (standard fields).
 	Money = "money"
-	// Person is another employee.
+	// Dollar is the custom-field / custom-table monetary type (stored identically to Money).
+	Dollar = "dollar"
+	// Person is another employee (standard fields).
 	Person = "person"
+	// Employee is the custom-field / custom-table reference to another employee.
+	Employee = "employee"
 	// Week is hours for each weekday: see Hours.
 	Week = "week"
 )
 
+// CustomFieldTypes lists every type allowed for standalone custom fields.
+var CustomFieldTypes = []string{
+	Text, Textarea, List, MultiList, Checkbox, Dollar,
+	Date, Int, Percentage, Phone, State, Employee, Email, URL,
+}
+
+// CustomTableFieldTypes lists every type allowed for columns of a custom table.
+var CustomTableFieldTypes = []string{
+	Text, Textarea, List, MultiList, Checkbox, Dollar,
+	Date, Int, Percentage, Phone, State, Employee,
+}
+
+// CustomFieldGroups lists the profile sections a standalone custom field can belong to.
+var CustomFieldGroups = []string{"custom", "name", "employment", "contact", "personal", "address"}
+
 // Field is one thing that is known about an employee.
 type Field struct {
-	// ID never changes and is never used again.
+	// ID never changes and is never used again. Standard fields are 1..999; custom fields >= 10000.
 	ID int
 	// Name is the one in "get employee", and Also are the other names that BambooHR's API
 	// has for it. Access is given to Name.
 	Name string
 	Also []string
-	// Label is the English name that programs see. The interface has its own.
+	// Label is the English name that programs see. Standard fields are translated by the
+	// interface; custom fields show Label directly.
 	Label string
 	Type  string
 	Group string
-	// Column is where it is kept in employees, for a field that can be written.
+	// Column is where it is kept in employees, for a standard field that can be written.
 	Column string
-	// SQL reads it as text, from employees as e, for a field that is made of others.
+	// SQL reads it as text, from employees as e, for a standard field that is made of others.
 	SQL string
-	// Table is the table with dated rows that the field is in, if it is in one. Its value is
-	// the one from the row that counts today.
+	// Table is the table that the field is in, if it is in one.
 	Table *Table
-	// List says that the options of a List are the company's own. They are in list_options
+	// List says that the options of a List or MultiList are the company's own, in list_options
 	// under Name.
 	List bool
 	// Needs are the fields that SQL reads. Whoever may not see one can't see this.
@@ -60,13 +86,32 @@ type Field struct {
 	Separate bool
 	// Sensitive says that the log notes who opened it: pay, and what is private about a person.
 	Sensitive bool
+
+	// Custom metadata (true for company-defined fields and custom table columns).
+	Custom    bool
+	Archived  bool
+	Order     int
+	TabID     int
+	SectionID int
+	SortField bool
+	Display   bool
+	Summarize string
 }
 
-// Writable says whether it can be changed.
-func (f *Field) Writable() bool { return f.Column != "" }
+// IsMoney says whether the field holds an amount and currency.
+func (f *Field) IsMoney() bool { return f.Type == Money || f.Type == Dollar }
 
-// Askable says whether people can ask to change it in their own record. What has a history
-// isn't, such as the job and pay.
+// IsPerson says whether the field references another employee.
+func (f *Field) IsPerson() bool { return f.Type == Person || f.Type == Employee }
+
+// IsList says whether the field chooses one or more options from a list.
+func (f *Field) IsList() bool { return f.Type == List || f.Type == MultiList }
+
+// Writable says whether it can be changed.
+func (f *Field) Writable() bool { return (f.Column != "" || f.Custom) && !f.Archived }
+
+// Askable says whether people can ask to change it in their own record. What has a table
+// (dated history or custom table rows) isn't asked for here.
 func (f *Field) Askable() bool { return f.Writable() && f.Table == nil }
 
 // alias is what the field's table is called in From.
@@ -77,7 +122,8 @@ func (f *Field) alias() string {
 	return "e"
 }
 
-// Select is the SQL expression that reads the field as text.
+// Select is the SQL expression that reads a standard field as text. Custom fields are loaded
+// in bulk from custom_field_values rather than interpolated into SELECT.
 func (f *Field) Select() string {
 	if f.SQL != "" {
 		return f.SQL
@@ -179,10 +225,39 @@ var byName = func() map[string]*Field {
 	return all
 }()
 
-// Find returns the field with this name, other name or id, or nil.
+// Find returns the standard field with this name, other name or id, or nil.
+// Request handlers should use v.Catalog.Find(name) to include custom fields.
 func Find(name string) *Field { return byName[name] }
 
+var (
+	percentPattern = regexp.MustCompile(`^-?\d{1,6}(?:\.\d{1,4})?$`)
+	dollarPattern  = regexp.MustCompile(`^(\d{1,12})(?:\.(\d{0,4}))?(?:\s*([A-Za-z]{3}))?$`)
+)
+
+// CleanMoney checks a monetary string (e.g. "500", "500.00 USD") and returns canonical
+// "<amount> <CURRENCY>", using defaultCurrency when none is given.
+func CleanMoney(text, defaultCurrency string) (string, bool) {
+	m := dollarPattern.FindStringSubmatch(strings.TrimSpace(text))
+	if m == nil {
+		return "", false
+	}
+	dec := m[2]
+	for len(dec) < 2 {
+		dec += "0"
+	}
+	cur := strings.ToUpper(m[3])
+	if cur == "" {
+		cur = defaultCurrency
+	}
+	if cur == "" {
+		cur = "USD"
+	}
+	return m[1] + "." + dec + " " + cur, true
+}
+
 // Clean checks a value for f and returns it as it is kept. nil is no value.
+// For DB-backed list, multilist, and employee custom fields, callers resolve option/employee
+// IDs against the database after or instead of Clean.
 func (f *Field) Clean(value *string) (*string, string) {
 	text := ""
 	if value != nil {
@@ -194,11 +269,38 @@ func (f *Field) Clean(value *string) (*string, string) {
 		}
 		return nil, ""
 	}
-	if f.Max > 0 && utf8.RuneCountInString(text) > f.Max {
-		return nil, "It can have at most " + strconv.Itoa(f.Max) + " characters."
+	maxLen := f.Max
+	if maxLen == 0 {
+		switch f.Type {
+		case Textarea:
+			maxLen = 5000
+		case Phone:
+			maxLen = 50
+		case State:
+			maxLen = 100
+		case Email:
+			maxLen = 254
+		case URL:
+			maxLen = 300
+		default:
+			maxLen = 500
+		}
 	}
-	if strings.ContainsFunc(text, unicode.IsControl) {
+	if maxLen > 0 && utf8.RuneCountInString(text) > maxLen {
+		return nil, "It can have at most " + strconv.Itoa(maxLen) + " characters."
+	}
+	badControl := func(r rune) bool {
+		if f.Type == Textarea && (r == '\n' || r == '\r' || r == '\t') {
+			return false
+		}
+		return unicode.IsControl(r)
+	}
+	if strings.ContainsFunc(text, badControl) {
 		return nil, "It has characters that can't be used."
+	}
+	if f.Type == Textarea {
+		text = strings.ReplaceAll(text, "\r\n", "\n")
+		text = strings.ReplaceAll(text, "\r", "\n")
 	}
 	switch f.Type {
 	case Email:
@@ -210,11 +312,40 @@ func (f *Field) Clean(value *string) (*string, string) {
 			return nil, "It must be a date such as 2026-12-31."
 		}
 	case List:
-		at := slices.IndexFunc(f.Options, func(o string) bool { return strings.EqualFold(o, text) })
-		if at < 0 {
-			return nil, "It must be one of: " + strings.Join(f.Options, ", ") + "."
+		if !f.List {
+			at := slices.IndexFunc(f.Options, func(o string) bool { return strings.EqualFold(o, text) })
+			if at < 0 {
+				return nil, "It must be one of: " + strings.Join(f.Options, ", ") + "."
+			}
+			text = f.Options[at]
 		}
-		text = f.Options[at]
+	case Checkbox:
+		switch strings.ToLower(text) {
+		case "true", "yes", "1":
+			text = "true"
+		case "false", "no", "0":
+			text = "false"
+		default:
+			return nil, "It must be true or false."
+		}
+	case Int:
+		n, err := strconv.ParseInt(text, 10, 64)
+		if err != nil {
+			return nil, "It must be a whole number."
+		}
+		text = strconv.FormatInt(n, 10)
+	case Percentage:
+		raw := strings.TrimSpace(strings.TrimSuffix(text, "%"))
+		if !percentPattern.MatchString(raw) {
+			return nil, "It must be a percentage such as 12.5."
+		}
+		text = raw
+	case Dollar, Money:
+		clean, ok := CleanMoney(text, "USD")
+		if !ok {
+			return nil, "It must be an amount such as 52000.00 USD."
+		}
+		text = clean
 	case Week:
 		week, ok := ParseWeek(text)
 		if !ok {

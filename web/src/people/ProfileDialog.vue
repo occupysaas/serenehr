@@ -19,7 +19,7 @@ import FieldGroup from './FieldGroup.vue'
 import PersonPhoto from './PersonPhoto.vue'
 import PhotoDialog from './PhotoDialog.vue'
 import HistoryTables from './HistoryTables.vue'
-import type { ProfileField } from './fields'
+import { fieldLabel, type ProfileField } from './fields'
 
 // Everything about one employee that the person may see, over the list.
 const props = defineProps<{ employee: string }>()
@@ -53,7 +53,7 @@ watch(() => props.employee, () => {
 const value = (name: string) => profile.value?.fields.find((f) => f.name === name)?.value ?? ''
 const title = computed(() => value('displayName') || t('people.employee'))
 const work = computed(() => ['jobTitle', 'department', 'location'].map(value).filter(Boolean).join(' · '))
-const groups = { personal: ['name', 'contact', 'address', 'personal'], job: ['employment'] } as const
+const groups = { personal: ['name', 'contact', 'address', 'personal', 'custom'], job: ['employment'] } as const
 const inGroup = (group: string) => profile.value?.fields.filter((f) => f.group === group && f.name !== 'photoUrl') ?? []
 const tab = ref('personal')
 useTabs(() => [
@@ -80,7 +80,7 @@ const linking = ref(false)
 const photo = computed(() => profile.value?.fields.find((f) => f.name === 'photoUrl'))
 const changingPhoto = ref(false)
 function savedFields(_: string, done?: { changed: string[]; asked: string[] }) {
-  const names = (all: string[]) => all.map((name) => t(`field.${name}`)).join(', ')
+  const names = (all: string[]) => all.map((name) => fieldLabel(t, profile.value?.fields.find((f) => f.name === name) ?? { name })).join(', ')
   saved()
   result.value = [done?.changed.length && t('details.saved', { fields: names(done.changed) }), done?.asked.length && t('details.asks', { fields: names(done.asked) })].filter(Boolean).join(' ')
 }

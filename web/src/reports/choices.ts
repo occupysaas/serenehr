@@ -11,7 +11,7 @@ export interface FilterDraft { key: number; field: string; test: Test; any: stri
 
 /** The tests that fit a field, the most useful one first. */
 export function testsFor(field?: Field): Test[] {
-  const own: Test[] = field?.type === 'list' ? ['any'] : field?.type === 'date' ? ['between'] : field?.type === 'money' || field?.type === 'week' ? [] : ['contains']
+  const own: Test[] = field?.type === 'list' || field?.type === 'multilist' || field?.type === 'checkbox' ? ['any'] : field?.type === 'date' ? ['between'] : field?.type === 'money' || field?.type === 'dollar' || field?.type === 'week' ? [] : ['contains']
   return [...own, 'given', 'missing']
 }
 
@@ -37,4 +37,4 @@ export function toFilter(f: FilterDraft): Schemas['ReportFilter'] {
 
 /** A value in a list, as people read it. */
 export const showCell = (t: (key: string) => string, type: string, value: string) =>
-  type === 'week' ? showWeek(value) : type === 'date' ? showDate(value) : type === 'list' ? choiceName(t, value) : value
+  type === 'week' ? showWeek(value) : type === 'date' ? showDate(value) : type === 'list' ? choiceName(t, value) : type === 'checkbox' ? (value === 'true' ? t('customFields.yes') : value === 'false' ? t('customFields.no') : value) : type === 'percentage' ? `${value}%` : value

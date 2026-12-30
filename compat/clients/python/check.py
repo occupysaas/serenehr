@@ -12,12 +12,18 @@ from datetime import date, datetime, timedelta, timezone
 from bamboohr_sdk.client import BambooHRClient
 from bamboohr_sdk.exceptions import ApiException
 from bamboohr_sdk.models import (
+    AddCustomFieldListValueRequest,
     AdjustTimeOffBalance,
     AssignTimeOffPoliciesV11RequestInner,
     CloseGoalRequest,
     CreateGoalCommentRequest,
     CreateGoalRequest,
     CreateGoalRequestMilestonesInner,
+    ChangeCustomFieldListValueRequest,
+    CustomFieldRequest,
+    CustomTableFieldRequest,
+    CustomTableRequest,
+    CustomTableRequestTab,
     Employee,
     EmployeeCursorPaginationQueryObject,
     EmployeeFileUpdate,
@@ -28,6 +34,7 @@ from bamboohr_sdk.models import (
     ListFieldValues,
     ListFieldValuesOptionsInner,
     PostNewEmployee,
+    ReorderCustomTableFieldsRequest,
     Request,
     TableRowUpdate,
     TimeOffHistory,
@@ -40,6 +47,7 @@ from bamboohr_sdk.models import (
     UpdateGoalProgressRequest,
     UpdateGoalSharingRequest,
     TimeOffRequestNotesInner,
+    UnarchiveCustomFieldsRequest,
 )
 
 
@@ -218,6 +226,33 @@ same("open again", goals.reopen_goal(new.id, steps.id).goal.status, "in_progress
 same("closed without a comment", goals.close_goal(new.id, steps.id).goal.status, "closed")
 goals.delete_goal(new.id, steps.id)
 same("left", [g.id for g in goals.list_goals(new.id, filter="status-all").goals], [simple.id])
+# Custom fields and custom tables
+cf = client.custom_fields()
+same("custom types", "text" in [t.type for t in cf.list_custom_field_types().types], True)
+shirt = cf.create_public_custom_field(CustomFieldRequest(name="Shirt Size P", type="list", tab=1, section=1, options=["S", "M"]))
+same("list custom fields", str(shirt.id) in [f.id for f in cf.list_custom_fields().data], True)
+same("get custom field", cf.get_custom_field(str(shirt.id)).name, "Shirt Size P")
+cf.edit_public_custom_field(str(shirt.id), CustomFieldRequest(name="Tee Size P", tab=1, section=1))
+added_opt = cf.add_custom_field_list_value(str(shirt.id), AddCustomFieldListValueRequest(option="L"))
+opt_id = added_opt.actual_instance.id
+cf.edit_custom_field_list_value(str(shirt.id), opt_id, ChangeCustomFieldListValueRequest(option="XL"))
+same("list values", "XL" in [v.display for v in cf.list_custom_field_list_values(str(shirt.id)).values], True)
+cf.delete_custom_field_list_value(str(shirt.id), opt_id)
+cf.archive_public_custom_field(str(shirt.id))
+same("archived", str(shirt.id) in [f.id for f in cf.list_archived_custom_fields().data], True)
+cf.unarchive_public_custom_fields(UnarchiveCustomFieldsRequest(customFields=[shirt.id], tab=1, section=1))
+
+ct = client.custom_tables()
+certs = ct.create_public_custom_table(CustomTableRequest(
+    name="Certs P", type="grid", tab=CustomTableRequestTab(1),
+    columns=[CustomTableFieldRequest(name="Title", type="text"), CustomTableFieldRequest(name="Issuer", type="text")],
+))
+same("list custom tables", str(certs.id) in [t.id for t in ct.list_custom_tables().data], True)
+same("get custom table", ct.get_custom_table(str(certs.id)).name, "Certs P")
+ct.update_public_custom_table(str(certs.id), CustomTableRequest(name="Certifications P", sortOrderDirection="desc"))
+extra_col = ct.create_public_custom_table_field(str(certs.id), CustomTableFieldRequest(name="Note", type="text"))
+ct.reorder_public_custom_table_fields(str(certs.id), ReorderCustomTableFieldsRequest(columns=[extra_col.id, certs.fields[1].id, certs.fields[0].id]))
+ct.delete_public_custom_table_field(str(certs.id), str(extra_col.id))
 
 # Hiring
 hiring = client.applicant_tracking()

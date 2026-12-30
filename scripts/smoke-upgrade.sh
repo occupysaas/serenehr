@@ -37,10 +37,12 @@ sign_in() {
 }
 
 people=(ada lena rosa mei)
-# Versions before 0.1.0 have no goals, employee files or job openings.
+# Versions before 0.1.0 have no goals, employee files, job openings, or custom fields.
 goals=
 files=
 job=
+custom_field=
+custom_table=
 # snapshot <folder> keeps what each person gets for the same requests, also what is refused.
 snapshot() {
 	local who id path n
@@ -62,10 +64,12 @@ snapshot() {
 					"/api/v1/employees/$id/time_off/calculator?end=2027-06-30" "/api/v1_1/employees/$id/time_off/policies"
 				[ -z "$goals" ] || printf '%s\n' "/api/serenehr/1/employees/$id/goals" "/api/v1/performance/employees/$id/goals?filter=status-all"
 				[ -z "$files" ] || printf '%s\n' "/api/serenehr/1/employees/$id/files" "/api/v1/employees/$id/files/view"
+				[ -z "$custom_field" ] || printf '%s\n' "/api/v1/employees/$id?fields=firstName,$custom_field" "/api/v1/employees/$id/tables/$custom_table"
 			done
 			[ -z "$goals" ] || printf '%s\n' /api/serenehr/1/goals/shared "/api/v1/performance/employees/$mei/goals/$goals/aggregate"
 			[ -z "$files" ] || printf '%s\n' /api/serenehr/1/file-categories
 			[ -z "$job" ] || printf '%s\n' /api/serenehr/1/jobs{,"/$job"} /api/serenehr/1/careers-settings /api/v1/applicant_tracking/{jobs,hiring_leads,locations}
+			[ -z "$custom_field" ] || printf '%s\n' /api/serenehr/1/custom-fields /api/serenehr/1/custom-tables /api/v1/hris/custom-fields /api/v1/hris/custom-tables
 		} >"$1/$who/paths"
 		n=0
 		while read -r path; do
@@ -215,6 +219,13 @@ public_job() {
 	curl -sS --fail --max-time 60 "$site/careers/$job" | grep -q "You repair bikes." || { echo "The careers page doesn't have the opening"; exit 1; }
 }
 [ ! -d "$work/old/internal/jobs" ] || set_job
+set_custom() {
+	custom_field=$(api ada POST /api/serenehr/1/custom-fields '{"label":"T-shirt size","type":"list","group":"custom","options":["M","L"]}' | jq -r .name)
+	api ada POST "/api/v1/employees/$mei" "{\"$custom_field\":\"M\"}" >/dev/null
+	custom_table=$(api ada POST /api/serenehr/1/custom-tables '{"label":"Certifications","kind":"grid","columns":[{"name":"Certificate","type":"text","required":true}]}' | jq -r .name)
+	api ada POST "/api/v1/employees/$mei/tables/$custom_table" '{"certificate":"First aid"}' >/dev/null
+}
+[ ! -d "$work/old/internal/customfields" ] || set_custom
 token=$(api mei POST /api/serenehr/1/tokens '{"name":"Script"}' | jq -r .token)
 
 snapshot "$work/before"
@@ -248,6 +259,7 @@ export SERENEHR_BACKUP_KEY
 [ -n "$goals" ] || set_goal
 [ -n "$files" ] || set_file
 [ -n "$job" ] || set_job
+[ -n "$custom_field" ] || set_custom
 # Again, because using the token changed when it was last used.
 snapshot "$work/kept"
 docker compose stop serenehr

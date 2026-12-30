@@ -2,8 +2,7 @@
   "commit": "fc42f13a26808132c8adea7d199c853cfb6eee48",
   "sha256": "dff838251d6120cf1f0f0f720d942dadb31ff14fea21f011da9c29fdf3d09d55",
   "planned": {
-    "A4": ["delete-employee"],
-    "E3": ["list-custom-field-types", "list-custom-fields", "create-public-custom-field", "get-custom-field", "edit-public-custom-field", "archive-public-custom-field", "list-archived-custom-fields", "unarchive-public-custom-fields", "list-custom-field-list-values", "add-custom-field-list-value", "edit-custom-field-list-value", "delete-custom-field-list-value", "list-custom-tables", "create-public-custom-table", "get-custom-table", "update-public-custom-table", "create-public-custom-table-field", "delete-public-custom-table-field", "reorder-public-custom-table-fields"]
+    "A4": ["delete-employee"]
   },
   "built": {
     "E1": ["list-employees", "get-employee", "create-employee", "update-employee", "list-fields"],
@@ -16,6 +15,7 @@
     "T5": ["list-whos-out", "list-whos-out-v1"],
     "R1": ["list-goals", "create-goal", "get-goals-filters-v1_2", "get-goal-creation-permission", "update-goal-v1_1", "delete-goal", "update-goal-progress", "update-goal-milestone-progress", "close-goal", "reopen-goal", "update-goal-sharing", "get-goal-aggregate", "get-goals-aggregate-v1_2", "list-goal-share-options", "get-alignable-goal-options", "list-goal-comments", "create-goal-comment", "update-goal-comment", "delete-goal-comment"],
     "E5": ["list-employee-files", "get-employee-file", "upload-employee-file", "update-employee-file", "delete-employee-file", "create-employee-file-category"],
-    "H1": ["get-job-summaries", "create-job-opening", "get-hiring-leads", "list-company-locations"]
+    "H1": ["get-job-summaries", "create-job-opening", "get-hiring-leads", "list-company-locations"],
+    "E3": ["list-custom-field-types", "list-custom-fields", "create-public-custom-field", "get-custom-field", "edit-public-custom-field", "archive-public-custom-field", "list-archived-custom-fields", "unarchive-public-custom-fields", "list-custom-field-list-values", "add-custom-field-list-value", "edit-custom-field-list-value", "delete-custom-field-list-value", "list-custom-tables", "create-public-custom-table", "get-custom-table", "update-public-custom-table", "create-public-custom-table-field", "delete-public-custom-table-field", "reorder-public-custom-table-fields"]
   }
 }

@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
-import { showValue } from '../people/fields'
+import { fieldLabel, showValue } from '../people/fields'
 import { useSessionStore } from '../stores/session'
 import AppButton from '../ui/AppButton.vue'
 import EmptyState from '../ui/EmptyState.vue'
@@ -54,7 +54,7 @@ function saved() {
           <h3 class="font-bold"><bdi>{{ one.name }}</bdi></h3>
           <dl class="grid gap-x-6 gap-y-2 py-1 sm:grid-cols-2">
             <div v-for="f in one.fields" :key="f.name" class="min-w-0">
-              <dt class="text-sm text-muted">{{ t(`field.${f.name}`) }}</dt>
+              <dt class="text-sm text-muted">{{ fieldLabel(t, f) }}</dt>
               <dd><bdi class="font-bold">{{ showValue(t, f.type, f.asked) }}</bdi></dd>
               <dd class="text-sm text-muted"><bdi>{{ t('details.now', { value: showValue(t, f.type, f.now) }) }}</bdi></dd>
             </div>

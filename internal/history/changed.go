@@ -27,6 +27,7 @@ func (s *Service) changedSince(r *http.Request, v *access.Viewer, since time.Tim
 	for _, t := range fields.Tables {
 		dated = append(dated, "SELECT employee_id, starts FROM "+t.SQL)
 	}
+	dated = append(dated, "SELECT employee_id, starts FROM custom_table_rows WHERE starts IS NOT NULL")
 	rows, err := s.DB.Query(r.Context(), `SELECT * FROM (SELECT e.id, e.created_at, greatest(e.changed_at,
 			(SELECT max(d.starts) FROM (`+strings.Join(dated, " UNION ALL ")+`) d WHERE d.employee_id = e.id AND d.starts <= $2::date)::timestamp AT TIME ZONE $3) AS last
 		FROM employees e) c WHERE last > $1 ORDER BY id`, since, v.Today, s.Company.ZoneName())
@@ -75,7 +76,7 @@ func (s *Service) changed(w http.ResponseWriter, r *http.Request, v *access.View
 }
 
 func (s *Service) changedRows(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	t := fields.FindTable(r.PathValue("table"))
+	t := v.Catalog.FindTable(r.PathValue("table"))
 	if t == nil {
 		return errTable
 	}

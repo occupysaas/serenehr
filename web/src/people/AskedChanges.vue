@@ -5,6 +5,7 @@ import { api, type Schemas } from '../api/client'
 import { anyOf } from '../timeoff/amounts'
 import AppButton from '../ui/AppButton.vue'
 import RemoveDialog from './RemoveDialog.vue'
+import { fieldLabel } from './fields'
 
 // What someone asked to change in their record: it waits, or it was answered not long ago.
 defineProps<{ request: Schemas['ChangeRequest'] }>()
@@ -17,7 +18,7 @@ const takingBack = ref(false)
   <section class="mb-6 flex flex-wrap items-start gap-4 border-y border-hair py-3">
     <div class="min-w-0 grow basis-64 wrap-anywhere">
       <h3 class="font-bold">{{ t(`details.${request.state}`) }}</h3>
-      <p>{{ request.fields.map((f) => t(`field.${f.name}`)).join(' · ') }}</p>
+      <p>{{ request.fields.map((f) => fieldLabel(t, f)).join(' · ') }}</p>
       <p v-if="request.waitingFor.length" class="text-muted"><bdi>{{ t('requests.waitingFor', { names: anyOf(request.waitingFor) }) }}</bdi></p>
       <p v-if="request.note" class="whitespace-pre-line text-muted"><bdi>{{ request.note }}</bdi></p>
       <p v-if="request.answer" class="whitespace-pre-line">{{ t('requests.answer') }} <bdi>{{ request.answer }}</bdi></p>

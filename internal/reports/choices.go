@@ -3,6 +3,7 @@ package reports
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"math/big"
 	"net/http"
@@ -55,20 +56,34 @@ const (
 	mostText    = 200
 )
 
-// find returns the field with this name, if a list can have it. A photo isn't a value to read.
-func find(name string) *fields.Field {
-	if f := fields.Find(name); f != nil && f.Name == name && f.Name != "photoUrl" {
+// find returns the field with this name, if a list can have it. A photo isn't a value to read,
+// and custom table columns belong to multi-row tables rather than single-value employee lists.
+func find(cat *fields.Catalog, name string) *fields.Field {
+	if f := cat.Find(name); f != nil && f.Name == name && f.Name != "photoUrl" && !(f.Custom && f.Table != nil) {
+		return f
+	}
+	return nil
+}
+
+// findAny is like find, but also matches archived standalone custom fields so existing saved
+// lists continue to run and keep their filters intact after a custom field is archived.
+func findAny(cat *fields.Catalog, name string) *fields.Field {
+	if f := cat.FindAny(name); f != nil && f.Name == name && f.Name != "photoUrl" && !(f.Custom && f.Table != nil) {
 		return f
 	}
 	return nil
 }
 
 // check says what is wrong with the choices, and finds the fields of the filters.
-func (c *Choices) check(today string) map[string]string {
+func (c *Choices) check(cat *fields.Catalog, today string, allowArchived bool) map[string]string {
+	lookup := find
+	if allowArchived {
+		lookup = findAny
+	}
 	wrong := map[string]string{}
 	seen := map[string]bool{}
 	for _, name := range c.Fields {
-		if find(name) == nil || seen[name] {
+		if lookup(cat, name) == nil || seen[name] {
 			wrong["fields"] = "Each must be a field, and only once."
 		}
 		seen[name] = true
@@ -82,7 +97,7 @@ func (c *Choices) check(today string) map[string]string {
 	if c.Day != "" && (!fields.ValidDate(c.Day) || c.Day > today) {
 		wrong["day"] = "It must be a date such as 2026-12-31, and not after today."
 	}
-	if c.Sort != "" && find(c.Sort) == nil {
+	if c.Sort != "" && lookup(cat, c.Sort) == nil {
 		wrong["sort"] = "It must be a field."
 	}
 	if len(c.Filters) > mostFilters {
@@ -90,7 +105,7 @@ func (c *Choices) check(today string) map[string]string {
 	}
 	for i := range c.Filters {
 		f := &c.Filters[i]
-		if f.field = find(f.Field); f.field == nil || !f.fits() {
+		if f.field = lookup(cat, f.Field); f.field == nil || !f.fits() {
 			wrong["filters"] = "Each needs a field, and one test that fits it."
 		}
 	}
@@ -109,25 +124,40 @@ func (f *Filter) fits() bool {
 		return kinds == 1
 	}
 	switch f.field.Type {
-	case fields.List:
+	case fields.List, fields.MultiList, fields.Checkbox:
 		return len(f.Any) > 0 && len(f.Any) <= mostOptions
 	case fields.Date:
 		return (f.From == "" || fields.ValidDate(f.From)) && (f.To == "" || fields.ValidDate(f.To)) && f.From+f.To != ""
-	case fields.Money, fields.Week:
+	case fields.Money, fields.Dollar, fields.Week:
 		return false
 	default:
 		return f.Contains != "" && utf8.RuneCountInString(f.Contains) <= mostText
 	}
 }
 
-// matches says whether a value passes.
-func (f *Filter) matches(value *string) bool {
+// matches says whether a record's value passes.
+func (f *Filter) matches(p *employees.Record) bool {
+	value := p.Values[f.field.Name]
 	switch {
 	case f.Given != nil:
 		return *f.Given == (value != nil)
 	case value == nil:
 		return false
 	case len(f.Any) > 0:
+		if f.field.Type == fields.MultiList {
+			if raw := p.RawValues[f.field.Name]; raw != "" {
+				var ids []string
+				if json.Unmarshal([]byte(raw), &ids) == nil {
+					for _, id := range ids {
+						if slices.Contains(f.Any, id) {
+							return true
+						}
+					}
+					return false
+				}
+			}
+			return slices.Contains(f.names, *value)
+		}
 		return slices.Contains(f.names, *value)
 	case f.Contains != "":
 		return strings.Contains(strings.ToLower(*value), strings.ToLower(f.Contains))
@@ -154,7 +184,7 @@ func (s *Service) run(ctx context.Context, v *access.Viewer, c *Choices) (*list,
 	day := cmp.Or(c.Day, v.Today)
 	found := &list{}
 	for _, name := range c.Fields {
-		found.fields = append(found.fields, find(name))
+		found.fields = append(found.fields, findAny(v.Catalog, name))
 	}
 	var deciding []*fields.Field
 	for i := range c.Filters {
@@ -171,7 +201,7 @@ func (s *Service) run(ctx context.Context, v *access.Viewer, c *Choices) (*list,
 			return nil, err
 		}
 	}
-	sort := find(c.Sort)
+	sort := findAny(v.Catalog, c.Sort)
 	if sort != nil {
 		deciding = append(deciding, sort)
 	}
@@ -201,7 +231,7 @@ func (s *Service) run(ctx context.Context, v *access.Viewer, c *Choices) (*list,
 			continue
 		}
 		found.shown(v, *p, deciding)
-		if c.Who == "working" && !on(stays, day) || slices.ContainsFunc(c.Filters, func(f Filter) bool { return !f.matches(p.Values[f.field.Name]) }) {
+		if c.Who == "working" && !on(stays, day) || slices.ContainsFunc(c.Filters, func(f Filter) bool { return !f.matches(p) }) {
 			continue
 		}
 		found.people = append(found.people, *p)
@@ -226,7 +256,7 @@ func compare(f *fields.Field, a, b *string, down bool) int {
 	}
 	result := 0
 	switch f.Type {
-	case fields.Money:
+	case fields.Money, fields.Dollar:
 		x, currency, _ := strings.Cut(*a, " ")
 		y, other, _ := strings.Cut(*b, " ")
 		if result = strings.Compare(currency, other); result == 0 {
@@ -235,6 +265,14 @@ func compare(f *fields.Field, a, b *string, down bool) int {
 			if m != nil && n != nil {
 				result = m.Cmp(n)
 			}
+		}
+	case fields.Percentage:
+		m, ok1 := new(big.Rat).SetString(*a)
+		n, ok2 := new(big.Rat).SetString(*b)
+		if ok1 && ok2 {
+			result = m.Cmp(n)
+		} else {
+			result = strings.Compare(strings.ToLower(*a), strings.ToLower(*b))
 		}
 	default:
 		// Numbers such as those of employees come before other text, 9 before 10.
@@ -281,7 +319,7 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	if err != nil {
 		return err
 	}
-	wrong := body.Choices.check(v.Today)
+	wrong := body.Choices.check(v.Catalog, v.Today, true)
 	if body.Page < 1 || body.Page > 1_000_000 {
 		wrong["page"] = "It must be a whole number from 1."
 	}
@@ -299,6 +337,12 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	if err := found.opened.Save(r.Context(), s.DB, v); err != nil {
 		return err
 	}
+	labels := map[string]string{}
+	for _, f := range found.fields {
+		if f.Custom {
+			labels[f.Name] = f.Label
+		}
+	}
 	rows := []row{}
 	for i := range people {
 		p := &people[i]
@@ -311,7 +355,7 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		}
 		rows = append(rows, one)
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"rows": rows, "total": len(found.people), "leftOut": found.leftOut, "hasMore": more})
+	httpapi.JSON(w, http.StatusOK, map[string]any{"rows": rows, "total": len(found.people), "leftOut": found.leftOut, "hasMore": more, "labels": labels})
 	return nil
 }
 
@@ -322,15 +366,16 @@ type option struct {
 
 type choosable struct {
 	Name    string   `json:"name"`
+	Label   string   `json:"label,omitempty"`
 	Group   string   `json:"group"`
 	Type    string   `json:"type"`
 	Options []option `json:"options"`
 }
 
 // section is where the interface shows a field: its group, or the table with its history.
-func section(f *fields.Field) string {
+func section(cat *fields.Catalog, f *fields.Field) string {
 	for f.Group == "" && f.Table == nil {
-		f = fields.Find(f.Needs[0])
+		f = cat.Find(f.Needs[0])
 	}
 	if f.Table != nil {
 		return f.Table.Name
@@ -359,13 +404,20 @@ func (s *Service) choosable(w http.ResponseWriter, r *http.Request, v *access.Vi
 		return err
 	}
 	all := []choosable{}
-	for _, f := range fields.All {
-		if find(f.Name) == nil || !v.User.Administrator && !slices.ContainsFunc(people, func(p employees.Record) bool { return p.Can(f) >= access.View }) {
+	for _, f := range v.Catalog.All() {
+		if find(v.Catalog, f.Name) == nil || !v.User.Administrator && !slices.ContainsFunc(people, func(p employees.Record) bool { return p.Can(f) >= access.View }) {
 			continue
 		}
-		one := choosable{Name: f.Name, Group: section(f), Type: f.Type, Options: append([]option{}, options[f.Name]...)}
+		label := ""
+		if f.Custom {
+			label = f.Label
+		}
+		one := choosable{Name: f.Name, Label: label, Group: section(v.Catalog, f), Type: f.Type, Options: append([]option{}, options[f.Name]...)}
 		for _, name := range f.Options {
 			one.Options = append(one.Options, option{name, name})
+		}
+		if f.Type == fields.Checkbox {
+			one.Options = append(one.Options, option{"true", "true"}, option{"false", "false"})
 		}
 		all = append(all, one)
 	}

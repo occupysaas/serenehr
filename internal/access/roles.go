@@ -91,7 +91,7 @@ type role struct {
 	Access      []grant  `json:"access"`
 }
 
-func (s *Service) list(w http.ResponseWriter, r *http.Request, _ *Viewer) error {
+func (s *Service) list(w http.ResponseWriter, r *http.Request, v *Viewer) error {
 	rows, err := s.DB.Query(r.Context(), `SELECT r.id::text, r.kind, r.name, r.permissions,
 			coalesce((SELECT jsonb_agg(jsonb_build_object('id', u.number::text, 'name', u.name, 'email', u.email) ORDER BY u.name, u.number)
 				FROM role_members m JOIN users u ON u.id = m.user_id WHERE m.role_id = r.id), '[]'),
@@ -106,18 +106,28 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, _ *Viewer) error 
 		return err
 	}
 	type field struct {
-		Name     string `json:"name"`
-		Group    string `json:"group"`
-		Editable bool   `json:"editable"`
-		Askable  bool   `json:"askable"`
+		Name       string `json:"name"`
+		Label      string `json:"label,omitempty"`
+		Group      string `json:"group"`
+		GroupLabel string `json:"groupLabel,omitempty"`
+		Editable   bool   `json:"editable"`
+		Askable    bool   `json:"askable"`
 	}
 	catalog := []field{}
-	for _, f := range fields.ForAccess() {
+	for _, f := range v.Catalog.ForAccess() {
 		group := f.Group
+		groupLabel := ""
 		if f.Table != nil {
 			group = f.Table.Name
+			if f.Table.Custom {
+				groupLabel = f.Table.Label
+			}
 		}
-		catalog = append(catalog, field{f.Name, group, f.Writable() || f.Separate, f.Askable()})
+		label := ""
+		if f.Custom {
+			label = f.Label
+		}
+		catalog = append(catalog, field{f.Name, label, group, groupLabel, f.Writable() || f.Separate, f.Askable()})
 	}
 	type fileCategory struct {
 		ID        string `json:"id"`
@@ -144,7 +154,7 @@ type roleChange struct {
 	Access      []grant
 }
 
-func (c *roleChange) check(ctx context.Context, db *pgxpool.Pool) error {
+func (c *roleChange) check(ctx context.Context, db *pgxpool.Pool, cat *fields.Catalog) error {
 	c.Name = strings.TrimSpace(c.Name)
 	wrong := map[string]string{}
 	if c.Name == "" || len([]rune(c.Name)) > 100 {
@@ -167,15 +177,16 @@ func (c *roleChange) check(ctx context.Context, db *pgxpool.Pool) error {
 	}); err != nil {
 		return err
 	}
+	accessFields := cat.ForAccess()
 	seen := map[[2]string]bool{}
 	for _, g := range c.Access {
-		at := slices.IndexFunc(fields.ForAccess(), func(f *fields.Field) bool { return f.Name == g.Field })
+		at := slices.IndexFunc(accessFields, func(f *fields.Field) bool { return f.Name == g.Field })
 		isFileCat := validCategories[g.Field]
 		known := g.Field == "*" || at >= 0 || isFileCat
 		key := [2]string{g.Scope, g.Field}
 		if !slices.Contains(Scopes, g.Scope) || levels[g.Level] == None || seen[key] || !known {
 			wrong["access"] = "Something is wrong about " + g.Scope + " " + g.Field + " " + g.Level + "."
-		} else if levels[g.Level] == Ask && (g.Scope != "self" || at < 0 || !fields.ForAccess()[at].Askable()) {
+		} else if levels[g.Level] == Ask && (g.Scope != "self" || at < 0 || !accessFields[at].Askable()) {
 			wrong["access"] = "People can only ask to change their own record, and not " + g.Field + "."
 		}
 		seen[key] = true
@@ -186,8 +197,9 @@ func (c *roleChange) check(ctx context.Context, db *pgxpool.Pool) error {
 	return nil
 }
 
-// write replaces everything about a role except its kind.
-func (c *roleChange) write(r *http.Request, tx pgx.Tx, id int64, kind string) error {
+// write replaces everything about a role except its kind. Access grants on archived custom
+// fields and columns are preserved so unarchiving restores the previous permissions.
+func (c *roleChange) write(r *http.Request, tx pgx.Tx, cat *fields.Catalog, id int64, kind string) error {
 	ctx := r.Context()
 	if c.Permissions == nil {
 		c.Permissions = []string{}
@@ -200,7 +212,11 @@ func (c *roleChange) write(r *http.Request, tx pgx.Tx, id int64, kind string) er
 	for _, g := range c.Access {
 		scopes, names, given = append(scopes, g.Scope), append(names, g.Field), append(given, g.Level)
 	}
-	if _, err := tx.Exec(ctx, "DELETE FROM role_access WHERE role_id = $1 AND (scope, field) NOT IN (SELECT * FROM unnest($2::text[], $3::text[]))", id, scopes, names); err != nil {
+	archived := cat.ArchivedNames()
+	if archived == nil {
+		archived = []string{}
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM role_access WHERE role_id = $1 AND NOT (field = ANY($4::text[])) AND (scope, field) NOT IN (SELECT * FROM unnest($2::text[], $3::text[]))", id, scopes, names, archived); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO role_access (role_id, scope, field, level) SELECT $1, * FROM unnest($2::text[], $3::text[], $4::text[])
@@ -237,12 +253,12 @@ func nameTaken(err error) error {
 	return err
 }
 
-func (s *Service) create(w http.ResponseWriter, r *http.Request, _ *Viewer) error {
+func (s *Service) create(w http.ResponseWriter, r *http.Request, v *Viewer) error {
 	c, err := httpapi.ReadKnown[roleChange](w, r)
 	if err != nil {
 		return err
 	}
-	if err := c.check(r.Context(), s.DB); err != nil {
+	if err := c.check(r.Context(), s.DB, v.Catalog); err != nil {
 		return err
 	}
 	var id int64
@@ -250,7 +266,7 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, _ *Viewer) erro
 		if err := tx.QueryRow(r.Context(), "INSERT INTO roles (name) VALUES ($1) RETURNING id", c.Name).Scan(&id); err != nil {
 			return err
 		}
-		return c.write(r, tx, id, "custom")
+		return c.write(r, tx, v.Catalog, id, "custom")
 	})
 	if err != nil {
 		return nameTaken(err)
@@ -261,12 +277,12 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, _ *Viewer) erro
 
 var errRole = httpapi.Fail(http.StatusNotFound, "There is no role with this id.")
 
-func (s *Service) update(w http.ResponseWriter, r *http.Request, _ *Viewer) error {
+func (s *Service) update(w http.ResponseWriter, r *http.Request, v *Viewer) error {
 	c, err := httpapi.ReadKnown[roleChange](w, r)
 	if err != nil {
 		return err
 	}
-	if err := c.check(r.Context(), s.DB); err != nil {
+	if err := c.check(r.Context(), s.DB, v.Catalog); err != nil {
 		return err
 	}
 	id, ok := httpapi.ParseID(r.PathValue("id"))
@@ -282,7 +298,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, _ *Viewer) erro
 		if err != nil {
 			return err
 		}
-		return c.write(r, tx, id, kind)
+		return c.write(r, tx, v.Catalog, id, kind)
 	})
 	if err != nil {
 		return nameTaken(err)
