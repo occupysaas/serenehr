@@ -612,7 +612,7 @@
   "waiting.eachDay": "Cada dia",
   "waiting.menu": "{page}, {n} aguardando",
   "waiting.nobodyAway": "Ninguém mais que você possa ver está ausente.",
-  "waiting.none": "Nenhum pedido de folga espera por você",
+  "waiting.none": "Nenhum pedido de ausência espera por você",
   "waiting.notPossible": "Não é possível aprovar: o saldo não é mais suficiente ou a política terminou. Você pode recusar.",
   "waiting.noteHint": "Opcional. A pessoa pode ler.",
   "waiting.refuse": "Recusar",

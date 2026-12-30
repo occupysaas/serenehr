@@ -1,6 +1,6 @@
 # E6: People update their own details
 
-Status: approved by the maintainer (2026-12-30), with the six calls at the end.
+Status: built (2026-12-30), after the maintainer approved it with the six calls at the end.
 
 ## Goal
 

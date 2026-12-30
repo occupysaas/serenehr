@@ -40,3 +40,5 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | T5 | A proxy in front of the server may write the addresses of calendar feeds into its log. They work like passwords. | Leave `/api/serenehr/1/calendar/` out of the proxy's log. |
 | T5 | Calendar apps read a feed when they like, often only once a day. | The page is always current. |
 | T5 | `list-calendar-events` isn't there yet. | C3 adds it. |
+| E6 | Programs written for BambooHR can't ask for a change that needs approval. | The web app, or our own API under `/api/serenehr/1`. |
+| E6 | What was asked for is kept with the request forever, also after it was refused. | A4 decides how long it is kept. |

@@ -51,13 +51,13 @@
 
 **Produces:** `access.Ask` between `View` and `Edit`; `func (f *Field) Askable() bool`; `ProfileField.asks`; `RoleField.askable`.
 
-- [ ] **Step 1: Failing tests** in `details_test.go`:
+- [x] **Step 1: Failing tests** in `details_test.go`:
   - `TestAskLevel`: with the first roles, Mei's own profile has `mobilePhone` editable, `lastName` with `asks` and not editable, `workEmail` with neither. Omar sees no `asks` in Mei's profile. `POST /api/v1/employees/{mei}` as Mei with `mobilePhone` is 200, with `lastName` 403, and with both 403 and nothing saved.
   - `PUT roles/{id}` answers 400 for `ask` with `reports`, with `*`, with `jobTitle`, with `timeOff`. It takes `self` `city`.
   - Two roles with `ask` and `edit` for the same field give `edit`.
-- [ ] **Step 2: Run** `go test -run TestAskLevel ./internal/server`. Expected: FAIL.
-- [ ] **Step 3: Implement.** The migration changes the check of `role_access.level`, adds `CHECK (level <> 'ask' OR scope = 'self')`, and updates only rows of the role `employees` with scope `self` and level `view`: `edit` for preferredName, pronouns, gender, mobilePhone, homePhone, homeEmail, linkedinUrl; `ask` for firstName, middleName, lastName, address1, address2, city, state, zipcode, country, birthDate, marital. `Field()` lowers `Ask` to `View` where the field isn't askable.
-- [ ] **Step 4: Run** it with `Role|Employee|Profile|Contract|LogHasEveryTable`. Expected: PASS after tests that relied on the old first roles say the new ones. Commit.
+- [x] **Step 2: Run** `go test -run TestAskLevel ./internal/server`. Expected: FAIL.
+- [x] **Step 3: Implement.** The migration changes the check of `role_access.level`, adds `CHECK (level <> 'ask' OR scope = 'self')`, and updates only rows of the role `employees` with scope `self` and level `view`: `edit` for preferredName, pronouns, gender, mobilePhone, homePhone, homeEmail, linkedinUrl; `ask` for firstName, middleName, lastName, address1, address2, city, state, zipcode, country, birthDate, marital. `Field()` lowers `Ask` to `View` where the field isn't askable.
+- [x] **Step 4: Run** it with `Role|Employee|Profile|Contract|LogHasEveryTable`. Expected: PASS after tests that relied on the old first roles say the new ones. Commit.
 
 ### Task 2: Asking and deciding
 
@@ -71,20 +71,20 @@
 | `PUT /change-requests/{id}` `{status, note}` | `approved`, `refused` or `cancelled` |
 | `GET /approvals/waiting/count` | All that waits, instead of `/time-off/waiting/count` |
 
-- [ ] **Step 1: Failing tests:** `TestAskForDetails` (both kinds in one save; a wrong value saves nothing; a field one may only see is 403; someone else's record is 403; joining; back to the present value), `TestDecideOnDetails` (HR approves, refuses only with a note; the manager gets 403 and an empty list; nobody approves their own; taken back; the value changed meanwhile; an email address that is taken gives 400 and it still waits; the person left; two at the same time give one 200 and one 409), `TestDetailsAreHidden` (what the approver, manager, and someone with only `city` see; the log has names and no values; sensitive fields that an approver sees are in the log).
-- [ ] **Step 2: Run** them. Expected: FAIL with 404.
-- [ ] **Step 3: Implement.** `employees.Set(ctx, tx, id, columns, values)` is shared with `update`. Answers are the notes in `approval_decisions`.
-- [ ] **Step 4: Run** with `Approval|Request|Contract|Log`. Expected: PASS. Commit.
+- [x] **Step 1: Failing tests:** `TestAskForDetails` (both kinds in one save; a wrong value saves nothing; a field one may only see is 403; someone else's record is 403; joining; back to the present value), `TestDecideOnDetails` (HR approves, refuses only with a note; the manager gets 403 and an empty list; nobody approves their own; taken back; the value changed meanwhile; an email address that is taken gives 400 and it still waits; the person left; two at the same time give one 200 and one 409), `TestDetailsAreHidden` (what the approver, manager, and someone with only `city` see; the log has names and no values; sensitive fields that an approver sees are in the log).
+- [x] **Step 2: Run** them. Expected: FAIL with 404.
+- [x] **Step 3: Implement.** `employees.Set(ctx, tx, id, columns, values)` is shared with `update`. Answers are the notes in `approval_decisions`.
+- [x] **Step 4: Run** with `Approval|Request|Contract|Log`. Expected: PASS. Commit.
 
 ### Task 3: The interface
 
-- [ ] **Step 1: Failing browser tests** in `details.spec.ts`: a person changes a phone number and a last name in their profile, sees which waits, adds an address, and takes it back; HR sees the old and new value, refuses with a note that the person reads, and approves another one; a role gets "Can ask to change" and only on the tab for oneself; the rule warns about managers. `checkPage` in light, dark and Hebrew, on desktop and phone.
-- [ ] **Step 2: Run** the spec alone. Expected: FAIL.
-- [ ] **Step 3: Implement.** `FieldsDialog` marks fields that need approval and has a note once one of them changed. `ProfileDialog` shows what waits, and `FieldGroup` the value asked for. `DecideDialog` takes what to send. `WaitingDetails.vue` stands on the approvals page only if something waits.
-- [ ] **Step 4: Run** `details|requests|approvals|roles|people` in the browser, `typecheck`, `check:locales`, `vitest`. Expected: PASS. Look at screenshots. Commit.
+- [x] **Step 1: Failing browser tests** in `details.spec.ts`: a person changes a phone number and a last name in their profile, sees which waits, adds an address, and takes it back; HR sees the old and new value, refuses with a note that the person reads, and approves another one; a role gets "Can ask to change" and only on the tab for oneself; the rule warns about managers. `checkPage` in light, dark and Hebrew, on desktop and phone.
+- [x] **Step 2: Run** the spec alone. Expected: FAIL.
+- [x] **Step 3: Implement.** `FieldsDialog` marks fields that need approval and has a note once one of them changed. `ProfileDialog` shows what waits, and `FieldGroup` the value asked for. `DecideDialog` takes what to send. `WaitingDetails.vue` stands on the approvals page only if something waits.
+- [x] **Step 4: Run** `details|requests|approvals|roles|people` in the browser, `typecheck`, `check:locales`, `vitest`. Expected: PASS. Look at screenshots. Commit.
 
 ### Task 4: The end
 
-- [ ] Decisions 61 on, known gaps, the spec's status "built".
+- [x] Decisions 61 on, known gaps, the spec's status "built".
 - [ ] One fresh reviewer for the whole branch. Fix what is serious, each with a test that failed first.
 - [ ] Pull request with `Closes #10`, wait for CI, merge when `gate` is green.
