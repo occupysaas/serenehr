@@ -164,6 +164,9 @@ func (s *Service) cancel(ctx context.Context, tx pgx.Tx, v *access.Viewer, q *Re
 	if err := s.giveBack(ctx, tx, q.ID, v.User.ID); err != nil {
 		return err
 	}
+	if err := s.settleFor(ctx, tx, q.ID); err != nil {
+		return err
+	}
 	return setState(ctx, tx, q.ID, canceled, v.User.ID)
 }
 

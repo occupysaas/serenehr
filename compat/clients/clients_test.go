@@ -84,6 +84,7 @@ func check(t *testing.T, client string) {
 	key := post("/tokens", `{"name":"Library"}`)["token"]
 	category := post("/time-off/types", `{"name":"Vacation","units":"days"}`)["id"]
 	policy := post("/time-off/types/"+category+"/policies", `{"name":"Full-time","kind":"manual"}`)["id"]
+	growing := post("/time-off/types/"+category+"/policies", `{"name":"Growing","kind":"accruing","schedule":{"every":"month","carryOver":"01-01","levels":[{"after":0,"unit":"days","amount":"1"}]}}`)["id"]
 
 	site := t.TempDir()
 	write := func(name string, data []byte) {
@@ -104,7 +105,7 @@ func check(t *testing.T, client string) {
 	}
 
 	out, err := exec.CommandContext(t.Context(), "docker", "run", "--rm", "--network=host", "-v", site+":/site:ro", "-e", "SITE="+srv.URL,
-		"-e", "SSL_CERT_FILE=/site/ca.pem", "-e", "API_KEY="+key, "-e", "APPROVER_KEY="+approver, "-e", "CATEGORY="+category, "-e", "POLICY="+policy, name).CombinedOutput()
+		"-e", "SSL_CERT_FILE=/site/ca.pem", "-e", "API_KEY="+key, "-e", "APPROVER_KEY="+approver, "-e", "CATEGORY="+category, "-e", "POLICY="+policy, "-e", "GROWING="+growing, name).CombinedOutput()
 	if err != nil || !strings.HasSuffix(strings.TrimSpace(string(out)), "done") {
 		t.Fatalf("%v\n%s\nRefused requests:\n%s", err, out, strings.Join(used.refused, "\n"))
 	}

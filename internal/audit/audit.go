@@ -37,7 +37,7 @@ var subjects = map[string]string{
 var other = map[string]string{
 	"starts": "date", "day": "date", "user_id": "account", "password_hash": "password", "administrator": "administrator", "active": "active",
 	"email": "email", "name": "name", "archived": "archived", "permissions": "permissions", "amount": "amount", "note": "note",
-	"ends": "lastDay", "state": "state", "below": "below",
+	"ends": "lastDay", "state": "state", "below": "below", "schedule_changed": "schedule",
 }
 
 // names turns columns into the names that the interface knows. The others are left out.

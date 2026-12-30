@@ -48,8 +48,11 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("PUT "+auth.Path+"/time-off/types/{id}", as(managers(s.changeType)))
 	mux.HandleFunc("POST "+auth.Path+"/time-off/types/{id}/policies", as(managers(s.addPolicy)))
 	mux.HandleFunc("PUT "+auth.Path+"/time-off/policies/{id}", as(managers(s.changePolicy)))
+	mux.HandleFunc("POST "+auth.Path+"/time-off/example", as(managers(s.example)))
 	mux.HandleFunc("GET "+auth.Path+"/employees/{id}/time-off", as(s.show))
 	mux.HandleFunc("GET "+auth.Path+"/employees/{id}/time-off/{type}/entries", as(s.entries))
+	mux.HandleFunc("POST "+auth.Path+"/employees/{id}/time-off/{type}/start", as(s.startOfPolicy))
+	mux.HandleFunc("POST "+auth.Path+"/employees/{id}/time-off/{type}/hours", as(s.addHours))
 	mux.HandleFunc("DELETE "+auth.Path+"/employees/{id}/time-off/{type}/policy", as(s.unassign))
 }
 
@@ -127,7 +130,7 @@ func (s *Service) policies(w http.ResponseWriter, r *http.Request, _ *access.Vie
 }
 
 // settings is what the page about policies shows, with what is archived.
-func (s *Service) settings(w http.ResponseWriter, r *http.Request, _ *access.Viewer) error {
+func (s *Service) settings(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
 	type policy struct {
 		ID       string `json:"id"`
 		Name     string `json:"name"`
@@ -135,6 +138,9 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request, _ *access.Vie
 		Archived bool   `json:"archived"`
 		People   int    `json:"people"`
 		Below    string `json:"below"`
+		// Schedule counts today, and Planned later.
+		Schedule *Schedule `json:"schedule"`
+		Planned  *planned  `json:"planned"`
 	}
 	type kind struct {
 		ID       string   `json:"id"`
@@ -146,9 +152,11 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request, _ *access.Vie
 	}
 	rows, err := s.DB.Query(r.Context(), `SELECT t.id::text, t.name, t.units, t.archived, EXISTS (SELECT FROM time_off_entries e WHERE e.type_id = t.id) OR EXISTS (SELECT FROM time_off_requests q WHERE q.type_id = t.id),
 			coalesce((SELECT jsonb_agg(jsonb_build_object('id', p.id::text, 'name', p.name, 'kind', p.kind, 'archived', p.archived, 'below', trim_scale(p.below)::text,
+					'schedule', (SELECT c.schedule FROM time_off_schedules c WHERE c.policy_id = p.id AND (c.starts IS NULL OR c.starts <= $1::text::date) ORDER BY c.starts DESC NULLS LAST LIMIT 1),
+					'planned', (SELECT jsonb_build_object('from', c.starts, 'schedule', c.schedule) FROM time_off_schedules c WHERE c.policy_id = p.id AND c.starts > $1::text::date ORDER BY c.starts LIMIT 1),
 					'people', (SELECT count(*) FROM time_off_assignments a WHERE a.policy_id = p.id)) ORDER BY p.archived, lower(p.name))
 				FROM time_off_policies p WHERE p.type_id = t.id), '[]')
-		FROM time_off_types t ORDER BY t.archived, lower(t.name)`)
+		FROM time_off_types t ORDER BY t.archived, lower(t.name)`, v.Today)
 	if err != nil {
 		return err
 	}
@@ -156,7 +164,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request, _ *access.Vie
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"types": all})
+	httpapi.JSON(w, http.StatusOK, map[string]any{"types": all, "today": v.Today})
 	return nil
 }
 
@@ -235,72 +243,6 @@ func (s *Service) changeType(w http.ResponseWriter, r *http.Request, _ *access.V
 	})
 	if err != nil {
 		return err
-	}
-	w.WriteHeader(http.StatusNoContent)
-	return nil
-}
-
-// checkBelow checks how far below zero a balance may go. Nothing leaves it as it is.
-func checkBelow(below *string) error {
-	if below != nil && (!amounts.MatchString(*below) || strings.HasPrefix(*below, "-")) {
-		return httpapi.Invalid(map[string]string{"below": "It must be a number from 0 to 99999 with at most 4 decimals."})
-	}
-	return nil
-}
-
-func (s *Service) addPolicy(w http.ResponseWriter, r *http.Request, _ *access.Viewer) error {
-	body, err := httpapi.ReadKnown[struct {
-		Name, Kind string
-		Below      *string
-	}](w, r)
-	if err != nil {
-		return err
-	}
-	if body.Kind != "manual" && body.Kind != "discretionary" {
-		return httpapi.Invalid(map[string]string{"kind": "It must be manual or discretionary."})
-	}
-	if err := cleanName(&body.Name); err != nil {
-		return err
-	}
-	if err := checkBelow(body.Below); err != nil {
-		return err
-	}
-	kind, _ := httpapi.ParseID(r.PathValue("id"))
-	var id string
-	err = s.DB.QueryRow(r.Context(), "INSERT INTO time_off_policies (type_id, name, kind, below) SELECT id, $2, $3, coalesce($4::text::numeric, 0) FROM time_off_types WHERE id = $1 RETURNING id::text", kind, body.Name, body.Kind, body.Below).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return errType
-	}
-	if err != nil {
-		return taken(err)
-	}
-	httpapi.JSON(w, http.StatusCreated, map[string]string{"id": id})
-	return nil
-}
-
-// changePolicy doesn't change the kind, which says what the entries of people mean.
-func (s *Service) changePolicy(w http.ResponseWriter, r *http.Request, _ *access.Viewer) error {
-	body, err := httpapi.ReadKnown[struct {
-		Name     string
-		Archived bool
-		Below    *string
-	}](w, r)
-	if err != nil {
-		return err
-	}
-	if err := cleanName(&body.Name); err != nil {
-		return err
-	}
-	if err := checkBelow(body.Below); err != nil {
-		return err
-	}
-	id, _ := httpapi.ParseID(r.PathValue("id"))
-	done, err := s.DB.Exec(r.Context(), "UPDATE time_off_policies SET name = $2, archived = $3, below = coalesce($4::text::numeric, below) WHERE id = $1", id, body.Name, body.Archived, body.Below)
-	if err != nil {
-		return taken(err)
-	}
-	if done.RowsAffected() == 0 {
-		return httpapi.Fail(http.StatusNotFound, "There is no policy with this id.")
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

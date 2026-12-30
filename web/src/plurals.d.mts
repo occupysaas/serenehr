@@ -1,1 +1,1 @@
-export function pluralRule(code: string): ((n: number) => number) & { forms: string[] }
+export function pluralRule(code: string): ((n: number, available?: number) => number) & { forms: string[] }

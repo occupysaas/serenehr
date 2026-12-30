@@ -31,111 +31,6 @@ func (s *Service) find(r *http.Request, v *access.Viewer, text string, needed ac
 	return id, nil
 }
 
-type assignment struct {
-	Policy int64
-	Type   int64
-}
-
-func (s *Service) assignments(ctx context.Context, employee int64) ([]assignment, error) {
-	rows, err := s.DB.Query(ctx, "SELECT policy_id, type_id FROM time_off_assignments WHERE employee_id = $1 ORDER BY type_id", employee)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[assignment])
-}
-
-// answer writes assignments. BambooHR's API has the policy's id as text in one operation and
-// as a number in the other. Only accruing policies have a date, and there are none yet.
-func answer(w http.ResponseWriter, all []assignment, id func(int64) any) {
-	out := []map[string]any{}
-	for _, a := range all {
-		out = append(out, map[string]any{"timeOffPolicyId": id(a.Policy), "timeOffTypeId": a.Type, "accrualStartDate": nil})
-	}
-	httpapi.JSON(w, http.StatusOK, out)
-}
-
-func (s *Service) assigned(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	id, err := s.find(r, v, r.PathValue("employeeId"), access.View)
-	if err != nil {
-		return err
-	}
-	all, err := s.assignments(r.Context(), id)
-	if err != nil {
-		return err
-	}
-	answer(w, all, func(id int64) any { return strconv.FormatInt(id, 10) })
-	return nil
-}
-
-func (s *Service) assign(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	id, err := s.find(r, v, r.PathValue("employeeId"), access.Edit)
-	if err != nil {
-		return err
-	}
-	body, err := httpapi.ReadKnown[[]struct {
-		Policy *int64  `json:"timeOffPolicyId"`
-		Start  *string `json:"accrualStartDate"`
-	}](w, r)
-	if err != nil {
-		return err
-	}
-	if len(body) == 0 || len(body) > 100 {
-		return httpapi.Fail(http.StatusBadRequest, "It must be a list of 1 to 100 policies.")
-	}
-	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		seen := map[int64]bool{}
-		for _, one := range body {
-			if one.Policy == nil {
-				return httpapi.Invalid(map[string]string{"timeOffPolicyId": "It is missing."})
-			}
-			if one.Start != nil && !fields.ValidDate(*one.Start) {
-				return httpapi.Invalid(map[string]string{"accrualStartDate": "It must be a date such as 2026-12-31."})
-			}
-			var kind int64
-			err := tx.QueryRow(r.Context(), `SELECT p.type_id FROM time_off_policies p JOIN time_off_types t ON t.id = p.type_id
-				WHERE p.id = $1 AND NOT p.archived AND NOT t.archived`, *one.Policy).Scan(&kind)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return httpapi.Invalid(map[string]string{"timeOffPolicyId": "There is no policy with the id " + strconv.FormatInt(*one.Policy, 10) + "."})
-			}
-			if err != nil {
-				return err
-			}
-			if seen[kind] {
-				return httpapi.Invalid(map[string]string{"timeOffPolicyId": "Two of the policies are for the same time off type."})
-			}
-			seen[kind] = true
-			if _, err := tx.Exec(r.Context(), `INSERT INTO time_off_assignments (employee_id, type_id, policy_id) VALUES ($1, $2, $3)
-				ON CONFLICT (employee_id, type_id) DO UPDATE SET policy_id = excluded.policy_id`, id, kind, *one.Policy); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	all, err := s.assignments(r.Context(), id)
-	if err != nil {
-		return err
-	}
-	answer(w, all, func(id int64) any { return id })
-	return nil
-}
-
-// unassign ends a policy. The entries stay, and count again with the next policy.
-func (s *Service) unassign(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	id, err := s.find(r, v, r.PathValue("id"), access.Edit)
-	if err != nil {
-		return err
-	}
-	kind, _ := httpapi.ParseID(r.PathValue("type"))
-	if _, err := s.DB.Exec(r.Context(), "DELETE FROM time_off_assignments WHERE employee_id = $1 AND type_id = $2", id, kind); err != nil {
-		return err
-	}
-	w.WriteHeader(http.StatusNoContent)
-	return nil
-}
-
 // Balance is what someone has of a type of time off at the end of a day.
 type Balance struct {
 	Type  int64
@@ -146,16 +41,26 @@ type Balance struct {
 	PolicyName *string
 	Kind       *string
 	Archived   bool // the type
-	// Amount and Used are decimals. Used is since the year began.
-	Amount string
-	Used   string
+	// Used is since the year began.
+	Amount Amount
+	Used   Amount
 }
 
-// Balances adds up the entries until the end of a day. What isn't limited has a balance of 0.
-// The caller asks the access rule.
-func (s *Service) Balances(ctx context.Context, employee int64, end string, precision int) ([]Balance, error) {
-	rows, err := s.DB.Query(ctx, `SELECT t.id, t.name, t.units, p.id, p.name, p.kind, t.archived,
-			round(CASE WHEN p.kind = 'discretionary' THEN 0 ELSE coalesce(e.amount, 0) END, $3)::text, round(coalesce(e.used, 0), $3)::text
+// Balances is what someone has at the end of a day, with what they will earn until then. What
+// isn't limited has a balance of 0. The caller asks the access rule.
+func (s *Service) Balances(ctx context.Context, employee int64, end string) ([]Balance, error) {
+	var all []Balance
+	err := pgx.BeginTxFunc(ctx, s.DB, snapshot, func(tx pgx.Tx) error {
+		var err error
+		all, err = s.balances(ctx, tx, employee, end)
+		return err
+	})
+	return all, err
+}
+
+func (s *Service) balances(ctx context.Context, tx pgx.Tx, employee int64, end string) ([]Balance, error) {
+	rows, err := tx.Query(ctx, `SELECT t.id, t.name, t.units, p.id, p.name, p.kind, t.archived,
+			CASE WHEN p.kind = 'discretionary' THEN 0 ELSE (coalesce(e.amount, 0) * 10000)::bigint END, (coalesce(e.used, 0) * 10000)::bigint
 		FROM time_off_types t
 		LEFT JOIN time_off_assignments a ON a.type_id = t.id AND a.employee_id = $1
 		LEFT JOIN time_off_policies p ON p.id = a.policy_id
@@ -163,11 +68,35 @@ func (s *Service) Balances(ctx context.Context, employee int64, end string, prec
 				-sum(amount) FILTER (WHERE kind = 'used' AND day BETWEEN date_trunc('year', $2::text::date)::date AND $2::text::date) AS used
 			FROM time_off_entries WHERE employee_id = $1 GROUP BY type_id) e ON e.type_id = t.id
 		WHERE a.type_id IS NOT NULL OR e.type_id IS NOT NULL
-		ORDER BY a.type_id IS NULL, lower(t.name)`, employee, end, precision)
+		ORDER BY a.type_id IS NULL, lower(t.name)`, employee, end)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Balance])
+	all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Balance])
+	if err != nil {
+		return nil, err
+	}
+	for i := range all {
+		if b := &all[i]; b.Kind != nil && *b.Kind == "accruing" {
+			more, err := s.ahead(ctx, tx, employee, b.Type, end)
+			if err != nil {
+				return nil, err
+			}
+			for _, e := range more {
+				b.Amount += e.Amount
+			}
+		}
+	}
+	return all, nil
+}
+
+// known checks a day for which someone wants to know a balance.
+func (s *Service) known(q *httpapi.Query, name, day string) {
+	if !fields.ValidDate(day) {
+		q.Wrong(name, "It must be a date such as 2026-12-31.")
+	} else if day > furthest(s.today()) {
+		q.Wrong(name, "It must be a day before 5 years from now.")
+	}
 }
 
 func (s *Service) calculator(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
@@ -180,9 +109,7 @@ func (s *Service) calculator(w http.ResponseWriter, r *http.Request, v *access.V
 	if end == "" {
 		end = v.Today
 	}
-	if !fields.ValidDate(end) {
-		q.Wrong("end", "It must be a date such as 2026-12-31.")
-	}
+	s.known(q, "end", end)
 	if err := q.Err(); err != nil {
 		return err
 	}
@@ -190,7 +117,7 @@ func (s *Service) calculator(w http.ResponseWriter, r *http.Request, v *access.V
 	if err != nil {
 		return err
 	}
-	all, err := s.Balances(r.Context(), id, end, precision)
+	all, err := s.Balances(r.Context(), id, end)
 	if err != nil {
 		return err
 	}
@@ -206,7 +133,7 @@ func (s *Service) calculator(w http.ResponseWriter, r *http.Request, v *access.V
 	out := []entry{}
 	for _, b := range all {
 		if b.Policy != nil {
-			out = append(out, entry{strconv.FormatInt(b.Type, 10), b.Name, b.Units, b.Amount, end, *b.Kind, b.Used})
+			out = append(out, entry{strconv.FormatInt(b.Type, 10), b.Name, b.Units, b.Amount.fixed(precision), end, *b.Kind, b.Used.fixed(precision)})
 		}
 	}
 	httpapi.JSON(w, http.StatusOK, out)
@@ -259,6 +186,9 @@ func (s *Service) addAdjustment(ctx context.Context, v *access.Viewer, employee 
 		return httpapi.Invalid(wrong)
 	}
 	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		if err := lockEmployee(ctx, tx, employee); err != nil {
+			return err
+		}
 		// The lock keeps the units and the policy as they are until the entry is there.
 		var kind string
 		err := tx.QueryRow(ctx, `SELECT p.kind FROM time_off_assignments a JOIN time_off_policies p ON p.id = a.policy_id JOIN time_off_types t ON t.id = a.type_id
@@ -274,7 +204,10 @@ func (s *Service) addAdjustment(ctx context.Context, v *access.Viewer, employee 
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount, note, created_by)
 			VALUES ($1, $2, $3::text::date, 'adjustment', $4::text::numeric, $5, $6)`, employee, a.Type, a.Date, a.Amount.String(), a.Note, v.User.ID)
-		return err
+		if err != nil {
+			return err
+		}
+		return s.settle(ctx, tx, employee, a.Type)
 	})
 }
 
@@ -284,9 +217,41 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	if err != nil {
 		return err
 	}
-	all, err := s.Balances(r.Context(), id, v.Today, 2)
-	if err != nil {
+	q := httpapi.ReadQuery(r)
+	on := q.Text("on")
+	if on == "" {
+		on = v.Today
+	}
+	s.known(q, "on", on)
+	if err := q.Err(); err != nil {
 		return err
+	}
+	var all []Balance
+	coming, byHours := map[int64][]Entry{}, map[int64]bool{}
+	if err := pgx.BeginTxFunc(r.Context(), s.DB, snapshot, func(tx pgx.Tx) error {
+		var err error
+		if all, err = s.balances(r.Context(), tx, id, on); err != nil {
+			return err
+		}
+		for _, b := range all {
+			if rules, err := s.rules(r.Context(), tx, id, b.Type); err != nil {
+				return err
+			} else if rules != nil {
+				schedule, _ := rules.version(dayOf(v.Today))
+				byHours[b.Type] = schedule.Every == hourly
+			}
+			if coming[b.Type], err = s.ahead(r.Context(), tx, id, b.Type, dayOf(v.Today).addMonths(12).String()); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	// change is something that will happen to a balance.
+	type change struct {
+		Date   string `json:"date"`
+		Amount Amount `json:"amount"`
 	}
 	type balance struct {
 		Type       string  `json:"typeId"`
@@ -298,21 +263,38 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		Balance    string  `json:"balance"`
 		Used       string  `json:"used"`
 		Archived   bool    `json:"archived"`
+		// Next is what will be earned next, and Expiring what won't carry over if nobody uses it.
+		Next     *change `json:"next"`
+		Expiring *change `json:"expiring"`
+		// ByHours is whether the policy counts hours of work today.
+		ByHours bool `json:"byHours"`
 	}
 	type choice struct {
 		ID       string `json:"id"`
 		Name     string `json:"name"`
 		Type     string `json:"typeId"`
 		TypeName string `json:"typeName"`
+		Kind     string `json:"kind"`
+		Units    string `json:"units"`
 	}
 	out := struct {
 		Edit     bool      `json:"canEdit"`
 		Today    string    `json:"today"`
 		Balances []balance `json:"balances"`
 		Policies []choice  `json:"policies"`
-	}{v.Field(id, fields.TimeOff) == access.Edit, v.Today, []balance{}, []choice{}}
+		// Hired is for whoever gives a policy, if they may see it.
+		Hired *string `json:"hired"`
+	}{v.Field(id, fields.TimeOff) == access.Edit, v.Today, []balance{}, []choice{}, nil}
 	for _, b := range all {
-		one := balance{Type: strconv.FormatInt(b.Type, 10), Name: b.Name, Units: b.Units, PolicyName: b.PolicyName, Kind: b.Kind, Balance: b.Amount, Used: b.Used, Archived: b.Archived}
+		one := balance{Type: strconv.FormatInt(b.Type, 10), Name: b.Name, Units: b.Units, PolicyName: b.PolicyName, Kind: b.Kind, Balance: b.Amount.fixed(2), Used: b.Used.fixed(2), Archived: b.Archived, ByHours: byHours[b.Type]}
+		for _, e := range coming[b.Type] {
+			if e.Kind == "accrued" && one.Next == nil && e.Day > v.Today {
+				one.Next = &change{e.Day, e.Amount}
+			}
+			if e.Kind == "expired" && one.Expiring == nil && e.Day > v.Today {
+				one.Expiring = &change{e.Day, -e.Amount}
+			}
+		}
 		if b.Policy != nil {
 			policy := strconv.FormatInt(*b.Policy, 10)
 			one.Policy = &policy
@@ -320,7 +302,12 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		out.Balances = append(out.Balances, one)
 	}
 	if out.Edit {
-		rows, err := s.DB.Query(r.Context(), `SELECT p.id::text, p.name, t.id::text, t.name FROM time_off_policies p JOIN time_off_types t ON t.id = p.type_id
+		if v.Field(id, hireDate) >= access.View {
+			if err := s.DB.QueryRow(r.Context(), "SELECT hire_date::text FROM employees WHERE id = $1", id).Scan(&out.Hired); err != nil {
+				return err
+			}
+		}
+		rows, err := s.DB.Query(r.Context(), `SELECT p.id::text, p.name, t.id::text, t.name, p.kind, t.units FROM time_off_policies p JOIN time_off_types t ON t.id = p.type_id
 			WHERE NOT p.archived AND NOT t.archived ORDER BY lower(t.name), lower(p.name)`)
 		if err != nil {
 			return err
@@ -335,6 +322,8 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 
 const pageSize = 100
 
+var hireDate = fields.Find("hireDate")
+
 // entries explains a balance: each entry with the balance after it, newest first.
 func (s *Service) entries(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
 	q := httpapi.ReadQuery(r)
@@ -348,16 +337,20 @@ func (s *Service) entries(w http.ResponseWriter, r *http.Request, v *access.View
 	}
 	kind, _ := httpapi.ParseID(r.PathValue("type"))
 	type entry struct {
-		ID      string    `json:"id"`
-		Date    string    `json:"date"`
-		Kind    string    `json:"kind"`
-		Amount  string    `json:"amount"`
-		Balance string    `json:"balance"`
-		Note    string    `json:"note"`
-		By      *string   `json:"by"`
-		At      time.Time `json:"at"`
+		ID      string  `json:"id"`
+		Date    string  `json:"date"`
+		Kind    string  `json:"kind"`
+		Amount  string  `json:"amount"`
+		Balance string  `json:"balance"`
+		Note    string  `json:"note"`
+		By      *string `json:"by"`
+		// From and To are the days that it was earned for, and Hours the work.
+		From  *string   `json:"from"`
+		To    *string   `json:"to"`
+		Hours *string   `json:"hours"`
+		At    time.Time `json:"at"`
 	}
-	rows, err := s.DB.Query(r.Context(), `SELECT e.id::text, e.day::text, e.kind, trim_scale(e.amount)::text, trim_scale(sum(e.amount) OVER (ORDER BY e.day, e.id))::text, e.note, u.name, e.created_at
+	rows, err := s.DB.Query(r.Context(), `SELECT e.id::text, e.day::text, e.kind, trim_scale(e.amount)::text, trim_scale(sum(e.amount) OVER (ORDER BY e.day, e.id))::text, e.note, u.name, e.from_day::text, e.to_day::text, trim_scale(e.hours)::text, e.created_at
 		FROM time_off_entries e LEFT JOIN users u ON u.id = e.created_by WHERE e.employee_id = $1 AND e.type_id = $2
 		ORDER BY e.day DESC, e.id DESC LIMIT $3 OFFSET $4`, id, kind, pageSize+1, (page-1)*pageSize)
 	if err != nil {

@@ -10,16 +10,20 @@ import PageHeader from '../ui/PageHeader.vue'
 import { showAmount } from './amounts'
 import PolicyDialog from './PolicyDialog.vue'
 import TypeDialog from './TypeDialog.vue'
+import { describe } from './schedules'
+import { showDate } from '../people/fields'
 
 // The categories of time off, and the policies that people can have in each.
 const { t } = useI18n()
 type Type = Schemas['TimeOffType']
 type Policy = Schemas['TimeOffPolicy']
 const types = ref<Type[]>()
+const today = ref('')
 const state = ref<'loading' | 'failed' | 'hidden' | 'done'>('loading')
 async function load() {
   const reply = await api.GET('/api/serenehr/1/time-off/types').catch(() => undefined)
   types.value = reply?.data?.types
+  today.value = reply?.data?.today ?? ''
   state.value = reply?.data ? 'done' : reply?.response.status === 403 ? 'hidden' : 'failed'
 }
 void load()
@@ -59,6 +63,8 @@ function editPolicy(of: Type, one?: Policy) {
           <div class="min-w-0 grow wrap-anywhere">
             <p class="font-bold"><bdi>{{ p.name }}</bdi></p>
             <p class="text-muted">{{ t(`timeOff.${p.kind}`) }} · {{ t('timeOff.people', { n: p.people }, p.people) }}<template v-if="p.kind !== 'discretionary' && Number(p.below)"> · {{ t('timeOff.upToBelow', { amount: showAmount(p.below, of.units) }) }}</template></p>
+            <p v-if="p.schedule">{{ describe(t, p.schedule, of.units) }}</p>
+            <p v-if="p.planned" class="text-muted">{{ t('accrual.planned', { date: showDate(p.planned.from), schedule: describe(t, p.planned.schedule, of.units) }) }}</p>
           </div>
           <span v-if="p.archived" class="rounded bg-tag px-2 py-0.5 text-sm">{{ t('lists.archived') }}</span>
           <IconButton icon="edit" :label="t('people.editGroup', { group: `${of.name}, ${p.name}` })" @click="editPolicy(of, p)" />
@@ -67,5 +73,5 @@ function editPolicy(of: Type, one?: Policy) {
     </section>
   </div>
   <TypeDialog v-model:open="editingType" :type="type" @saved="load" />
-  <PolicyDialog v-if="type" v-model:open="editingPolicy" :type="type" :policy="policy" @saved="load" />
+  <PolicyDialog v-if="type" v-model:open="editingPolicy" :type="type" :today="today" :policy="policy" @saved="load" />
 </template>

@@ -1185,6 +1185,7 @@ func (e TimeOffAskedUnits) Valid() bool {
 
 // Defines values for TimeOffBalancePolicyKind.
 const (
+	TimeOffBalancePolicyKindAccruing      TimeOffBalancePolicyKind = "accruing"
 	TimeOffBalancePolicyKindDiscretionary TimeOffBalancePolicyKind = "discretionary"
 	TimeOffBalancePolicyKindLessThannil   TimeOffBalancePolicyKind = "<nil>"
 	TimeOffBalancePolicyKindManual        TimeOffBalancePolicyKind = "manual"
@@ -1193,6 +1194,8 @@ const (
 // Valid indicates whether the value is a known member of the TimeOffBalancePolicyKind enum.
 func (e TimeOffBalancePolicyKind) Valid() bool {
 	switch e {
+	case TimeOffBalancePolicyKindAccruing:
+		return true
 	case TimeOffBalancePolicyKindDiscretionary:
 		return true
 	case TimeOffBalancePolicyKindLessThannil:
@@ -1222,18 +1225,87 @@ func (e TimeOffBalanceUnits) Valid() bool {
 	}
 }
 
+// Defines values for TimeOffChoiceKind.
+const (
+	TimeOffChoiceKindAccruing      TimeOffChoiceKind = "accruing"
+	TimeOffChoiceKindDiscretionary TimeOffChoiceKind = "discretionary"
+	TimeOffChoiceKindManual        TimeOffChoiceKind = "manual"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffChoiceKind enum.
+func (e TimeOffChoiceKind) Valid() bool {
+	switch e {
+	case TimeOffChoiceKindAccruing:
+		return true
+	case TimeOffChoiceKindDiscretionary:
+		return true
+	case TimeOffChoiceKindManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeOffChoiceUnits.
+const (
+	TimeOffChoiceUnitsDays  TimeOffChoiceUnits = "days"
+	TimeOffChoiceUnitsHours TimeOffChoiceUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffChoiceUnits enum.
+func (e TimeOffChoiceUnits) Valid() bool {
+	switch e {
+	case TimeOffChoiceUnitsDays:
+		return true
+	case TimeOffChoiceUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeOffEntryKind.
 const (
+	TimeOffEntryKindAccrued    TimeOffEntryKind = "accrued"
 	TimeOffEntryKindAdjustment TimeOffEntryKind = "adjustment"
+	TimeOffEntryKindExpired    TimeOffEntryKind = "expired"
+	TimeOffEntryKindReset      TimeOffEntryKind = "reset"
 	TimeOffEntryKindUsed       TimeOffEntryKind = "used"
 )
 
 // Valid indicates whether the value is a known member of the TimeOffEntryKind enum.
 func (e TimeOffEntryKind) Valid() bool {
 	switch e {
+	case TimeOffEntryKindAccrued:
+		return true
 	case TimeOffEntryKindAdjustment:
 		return true
+	case TimeOffEntryKindExpired:
+		return true
+	case TimeOffEntryKindReset:
+		return true
 	case TimeOffEntryKindUsed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeOffExampleEntriesKind.
+const (
+	TimeOffExampleEntriesKindAccrued TimeOffExampleEntriesKind = "accrued"
+	TimeOffExampleEntriesKindExpired TimeOffExampleEntriesKind = "expired"
+	TimeOffExampleEntriesKindReset   TimeOffExampleEntriesKind = "reset"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffExampleEntriesKind enum.
+func (e TimeOffExampleEntriesKind) Valid() bool {
+	switch e {
+	case TimeOffExampleEntriesKindAccrued:
+		return true
+	case TimeOffExampleEntriesKindExpired:
+		return true
+	case TimeOffExampleEntriesKindReset:
 		return true
 	default:
 		return false
@@ -1258,8 +1330,33 @@ func (e TimeOffHistoryEventType) Valid() bool {
 	}
 }
 
+// Defines values for TimeOffLevelUnit.
+const (
+	TimeOffLevelUnitDays   TimeOffLevelUnit = "days"
+	TimeOffLevelUnitMonths TimeOffLevelUnit = "months"
+	TimeOffLevelUnitWeeks  TimeOffLevelUnit = "weeks"
+	TimeOffLevelUnitYears  TimeOffLevelUnit = "years"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffLevelUnit enum.
+func (e TimeOffLevelUnit) Valid() bool {
+	switch e {
+	case TimeOffLevelUnitDays:
+		return true
+	case TimeOffLevelUnitMonths:
+		return true
+	case TimeOffLevelUnitWeeks:
+		return true
+	case TimeOffLevelUnitYears:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeOffPolicyKind.
 const (
+	TimeOffPolicyKindAccruing      TimeOffPolicyKind = "accruing"
 	TimeOffPolicyKindDiscretionary TimeOffPolicyKind = "discretionary"
 	TimeOffPolicyKindManual        TimeOffPolicyKind = "manual"
 )
@@ -1267,6 +1364,8 @@ const (
 // Valid indicates whether the value is a known member of the TimeOffPolicyKind enum.
 func (e TimeOffPolicyKind) Valid() bool {
 	switch e {
+	case TimeOffPolicyKindAccruing:
+		return true
 	case TimeOffPolicyKindDiscretionary:
 		return true
 	case TimeOffPolicyKindManual:
@@ -1278,6 +1377,7 @@ func (e TimeOffPolicyKind) Valid() bool {
 
 // Defines values for TimeOffPolicyNewKind.
 const (
+	TimeOffPolicyNewKindAccruing      TimeOffPolicyNewKind = "accruing"
 	TimeOffPolicyNewKindDiscretionary TimeOffPolicyNewKind = "discretionary"
 	TimeOffPolicyNewKindManual        TimeOffPolicyNewKind = "manual"
 )
@@ -1285,6 +1385,8 @@ const (
 // Valid indicates whether the value is a known member of the TimeOffPolicyNewKind enum.
 func (e TimeOffPolicyNewKind) Valid() bool {
 	switch e {
+	case TimeOffPolicyNewKindAccruing:
+		return true
 	case TimeOffPolicyNewKindDiscretionary:
 		return true
 	case TimeOffPolicyNewKindManual:
@@ -1375,6 +1477,48 @@ func (e TimeOffRequestStatus) Valid() bool {
 	case TimeOffRequestStatusDenied:
 		return true
 	case TimeOffRequestStatusRequested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeOffScheduleEvery.
+const (
+	TimeOffScheduleEveryAnniversary TimeOffScheduleEvery = "anniversary"
+	TimeOffScheduleEveryDay         TimeOffScheduleEvery = "day"
+	TimeOffScheduleEveryHalfMonth   TimeOffScheduleEvery = "halfMonth"
+	TimeOffScheduleEveryHalfYear    TimeOffScheduleEvery = "halfYear"
+	TimeOffScheduleEveryHour        TimeOffScheduleEvery = "hour"
+	TimeOffScheduleEveryMonth       TimeOffScheduleEvery = "month"
+	TimeOffScheduleEveryQuarter     TimeOffScheduleEvery = "quarter"
+	TimeOffScheduleEveryTwoWeeks    TimeOffScheduleEvery = "twoWeeks"
+	TimeOffScheduleEveryWeek        TimeOffScheduleEvery = "week"
+	TimeOffScheduleEveryYear        TimeOffScheduleEvery = "year"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffScheduleEvery enum.
+func (e TimeOffScheduleEvery) Valid() bool {
+	switch e {
+	case TimeOffScheduleEveryAnniversary:
+		return true
+	case TimeOffScheduleEveryDay:
+		return true
+	case TimeOffScheduleEveryHalfMonth:
+		return true
+	case TimeOffScheduleEveryHalfYear:
+		return true
+	case TimeOffScheduleEveryHour:
+		return true
+	case TimeOffScheduleEveryMonth:
+		return true
+	case TimeOffScheduleEveryQuarter:
+		return true
+	case TimeOffScheduleEveryTwoWeeks:
+		return true
+	case TimeOffScheduleEveryWeek:
+		return true
+	case TimeOffScheduleEveryYear:
 		return true
 	default:
 		return false
@@ -3385,6 +3529,9 @@ type TimeOff struct {
 	Balances []TimeOffBalance `json:"balances"`
 	CanEdit  bool             `json:"canEdit"`
 
+	// Hired The hire date, for whoever may give a policy and see it.
+	Hired *string `json:"hired"`
+
 	// Policies Those that can be given. Empty for whoever can't.
 	Policies []TimeOffChoice    `json:"policies"`
 	Today    openapi_types.Date `json:"today"`
@@ -3429,8 +3576,13 @@ type TimeOffBalance struct {
 	Archived bool `json:"archived"`
 
 	// Balance A decimal with two places.
-	Balance    string                    `json:"balance"`
+	Balance string `json:"balance"`
+
+	// ByHours Whether the policy counts hours of work today.
+	ByHours    bool                      `json:"byHours"`
+	Expiring   *TimeOffChange            `json:"expiring"`
 	Name       string                    `json:"name"`
+	Next       *TimeOffChange            `json:"next"`
 	PolicyId   *string                   `json:"policyId"`
 	PolicyKind *TimeOffBalancePolicyKind `json:"policyKind"`
 	PolicyName *string                   `json:"policyName"`
@@ -3447,13 +3599,27 @@ type TimeOffBalancePolicyKind string
 // TimeOffBalanceUnits defines model for TimeOffBalance.Units.
 type TimeOffBalanceUnits string
 
+// TimeOffChange defines model for TimeOffChange.
+type TimeOffChange struct {
+	Amount string `json:"amount"`
+	Date   string `json:"date"`
+}
+
 // TimeOffChoice defines model for TimeOffChoice.
 type TimeOffChoice struct {
-	Id       string `json:"id"`
-	Name     string `json:"name"`
-	TypeId   string `json:"typeId"`
-	TypeName string `json:"typeName"`
+	Id       string             `json:"id"`
+	Kind     TimeOffChoiceKind  `json:"kind"`
+	Name     string             `json:"name"`
+	TypeId   string             `json:"typeId"`
+	TypeName string             `json:"typeName"`
+	Units    TimeOffChoiceUnits `json:"units"`
 }
+
+// TimeOffChoiceKind defines model for TimeOffChoice.Kind.
+type TimeOffChoiceKind string
+
+// TimeOffChoiceUnits defines model for TimeOffChoice.Units.
+type TimeOffChoiceUnits string
 
 // TimeOffEntry defines model for TimeOffEntry.
 type TimeOffEntry struct {
@@ -3464,13 +3630,38 @@ type TimeOffEntry struct {
 	Balance string             `json:"balance"`
 	By      *string            `json:"by"`
 	Date    openapi_types.Date `json:"date"`
+	From    *string            `json:"from"`
+	Hours   *string            `json:"hours"`
 	Id      string             `json:"id"`
 	Kind    TimeOffEntryKind   `json:"kind"`
 	Note    string             `json:"note"`
+	To      *string            `json:"to"`
 }
 
 // TimeOffEntryKind defines model for TimeOffEntry.Kind.
 type TimeOffEntryKind string
+
+// TimeOffExample defines model for TimeOffExample.
+type TimeOffExample struct {
+	Entries []struct {
+		Amount  string                    `json:"amount"`
+		Balance string                    `json:"balance"`
+		Date    string                    `json:"date"`
+		From    *string                   `json:"from"`
+		Kind    TimeOffExampleEntriesKind `json:"kind"`
+		To      *string                   `json:"to"`
+	} `json:"entries"`
+	HasMore bool `json:"hasMore"`
+}
+
+// TimeOffExampleEntriesKind defines model for TimeOffExample.Entries.Kind.
+type TimeOffExampleEntriesKind string
+
+// TimeOffExampleAsked defines model for TimeOffExampleAsked.
+type TimeOffExampleAsked struct {
+	Schedule TimeOffSchedule `json:"schedule"`
+	Start    string          `json:"start"`
+}
 
 // TimeOffHistory defines model for TimeOffHistory.
 type TimeOffHistory struct {
@@ -3485,6 +3676,35 @@ type TimeOffHistory struct {
 // TimeOffHistoryEventType defines model for TimeOffHistory.EventType.
 type TimeOffHistoryEventType string
 
+// TimeOffHours defines model for TimeOffHours.
+type TimeOffHours struct {
+	// Day The last day that the hours are for.
+	Day   string `json:"day"`
+	Hours string `json:"hours"`
+}
+
+// TimeOffLevel defines model for TimeOffLevel.
+type TimeOffLevel struct {
+	// After How long after service began the level starts.
+	After int `json:"after"`
+
+	// Amount A number with at most 4 decimals, in the units of the category.
+	Amount string `json:"amount"`
+
+	// Carry How much may carry over. Without it all does.
+	Carry *string `json:"carry,omitempty"`
+
+	// Most The highest balance. Without it there is none.
+	Most *string `json:"most,omitempty"`
+
+	// PerHours The hours of work that earn the amount. Only for hour.
+	PerHours *string          `json:"perHours,omitempty"`
+	Unit     TimeOffLevelUnit `json:"unit"`
+}
+
+// TimeOffLevelUnit defines model for TimeOffLevel.Unit.
+type TimeOffLevelUnit string
+
 // TimeOffPolicy defines model for TimeOffPolicy.
 type TimeOffPolicy struct {
 	Archived bool `json:"archived"`
@@ -3496,7 +3716,12 @@ type TimeOffPolicy struct {
 	Name  string            `json:"name"`
 
 	// People How many have it.
-	People int `json:"people"`
+	People  int `json:"people"`
+	Planned *struct {
+		From     string          `json:"from"`
+		Schedule TimeOffSchedule `json:"schedule"`
+	} `json:"planned"`
+	Schedule *TimeOffSchedule `json:"schedule"`
 }
 
 // TimeOffPolicyKind defines model for TimeOffPolicy.Kind.
@@ -3506,14 +3731,19 @@ type TimeOffPolicyKind string
 type TimeOffPolicyChange struct {
 	Archived bool    `json:"archived"`
 	Below    *string `json:"below,omitempty"`
-	Name     string  `json:"name"`
+
+	// From The first day of the schedule, today or later.
+	From     *string          `json:"from,omitempty"`
+	Name     string           `json:"name"`
+	Schedule *TimeOffSchedule `json:"schedule,omitempty"`
 }
 
 // TimeOffPolicyNew defines model for TimeOffPolicyNew.
 type TimeOffPolicyNew struct {
-	Below *string              `json:"below,omitempty"`
-	Kind  TimeOffPolicyNewKind `json:"kind"`
-	Name  string               `json:"name"`
+	Below    *string              `json:"below,omitempty"`
+	Kind     TimeOffPolicyNewKind `json:"kind"`
+	Name     string               `json:"name"`
+	Schedule *TimeOffSchedule     `json:"schedule,omitempty"`
 }
 
 // TimeOffPolicyNewKind defines model for TimeOffPolicyNew.Kind.
@@ -3577,6 +3807,38 @@ type TimeOffRequestNotesFrom string
 
 // TimeOffRequestStatus defines model for TimeOffRequest.Status.
 type TimeOffRequestStatus string
+
+// TimeOffSchedule defines model for TimeOffSchedule.
+type TimeOffSchedule struct {
+	// Anchor A Monday on which a period of two weeks starts.
+	Anchor *string `json:"anchor,omitempty"`
+
+	// CarryOver The month and day of the carry-over, such as 01-01.
+	CarryOver string `json:"carryOver"`
+
+	// Early Adds the time on the first day of a period, not on its last.
+	Early *bool                `json:"early,omitempty"`
+	Every TimeOffScheduleEvery `json:"every"`
+
+	// FullFirst The first period counts in full.
+	FullFirst *bool          `json:"fullFirst,omitempty"`
+	Levels    []TimeOffLevel `json:"levels"`
+
+	// NextPeriod A new level counts from the next period.
+	NextPeriod *bool `json:"nextPeriod,omitempty"`
+
+	// Reset A balance below zero starts again at zero then.
+	Reset *bool `json:"reset,omitempty"`
+}
+
+// TimeOffScheduleEvery defines model for TimeOffSchedule.Every.
+type TimeOffScheduleEvery string
+
+// TimeOffStart defines model for TimeOffStart.
+type TimeOffStart struct {
+	PolicyId string `json:"policyId"`
+	Start    string `json:"start"`
+}
 
 // TimeOffType defines model for TimeOffType.
 type TimeOffType struct {
@@ -3823,6 +4085,12 @@ type RequestStatus string
 // ChangeApprovalRuleJSONBody defines body for ChangeApprovalRule for application/json ContentType.
 type ChangeApprovalRuleJSONBody struct {
 	Steps []ApprovalStep `json:"steps"`
+}
+
+// GetTimeOffParams defines parameters for GetTimeOff.
+type GetTimeOffParams struct {
+	// On The day of the balances. Without it, today.
+	On *string `form:"on,omitempty" json:"on,omitempty"`
 }
 
 // ListTimeOffAskedParams defines parameters for ListTimeOffAsked.
@@ -4413,6 +4681,12 @@ type SetEmployeeAccountJSONRequestBody = AccountChoice
 // PreviewTimeOffJSONRequestBody defines body for PreviewTimeOff for application/json ContentType.
 type PreviewTimeOffJSONRequestBody = TimeOffPreviewRequest
 
+// AddTimeOffHoursJSONRequestBody defines body for AddTimeOffHours for application/json ContentType.
+type AddTimeOffHoursJSONRequestBody = TimeOffHours
+
+// PreviewTimeOffStartJSONRequestBody defines body for PreviewTimeOffStart for application/json ContentType.
+type PreviewTimeOffStartJSONRequestBody = TimeOffStart
+
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleChange
 
@@ -4424,6 +4698,9 @@ type SignInJSONRequestBody = Credentials
 
 // AddStandInJSONRequestBody defines body for AddStandIn for application/json ContentType.
 type AddStandInJSONRequestBody = NewStandIn
+
+// ExampleTimeOffScheduleJSONRequestBody defines body for ExampleTimeOffSchedule for application/json ContentType.
+type ExampleTimeOffScheduleJSONRequestBody = TimeOffExampleAsked
 
 // ChangeTimeOffPolicyJSONRequestBody defines body for ChangeTimeOffPolicy for application/json ContentType.
 type ChangeTimeOffPolicyJSONRequestBody = TimeOffPolicyChange

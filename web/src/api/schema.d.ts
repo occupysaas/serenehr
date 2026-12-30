@@ -623,6 +623,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/time-off/example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a made-up person earns with a schedule in two years */
+        post: operations["exampleTimeOffSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/time-off/{type}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What someone would have today with an accruing policy from a day */
+        post: operations["previewTimeOffStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/time-off/{type}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter hours of work that earn time off */
+        post: operations["addTimeOffHours"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -1910,12 +1961,17 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            kind: "manual" | "discretionary";
+            kind: "accruing" | "manual" | "discretionary";
             archived: boolean;
             /** @description How many have it. */
             people: number;
             /** @description How far below zero a balance may go, in the units of the category. */
             below: string;
+            schedule: components["schemas"]["TimeOffSchedule"] | null;
+            planned: {
+                from: string;
+                schedule: components["schemas"]["TimeOffSchedule"];
+            } | null;
         };
         TimeOffType: {
             id: string;
@@ -1936,13 +1992,17 @@ export interface components {
         TimeOffPolicyNew: {
             name: string;
             /** @enum {string} */
-            kind: "manual" | "discretionary";
+            kind: "accruing" | "manual" | "discretionary";
             below?: string;
+            schedule?: components["schemas"]["TimeOffSchedule"];
         };
         TimeOffPolicyChange: {
             name: string;
             archived: boolean;
             below?: string;
+            schedule?: components["schemas"]["TimeOffSchedule"];
+            /** @description The first day of the schedule, today or later. */
+            from?: string;
         };
         TimeOffBalance: {
             typeId: string;
@@ -1952,19 +2012,27 @@ export interface components {
             policyId: string | null;
             policyName: string | null;
             /** @enum {string|null} */
-            policyKind: "manual" | "discretionary" | null;
+            policyKind: "accruing" | "manual" | "discretionary" | null;
             /** @description A decimal with two places. */
             balance: string;
             /** @description Since the year began. */
             used: string;
             /** @description Whether the category is archived, so that nobody can ask for more of it. */
             archived: boolean;
+            next: components["schemas"]["TimeOffChange"] | null;
+            expiring: components["schemas"]["TimeOffChange"] | null;
+            /** @description Whether the policy counts hours of work today. */
+            byHours: boolean;
         };
         TimeOffChoice: {
             id: string;
             name: string;
             typeId: string;
             typeName: string;
+            /** @enum {string} */
+            kind: "accruing" | "manual" | "discretionary";
+            /** @enum {string} */
+            units: "hours" | "days";
         };
         TimeOff: {
             canEdit: boolean;
@@ -1973,13 +2041,15 @@ export interface components {
             balances: components["schemas"]["TimeOffBalance"][];
             /** @description Those that can be given. Empty for whoever can't. */
             policies: components["schemas"]["TimeOffChoice"][];
+            /** @description The hire date, for whoever may give a policy and see it. */
+            hired: string | null;
         };
         TimeOffEntry: {
             id: string;
             /** Format: date */
             date: string;
             /** @enum {string} */
-            kind: "adjustment" | "used";
+            kind: "adjustment" | "used" | "accrued" | "expired" | "reset";
             amount: string;
             /** @description After this entry, exactly. */
             balance: string;
@@ -1987,6 +2057,9 @@ export interface components {
             by: string | null;
             /** Format: date-time */
             at: string;
+            from: string | null;
+            to: string | null;
+            hours: string | null;
         };
         LogPerson: {
             id: string;
@@ -2127,6 +2200,66 @@ export interface components {
             after: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        TimeOffLevel: {
+            /** @description How long after service began the level starts. */
+            after: number;
+            /** @enum {string} */
+            unit: "days" | "weeks" | "months" | "years";
+            /** @description A number with at most 4 decimals, in the units of the category. */
+            amount: string;
+            /** @description The hours of work that earn the amount. Only for hour. */
+            perHours?: string;
+            /** @description The highest balance. Without it there is none. */
+            most?: string;
+            /** @description How much may carry over. Without it all does. */
+            carry?: string;
+        };
+        TimeOffSchedule: {
+            /** @enum {string} */
+            every: "hour" | "day" | "week" | "twoWeeks" | "halfMonth" | "month" | "quarter" | "halfYear" | "year" | "anniversary";
+            /** @description A Monday on which a period of two weeks starts. */
+            anchor?: string;
+            /** @description Adds the time on the first day of a period, not on its last. */
+            early?: boolean;
+            /** @description A new level counts from the next period. */
+            nextPeriod?: boolean;
+            /** @description The first period counts in full. */
+            fullFirst?: boolean;
+            /** @description The month and day of the carry-over, such as 01-01. */
+            carryOver: string;
+            /** @description A balance below zero starts again at zero then. */
+            reset?: boolean;
+            levels: components["schemas"]["TimeOffLevel"][];
+        };
+        TimeOffExample: {
+            entries: {
+                date: string;
+                /** @enum {string} */
+                kind: "accrued" | "expired" | "reset";
+                amount: string;
+                balance: string;
+                from: string | null;
+                to: string | null;
+            }[];
+            hasMore: boolean;
+        };
+        TimeOffExampleAsked: {
+            start: string;
+            schedule: components["schemas"]["TimeOffSchedule"];
+        };
+        TimeOffChange: {
+            date: string;
+            amount: string;
+        };
+        TimeOffStart: {
+            policyId: string;
+            start: string;
+        };
+        TimeOffHours: {
+            /** @description The last day that the hours are for. */
+            day: string;
+            hours: string;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -4063,6 +4196,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         types: components["schemas"]["TimeOffType"][];
+                        /** Format: date */
+                        today: string;
                     };
                 };
             };
@@ -4361,7 +4496,10 @@ export interface operations {
     };
     getTimeOff: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The day of the balances. Without it, today. */
+                on?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -4377,6 +4515,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimeOff"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Nobody is signed in. */
@@ -5044,6 +5191,196 @@ export interface operations {
             };
             /** @description Nobody is signed in. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    exampleTimeOffSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeOffExampleAsked"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOffExample"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewTimeOffStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeOffStart"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        balance: string;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addTimeOffHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeOffHours"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        amount: string;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It can't be done in the present state. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

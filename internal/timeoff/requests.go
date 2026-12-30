@@ -117,6 +117,8 @@ type plan struct {
 	// Approving says that other requests that wait don't count: the first that is approved
 	// gets the time.
 	Approving bool
+	// Looking says that nothing is decided, so nobody has to wait for it. It needs a snapshot.
+	Looking bool
 }
 
 // The reasons why a plan isn't possible. The interface knows them.
@@ -158,8 +160,12 @@ func (s *Service) look(ctx context.Context, tx pgx.Tx, p *plan) (*outcome, error
 	var kind, units string
 	var below int64
 	// The lock keeps the units and the policy as they are.
+	lock := " FOR SHARE OF a, t"
+	if p.Looking {
+		lock = ""
+	}
 	err := tx.QueryRow(ctx, `SELECT p.kind, (p.below * 10000)::bigint, t.units FROM time_off_assignments a JOIN time_off_policies p ON p.id = a.policy_id JOIN time_off_types t ON t.id = a.type_id
-		WHERE a.employee_id = $1 AND a.type_id = $2 FOR SHARE OF a, t`, p.Employee, p.Type).Scan(&kind, &below, &units)
+		WHERE a.employee_id = $1 AND a.type_id = $2`+lock, p.Employee, p.Type).Scan(&kind, &below, &units)
 	if errors.Is(err, pgx.ErrNoRows) {
 		o.Problem = noPolicy
 		return o, nil
@@ -176,16 +182,15 @@ func (s *Service) look(ctx context.Context, tx pgx.Tx, p *plan) (*outcome, error
 		if err != nil {
 			return nil, err
 		}
-		for _, entry := range entries {
-			if entry.Day <= p.Last {
-				o.Before += entry.Amount
-			}
+		without, with, err := s.foresee(ctx, tx, p, entries)
+		if err != nil {
+			return nil, err
 		}
-		o.After = o.Before
+		o.Before, o.After = sum(without, p.Last), sum(with, p.Last)
 		for _, cost := range p.Costs {
 			o.After -= cost.Amount
 		}
-		if low, day := lowest(entries, p.Costs); len(p.Costs) > 0 && low < -o.Below {
+		if low, day := lowest(with, p.Costs); len(p.Costs) > 0 && low < -o.Below {
 			o.Problem, o.Day, o.Missing = tooMuch, day, -o.Below-low
 		}
 	}
@@ -202,6 +207,52 @@ func (s *Service) look(ctx context.Context, tx pgx.Tx, p *plan) (*outcome, error
 		o.Problem = nothing
 	}
 	return o, nil
+}
+
+// foresee adds what will be earned and cut to the entries, once without the plan and once with
+// it: time that is taken before a cut isn't lost there. The costs of the plan aren't in either.
+func (s *Service) foresee(ctx context.Context, tx pgx.Tx, p *plan, entries []Cost) (without, with []Cost, err error) {
+	r, err := s.rules(ctx, tx, p.Employee, p.Type)
+	if err != nil || r == nil {
+		return entries, entries, err
+	}
+	until := p.Last
+	for _, entry := range entries {
+		until = max(until, entry.Day)
+	}
+	until = min(until, furthest(s.today()))
+	// The last cut is worked out again, so what is there of it doesn't count.
+	last := r.cutDay()
+	_, cut, err := written(ctx, tx, p.Employee, p.Type, last)
+	if err != nil {
+		return nil, nil, err
+	}
+	if cut != 0 {
+		entries = append(entries, Cost{last, -cut})
+	}
+	add := func(costs []Cost) []Cost {
+		all := slices.Clone(entries)
+		for _, cost := range costs {
+			all = append(all, Cost{cost.Day, -cost.Amount})
+		}
+		done := slices.Clone(entries)
+		for _, e := range r.replay(all, until) {
+			done = append(done, Cost{e.Day, e.Amount})
+		}
+		return done
+	}
+	return add(nil), add(p.Costs), nil
+}
+
+// sum is the balance at the end of a day.
+func sum(entries []Cost, day string) Amount {
+	var all Amount
+	for _, entry := range entries {
+		if entry.Day <= day {
+			all += entry.Amount
+		}
+	}
+	return all
 }
 
 // check is look for a plan that must be possible.
@@ -448,7 +499,33 @@ func (s *Service) becomeApproved(ctx context.Context, tx pgx.Tx, id int64, repla
 			}
 		}
 	}
-	return s.take(ctx, tx, id, user)
+	if err := s.take(ctx, tx, id, user); err != nil {
+		return err
+	}
+	if replaces != nil {
+		return s.settleFor(ctx, tx, id, *replaces)
+	}
+	return s.settleFor(ctx, tx, id)
+}
+
+// settleFor settles the categories of requests whose entries just changed, because some of
+// the days can be before the last cut.
+func (s *Service) settleFor(ctx context.Context, tx pgx.Tx, requests ...int64) error {
+	rows, err := tx.Query(ctx, "SELECT DISTINCT employee_id, type_id FROM time_off_requests WHERE id = ANY($1) ORDER BY 1, 2", requests)
+	if err != nil {
+		return err
+	}
+	type pair struct{ Employee, Type int64 }
+	all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[pair])
+	if err != nil {
+		return err
+	}
+	for _, one := range all {
+		if err := s.settle(ctx, tx, one.Employee, one.Type); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // cleanNote checks a note. The text says what is wrong with it.
@@ -661,15 +738,15 @@ func (s *Service) created(w http.ResponseWriter, r *http.Request, v *access.View
 	}
 	out["approvers"], out["comments"], out["overlappingRequests"] = steps, []any{}, []any{}
 	out["policyType"], out["usedYearToDate"], out["balanceOnDateOfRequest"] = "", nil, nil
-	balances, err := s.Balances(r.Context(), q.Employee, q.End, 4)
+	balances, err := s.Balances(r.Context(), q.Employee, q.End)
 	if err != nil {
 		return err
 	}
 	for _, b := range balances {
 		if b.Type == q.Type && b.Policy != nil {
-			out["policyType"], out["usedYearToDate"] = *b.Kind, json.Number(b.Used)
+			out["policyType"], out["usedYearToDate"] = *b.Kind, json.Number(b.Used.fixed(4))
 			if *b.Kind != "discretionary" {
-				out["balanceOnDateOfRequest"] = json.Number(b.Amount)
+				out["balanceOnDateOfRequest"] = json.Number(b.Amount.fixed(4))
 			}
 		}
 	}
@@ -800,8 +877,9 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request, v *access.View
 	if err != nil {
 		return err
 	}
+	p.Looking = true
 	var o *outcome
-	if err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+	if err := pgx.BeginTxFunc(ctx, s.DB, snapshot, func(tx pgx.Tx) error {
 		if body.Replaces != nil {
 			old, _ := httpapi.ParseID(*body.Replaces)
 			if _, err := s.replaced(ctx, tx, v, p, old); err != nil {

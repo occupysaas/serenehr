@@ -1254,7 +1254,8 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "types"
+                    "types",
+                    "today"
                   ],
                   "properties": {
                     "types": {
@@ -1262,6 +1263,10 @@
                       "items": {
                         "$ref": "#/components/schemas/TimeOffType"
                       }
+                    },
+                    "today": {
+                      "type": "string",
+                      "format": "date"
                     }
                   }
                 }
@@ -1635,6 +1640,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The day of the balances. Without it, today.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1644,6 +1657,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TimeOff"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -2524,6 +2547,262 @@
           },
           "401": {
             "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/time-off/example": {
+      "post": {
+        "operationId": "exampleTimeOffSchedule",
+        "summary": "What a made-up person earns with a schedule in two years",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffExampleAsked"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeOffExample"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/time-off/{type}/start": {
+      "post": {
+        "operationId": "previewTimeOffStart",
+        "summary": "What someone would have today with an accruing policy from a day",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "balance"
+                  ],
+                  "properties": {
+                    "balance": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/time-off/{type}/hours": {
+      "post": {
+        "operationId": "addTimeOffHours",
+        "summary": "Enter hours of work that earn time off",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffHours"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "properties": {
+                    "amount": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can't be done in the present state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11250,7 +11529,9 @@
           "kind",
           "archived",
           "people",
-          "below"
+          "below",
+          "schedule",
+          "planned"
         ],
         "properties": {
           "id": {
@@ -11262,6 +11543,7 @@
           "kind": {
             "type": "string",
             "enum": [
+              "accruing",
               "manual",
               "discretionary"
             ]
@@ -11276,6 +11558,38 @@
           "below": {
             "type": "string",
             "description": "How far below zero a balance may go, in the units of the category."
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimeOffSchedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planned": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "from",
+                  "schedule"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "schedule": {
+                    "$ref": "#/components/schemas/TimeOffSchedule"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -11353,12 +11667,16 @@
           "kind": {
             "type": "string",
             "enum": [
+              "accruing",
               "manual",
               "discretionary"
             ]
           },
           "below": {
             "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TimeOffSchedule"
           }
         }
       },
@@ -11377,6 +11695,13 @@
           },
           "below": {
             "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TimeOffSchedule"
+          },
+          "from": {
+            "type": "string",
+            "description": "The first day of the schedule, today or later."
           }
         }
       },
@@ -11391,7 +11716,10 @@
           "policyKind",
           "balance",
           "used",
-          "archived"
+          "archived",
+          "next",
+          "expiring",
+          "byHours"
         ],
         "properties": {
           "typeId": {
@@ -11425,6 +11753,7 @@
               "null"
             ],
             "enum": [
+              "accruing",
               "manual",
               "discretionary",
               null
@@ -11441,6 +11770,30 @@
           "archived": {
             "type": "boolean",
             "description": "Whether the category is archived, so that nobody can ask for more of it."
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimeOffChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiring": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimeOffChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "byHours": {
+            "type": "boolean",
+            "description": "Whether the policy counts hours of work today."
           }
         }
       },
@@ -11450,7 +11803,9 @@
           "id",
           "name",
           "typeId",
-          "typeName"
+          "typeName",
+          "kind",
+          "units"
         ],
         "properties": {
           "id": {
@@ -11464,6 +11819,21 @@
           },
           "typeName": {
             "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "accruing",
+              "manual",
+              "discretionary"
+            ]
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "days"
+            ]
           }
         }
       },
@@ -11473,7 +11843,8 @@
           "canEdit",
           "today",
           "balances",
-          "policies"
+          "policies",
+          "hired"
         ],
         "properties": {
           "canEdit": {
@@ -11495,6 +11866,13 @@
               "$ref": "#/components/schemas/TimeOffChoice"
             },
             "description": "Those that can be given. Empty for whoever can't."
+          },
+          "hired": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hire date, for whoever may give a policy and see it."
           }
         }
       },
@@ -11508,7 +11886,10 @@
           "balance",
           "note",
           "by",
-          "at"
+          "at",
+          "from",
+          "to",
+          "hours"
         ],
         "properties": {
           "id": {
@@ -11522,7 +11903,10 @@
             "type": "string",
             "enum": [
               "adjustment",
-              "used"
+              "used",
+              "accrued",
+              "expired",
+              "reset"
             ]
           },
           "amount": {
@@ -11544,6 +11928,24 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hours": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -12091,6 +12493,218 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "TimeOffLevel": {
+        "type": "object",
+        "required": [
+          "after",
+          "unit",
+          "amount"
+        ],
+        "properties": {
+          "after": {
+            "type": "integer",
+            "description": "How long after service began the level starts."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "days",
+              "weeks",
+              "months",
+              "years"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "description": "A number with at most 4 decimals, in the units of the category."
+          },
+          "perHours": {
+            "type": "string",
+            "description": "The hours of work that earn the amount. Only for hour."
+          },
+          "most": {
+            "type": "string",
+            "description": "The highest balance. Without it there is none."
+          },
+          "carry": {
+            "type": "string",
+            "description": "How much may carry over. Without it all does."
+          }
+        }
+      },
+      "TimeOffSchedule": {
+        "type": "object",
+        "required": [
+          "every",
+          "carryOver",
+          "levels"
+        ],
+        "properties": {
+          "every": {
+            "type": "string",
+            "enum": [
+              "hour",
+              "day",
+              "week",
+              "twoWeeks",
+              "halfMonth",
+              "month",
+              "quarter",
+              "halfYear",
+              "year",
+              "anniversary"
+            ]
+          },
+          "anchor": {
+            "type": "string",
+            "description": "A Monday on which a period of two weeks starts."
+          },
+          "early": {
+            "type": "boolean",
+            "description": "Adds the time on the first day of a period, not on its last."
+          },
+          "nextPeriod": {
+            "type": "boolean",
+            "description": "A new level counts from the next period."
+          },
+          "fullFirst": {
+            "type": "boolean",
+            "description": "The first period counts in full."
+          },
+          "carryOver": {
+            "type": "string",
+            "description": "The month and day of the carry-over, such as 01-01."
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "A balance below zero starts again at zero then."
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeOffLevel"
+            }
+          }
+        }
+      },
+      "TimeOffExample": {
+        "type": "object",
+        "required": [
+          "entries",
+          "hasMore"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "kind",
+                "amount",
+                "balance",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "accrued",
+                    "expired",
+                    "reset"
+                  ]
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "balance": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "to": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TimeOffExampleAsked": {
+        "type": "object",
+        "required": [
+          "start",
+          "schedule"
+        ],
+        "properties": {
+          "start": {
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TimeOffSchedule"
+          }
+        }
+      },
+      "TimeOffChange": {
+        "type": "object",
+        "required": [
+          "date",
+          "amount"
+        ],
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          }
+        }
+      },
+      "TimeOffStart": {
+        "type": "object",
+        "required": [
+          "policyId",
+          "start"
+        ],
+        "properties": {
+          "policyId": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          }
+        }
+      },
+      "TimeOffHours": {
+        "type": "object",
+        "required": [
+          "day",
+          "hours"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The last day that the hours are for."
+          },
+          "hours": {
+            "type": "string"
           }
         }
       },

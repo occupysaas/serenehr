@@ -42,7 +42,7 @@ def connect(key):
 
 
 client = connect(os.environ["API_KEY"])
-policy, category = int(os.environ["POLICY"]), int(os.environ["CATEGORY"])
+policy, category, growing = int(os.environ["POLICY"]), int(os.environ["CATEGORY"]), int(os.environ["GROWING"])
 start = datetime(2020, 1, 1, tzinfo=timezone.utc)
 
 # What there is
@@ -109,7 +109,7 @@ holidays.delete_company_holiday(day.id)
 # Time off
 time_off = client.time_off()
 same("types", [t.id for t in time_off.list_time_off_types().time_off_types], [str(category)])
-same("policies", [p.id for p in time_off.list_time_off_policies()], [policy])
+same("policies", [p.id for p in time_off.list_time_off_policies()], [policy, growing])
 time_off.assign_time_off_policies_v11(int(new.id), [AssignTimeOffPoliciesV11RequestInner(timeOffPolicyId=policy, accrualStartDate=None)])
 same("assigned", time_off.list_employee_time_off_policies_v11(new.id)[0].time_off_policy_id, str(policy))
 time_off.adjust_time_off_balance(int(new.id), AdjustTimeOffBalance(date=date(2026, 1, 1), timeOffTypeId=category, amount=12.5, note="Agreed"))
@@ -131,6 +131,11 @@ listed = time_off.list_time_off_requests(updated_since=start, status="approved",
 same("approved", [(r.id, r.status.status, r.notes.manager) for r in listed], [(str(asked.id), "approved", "Enjoy")])
 time_off.create_time_off_history(int(new.id), TimeOffHistory(date=date(2026, 1, 2), eventType="override", timeOffTypeId=category, amount=1))
 same("taken", time_off.get_time_off_balance(new.id, end=date(2026, 12, 31))[0].balance, "12.00")
+following = date.today().year + 1
+time_off.assign_time_off_policies_v11(int(new.id), [AssignTimeOffPoliciesV11RequestInner(timeOffPolicyId=growing, accrualStartDate=date(following, 1, 1))])
+same("grows from", time_off.list_employee_time_off_policies_v11(new.id)[0].accrual_start_date, date(following, 1, 1))
+grown = time_off.get_time_off_balance(new.id, end=date(following, 12, 31))[0]
+same("next year", (grown.balance, grown.policy_type), ("24.00", "accruing"))
 
 # What goes wrong
 for what, status, call in (
