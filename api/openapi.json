@@ -2705,6 +2705,110 @@
         }
       }
     },
+    "/api/serenehr/1/employees/{id}/time-off/{type}/hours": {
+      "post": {
+        "operationId": "addTimeOffHours",
+        "summary": "Enter hours of work that earn time off",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffHours"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "properties": {
+                    "amount": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can't be done in the present state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/employees": {
       "post": {
         "operationId": "create-employee",
@@ -11609,7 +11713,8 @@
           "used",
           "archived",
           "next",
-          "expiring"
+          "expiring",
+          "byHours"
         ],
         "properties": {
           "typeId": {
@@ -11680,6 +11785,10 @@
                 "type": "null"
               }
             ]
+          },
+          "byHours": {
+            "type": "boolean",
+            "description": "Whether the policy counts hours of work today."
           }
         }
       },
@@ -11756,7 +11865,10 @@
           "balance",
           "note",
           "by",
-          "at"
+          "at",
+          "from",
+          "to",
+          "hours"
         ],
         "properties": {
           "id": {
@@ -11795,6 +11907,24 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hours": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -12537,6 +12667,22 @@
             "type": "string"
           },
           "start": {
+            "type": "string"
+          }
+        }
+      },
+      "TimeOffHours": {
+        "type": "object",
+        "required": [
+          "day",
+          "hours"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The last day that the hours are for."
+          },
+          "hours": {
             "type": "string"
           }
         }

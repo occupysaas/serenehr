@@ -3555,7 +3555,10 @@ type TimeOffBalance struct {
 	Archived bool `json:"archived"`
 
 	// Balance A decimal with two places.
-	Balance    string                    `json:"balance"`
+	Balance string `json:"balance"`
+
+	// ByHours Whether the policy counts hours of work today.
+	ByHours    bool                      `json:"byHours"`
 	Expiring   *TimeOffChange            `json:"expiring"`
 	Name       string                    `json:"name"`
 	Next       *TimeOffChange            `json:"next"`
@@ -3602,9 +3605,12 @@ type TimeOffEntry struct {
 	Balance string             `json:"balance"`
 	By      *string            `json:"by"`
 	Date    openapi_types.Date `json:"date"`
+	From    *string            `json:"from"`
+	Hours   *string            `json:"hours"`
 	Id      string             `json:"id"`
 	Kind    TimeOffEntryKind   `json:"kind"`
 	Note    string             `json:"note"`
+	To      *string            `json:"to"`
 }
 
 // TimeOffEntryKind defines model for TimeOffEntry.Kind.
@@ -3644,6 +3650,13 @@ type TimeOffHistory struct {
 
 // TimeOffHistoryEventType defines model for TimeOffHistory.EventType.
 type TimeOffHistoryEventType string
+
+// TimeOffHours defines model for TimeOffHours.
+type TimeOffHours struct {
+	// Day The last day that the hours are for.
+	Day   string `json:"day"`
+	Hours string `json:"hours"`
+}
 
 // TimeOffLevel defines model for TimeOffLevel.
 type TimeOffLevel struct {
@@ -4642,6 +4655,9 @@ type SetEmployeeAccountJSONRequestBody = AccountChoice
 
 // PreviewTimeOffJSONRequestBody defines body for PreviewTimeOff for application/json ContentType.
 type PreviewTimeOffJSONRequestBody = TimeOffPreviewRequest
+
+// AddTimeOffHoursJSONRequestBody defines body for AddTimeOffHours for application/json ContentType.
+type AddTimeOffHoursJSONRequestBody = TimeOffHours
 
 // PreviewTimeOffStartJSONRequestBody defines body for PreviewTimeOffStart for application/json ContentType.
 type PreviewTimeOffStartJSONRequestBody = TimeOffStart

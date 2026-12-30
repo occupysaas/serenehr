@@ -227,13 +227,19 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		return err
 	}
 	var all []Balance
-	coming := map[int64][]Entry{}
+	coming, byHours := map[int64][]Entry{}, map[int64]bool{}
 	if err := pgx.BeginTxFunc(r.Context(), s.DB, snapshot, func(tx pgx.Tx) error {
 		var err error
 		if all, err = s.balances(r.Context(), tx, id, on); err != nil {
 			return err
 		}
 		for _, b := range all {
+			if rules, err := s.rules(r.Context(), tx, id, b.Type); err != nil {
+				return err
+			} else if rules != nil {
+				schedule, _ := rules.version(dayOf(v.Today))
+				byHours[b.Type] = schedule.Every == hourly
+			}
 			if coming[b.Type], err = s.ahead(r.Context(), tx, id, b.Type, dayOf(v.Today).addMonths(12).String()); err != nil {
 				return err
 			}
@@ -260,6 +266,8 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		// Next is what will be earned next, and Expiring what won't carry over if nobody uses it.
 		Next     *change `json:"next"`
 		Expiring *change `json:"expiring"`
+		// ByHours is whether the policy counts hours of work today.
+		ByHours bool `json:"byHours"`
 	}
 	type choice struct {
 		ID       string `json:"id"`
@@ -275,7 +283,7 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		Policies []choice  `json:"policies"`
 	}{v.Field(id, fields.TimeOff) == access.Edit, v.Today, []balance{}, []choice{}}
 	for _, b := range all {
-		one := balance{Type: strconv.FormatInt(b.Type, 10), Name: b.Name, Units: b.Units, PolicyName: b.PolicyName, Kind: b.Kind, Balance: b.Amount.fixed(2), Used: b.Used.fixed(2), Archived: b.Archived}
+		one := balance{Type: strconv.FormatInt(b.Type, 10), Name: b.Name, Units: b.Units, PolicyName: b.PolicyName, Kind: b.Kind, Balance: b.Amount.fixed(2), Used: b.Used.fixed(2), Archived: b.Archived, ByHours: byHours[b.Type]}
 		for _, e := range coming[b.Type] {
 			if e.Kind == "accrued" && one.Next == nil && e.Day > v.Today {
 				one.Next = &change{e.Day, e.Amount}
@@ -319,16 +327,20 @@ func (s *Service) entries(w http.ResponseWriter, r *http.Request, v *access.View
 	}
 	kind, _ := httpapi.ParseID(r.PathValue("type"))
 	type entry struct {
-		ID      string    `json:"id"`
-		Date    string    `json:"date"`
-		Kind    string    `json:"kind"`
-		Amount  string    `json:"amount"`
-		Balance string    `json:"balance"`
-		Note    string    `json:"note"`
-		By      *string   `json:"by"`
-		At      time.Time `json:"at"`
+		ID      string  `json:"id"`
+		Date    string  `json:"date"`
+		Kind    string  `json:"kind"`
+		Amount  string  `json:"amount"`
+		Balance string  `json:"balance"`
+		Note    string  `json:"note"`
+		By      *string `json:"by"`
+		// From and To are the days that it was earned for, and Hours the work.
+		From  *string   `json:"from"`
+		To    *string   `json:"to"`
+		Hours *string   `json:"hours"`
+		At    time.Time `json:"at"`
 	}
-	rows, err := s.DB.Query(r.Context(), `SELECT e.id::text, e.day::text, e.kind, trim_scale(e.amount)::text, trim_scale(sum(e.amount) OVER (ORDER BY e.day, e.id))::text, e.note, u.name, e.created_at
+	rows, err := s.DB.Query(r.Context(), `SELECT e.id::text, e.day::text, e.kind, trim_scale(e.amount)::text, trim_scale(sum(e.amount) OVER (ORDER BY e.day, e.id))::text, e.note, u.name, e.from_day::text, e.to_day::text, trim_scale(e.hours)::text, e.created_at
 		FROM time_off_entries e LEFT JOIN users u ON u.id = e.created_by WHERE e.employee_id = $1 AND e.type_id = $2
 		ORDER BY e.day DESC, e.id DESC LIMIT $3 OFFSET $4`, id, kind, pageSize+1, (page-1)*pageSize)
 	if err != nil {

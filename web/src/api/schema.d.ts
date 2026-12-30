@@ -657,6 +657,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/employees/{id}/time-off/{type}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter hours of work that earn time off */
+        post: operations["addTimeOffHours"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -2004,6 +2021,8 @@ export interface components {
             archived: boolean;
             next: components["schemas"]["TimeOffChange"] | null;
             expiring: components["schemas"]["TimeOffChange"] | null;
+            /** @description Whether the policy counts hours of work today. */
+            byHours: boolean;
         };
         TimeOffChoice: {
             id: string;
@@ -2034,6 +2053,9 @@ export interface components {
             by: string | null;
             /** Format: date-time */
             at: string;
+            from: string | null;
+            to: string | null;
+            hours: string | null;
         };
         LogPerson: {
             id: string;
@@ -2229,6 +2251,11 @@ export interface components {
         TimeOffStart: {
             policyId: string;
             start: string;
+        };
+        TimeOffHours: {
+            /** @description The last day that the hours are for. */
+            day: string;
+            hours: string;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -5274,6 +5301,80 @@ export interface operations {
             };
             /** @description It doesn't exist, or the person may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addTimeOffHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeOffHours"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        amount: string;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It can't be done in the present state. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

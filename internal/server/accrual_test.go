@@ -448,3 +448,38 @@ func TestAskAhead(t *testing.T) {
 	o.ada.want(200, "PUT", assignPath(o.mei), from(o.full, "2026-06-15"))
 	o.rosa.want(400, "PUT", statusPath(november), yes)
 }
+
+func TestHoursWorked(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	const schedule = `{"every":"hour","carryOver":"01-01","levels":[{"after":0,"unit":"days","amount":"1","perHours":"30","most":"6"},{"after":1,"unit":"years","amount":"2","perHours":"30","most":"6"}]}`
+	kind := o.ada.want(201, "POST", typesPath, `{"name":"Safe time","units":"hours"}`).at("id").(string)
+	noa := o.person("Noa", "2025-06-10")
+	o.ada.want(200, "PUT", assignPath(noa), from(o.accruing(kind, "By hours", schedule), "2026-05-01"))
+	path := "/api/serenehr/1/employees/" + noa + "/time-off/" + kind + "/hours"
+	add := func(status int, day, hours string) reply {
+		t.Helper()
+		return o.lena.want(status, "POST", path, fmt.Sprintf(`{"day":%q,"hours":%q}`, day, hours))
+	}
+	equal(t, "1 for every 30", add(201, "2026-05-31", "80").at("amount"), "2.6667")
+	add(409, "2026-05-31", "80")
+	equal(t, "the second level", add(201, "2026-06-14", "45").at("amount"), "3")
+	equal(t, "up to the highest balance", add(201, "2026-06-15", "30").at("amount"), "0.3333")
+	add(400, "2026-06-16", "10") // tomorrow
+	add(400, "2026-04-30", "10") // before the start
+	add(400, "2026-06-10", "0")
+	add(400, "2026-06-10", "many")
+	equal(t, "balance", o.has(noa, kind, "2026-12-31"), "6.0000")
+	equal(t, "entries", o.written(noa, kind), "2026-05-31 accrued 2.6667, 2026-06-14 accrued 3, 2026-06-15 accrued 0.3333")
+	equal(t, "hours", o.ada.want(200, "GET", "/api/serenehr/1/employees/"+noa+"/time-off/"+kind+"/entries", "").at("entries", 1, "hours"), "45")
+	shown := o.ada.want(200, "GET", "/api/serenehr/1/employees/"+noa+"/time-off", "")
+	equal(t, "counts hours", shown.at("balances", 0, "byHours"), true)
+
+	// At the highest balance there is nothing to add, but it can't be entered twice.
+	o.now.set(t, "2026-06-20T12:00:00Z")
+	equal(t, "nothing more", add(201, "2026-06-20", "30").at("amount"), "0")
+	add(409, "2026-06-20", "30")
+	o.ada.want(400, "POST", "/api/serenehr/1/employees/"+o.mei+"/time-off/"+o.vacation+"/hours", `{"day":"2026-06-10","hours":"8"}`)
+	o.jonas.want(403, "POST", path, `{"day":"2026-06-10","hours":"8"}`)
+	o.meiC.want(403, "POST", "/api/serenehr/1/employees/"+o.mei+"/time-off/"+o.vacation+"/hours", `{"day":"2026-06-10","hours":"8"}`)
+}
