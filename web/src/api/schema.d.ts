@@ -2401,6 +2401,8 @@ export interface components {
             locations: components["schemas"]["AwayOption"][];
             /** @description Only for administrators. */
             settings: components["schemas"]["AwaySettings"] | null;
+            /** @description Whether people can read it in their calendar app. */
+            feeds: boolean;
         };
         AwayFeed: {
             /** @description Everyone whom the person sees, or only their own time off. */

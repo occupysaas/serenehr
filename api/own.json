@@ -5442,7 +5442,8 @@
           "reports",
           "departments",
           "locations",
-          "settings"
+          "settings",
+          "feeds"
         ],
         "properties": {
           "today": {
@@ -5517,6 +5518,10 @@
               }
             ],
             "description": "Only for administrators."
+          },
+          "feeds": {
+            "type": "boolean",
+            "description": "Whether people can read it in their calendar app."
           }
         }
       },

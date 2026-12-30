@@ -2369,6 +2369,9 @@ type AvailableActionMethod string
 type Away struct {
 	Departments []AwayOption `json:"departments"`
 
+	// Feeds Whether people can read it in their calendar app.
+	Feeds bool `json:"feeds"`
+
 	// First The first day on which people see each other's absences.
 	First    openapi_types.Date `json:"first"`
 	HasMore  bool               `json:"hasMore"`

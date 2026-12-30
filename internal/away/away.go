@@ -319,6 +319,7 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		Reports     bool      `json:"reports"`
 		Departments []option  `json:"departments"`
 		Locations   []option  `json:"locations"`
+		Feeds       bool      `json:"feeds"`
 		Settings    *settings `json:"settings"`
 	}{Today: v.Today, People: []person{}, Holidays: []holiday{}, Reports: v.HasReports(), Departments: []option{}, Locations: []option{}}
 	answer.First, answer.Last = Window(v.Today)
@@ -355,11 +356,13 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	}); err != nil {
 		return err
 	}
+	var set settings
+	if err := s.DB.QueryRow(r.Context(), "SELECT away_everyone, away_feeds FROM company_settings").Scan(&set.Everyone, &set.Feeds); err != nil {
+		return err
+	}
+	answer.Feeds = set.Feeds
 	if v.User.Administrator {
-		answer.Settings = &settings{}
-		if err := s.DB.QueryRow(r.Context(), "SELECT away_everyone, away_feeds FROM company_settings").Scan(&answer.Settings.Everyone, &answer.Settings.Feeds); err != nil {
-			return err
-		}
+		answer.Settings = &set
 	}
 	httpapi.JSON(w, http.StatusOK, answer)
 	return nil

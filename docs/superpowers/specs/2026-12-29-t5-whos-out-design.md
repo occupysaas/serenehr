@@ -1,6 +1,6 @@
 # T5: Who is away
 
-Status: approved by the maintainer (2026-12-30), with the six calls at the end.
+Status: built. Approved by the maintainer (2026-12-30), with the six calls at the end.
 
 Issue: [#20](https://github.com/occupysaas/serenehr/issues/20). Needs T3 (requests), which is built.
 

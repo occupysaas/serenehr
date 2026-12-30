@@ -51,20 +51,6 @@ func TestAbsences(t *testing.T) {
 	}
 }
 
-func TestClip(t *testing.T) {
-	t.Parallel()
-	all := []Absence{{1, "2026-07-01", "2026-07-06", []string{}}, {2, "2026-07-06", "2026-07-10", []string{"2026-07-06", "2026-07-08"}}, {3, "2026-07-08", "2026-07-08", []string{}}, {4, "2026-07-09", "2026-07-09", []string{}}}
-	if got := tell(clip(all, "2026-07-07", "2026-07-08")); got != "07-07..07-08 #2 [2026-07-08]; 07-08..07-08 #3 []; " {
-		t.Error(got)
-	}
-	if got := tell(clip(all[:1], "2026-07-06", "2026-07-08")); got != "07-06..07-06 #1 []; " {
-		t.Error("ends on the first day:", got)
-	}
-	if all[1].Start != "2026-07-06" || len(all[1].Parts) != 2 {
-		t.Error("clip changed what it was given")
-	}
-}
-
 func TestWindow(t *testing.T) {
 	t.Parallel()
 	for today, want := range map[string]string{"2026-06-15": "2026-05-15 2027-06-15", "2028-02-29": "2028-01-29 2029-02-28"} {

@@ -25,6 +25,7 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/directory', meta: { title: 'directory.title' }, component: () => import('./directory/DirectoryPage.vue') },
   { path: '/people', meta: { title: 'people.title' }, component: () => import('./people/PeoplePage.vue') },
   { path: '/time-off', meta: { title: 'timeOff.title' }, component: () => import('./timeoff/TimeOffPage.vue') },
+  { path: '/away', meta: { title: 'away.title' }, component: () => import('./away/AwayPage.vue') },
   { path: '/holidays', meta: { title: 'holidays.title' }, component: () => import('./holidays/HolidaysPage.vue') },
   { path: '/approvals', meta: { title: 'approvals.title', count: true }, component: () => import('./approvals/ApprovalsPage.vue') },
   { path: '/time-off/policies', meta: { title: 'timeOff.policies', permission: 'timeoff.manage' }, component: () => import('./timeoff/PoliciesPage.vue') },

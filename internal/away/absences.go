@@ -46,26 +46,6 @@ func joined(from, to string, works func(string) bool) bool {
 	return true
 }
 
-// clip cuts absences to the days from first to last, and drops those outside.
-func clip(all []Absence, first, last string) []Absence {
-	out := []Absence{}
-	for _, a := range all {
-		if a.End < first || a.Start > last {
-			continue
-		}
-		a.Start, a.End = max(a.Start, first), min(a.End, last)
-		parts := []string{}
-		for _, day := range a.Parts {
-			if first <= day && day <= last {
-				parts = append(parts, day)
-			}
-		}
-		a.Parts = parts
-		out = append(out, a)
-	}
-	return out
-}
-
 func parse(day string) time.Time {
 	at, _ := time.Parse(time.DateOnly, day)
 	return at
