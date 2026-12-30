@@ -1,11 +1,14 @@
 package server
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func goalsPath(employee string) string {
@@ -672,4 +675,100 @@ func TestGoalChangeLeavesShares(t *testing.T) {
 	equal(t, "shared with", asJSON(got.at("goal", "sharedWithEmployeeIds")), "["+o.mei+","+o.other+"]")
 	o.rosa.want(400, "PUT", path, `{"title":"X","dueDate":"2026-12-31","sharedWithEmployeeIds":[]}`)
 	o.meiC.want(400, "POST", goalsPath(o.mei), `{"title":"X","dueDate":"2026-12-31"}`)
+}
+
+// whileWaiting sends a request that has to wait for what lock locks. Then change happens, and
+// the request goes on.
+func (o *office) whileWaiting(c *client, method, path, body, lock, change string, args ...any) (int, string) {
+	t := o.t
+	t.Helper()
+	tx, err := o.db.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), lock); err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		status int
+		body   string
+	}
+	done := make(chan result, 1)
+	go func() {
+		req, _ := http.NewRequestWithContext(t.Context(), method, o.url+path, strings.NewReader(body))
+		res, err := c.http.Do(req)
+		if err != nil {
+			done <- result{0, err.Error()}
+			return
+		}
+		defer func() { _ = res.Body.Close() }()
+		text, _ := io.ReadAll(res.Body)
+		done <- result{res.StatusCode, string(text)}
+	}()
+	for waiting := 0; waiting == 0; {
+		select {
+		case got := <-done:
+			t.Fatalf("%s %s didn't wait: %d %s", method, path, got.status, got.body)
+		case <-time.After(10 * time.Millisecond):
+		}
+		if err := o.db.QueryRow(t.Context(), "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := tx.Exec(t.Context(), change, args...); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got := <-done
+	return got.status, got.body
+}
+
+// Someone is taken out while their request runs. They don't get what is written afterwards.
+func TestGoalCommentsAfterSharing(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	for _, more := range []string{"/comments", "/aggregate", ""} {
+		id := setGoal(o.meiC, o.mei, "First aid", "")
+		o.meiC.want(200, "PUT", goalPath(o.mei, id, "/sharedWith"), `{"sharedWithEmployeeIds":[`+o.mei+","+o.other+`]}`)
+		o.meiC.want(201, "POST", goalPath(o.mei, id, "/comments"), `{"text":"Before"}`)
+		path := goalPath(o.mei, id, more)
+		if more == "" {
+			path = "/api/serenehr/1/goals/" + id + "/comments"
+		}
+		status, body := o.whileWaiting(o.jonas, "GET", path, "", "LOCK TABLE goal_comments",
+			"WITH gone AS (DELETE FROM goal_shares WHERE goal_id = $1::text::bigint) INSERT INTO goal_comments (goal_id, employee_id, text) VALUES ($1::text::bigint, $2::text::bigint, 'After')", id, o.mei)
+		equal(t, path, status, 200)
+		equal(t, "before", strings.Contains(body, "Before"), true)
+		equal(t, "after", strings.Contains(body, "After"), false)
+	}
+}
+
+// The goal that another one shall help with is deleted at the same moment.
+func TestGoalAlignedWithDeleted(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	bosses := setGoal(o.rosa, o.boss, "Best workshop in town", "")
+	id := setGoal(o.meiC, o.mei, "First aid", "")
+	status, body := o.whileWaiting(o.rosa, "PUT", changePath(o.mei, id), goalBody("First aid", o.mei, `,"alignsWithOptionId":`+bosses),
+		"SELECT FROM goals WHERE id = "+bosses+" FOR UPDATE", "DELETE FROM goals WHERE id = $1::text::bigint", bosses)
+	equal(t, "status", status, 400)
+	equal(t, "says where", strings.Contains(body, "alignsWithOptionId"), true)
+}
+
+// Whoever hasn't started yet sees no goals of others, so the profile doesn't offer them.
+func TestGoalsInProfileBeforeStart(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	o.role(o.ada, "Goals", o.number(o.ada, "lena@example.com"), "", `{"scope":"everyone","field":"goals","level":"view"}`)
+	offered := func() any {
+		t.Helper()
+		return o.lena.want(200, "GET", "/api/serenehr/1/employees/"+o.mei+"/profile", "").at("canSeeGoals")
+	}
+	equal(t, "at work", offered(), true)
+	o.ada.want(200, "POST", people+"/"+o.hr, `{"hireDate":"2026-07-01"}`)
+	o.lena.want(403, "GET", "/api/serenehr/1/employees/"+o.mei+"/goals", "")
+	equal(t, "before the start", offered(), false)
 }

@@ -18,6 +18,7 @@ const state = ref<(typeof states)[number]>('inProgress')
 const page = ref(1)
 const data = ref<Schemas['SharedGoals'] & Partial<Schemas['GoalPage']>>()
 const loading = ref(true)
+const hidden = ref(false)
 let latest = 0
 // `quiet` keeps what is shown until the answer is here.
 async function load(quiet = false) {
@@ -32,6 +33,7 @@ async function load(quiet = false) {
   // The last goal of a page can go away.
   if (reply?.data && !reply.data.goals.length && page.value > 1) return void page.value--
   data.value = reply?.data
+  hidden.value = !!reply && [403, 404].includes(reply.response.status)
   loading.value = false
 }
 watch(() => props.employee, () => {
@@ -63,6 +65,7 @@ const total = computed(() => (data.value ? states.reduce((n, s) => n + data.valu
       <AppButton v-if="data.canCreate" variant="primary" @click="adding = true">{{ t('goals.add') }}</AppButton>
     </div>
     <LoadingSpinner v-if="loading" />
+    <EmptyState v-else-if="hidden" quiet :title="t('goals.hidden')" />
     <EmptyState v-else-if="!data" quiet :title="t('error.title')" :text="t('error.text')"><AppButton @click="load()">{{ t('error.retry') }}</AppButton></EmptyState>
     <EmptyState v-else-if="!data.goals.length" quiet :title="t('goals.none')" :text="employee || total ? undefined : t('goals.noneShared')" />
     <ul v-else class="divide-y divide-hair border-y border-hair" :aria-label="t('goals.title')">

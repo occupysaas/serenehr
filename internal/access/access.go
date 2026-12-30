@@ -129,6 +129,21 @@ func (v *Viewer) InTeam(employee int64) bool {
 // NotHere says whether the viewer has a record, but left or hasn't started yet.
 func (v *Viewer) NotHere() bool { return v.Employee != 0 && !(v.active && v.started) }
 
+// Away is NotHere, but never for an administrator.
+func (v *Viewer) Away() bool { return v.NotHere() && !v.User.Administrator }
+
+// FieldHere is Field for what people who left or haven't started see only of themselves, and
+// don't change.
+func (v *Viewer) FieldHere(employee int64, f *fields.Field) Level {
+	if !v.Away() {
+		return v.Field(employee, f)
+	}
+	if employee != v.Employee {
+		return None
+	}
+	return min(View, v.Field(employee, f))
+}
+
 // findPeople finds the people around the viewer today: below, in the same department, and
 // beside, which is their manager and who else has that manager.
 func (v *Viewer) findPeople(ctx context.Context, db *pgxpool.Pool) error {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
@@ -108,7 +109,7 @@ func (s *Service) pageOf(w http.ResponseWriter, r *http.Request, v *access.Viewe
 
 func (s *Service) shared(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
 	me := v.Employee
-	if away(v) {
+	if v.Away() {
 		// Nothing is shared with those who aren't here.
 		me = 0
 	}
@@ -116,12 +117,12 @@ func (s *Service) shared(w http.ResponseWriter, r *http.Request, v *access.Viewe
 }
 
 // own finds the goal in a path that has only its id. A hidden one is like one that doesn't exist.
-func (s *Service) own(r *http.Request, v *access.Viewer) (*goal, Rights, error) {
+func own(r *http.Request, db querier, v *access.Viewer) (*goal, Rights, error) {
 	id, ok := httpapi.ParseID(r.PathValue("id"))
 	if !ok {
 		return nil, Rights{}, errNone
 	}
-	all, err := load(r.Context(), s.DB, v, "WHERE g.id = $1", id)
+	all, err := load(r.Context(), db, v, "WHERE g.id = $1", id)
 	if err == nil && len(all) == 0 {
 		err = errNone
 	}
@@ -133,7 +134,7 @@ func (s *Service) own(r *http.Request, v *access.Viewer) (*goal, Rights, error) 
 
 func (s *Service) details(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
 	ctx := r.Context()
-	g, rights, err := s.own(r, v)
+	g, rights, err := own(r, s.DB, v)
 	if err != nil {
 		return err
 	}
@@ -178,17 +179,19 @@ func (s *Service) details(w http.ResponseWriter, r *http.Request, v *access.View
 }
 
 func (s *Service) pageOfComments(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	g, _, err := s.own(r, v)
-	if err != nil {
-		return err
-	}
 	q := httpapi.ReadQuery(r)
 	page := q.Int("page", 1, 1, 100000)
 	if err := q.Err(); err != nil {
 		return err
 	}
-	all, err := comments(r.Context(), s.DB, v, g, "ORDER BY c.id DESC LIMIT $3 OFFSET $4", most+1, (page-1)*most)
-	if err != nil {
+	var all []comment
+	if err := s.atOnce(r.Context(), func(tx pgx.Tx) error {
+		g, _, err := own(r, tx, v)
+		if err == nil {
+			all, err = comments(r.Context(), tx, v, g, "ORDER BY c.id DESC LIMIT $3 OFFSET $4", most+1, (page-1)*most)
+		}
+		return err
+	}); err != nil {
 		return err
 	}
 	type written struct {

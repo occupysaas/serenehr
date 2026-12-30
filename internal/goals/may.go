@@ -25,29 +25,18 @@ type Rights struct {
 	Comment bool `json:"canComment"`
 }
 
-// away says whether the viewer left or hasn't started. They only see their own goals.
-func away(v *access.Viewer) bool { return v.NotHere() && !v.User.Administrator }
-
 // level is what the viewer may do with all goals of an employee.
-func level(v *access.Viewer, employee int64) access.Level {
-	if away(v) {
-		if employee != v.Employee {
-			return access.None
-		}
-		return min(access.View, v.Field(employee, fields.Goals))
-	}
-	return v.Field(employee, fields.Goals)
-}
+func level(v *access.Viewer, employee int64) access.Level { return v.FieldHere(employee, fields.Goals) }
 
 // may decides about one goal. Everything that shows or changes goals asks it.
 func may(v *access.Viewer, g *goal) Rights {
 	level, own := level(v, g.employee), g.employee == v.Employee
-	shared := !own && !away(v) && v.Employee != 0 && contains(g.shared, v.Employee)
+	shared := !own && !v.Away() && v.Employee != 0 && contains(g.shared, v.Employee)
 	if level < access.View && !shared {
 		return Rights{}
 	}
 	r := Rights{See: true}
-	if away(v) {
+	if v.Away() {
 		return r
 	}
 	edit := level == access.Edit
@@ -84,6 +73,12 @@ type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
+// atOnce is for reading a goal with what belongs to it. All of it is of the same moment, so that
+// nobody gets a comment that was written after they were taken out.
+func (s *Service) atOnce(ctx context.Context, read func(pgx.Tx) error) error {
+	return pgx.BeginTxFunc(ctx, s.DB, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, read)
 }
 
 // find reads the goal in the path. With lock, nobody else changes it until the end of db, which
