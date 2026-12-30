@@ -19,6 +19,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/directory"
 	"github.com/occupysaas/serenehr/internal/employees"
+	"github.com/occupysaas/serenehr/internal/goals"
 	"github.com/occupysaas/serenehr/internal/history"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 	"github.com/occupysaas/serenehr/internal/reports"
@@ -132,6 +133,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&away.Service{DB: c.DB, Company: c.Company, Accounts: accounts}).Routes(mux, as, browser)
 	(&directory.Service{DB: c.DB}).Routes(mux, as)
 	(&reports.Service{DB: c.DB}).Routes(mux, as)
+	(&goals.Service{DB: c.DB}).Routes(mux, as)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}

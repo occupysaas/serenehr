@@ -832,6 +832,27 @@ func (e GoalFiltersV11FiltersId) Valid() bool {
 	}
 }
 
+// Defines values for GoalState.
+const (
+	GoalStateClosed     GoalState = "closed"
+	GoalStateCompleted  GoalState = "completed"
+	GoalStateInProgress GoalState = "inProgress"
+)
+
+// Valid indicates whether the value is a known member of the GoalState enum.
+func (e GoalState) Valid() bool {
+	switch e {
+	case GoalStateClosed:
+		return true
+	case GoalStateCompleted:
+		return true
+	case GoalStateInProgress:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GrantLevel.
 const (
 	GrantLevelAsk  GrantLevel = "ask"
@@ -2559,6 +2580,12 @@ type ChangeRequest struct {
 // ChangeRequestState defines model for ChangeRequest.State.
 type ChangeRequestState string
 
+// CommentPage defines model for CommentPage.
+type CommentPage struct {
+	Comments []WrittenComment `json:"comments"`
+	HasMore  bool             `json:"hasMore"`
+}
+
 // Credentials defines model for Credentials.
 type Credentials struct {
 	Email    string `json:"email"`
@@ -3220,6 +3247,38 @@ type GetEmployeesResponseObject struct {
 	Meta CursorPagedResponseMetadata            `json:"meta"`
 }
 
+// GoalCounts defines model for GoalCounts.
+type GoalCounts struct {
+	Closed     int `json:"closed"`
+	Completed  int `json:"completed"`
+	InProgress int `json:"inProgress"`
+}
+
+// GoalDetails defines model for GoalDetails.
+type GoalDetails struct {
+	// AlignedWith The goal that this one helps with. Null also if the person may not see it.
+	AlignedWith  *GoalPerson         `json:"alignedWith"`
+	Comments     int                 `json:"comments"`
+	CompletedOn  *openapi_types.Date `json:"completedOn"`
+	Description  string              `json:"description"`
+	DueDate      openapi_types.Date  `json:"dueDate"`
+	EmployeeId   string              `json:"employeeId"`
+	EmployeeName string              `json:"employeeName"`
+	Id           string              `json:"id"`
+
+	// Milestones How many there are. Without any, the progress is set by hand.
+	Milestones      int        `json:"milestones"`
+	MilestonesDone  int        `json:"milestonesDone"`
+	PercentComplete int        `json:"percentComplete"`
+	Rights          GoalRights `json:"rights"`
+
+	// SharedWith Without the owner.
+	SharedWith []GoalPerson `json:"sharedWith"`
+	State      GoalState    `json:"state"`
+	Steps      []GoalStep   `json:"steps"`
+	Title      string       `json:"title"`
+}
+
 // GoalFiltersV11 defines model for GoalFiltersV1_1.
 type GoalFiltersV11 struct {
 	Filters *[]struct {
@@ -3238,6 +3297,59 @@ type GoalFiltersV11 struct {
 
 // GoalFiltersV11FiltersId defines model for GoalFiltersV11.Filters.Id.
 type GoalFiltersV11FiltersId string
+
+// GoalLine defines model for GoalLine.
+type GoalLine struct {
+	Comments     int                 `json:"comments"`
+	CompletedOn  *openapi_types.Date `json:"completedOn"`
+	DueDate      openapi_types.Date  `json:"dueDate"`
+	EmployeeId   string              `json:"employeeId"`
+	EmployeeName string              `json:"employeeName"`
+	Id           string              `json:"id"`
+
+	// Milestones How many there are. Without any, the progress is set by hand.
+	Milestones      int       `json:"milestones"`
+	MilestonesDone  int       `json:"milestonesDone"`
+	PercentComplete int       `json:"percentComplete"`
+	State           GoalState `json:"state"`
+	Title           string    `json:"title"`
+}
+
+// GoalPage defines model for GoalPage.
+type GoalPage struct {
+	CanAlign  bool       `json:"canAlign"`
+	CanCreate bool       `json:"canCreate"`
+	Counts    GoalCounts `json:"counts"`
+	Goals     []GoalLine `json:"goals"`
+	HasMore   bool       `json:"hasMore"`
+}
+
+// GoalPerson defines model for GoalPerson.
+type GoalPerson struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GoalRights defines model for GoalRights.
+type GoalRights struct {
+	CanAlign       bool `json:"canAlign"`
+	CanComment     bool `json:"canComment"`
+	CanDelete      bool `json:"canDelete"`
+	CanEdit        bool `json:"canEdit"`
+	CanReopen      bool `json:"canReopen"`
+	CanSetProgress bool `json:"canSetProgress"`
+	CanShare       bool `json:"canShare"`
+}
+
+// GoalState defines model for GoalState.
+type GoalState string
+
+// GoalStep defines model for GoalStep.
+type GoalStep struct {
+	Done  bool   `json:"done"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+}
 
 // Grant defines model for Grant.
 type Grant struct {
@@ -3611,6 +3723,7 @@ type PostNewEmployeeFileCategory = []string
 type Profile struct {
 	// Account Null unless the person can set it.
 	Account       *LinkedAccount `json:"account"`
+	CanSeeGoals   bool           `json:"canSeeGoals"`
 	CanSeeTimeOff bool           `json:"canSeeTimeOff"`
 	CanSetAccount bool           `json:"canSetAccount"`
 
@@ -3792,6 +3905,13 @@ type SavedList struct {
 // Session defines model for Session.
 type Session struct {
 	User *User `json:"user"`
+}
+
+// SharedGoals defines model for SharedGoals.
+type SharedGoals struct {
+	Counts  GoalCounts `json:"counts"`
+	Goals   []GoalLine `json:"goals"`
+	HasMore bool       `json:"hasMore"`
 }
 
 // SignIn defines model for SignIn.
@@ -4384,6 +4504,16 @@ type Workdays struct {
 	Hours float32 `json:"hours"`
 }
 
+// WrittenComment defines model for WrittenComment.
+type WrittenComment struct {
+	At        time.Time `json:"at"`
+	Author    *string   `json:"author"`
+	CanDelete bool      `json:"canDelete"`
+	CanEdit   bool      `json:"canEdit"`
+	Id        string    `json:"id"`
+	Text      string    `json:"text"`
+}
+
 // YearHoliday defines model for YearHoliday.
 type YearHoliday struct {
 	// Applies Whether the person who asks has it. Null without an employee record.
@@ -4503,6 +4633,12 @@ type ChangeDetailsJSONBody struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// ListGoalsOfParams defines parameters for ListGoalsOf.
+type ListGoalsOfParams struct {
+	State *GoalState `form:"state,omitempty" json:"state,omitempty"`
+	Page  *int       `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // GetTimeOffParams defines parameters for GetTimeOff.
 type GetTimeOffParams struct {
 	// On The day of the balances. Without it, today.
@@ -4523,6 +4659,17 @@ type GetTimeOffEntriesParams struct {
 type GetWorkdaysParams struct {
 	Start openapi_types.Date `form:"start" json:"start"`
 	End   openapi_types.Date `form:"end" json:"end"`
+}
+
+// ListSharedGoalsParams defines parameters for ListSharedGoals.
+type ListSharedGoalsParams struct {
+	State *GoalState `form:"state,omitempty" json:"state,omitempty"`
+	Page  *int       `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListCommentsParams defines parameters for ListComments.
+type ListCommentsParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // GetHolidaysParams defines parameters for GetHolidays.

@@ -48,6 +48,11 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E7 | Reports don't have time off, sums or averages, charts, or a schedule. | Export the list. |
 | E7 | A CSV file opens in a single column if the computer's region expects another separator than the language of SereneHR. | Import the file, and choose the separator there. |
 | E7 | `GET /api/v1/employees` can be filtered by a sensitive field, and the log has only those who were found. | |
+| R1 | Milestones with numbers don't exist. BambooHR's description calls them outdated, and their fields are always null. | A milestone for each step. |
+| R1 | The older forms of three operations (`update-goal-v1`, and `v1` and `v1_1` of the filters and the combined answer) don't exist. | The newest form of each. |
+| R1 | There are no goals of the company or a team, and progress doesn't add up from one goal to another. | A manager sets a goal, and other goals say that they help with it. |
+| R1 | Nobody gets a message about a goal that was set, shared or commented on. | N1 adds messages. |
+| R1 | Whoever can't see the goal that another one helps with isn't told that there is one. | |
 | L1 | Nothing starts backups by itself or says that one failed. | Use the computer's timetable, which can send an email: see [Backups](backup.md). |
 | L1 | A backup doesn't have the settings in `.env`, nor the private key. | Keep both in a password manager. |
 | L1 | Moving to the next major version of PostgreSQL isn't automatic. | Make a backup, and restore it into a new installation with the newer version. |

@@ -84,3 +84,13 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 78 | 2026-12-30 | L1 | Restoring needs an empty database. | A mistake can't replace the data of today with that of last month. |
 | 79 | 2026-12-30 | L1 | Every release upgrades to every later one, and CI tries each. Previews are tried until their release is out. | Nobody should have to install versions in between. |
 | 80 | 2026-12-30 | L1 | Backups are encrypted and opened in a service of their own in `compose.yaml`, without a log or a network. | Docker keeps what a container prints, which would be the private key or everyone's data. |
+| 81 | 2026-12-30 | R1 | Employees set their own goals, managers those of everyone below them, and HR everyone's. It is access to `goals` in the roles. | The maintainer approved it. BambooHR's API doesn't say who may. [Design](../superpowers/specs/2026-12-30-r1-goals-design.md) |
+| 82 | 2026-12-30 | R1 | People report progress on their own goals, and share them, also where only managers set them. | They know best how far they are. |
+| 83 | 2026-12-30 | R1 | Nobody deletes a goal that someone else set for them. They can close it. | Otherwise what was agreed could disappear. |
+| 84 | 2026-12-30 | R1 | Whom a goal is shared with sees all its comments, also from before, and nothing else of the person. The dialog says so. | A part of a conversation would be misunderstood. |
+| 85 | 2026-12-30 | R1 | Opening a goal isn't in the log. Changes are, with whose goal and which part, and never the title or text. | Those who see a goal were given it. Entries in the log can't be corrected. |
+| 86 | 2026-12-30 | R1 | A goal that isn't there is 404 for whoever may see all goals of the employee, also where the description has 400, and for everyone else the same 403 as a hidden one. | The answer must not tell that a goal exists. |
+| 87 | 2026-12-30 | R1 | `alignsWithOptionId` is null if the person can't see that goal. Sending null back then changes nothing. | A program that saves what it read must not cut a link that it wasn't told about. |
+| 88 | 2026-12-30 | R1 | A completed goal can be closed, and is completed again when it is opened. The description says in progress. | It still is at 100 percent. |
+| 89 | 2026-12-30 | R1 | `list-goal-share-options` also answers without `search`, with the first people. | Our own page shows them before someone types. |
+| 90 | 2026-12-30 | R1 | `update-goal-v1_1` leaves the share list alone if it isn't sent. The description requires it. | A page that was open for a while must not share a goal again with someone who was taken out. |

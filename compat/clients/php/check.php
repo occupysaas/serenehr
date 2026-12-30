@@ -134,9 +134,50 @@ foreach ([[$timeOff, $category], [$colleague, null]] as [$api, $kind]) {
     same('persons', count($out->getPersons()), 1);
 }
 
+// Goals
+$goals = $client->goals();
+$due = new DateTime('2030-12-31');
+$owner = (int) $id;
+same('may set', $goals->getGoalCreationPermission($id)->getCanCreateGoals(), true);
+$simple = $goals->createGoal($id, new Model\CreateGoalRequest(['title' => 'Repair e-bikes', 'due_date' => $due, 'shared_with_employee_ids' => [$owner]]))->getGoal();
+same('set', [$simple->getTitle(), $simple->getStatus(), $simple->getPercentComplete(), $simple->getDueDate()], ['Repair e-bikes', 'in_progress', 0, '2030-12-31']);
+$reached = $goals->updateGoalProgress($id, $simple->getId(), new Model\UpdateGoalProgressRequest(['percent_complete' => 100, 'completion_date' => new DateTime('2026-01-15')]))->getGoal();
+same('reached', [$reached->getStatus(), $reached->getCompletionDate()], ['completed', '2026-01-15T00:00:00Z']);
+$steps = $goals->createGoal($id, new Model\CreateGoalRequest(['title' => 'First aid', 'due_date' => $due, 'shared_with_employee_ids' => [$owner],
+    'milestones' => array_map(fn($t) => new Model\CreateGoalRequestMilestonesInner(['title' => $t]), ['Course', 'Exam'])]))->getGoal();
+$goal = $steps->getId();
+[$first, $second] = $steps->getMilestones();
+$half = $goals->updateGoalMilestoneProgress($id, $goal, (string) $first->getId(), new Model\UpdateGoalMilestoneProgressRequest(['complete' => true]))->getGoal();
+same('half', [$half->getPercentComplete(), $half->getMilestones()[1]->getCompletedDateTime()], [50, null]);
+$changed = $goals->updateGoalV11($id, $goal, new Model\UpdateEmployeeGoalV11(['title' => 'First aid course', 'due_date' => $due, 'shared_with_employee_ids' => [$owner],
+    'milestones_enabled' => true, 'deleted_milestone_ids' => [$second->getId()], 'milestones' => [new Model\UpdateEmployeeGoalV11MilestonesInner(['title' => 'Refresh'])]]))->getGoal();
+same('changed', [$changed->getTitle(), array_map(fn($m) => $m->getTitle(), $changed->getMilestones())], ['First aid course', ['Course', 'Refresh']]);
+$kim = $goals->listGoalShareOptions($id, 'Lund')->getPersons()[0];
+same('Kim', [$kim->getDisplayFirstName(), $kim->getLastName()], ['Kim', 'Lund']);
+$shared = $goals->updateGoalSharing($id, $goal, new Model\UpdateGoalSharingRequest(['shared_with_employee_ids' => [$owner, $kim->getEmployeeId()]]))->getGoal();
+same('shared', $shared->getSharedWithEmployeeIds(), [$owner, $kim->getEmployeeId()]);
+$theirs = connect(getenv('COLLEAGUE_KEY'))->goals();
+$written = $theirs->createGoalComment($id, $goal, new Model\CreateGoalCommentRequest(['text' => 'I can help']))->getId();
+$theirs->updateGoalComment($id, $goal, $written, new Model\UpdateGoalCommentRequest(['text' => 'I can help in June']));
+same('comments', array_map(fn($c) => [$c->getText(), $c->getCanEdit(), $c->getCanDelete()], $goals->listGoalComments($id, $goal)->getComments()), [['I can help in June', false, true]]);
+$one = $theirs->getGoalAggregate($id, $goal);
+same('one goal', [$one->getGoal()->getId(), $one->getCanAlign(), count($one->getComments()), count($one->getPersons())], [$goal, false, 1, 2]);
+$theirs->deleteGoalCommentAsync($id, $goal, $written)->wait();
+same('may align with', $goals->getAlignableGoalOptions($id)->getAlignsWithOptions(), []);
+same('closed', $goals->closeGoal($id, $goal, new Model\CloseGoalRequest(['comment' => 'No longer needed']))->getGoal()->getStatus(), 'closed');
+same('counts', array_map(fn($f) => [$f->getId(), $f->getCount()], $goals->getGoalsFiltersV12($id)->getFilters()), [['status-inProgress', 0], ['status-completed', 1], ['status-closed', 1]]);
+$every = $goals->getGoalsAggregateV12($id, 'status-all');
+same('everything', [count($every->getGoals()), $every->getSelectedFilter()], [2, 'status-all']);
+same('open again', $goals->reopenGoal($id, $goal)->getGoal()->getStatus(), 'in_progress');
+same('closed without a comment', $goals->closeGoal($id, $goal)->getGoal()->getStatus(), 'closed');
+$goals->deleteGoalAsync($id, $goal)->wait();
+same('left', array_map(fn($g) => $g->getId(), $goals->listGoals($id, 'status-all')->getGoals()), [$simple->getId()]);
+
 // What goes wrong
 foreach ([
     'nobody' => [404, fn() => $people->getEmployee('999999', 'firstName')],
+    'a goal without its owner' => [400, fn() => $goals->updateGoalV11($id, $simple->getId(), new Model\UpdateEmployeeGoalV11(['title' => 'X', 'due_date' => $due, 'shared_with_employee_ids' => [$kim->getEmployeeId()]]))],
+    'a goal of someone else' => [403, fn() => $theirs->listGoals($id)],
     'a wrong key' => [401, fn() => connect('serenehr_wrong')->fieldMetadata()->listFields()],
 ] as $what => [$status, $call]) {
     try {
