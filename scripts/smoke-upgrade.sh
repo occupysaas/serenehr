@@ -37,6 +37,8 @@ sign_in() {
 }
 
 people=(ada lena rosa mei)
+# Versions before 0.1.0 have no goals.
+goals=
 # snapshot <folder> keeps what each person gets for the same requests, also what is refused.
 snapshot() {
 	local who id path n
@@ -56,7 +58,9 @@ snapshot() {
 					"/api/v1/employees/$id?fields=firstName,lastName,birthDate,city,payRate,department,supervisor,status,hireDate" \
 					"/api/v1/employees/$id/tables/"{jobInfo,compensation,employmentStatus} \
 					"/api/v1/employees/$id/time_off/calculator?end=2027-06-30" "/api/v1_1/employees/$id/time_off/policies"
+				[ -z "$goals" ] || printf '%s\n' "/api/serenehr/1/employees/$id/goals" "/api/v1/performance/employees/$id/goals?filter=status-all"
 			done
+			[ -z "$goals" ] || printf '%s\n' /api/serenehr/1/goals/shared "/api/v1/performance/employees/$mei/goals/$goals/aggregate"
 		} >"$1/$who/paths"
 		n=0
 		while read -r path; do
@@ -85,7 +89,12 @@ compare() {
 						range(length) as $i | "[\($i)]" + ($a[$i] | changes($b[$i]))
 					elif $a == $b then empty
 					else ": \($a | tojson | .[:300]) became \($b | tojson | .[:300])" end;
-				$before[0] | changes($after[0]) | "\($where) \(.)"'
+				# The upgrade gives roles access to goals, and the log says so.
+				def without_goals: if type == "object" and (.roles? | type) == "array" then .roles[].access |= map(select(.field != "goals")) | .fields |= map(select(.name != "goals"))
+					elif type == "object" and (.results? | type) == "array" then .results |= map(select(.subject != "roleAccess" or (.fields | all(endswith(".goals")) | not)))
+					else . end;
+				($before[0] | tojson | contains("goals")) as $had |
+				$before[0] | changes($after[0] | if $had then . else without_goals end) | "\($where) \(.)"'
 		done <"$1/$who/paths"
 	done
 }
@@ -162,6 +171,12 @@ ask 2027-05-03 2027-05-04 >/dev/null
 api mei POST "/api/serenehr/1/employees/$mei/details" '{"fields":{"city":"Porto"},"note":"I moved"}' >/dev/null
 api ada POST /api/v1/holidays '{"name":"Founders Day","startDate":"2027-04-06","audience":{"mode":"ALL_EMPLOYEES"}}' >/dev/null
 api lena POST /api/serenehr/1/reports/lists '{"name":"Everyone","shared":true,"choices":{"fields":["displayName","department"],"who":"all"}}' >/dev/null
+set_goal() {
+	goals=$(api mei POST "/api/v1/performance/employees/$mei/goals" \
+		"{\"title\":\"First aid\",\"dueDate\":\"2027-12-31\",\"sharedWithEmployeeIds\":[$mei,$lena],\"milestones\":[{\"title\":\"Course\"},{\"title\":\"Exam\"}]}" | jq -r .goal.id)
+	api rosa POST "/api/v1/performance/employees/$mei/goals/$goals/comments" '{"text":"Good idea"}' >/dev/null
+}
+[ ! -d "$work/old/internal/goals" ] || set_goal
 token=$(api mei POST /api/serenehr/1/tokens '{"name":"Script"}' | jq -r .token)
 
 snapshot "$work/before"
@@ -185,6 +200,7 @@ echo "Back up and restore into a new installation"
 keys=$(docker compose run --rm -T backup backup-key)
 SERENEHR_BACKUP_KEY=$(grep '^age1' <<<"$keys")
 export SERENEHR_BACKUP_KEY
+[ -n "$goals" ] || set_goal
 # Again, because using the token changed when it was last used.
 snapshot "$work/kept"
 docker compose stop serenehr

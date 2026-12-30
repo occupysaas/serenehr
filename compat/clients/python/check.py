@@ -14,6 +14,10 @@ from bamboohr_sdk.exceptions import ApiException
 from bamboohr_sdk.models import (
     AdjustTimeOffBalance,
     AssignTimeOffPoliciesV11RequestInner,
+    CloseGoalRequest,
+    CreateGoalCommentRequest,
+    CreateGoalRequest,
+    CreateGoalRequestMilestonesInner,
     Employee,
     EmployeeCursorPaginationQueryObject,
     GetEmployeesFilterRequestObject,
@@ -28,6 +32,12 @@ from bamboohr_sdk.models import (
     TimeOffHistory,
     TimeOffRequest,
     TimeOffRequestDatesInner,
+    UpdateEmployeeGoalV11,
+    UpdateEmployeeGoalV11MilestonesInner,
+    UpdateGoalCommentRequest,
+    UpdateGoalMilestoneProgressRequest,
+    UpdateGoalProgressRequest,
+    UpdateGoalSharingRequest,
     TimeOffRequestNotesInner,
 )
 
@@ -148,9 +158,49 @@ for who, api, kind in (("the administrator", time_off, category), ("a colleague"
     same(f"away for {who}", [(o.id, o.employee_id, o.time_off_type_id, o.start, o.end) for o in out.data], [(str(away.id), int(new.id), kind, monday, friday)])
     same(f"persons for {who}", (list(out.persons), out.meta.total_items), ([new.id], 1))
 
+# Goals
+goals = client.goals()
+owner = int(new.id)
+due = date(2030, 12, 31)
+same("may set", goals.get_goal_creation_permission(new.id).can_create_goals, True)
+simple = goals.create_goal(new.id, CreateGoalRequest(title="Repair e-bikes", dueDate=due, sharedWithEmployeeIds=[owner])).goal
+same("set", (simple.title, simple.status, simple.percent_complete, simple.due_date, simple.milestones), ("Repair e-bikes", "in_progress", 0, "2030-12-31", None))
+reached = goals.update_goal_progress(new.id, simple.id, UpdateGoalProgressRequest(percentComplete=100, completionDate=date(2026, 1, 15))).goal
+same("reached", (reached.status, reached.completion_date), ("completed", "2026-01-15T00:00:00Z"))
+steps = goals.create_goal(new.id, CreateGoalRequest(title="First aid", dueDate=due, sharedWithEmployeeIds=[owner], milestones=[CreateGoalRequestMilestonesInner(title=t) for t in ("Course", "Exam")])).goal
+half = goals.update_goal_milestone_progress(new.id, steps.id, str(steps.milestones[0].id), UpdateGoalMilestoneProgressRequest(complete=True)).goal
+same("half", (half.percent_complete, half.milestones[0].completed_date_time is None, half.milestones[1].completed_date_time), (50, False, None))
+changed = goals.update_goal_v11(new.id, steps.id, UpdateEmployeeGoalV11(
+    title="First aid course", dueDate=due, sharedWithEmployeeIds=[owner], milestonesEnabled=True, deletedMilestoneIds=[steps.milestones[1].id],
+    milestones=[UpdateEmployeeGoalV11MilestonesInner(title="Refresh")],
+)).goal
+same("changed", (changed.title, [m.title for m in changed.milestones]), ("First aid course", ["Course", "Refresh"]))
+kim = goals.list_goal_share_options(new.id, "Lund").persons[0]
+same("Kim", (kim.display_first_name, kim.last_name), ("Kim", "Lund"))
+shared = goals.update_goal_sharing(new.id, steps.id, UpdateGoalSharingRequest(sharedWithEmployeeIds=[owner, kim.employee_id])).goal
+same("shared", shared.shared_with_employee_ids, [owner, kim.employee_id])
+theirs = connect(os.environ["COLLEAGUE_KEY"]).goals()
+written = theirs.create_goal_comment(new.id, steps.id, CreateGoalCommentRequest(text="I can help"))
+theirs.update_goal_comment(new.id, steps.id, written.id, UpdateGoalCommentRequest(text="I can help in June"))
+same("comments", [(c.text, c.can_edit, c.can_delete) for c in goals.list_goal_comments(new.id, steps.id).comments], [("I can help in June", False, True)])
+one = theirs.get_goal_aggregate(new.id, steps.id)
+same("one goal", (one.goal.id, one.can_align, len(one.comments), len(one.persons)), (steps.id, False, 1, 2))
+theirs.delete_goal_comment(new.id, steps.id, written.id)
+same("may align with", goals.get_alignable_goal_options(new.id).aligns_with_options, [])
+same("closed", goals.close_goal(new.id, steps.id, CloseGoalRequest(comment="No longer needed")).goal.status, "closed")
+same("counts", {f.id: f.count for f in goals.get_goals_filters_v12(new.id).filters}, {"status-inProgress": 0, "status-completed": 1, "status-closed": 1})
+every = goals.get_goals_aggregate_v12(new.id, filter="status-all")
+same("everything", (len(every.goals), every.selected_filter, sorted(c.comment_count for c in every.comments)), (2, "status-all", [0, 1]))
+same("open again", goals.reopen_goal(new.id, steps.id).goal.status, "in_progress")
+same("closed without a comment", goals.close_goal(new.id, steps.id).goal.status, "closed")
+goals.delete_goal(new.id, steps.id)
+same("left", [g.id for g in goals.list_goals(new.id, filter="status-all").goals], [simple.id])
+
 # What goes wrong
 for what, status, call in (
     ("nobody", 404, lambda: people.get_employee("999999", fields="firstName")),
+    ("a goal without its owner", 400, lambda: goals.update_goal_v11(new.id, simple.id, UpdateEmployeeGoalV11(title="X", dueDate=due, sharedWithEmployeeIds=[kim.employee_id]))),
+    ("a goal of someone else", 403, lambda: theirs.list_goals(new.id)),
     ("a wrong key", 401, lambda: connect("serenehr_wrong").field_metadata().list_fields()),
 ):
     try:

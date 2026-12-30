@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Goals with progress, milestones, comments and sharing, in the browser and in the API.
+
 ## 0.1.0-rc.1
 
 The first preview of SereneHR, to try out with made-up people. See the
