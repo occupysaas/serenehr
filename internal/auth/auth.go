@@ -105,11 +105,11 @@ func (s *Service) user(r *http.Request) (User, bool, error) {
 		return User{}, false, nil
 	}
 	return s.one(r.Context(), `SELECT `+columns+` FROM users u JOIN sessions s ON s.user_id = u.id
-		WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active`, hashSecret(cookie.Value))
+		WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active`, HashSecret(cookie.Value))
 }
 
 func (s *Service) userByToken(ctx context.Context, email, token string) (User, bool, error) {
-	hash := hashSecret(token)
+	hash := HashSecret(token)
 	user, ok, err := s.one(ctx, `SELECT `+columns+` FROM users u JOIN api_tokens t ON t.user_id = u.id
 		WHERE t.token_hash = $1 AND ($2 = '' OR u.email = lower($2)) AND u.active`, hash, email)
 	if err != nil || !ok {
@@ -131,6 +131,11 @@ func (s *Service) one(ctx context.Context, sql string, args ...any) (User, bool,
 		return User{}, false, nil
 	}
 	return u, err == nil, err
+}
+
+// ByID finds an account that can be used, for what isn't a request of a person who is signed in.
+func (s *Service) ByID(ctx context.Context, id string) (User, bool, error) {
+	return s.one(ctx, "SELECT "+columns+" FROM users u WHERE u.id = $1::text::uuid AND u.active", id)
 }
 
 // AddUser creates an account and returns its ID. Without a password, the
@@ -186,10 +191,12 @@ func checkPassword(password string) error {
 	return nil
 }
 
-// Secrets have 130 random bits or more, so a fast hash is enough for them.
-func hashSecret(secret string) []byte {
+// HashSecret is what the database keeps of a secret. Secrets have 130 random bits or more, so
+// a fast hash is enough for them.
+func HashSecret(secret string) []byte {
 	sum := sha256.Sum256([]byte(secret))
 	return sum[:]
 }
 
-func newSecret() string { return rand.Text() + rand.Text() }
+// NewSecret is text that nobody can guess.
+func NewSecret() string { return rand.Text() + rand.Text() }

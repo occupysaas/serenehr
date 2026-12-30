@@ -2389,6 +2389,15 @@ type Away struct {
 	Today    openapi_types.Date `json:"today"`
 }
 
+// AwayFeed defines model for AwayFeed.
+type AwayFeed struct {
+	CreatedAt  time.Time  `json:"createdAt"`
+	LastUsedAt *time.Time `json:"lastUsedAt"`
+
+	// Team Everyone whom the person sees, or only their own time off.
+	Team bool `json:"team"`
+}
+
 // AwayOption defines model for AwayOption.
 type AwayOption struct {
 	Id   string `json:"id"`
@@ -4203,6 +4212,12 @@ type ShowAwayParams struct {
 // ShowAwayParamsWho defines parameters for ShowAway.
 type ShowAwayParamsWho string
 
+// CreateAwayFeedJSONBody defines body for CreateAwayFeed for application/json ContentType.
+type CreateAwayFeedJSONBody struct {
+	Language string `json:"language"`
+	Team     bool   `json:"team"`
+}
+
 // GetTimeOffParams defines parameters for GetTimeOff.
 type GetTimeOffParams struct {
 	// On The day of the balances. Without it, today.
@@ -4800,6 +4815,9 @@ type GetGoalsAggregateV12Params struct {
 
 // ChangeApprovalRuleJSONRequestBody defines body for ChangeApprovalRule for application/json ContentType.
 type ChangeApprovalRuleJSONRequestBody ChangeApprovalRuleJSONBody
+
+// CreateAwayFeedJSONRequestBody defines body for CreateAwayFeed for application/json ContentType.
+type CreateAwayFeedJSONRequestBody CreateAwayFeedJSONBody
 
 // SetAwaySettingsJSONRequestBody defines body for SetAwaySettings for application/json ContentType.
 type SetAwaySettingsJSONRequestBody = AwaySettings

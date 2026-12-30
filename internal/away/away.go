@@ -14,21 +14,33 @@ import (
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
 	"github.com/occupysaas/serenehr/internal/calendar"
+	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/employees"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
 // Service answers the operations on who is away.
-type Service struct{ DB *pgxpool.Pool }
+type Service struct {
+	DB       *pgxpool.Pool
+	Company  *company.Company
+	Accounts *auth.Service
+}
 
-// Routes adds the operations. as asks for a person who is signed in.
-func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.HandlerFunc) {
+// Routes adds the operations. as asks for a person who is signed in, and browser refuses API
+// tokens too.
+func (s *Service) Routes(mux *http.ServeMux, as, browser func(access.Handler) http.HandlerFunc) {
 	mux.HandleFunc("GET "+auth.Path+"/away", as(s.show))
 	mux.HandleFunc("PUT "+auth.Path+"/away/settings", as(s.setSettings))
+	mux.HandleFunc("GET "+auth.Path+"/away/feed", browser(s.feed))
+	mux.HandleFunc("POST "+auth.Path+"/away/feed", browser(s.addFeed))
+	mux.HandleFunc("DELETE "+auth.Path+"/away/feed", browser(s.endFeed))
+	mux.HandleFunc("GET "+auth.Path+"/calendar/{file}", s.readFeed)
 	mux.HandleFunc("GET /api/v1/time_off/whos_out", as(s.whosOut))
 	mux.HandleFunc("GET /api/v1/whos-out", as(s.whosOutV1))
 }
+
+var errLeft = httpapi.Fail(http.StatusForbidden, "Who is away is for people who work here.")
 
 // Person is someone whom the viewer sees here.
 type Person struct {
@@ -64,7 +76,7 @@ func pick(all []Person, v *access.Viewer, f Filter) []Person {
 // their team or of everyone if the company wants that, and those whose time off a role shows.
 func (s *Service) visible(ctx context.Context, v *access.Viewer) ([]Person, error) {
 	if v.Left() {
-		return nil, httpapi.Fail(http.StatusForbidden, "Who is away is for people who work here.")
+		return nil, errLeft
 	}
 	if err := v.LoadTeam(ctx, s.DB); err != nil {
 		return nil, err

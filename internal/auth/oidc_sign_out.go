@@ -45,7 +45,7 @@ func (p *provider) signOutAddress(w http.ResponseWriter, issuer string) string {
 	if err != nil {
 		return ""
 	}
-	state := newSecret()
+	state := NewSecret()
 	p.setSignedOutCookie(w, state, int(attemptLife.Seconds()))
 	q := address.Query()
 	q.Set("client_id", p.ClientID)

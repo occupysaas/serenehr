@@ -1,8 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"fmt"
+	"io"
+	"log/slog"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -344,5 +348,147 @@ func TestWhosOutV1(t *testing.T) {
 		if next, ok := links["next"].(map[string]any); ok && !strings.Contains(next["href"].(string), fmt.Sprintf("page=%d", page+1)) {
 			t.Error(next)
 		}
+	}
+}
+
+const feedPath = awayPath + "/feed"
+
+// read fetches something without signing in, and returns the status, the headers and the text.
+func (s *site) read(path string) (int, http.Header, string) {
+	s.t.Helper()
+	res, err := http.Get(s.url + path)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	text, err := io.ReadAll(res.Body)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return res.StatusCode, res.Header, strings.ReplaceAll(string(text), "\r\n ", "")
+}
+
+// subscribe makes a feed and returns its path.
+func subscribe(c *client, team bool, language string) string {
+	c.site.t.Helper()
+	address := c.want(201, "POST", feedPath, fmt.Sprintf(`{"team":%t,"language":%q}`, team, language)).at("address").(string)
+	path, ok := strings.CutPrefix(address, c.site.url)
+	if !ok || !strings.HasSuffix(path, ".ics") {
+		c.site.t.Fatal(address)
+	}
+	return path
+}
+
+func TestFeed(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	o.off(o.mei, o.vacation, "approved", "2026-07-06", "2026-07-06", "1")
+	o.off(o.mei, o.sick, "approved", "2026-07-07", "2026-07-07", "8")
+	o.off(o.mei, o.sick, "approved", "2026-07-20", "2026-07-20", "4")
+	o.off(o.mei, o.sick, "requested", "2026-08-03", "2026-08-03", "4")
+	o.off(o.omar, o.vacation, "approved", "2026-07-06", "2026-07-06", "1")
+	o.off(o.omar, o.vacation, "approved", "2026-05-11", "2026-05-12", "1")
+	titles := func(path string) string {
+		t.Helper()
+		status, _, text := o.read(path)
+		if status != 200 {
+			return fmt.Sprint(status)
+		}
+		var all []string
+		for line := range strings.SplitSeq(text, "\r\n") {
+			if title, ok := strings.CutPrefix(line, "SUMMARY:"); ok {
+				all = append(all, title)
+			}
+		}
+		return strings.Join(all, ", ")
+	}
+	equal(t, "none yet", asJSON(o.omarC.want(200, "GET", feedPath, "").body), `{"allowed":true,"feed":null}`)
+	path := subscribe(o.omarC, true, "en")
+	equal(t, "not used yet", o.omarC.want(200, "GET", feedPath, "").at("feed", "lastUsedAt"), nil)
+	// Even their own from before the window isn't in it.
+	const both = "Mei Tanaka is away, Omar Adler is away, Mei Tanaka is away for part of the day"
+	equal(t, "with the team", titles(path), both)
+	status, header, text := o.read(path)
+	equal(t, "answer", fmt.Sprintf("%d %s %s %s", status, header.Get("Content-Type"), header.Get("Cache-Control"), header.Get("X-Robots-Tag")), "200 text/calendar; charset=utf-8 private, no-store noindex")
+	for _, word := range []string{"Sick", "Vacation", "sea", "amount"} {
+		if strings.Contains(text, word) {
+			t.Errorf("the feed has %q:\n%s", word, text)
+		}
+	}
+	feed := o.omarC.want(200, "GET", feedPath, "").at("feed").(map[string]any)
+	if feed["team"] != true || feed["lastUsedAt"] == nil || len(feed) != 3 {
+		t.Error(feed)
+	}
+
+	secret := strings.TrimSuffix(path[strings.LastIndex(path, "/")+1:], ".ics")
+	var kept string
+	if err := o.db.QueryRow(t.Context(), "SELECT (SELECT string_agg(f::text, '') FROM away_feeds f) || (SELECT string_agg(l::text, '') FROM log l)").Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(kept, secret) {
+		t.Error("the database has the secret")
+	}
+	entry := o.ada.want(200, "GET", "/api/serenehr/1/log?kind=changes", "")
+	equal(t, "log", fmt.Sprint(entry.at("results", 0, "action"), entry.at("results", 0, "subject"), entry.at("results", 0, "fields")), "addawayFeed[]")
+
+	const none = `{"error":{"message":"There is no calendar at this address."}}`
+	gone := func(what, path string) {
+		t.Helper()
+		status, _, text := o.read(path)
+		equal(t, what, fmt.Sprint(status, " ", strings.TrimSpace(text)), "404 "+none)
+	}
+	base := path[:strings.LastIndex(path, "/")+1]
+	gone("wrong", base+"wrong.ics")
+	gone("without .ics", strings.TrimSuffix(path, ".ics"))
+	own := subscribe(o.omarC, false, "de")
+	gone("the old one", path)
+	equal(t, "only their own", titles(own), "Omar Adler ist abwesend")
+	o.omarC.want(204, "DELETE", feedPath, "")
+	gone("ended", own)
+	o.omarC.want(204, "DELETE", feedPath, "")
+
+	o.omarC.want(400, "POST", feedPath, `{"team":true,"language":"xx"}`)
+	o.omarC.want(400, "POST", feedPath, `{"language":"en"}`)
+	o.anonymous().want(401, "POST", feedPath, `{"team":true,"language":"en"}`)
+	token := o.omarC.want(201, "POST", tokensPath, `{"name":"Script"}`).at("token").(string)
+	for method, body := range map[string]string{"GET": "", "POST": `{"team":true,"language":"en"}`, "DELETE": ""} {
+		o.withToken("omar@example.com", token).want(403, method, feedPath, body)
+	}
+
+	// What it has follows what the person may see at that moment.
+	path = subscribe(o.omarC, true, "en")
+	o.ada.want(200, "POST", people+"/"+o.omar+"/tables/jobInfo", `{"date":"2026-06-01","reportsTo":"`+o.hr+`"}`)
+	equal(t, "another manager", titles(path), "Omar Adler is away")
+	lena := subscribe(o.lena, true, "en")
+	equal(t, "Lena", titles(lena), both)
+	o.exec("UPDATE users SET active = false WHERE email = 'lena@example.com'")
+	gone("account switched off", lena)
+	o.exec("UPDATE users SET active = true WHERE email = 'lena@example.com'")
+	o.ada.want(204, "PUT", awayPath+"/settings", `{"everyone":false,"feeds":false}`)
+	gone("feeds switched off", lena)
+	equal(t, "not allowed", asJSON(o.lena.want(200, "GET", feedPath, "").body), `{"allowed":false,"feed":null}`)
+	o.lena.want(409, "POST", feedPath, `{"team":true,"language":"en"}`)
+	o.ada.want(204, "PUT", awayPath+"/settings", `{"everyone":false,"feeds":true}`)
+	gone("feeds switched on again", lena)
+	path = subscribe(o.omarC, false, "en")
+	o.ada.want(200, "POST", people+"/"+o.omar+"/tables/employmentStatus", `{"date":"2026-06-10","employmentStatus":"Terminated"}`)
+	gone("left", path)
+	o.omarC.want(403, "GET", feedPath, "")
+}
+
+// Not at the same time as other tests, because the log is everyone's.
+func TestFeedSecretIsNotLogged(t *testing.T) {
+	o := newOffice(t)
+	path := subscribe(o.meiC, true, "en")
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(old)
+	o.db.Close()
+	status, _, _ := o.read(path)
+	equal(t, "status", status, 500)
+	secret := strings.TrimSuffix(path[strings.LastIndex(path, "/")+1:], ".ics")
+	if text := logs.String(); !strings.Contains(text, "request failed") || strings.Contains(text, secret) {
+		t.Errorf("the log has: %s", text)
 	}
 }

@@ -92,11 +92,11 @@ func (s *Service) startOIDC(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return oidcFailure(w, r, "unavailable", "discovery")
 	}
-	state, nonce, verifier := newSecret(), newSecret(), oauth2.GenerateVerifier()
+	state, nonce, verifier := NewSecret(), NewSecret(), oauth2.GenerateVerifier()
 	cookie := strings.Join([]string{state, nonce, verifier, base64.RawURLEncoding.EncodeToString([]byte(dest))}, ".")
 	batch := &pgx.Batch{}
 	batch.Queue("DELETE FROM oidc_attempts WHERE expires_at <= now()")
-	batch.Queue("INSERT INTO oidc_attempts (cookie_hash, expires_at) VALUES ($1, $2)", hashSecret(cookie), time.Now().Add(attemptLife))
+	batch.Queue("INSERT INTO oidc_attempts (cookie_hash, expires_at) VALUES ($1, $2)", HashSecret(cookie), time.Now().Add(attemptLife))
 	if err := s.DB.SendBatch(r.Context(), batch).Close(); err != nil {
 		return oidcFailure(w, r, "unavailable", "saving attempt")
 	}
@@ -116,7 +116,7 @@ func (s *Service) callback(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return oidcFailure(w, r, "expired", "missing cookie")
 	}
-	done, err := s.DB.Exec(r.Context(), "DELETE FROM oidc_attempts WHERE cookie_hash = $1 AND expires_at > now()", hashSecret(cookie.Value))
+	done, err := s.DB.Exec(r.Context(), "DELETE FROM oidc_attempts WHERE cookie_hash = $1 AND expires_at > now()", HashSecret(cookie.Value))
 	if err != nil {
 		return oidcFailure(w, r, "unavailable", "reading attempt")
 	}
