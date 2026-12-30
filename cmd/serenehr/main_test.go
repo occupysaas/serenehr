@@ -123,3 +123,59 @@ func TestAddUser(t *testing.T) {
 		})
 	}
 }
+
+func TestBackupCommands(t *testing.T) {
+	var keys strings.Builder
+	if err := backupKey(&keys); err != nil {
+		t.Fatal(err)
+	}
+	private, public := "", ""
+	for line := range strings.Lines(keys.String()) {
+		if line = strings.TrimSpace(line); strings.HasPrefix(line, "AGE-SECRET-KEY-1") {
+			private = line
+		} else if strings.HasPrefix(line, "age1") {
+			public = line
+		}
+	}
+	file := func(text string) *os.File {
+		path := filepath.Join(t.TempDir(), "file")
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = f.Close() })
+		return f
+	}
+	out := func() *os.File {
+		f, err := os.Create(filepath.Join(t.TempDir(), "out"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = f.Close() })
+		return f
+	}
+	read := func(f *os.File) string {
+		text, err := os.ReadFile(f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(text)
+	}
+	if err := encrypt(nil, file("PGDMP"), out()); err == nil || !strings.Contains(err.Error(), "SERENEHR_BACKUP_KEY") {
+		t.Errorf("without a key: %v", err)
+	}
+	t.Setenv("SERENEHR_BACKUP_KEY", public)
+	made, back := out(), out()
+	if err := encrypt(nil, file("PGDMP and more"), made); err != nil {
+		t.Fatal(err)
+	}
+	if err := decrypt(nil, file(private+"\n"+read(made)), back); err != nil || read(back) != "PGDMP and more" {
+		t.Errorf("decrypt: %v, %q", err, read(back))
+	}
+	if err := encrypt([]string{"file"}, file("PGDMP"), out()); err == nil {
+		t.Error("a word that nothing takes was taken")
+	}
+}

@@ -1,6 +1,6 @@
 # L1: Releases, upgrade and backup
 
-Status: waiting for the maintainer's approval.
+Status: approved (2026-12-30).
 
 ## Goal
 
