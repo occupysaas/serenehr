@@ -3,8 +3,14 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/occupysaas/serenehr/internal/company"
+	"github.com/occupysaas/serenehr/internal/timeoff"
 )
 
 const (
@@ -108,4 +114,290 @@ func TestExample(t *testing.T) {
 	o.ada.want(400, "POST", examplePath, `{"start":"soon","schedule":`+monthly+`}`)
 	o.ada.want(400, "POST", examplePath, `{"start":"2026-03-16","schedule":{}}`)
 	o.meiC.want(403, "POST", examplePath, `{"start":"2026-03-16","schedule":`+monthly+`}`)
+}
+
+// service is what the server runs each night.
+func (o *office) service() *timeoff.Service {
+	return &timeoff.Service{DB: o.db, Company: &company.Company{Now: func() time.Time { return *o.now.at.Load() }}}
+}
+
+func (o *office) accrue() {
+	o.t.Helper()
+	if err := o.service().Accrue(o.t.Context()); err != nil {
+		o.t.Fatal(err)
+	}
+}
+
+func assignPath(id string) string { return "/api/v1_1/employees/" + id + "/time_off/policies" }
+
+func from(policy, start string) string {
+	return fmt.Sprintf(`[{"timeOffPolicyId":%s,"accrualStartDate":%q}]`, policy, start)
+}
+
+// person is someone new without any time off.
+func (o *office) person(name, hired string) string {
+	o.t.Helper()
+	return o.hire(o.ada, name, "Adler", `,"hireDate":"`+hired+`"`)
+}
+
+// has is the balance of a category at the end of a day.
+func (o *office) has(id, kind, day string) string {
+	o.t.Helper()
+	for _, b := range o.ada.want(200, "GET", "/api/v1/employees/"+id+"/time_off/calculator?precision=4&end="+day, "").body.([]any) {
+		if b := b.(map[string]any); b["timeOffType"] == kind {
+			return b["balance"].(string)
+		}
+	}
+	return "none"
+}
+
+// written is every entry of a category, the oldest first.
+func (o *office) written(id, kind string) string {
+	o.t.Helper()
+	var out []string
+	for page := 1; ; page++ {
+		got := o.ada.want(200, "GET", fmt.Sprintf("/api/serenehr/1/employees/%s/time-off/%s/entries?page=%d", id, kind, page), "")
+		for _, e := range got.at("entries").([]any) {
+			e := e.(map[string]any)
+			out = append(out, fmt.Sprint(e["date"], " ", e["kind"], " ", e["amount"]))
+		}
+		if got.at("hasMore") != true {
+			break
+		}
+	}
+	slices.Reverse(out)
+	return strings.Join(out, ", ")
+}
+
+func TestAccrue(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	policy := o.accruing(o.vacation, "Grows", monthly)
+	noa := o.person("Noa", "2026-03-16")
+	got := o.ada.want(200, "PUT", assignPath(noa), from(policy, "2026-03-16"))
+	equal(t, "start", got.at(0, "accrualStartDate"), "2026-03-16")
+	equal(t, "listed", o.ada.want(200, "GET", assignPath(noa), "").at(0, "accrualStartDate"), "2026-03-16")
+	const spring = "2026-03-31 accrued 0.6452, 2026-04-30 accrued 1.25, 2026-05-31 accrued 1.25"
+	check := func() {
+		t.Helper()
+		equal(t, "entries", o.written(noa, o.vacation), spring)
+		equal(t, "now", o.has(noa, o.vacation, "2026-06-15"), "3.1452")
+		equal(t, "in April", o.has(noa, o.vacation, "2026-04-30"), "1.8952")
+		equal(t, "in December", o.has(noa, o.vacation, "2026-12-31"), "11.8952")
+		equal(t, "next year", o.has(noa, o.vacation, "2027-01-01"), "5.0000")
+	}
+	check()
+	o.accrue()
+	o.accrue()
+	check()
+	// A server that is late shows the same.
+	o.now.set(t, "2026-07-02T12:00:00Z")
+	equal(t, "late", o.has(noa, o.vacation, "2026-07-02"), "4.3952")
+	equal(t, "not written yet", o.written(noa, o.vacation), spring)
+	o.accrue()
+	equal(t, "after it", o.has(noa, o.vacation, "2026-07-02"), "4.3952")
+	equal(t, "written", o.written(noa, o.vacation), spring+", 2026-06-30 accrued 1.25")
+
+	shown := o.ada.want(200, "GET", "/api/serenehr/1/employees/"+noa+"/time-off", "").at("balances", 0).(map[string]any)
+	equal(t, "next", asJSON(shown["next"]), `{"amount":"1.25","date":"2026-07-31"}`)
+	equal(t, "expiring", asJSON(shown["expiring"]), `{"amount":"6.8952","date":"2027-01-01"}`)
+	later := o.ada.want(200, "GET", "/api/serenehr/1/employees/"+noa+"/time-off?on=2026-12-31", "")
+	equal(t, "on a day", later.at("balances", 0, "balance"), "11.90")
+	o.ada.want(400, "GET", "/api/serenehr/1/employees/"+noa+"/time-off?on=9999-12-31", "")
+	o.ada.want(400, "GET", "/api/v1/employees/"+noa+"/time_off/calculator?end=2199-12-31", "")
+	o.jonas.want(403, "GET", "/api/serenehr/1/employees/"+noa+"/time-off?on=2026-12-31", "")
+}
+
+// A server that was off over New Year writes what it would have written day by day.
+func TestAccrueLate(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	policy := o.accruing(o.vacation, "Grows", monthly)
+	late, daily := o.person("Noa", "2026-01-01"), o.person("Omar", "2026-01-01")
+	for _, id := range []string{late, daily} {
+		o.ada.want(200, "PUT", assignPath(id), from(policy, "2026-01-01"))
+		o.adjust(id, o.vacation, "2027-01-04", "-1")
+	}
+	day := time.Date(2026, 6, 16, 12, 0, 0, 0, time.UTC)
+	for ; day.Before(time.Date(2027, 1, 30, 0, 0, 0, 0, time.UTC)); day = day.AddDate(0, 0, 1) {
+		o.now.set(t, day.Format(time.RFC3339))
+		var id int64
+		if _, err := fmt.Sscan(daily, &id); err != nil {
+			t.Fatal(err)
+		}
+		if err := o.service().Settle(t.Context(), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o.accrue()
+	want := o.written(daily, o.vacation)
+	if !strings.Contains(want, "2027-01-01 expired -10, 2027-01-04 adjustment -1") {
+		t.Errorf("day by day: %s", want)
+	}
+	equal(t, "late", o.written(late, o.vacation), want)
+}
+
+func TestAccrueTogether(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	o.ada.want(200, "PUT", assignPath(o.mei), from(o.accruing(o.vacation, "Grows", monthly), "2026-06-01"))
+	id := o.ask("2026-08-03", "2026-08-03", "")
+	o.now.set(t, "2026-08-01T12:00:00Z")
+	var all sync.WaitGroup
+	for range 4 {
+		all.Go(func() {
+			if err := o.service().Accrue(t.Context()); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	all.Go(func() { o.rosa.want(200, "PUT", statusPath(id), yes) })
+	all.Wait()
+	equal(t, "once", o.written(o.mei, o.vacation), "2026-01-01 adjustment 10, 2026-06-30 accrued 1.25, 2026-07-31 accrued 1.25, 2026-08-03 used -1")
+}
+
+func TestStartOfPolicy(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	policy := o.accruing(o.vacation, "Grows", monthly)
+	noa := o.person("Noa", "2026-02-01")
+	path := "/api/serenehr/1/employees/" + noa + "/time-off/" + o.vacation + "/start"
+	body := `{"policyId":"` + policy + `","start":"2026-02-01"}`
+	equal(t, "before saving", o.ada.want(200, "POST", path, body).at("balance"), "5")
+	equal(t, "nothing yet", o.written(noa, o.vacation), "")
+	equal(t, "no policy yet", len(o.ada.want(200, "GET", assignPath(noa), "").body.([]any)), 0)
+	o.ada.want(200, "PUT", assignPath(noa), from(policy, "2026-02-01"))
+	equal(t, "after saving", o.has(noa, o.vacation, "2026-06-15"), "5.0000")
+
+	for _, start := range []string{`"2026-01-31"`, `"2031-06-16"`, `"soon"`, `null`} {
+		o.ada.want(400, "PUT", assignPath(o.person("Omar", "2026-02-01")), `[{"timeOffPolicyId":`+policy+`,"accrualStartDate":`+start+`}]`)
+	}
+	o.ada.want(400, "POST", path, `{"policyId":"`+o.openEnded+`","start":"2026-02-01"}`)
+	o.jonas.want(403, "POST", path, body)
+	o.jonas.want(403, "PUT", assignPath(noa), from(policy, "2026-02-01"))
+	equal(t, "without a schedule", o.ada.want(200, "PUT", assignPath(o.other), from(o.full, "2026-02-01")).at(0, "accrualStartDate"), nil)
+}
+
+func TestChangedSchedule(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	one := strings.Replace(monthly, "1.25", "1", 1)
+	two, three := strings.Replace(monthly, "1.25", "2", 1), strings.Replace(monthly, "1.25", "3", 1)
+	policy := o.accruing(o.vacation, "Grows", one)
+	noa := o.person("Noa", "2026-05-01")
+	o.ada.want(200, "PUT", assignPath(noa), from(policy, "2026-05-01"))
+	change := func(day, schedule string) {
+		t.Helper()
+		o.ada.want(204, "PUT", policyPath+policy, fmt.Sprintf(`{"name":"Grows","archived":false,"from":%q,"schedule":%s}`, day, schedule))
+	}
+	change("2026-07-01", three)
+	equal(t, "planned", o.has(noa, o.vacation, "2026-07-31"), "5.0000")
+	change("2026-06-16", three)
+	change("2026-06-16", two)
+	equal(t, "in June", o.has(noa, o.vacation, "2026-06-30"), "2.5000")
+	equal(t, "in July", o.has(noa, o.vacation, "2026-07-31"), "4.5000")
+	o.now.set(t, "2026-08-01T12:00:00Z")
+	o.accrue()
+	equal(t, "written", o.written(noa, o.vacation), "2026-05-31 accrued 1, 2026-06-15 accrued 0.5, 2026-06-30 accrued 1, 2026-07-31 accrued 2")
+}
+
+func TestEndAndAgain(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	last := o.accruing(o.vacation, "Last day", strings.Replace(monthly, "1.25", "1", 1))
+	first := o.accruing(o.vacation, "First day", strings.Replace(monthly, `"1.25"`, `"1"`, 1)[:len(monthly)-4]+`,"early":true}`)
+	june := func(id string) string {
+		t.Helper()
+		return o.has(id, o.vacation, "2026-06-30")
+	}
+	end := func(id string) {
+		t.Helper()
+		o.ada.want(204, "DELETE", "/api/serenehr/1/employees/"+id+"/time-off/"+o.vacation+"/policy", "")
+	}
+	for name, policy := range map[string]string{"last": last, "first": first} {
+		noa := o.person("Noa", "2026-06-01")
+		give := func(status int, policy, start string) {
+			t.Helper()
+			o.ada.want(status, "PUT", assignPath(noa), from(policy, start))
+		}
+		give(200, policy, "2026-06-01")
+		give(200, policy, "2026-06-01")
+		equal(t, name+", saved twice", june(noa), "1.0000")
+		end(noa)
+		if name == "last" {
+			equal(t, "the share of 14 days", june(noa), "none")
+			equal(t, "is written", o.written(noa, o.vacation), "2026-06-14 accrued 0.4667")
+		}
+		give(400, policy, "2026-06-01") // It was paid already.
+		give(400, policy, "2026-07-01")
+		give(200, policy, "2026-06-15")
+		equal(t, name+", again", june(noa), "1.0000")
+		give(200, map[string]string{"last": first, "first": last}[name], "2026-06-15")
+		equal(t, name+", another", june(noa), "1.0000")
+		give(200, o.full, "2026-06-15")
+		equal(t, name+", without", o.has(noa, o.vacation, "2026-12-31"), map[string]string{"last": "1.0000", "first": "1.0000"}[name])
+	}
+	// The start can change until something is written.
+	omar := o.person("Omar", "2026-01-01")
+	o.ada.want(200, "PUT", assignPath(omar), from(last, "2026-08-01"))
+	o.ada.want(200, "PUT", assignPath(omar), from(last, "2026-05-01"))
+	o.ada.want(409, "PUT", assignPath(omar), from(last, "2026-04-01"))
+}
+
+func TestLateEntry(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	none := strings.Replace(monthly, "1.25", "0", 1)
+	o.now.set(t, "2026-12-31T12:00:00Z")
+	noa := o.person("Noa", "2025-01-01")
+	o.ada.want(200, "PUT", assignPath(noa), from(o.accruing(o.vacation, "Grows", none), "2025-01-01"))
+	o.adjust(noa, o.vacation, "2026-12-01", "8")
+	o.now.set(t, "2027-01-05T12:00:00Z")
+	equal(t, "before it is written", o.has(noa, o.vacation, "2027-01-05"), "5.0000")
+	o.accrue()
+	equal(t, "cut", o.written(noa, o.vacation), "2026-12-01 adjustment 8, 2027-01-01 expired -3")
+	took := func(day, amount, balance string) {
+		t.Helper()
+		o.adjust(noa, o.vacation, day, amount)
+		equal(t, "after "+amount, o.has(noa, o.vacation, "2027-01-05"), balance)
+	}
+	took("2026-12-28", "-1", "5.0000")
+	if text := o.written(noa, o.vacation); !strings.HasSuffix(text, "2027-01-01 expired -3, 2027-01-01 expired 1") {
+		t.Error(text)
+	}
+	took("2026-12-29", "-4", "3.0000")
+	took("2026-12-30", "4", "5.0000")
+	o.accrue()
+	took("2027-01-04", "2", "7.0000")
+
+	// Time off that is recorded late does the same.
+	mei := o.mei
+	o.adjust(mei, o.vacation, "2026-01-02", "-2") // 8 days
+	o.ada.want(200, "PUT", assignPath(mei), from(o.accruing(o.vacation, "Grows too", none), "2026-01-01"))
+	equal(t, "of 8", o.has(mei, o.vacation, "2027-01-05"), "5.0000")
+	o.lena.want(201, "PUT", askPath(mei), asked("approved", o.vacation, "2026-12-28", "2026-12-28", ""))
+	equal(t, "of 7", o.has(mei, o.vacation, "2027-01-05"), "5.0000")
+}
+
+func TestLeaves(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	policy := o.accruing(o.vacation, "Grows", strings.Replace(monthly, "1.25", "1", 1))
+	leave := func(id, day string) {
+		t.Helper()
+		status := o.ada.want(200, "GET", "/api/v1/meta/lists", "")
+		_ = status
+		o.ada.want(200, "POST", people+"/"+id+"/tables/employmentStatus", `{"date":"`+day+`","employmentStatus":"Terminated"}`)
+	}
+	early, late := o.person("Noa", "2026-01-01"), o.person("Omar", "2026-01-01")
+	for _, id := range []string{early, late} {
+		o.ada.want(200, "PUT", assignPath(id), from(policy, "2026-05-01"))
+	}
+	leave(early, "2026-06-15")
+	equal(t, "its share", o.has(early, o.vacation, "2026-06-30"), "1.5000")
+	equal(t, "nothing is cut", o.has(early, o.vacation, "2027-06-30"), "1.5000")
+	o.now.set(t, "2026-07-10T12:00:00Z")
+	o.accrue()
+	leave(late, "2026-06-15")
+	equal(t, "what was earned stays", o.has(late, o.vacation, "2026-12-31"), "2.0000")
 }

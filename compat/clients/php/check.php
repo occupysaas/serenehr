@@ -22,6 +22,7 @@ function connect(string $key): ApiClient {
 $client = connect(getenv('API_KEY'));
 $policy = (int) getenv('POLICY');
 $category = (int) getenv('CATEGORY');
+$growing = (int) getenv('GROWING');
 $start = '2020-01-01T00:00:00Z'; // the library can't put a DateTime in an address, here and below
 
 // What there is
@@ -94,7 +95,7 @@ $holidays->deleteCompanyHolidayAsync($day->getId())->wait();
 // Time off
 $timeOff = $client->timeOff();
 same('types', array_map(fn($t) => $t->getId(), $timeOff->listTimeOffTypes()->getTimeOffTypes()), [(string) $category]);
-same('policies', array_map(fn($p) => $p->getId(), $timeOff->listTimeOffPolicies()), [$policy]);
+same('policies', array_map(fn($p) => $p->getId(), $timeOff->listTimeOffPolicies()), [$policy, $growing]);
 $timeOff->assignTimeOffPoliciesV11((int) $id, [['timeOffPolicyId' => $policy, 'accrualStartDate' => null]]);
 same('assigned', $timeOff->listEmployeeTimeOffPoliciesV11($id)[0]->getTimeOffPolicyId(), (string) $policy);
 $timeOff->adjustTimeOffBalance((int) $id, new Model\AdjustTimeOffBalance(['date' => new DateTime('2026-01-01'), 'time_off_type_id' => $category, 'amount' => 12.5, 'note' => 'Agreed']));
@@ -114,6 +115,11 @@ $done = $timeOff->listTimeOffRequests(null, null, 'view', $id, null, null, $star
 same('approved', array_map(fn($r) => [$r->getId(), $r->getStatus()->getStatus(), $r->getNotes()->getManager()], $done), [[(string) $asked->getId(), 'approved', 'Enjoy']]);
 $timeOff->createTimeOffHistoryAsync((int) $id, new Model\TimeOffHistory(['date' => new DateTime('2026-01-02'), 'event_type' => 'override', 'time_off_type_id' => $category, 'amount' => 1]))->wait();
 same('taken', $timeOff->getTimeOffBalance($id, null, '2026-12-31')[0]->getBalance(), '12.00');
+$following = (int) date('Y') + 1;
+$timeOff->assignTimeOffPoliciesV11((int) $id, [['timeOffPolicyId' => $growing, 'accrualStartDate' => "$following-01-01"]]);
+same('grows from', $timeOff->listEmployeeTimeOffPoliciesV11($id)[0]->getAccrualStartDate()->format('Y-m-d'), "$following-01-01");
+$grown = $timeOff->getTimeOffBalance($id, null, "$following-12-31")[0];
+same('next year', [$grown->getBalance(), $grown->getPolicyType()], ['24.00', 'accruing']);
 
 // What goes wrong
 foreach ([

@@ -640,6 +640,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/employees/{id}/time-off/{type}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What someone would have today with an accruing policy from a day */
+        post: operations["previewTimeOffStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -1978,19 +1995,23 @@ export interface components {
             policyId: string | null;
             policyName: string | null;
             /** @enum {string|null} */
-            policyKind: "manual" | "discretionary" | null;
+            policyKind: "accruing" | "manual" | "discretionary" | null;
             /** @description A decimal with two places. */
             balance: string;
             /** @description Since the year began. */
             used: string;
             /** @description Whether the category is archived, so that nobody can ask for more of it. */
             archived: boolean;
+            next: components["schemas"]["TimeOffChange"] | null;
+            expiring: components["schemas"]["TimeOffChange"] | null;
         };
         TimeOffChoice: {
             id: string;
             name: string;
             typeId: string;
             typeName: string;
+            /** @enum {string} */
+            kind: "accruing" | "manual" | "discretionary";
         };
         TimeOff: {
             canEdit: boolean;
@@ -2005,7 +2026,7 @@ export interface components {
             /** Format: date */
             date: string;
             /** @enum {string} */
-            kind: "adjustment" | "used";
+            kind: "adjustment" | "used" | "accrued" | "expired" | "reset";
             amount: string;
             /** @description After this entry, exactly. */
             balance: string;
@@ -2200,6 +2221,14 @@ export interface components {
         TimeOffExampleAsked: {
             start: string;
             schedule: components["schemas"]["TimeOffSchedule"];
+        };
+        TimeOffChange: {
+            date: string;
+            amount: string;
+        };
+        TimeOffStart: {
+            policyId: string;
+            start: string;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -4434,7 +4463,10 @@ export interface operations {
     };
     getTimeOff: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The day of the balances. Without it, today. */
+                on?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -4450,6 +4482,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimeOff"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Nobody is signed in. */
@@ -5168,6 +5209,71 @@ export interface operations {
             };
             /** @description The person may not do this. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewTimeOffStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeOffStart"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        balance: string;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

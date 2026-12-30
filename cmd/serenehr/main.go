@@ -18,6 +18,7 @@ import (
 	"os/signal"
 	"regexp"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/mail"
 	"github.com/occupysaas/serenehr/internal/server"
 	"github.com/occupysaas/serenehr/internal/store"
+	"github.com/occupysaas/serenehr/internal/timeoff"
 	"github.com/occupysaas/serenehr/web"
 	"golang.org/x/term"
 )
@@ -241,6 +243,13 @@ func run(ctx context.Context, ready func(address string)) error {
 	address := "http://" + ln.Addr().String()
 	slog.Info("serenehr is ready", "address", address, "version", version)
 	ready(address)
+
+	// Balances grow while the server runs. It ends before the database closes.
+	working, stop := context.WithCancel(ctx)
+	var work sync.WaitGroup
+	work.Go(func() { (&timeoff.Service{DB: db, Company: ours}).Run(working) })
+	defer work.Wait()
+	defer stop()
 
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()

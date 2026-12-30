@@ -51,6 +51,7 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/time-off/example", as(managers(s.example)))
 	mux.HandleFunc("GET "+auth.Path+"/employees/{id}/time-off", as(s.show))
 	mux.HandleFunc("GET "+auth.Path+"/employees/{id}/time-off/{type}/entries", as(s.entries))
+	mux.HandleFunc("POST "+auth.Path+"/employees/{id}/time-off/{type}/start", as(s.startOfPolicy))
 	mux.HandleFunc("DELETE "+auth.Path+"/employees/{id}/time-off/{type}/policy", as(s.unassign))
 }
 

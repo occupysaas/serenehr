@@ -1635,6 +1635,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The day of the balances. Without it, today.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1670,6 +1678,16 @@
           },
           "404": {
             "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2582,6 +2600,100 @@
           },
           "403": {
             "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/time-off/{type}/start": {
+      "post": {
+        "operationId": "previewTimeOffStart",
+        "summary": "What someone would have today with an accruing policy from a day",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "balance"
+                  ],
+                  "properties": {
+                    "balance": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3752,7 +3864,9 @@
           "policyKind",
           "balance",
           "used",
-          "archived"
+          "archived",
+          "next",
+          "expiring"
         ],
         "properties": {
           "typeId": {
@@ -3786,6 +3900,7 @@
               "null"
             ],
             "enum": [
+              "accruing",
               "manual",
               "discretionary",
               null
@@ -3802,6 +3917,26 @@
           "archived": {
             "type": "boolean",
             "description": "Whether the category is archived, so that nobody can ask for more of it."
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimeOffChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiring": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimeOffChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -3811,7 +3946,8 @@
           "id",
           "name",
           "typeId",
-          "typeName"
+          "typeName",
+          "kind"
         ],
         "properties": {
           "id": {
@@ -3825,6 +3961,14 @@
           },
           "typeName": {
             "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "accruing",
+              "manual",
+              "discretionary"
+            ]
           }
         }
       },
@@ -3883,7 +4027,10 @@
             "type": "string",
             "enum": [
               "adjustment",
-              "used"
+              "used",
+              "accrued",
+              "expired",
+              "reset"
             ]
           },
           "amount": {
@@ -4618,6 +4765,36 @@
           },
           "schedule": {
             "$ref": "#/components/schemas/TimeOffSchedule"
+          }
+        }
+      },
+      "TimeOffChange": {
+        "type": "object",
+        "required": [
+          "date",
+          "amount"
+        ],
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          }
+        }
+      },
+      "TimeOffStart": {
+        "type": "object",
+        "required": [
+          "policyId",
+          "start"
+        ],
+        "properties": {
+          "policyId": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
           }
         }
       }

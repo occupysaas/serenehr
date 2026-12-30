@@ -54,6 +54,28 @@ func (a *Amount) UnmarshalText(text []byte) error {
 	return nil
 }
 
+// fixed has so many decimals, from 0 to 4, rounded half away from zero.
+func (a Amount) fixed(decimals int) string {
+	step := one
+	for range decimals {
+		step /= 10
+	}
+	half := step / 2
+	if a < 0 {
+		half = -half
+	}
+	rounded := (a + half) / step * step
+	sign := ""
+	if rounded < 0 {
+		sign, rounded = "-", -rounded
+	}
+	text := sign + strconv.FormatInt(int64(rounded/one), 10)
+	if decimals > 0 {
+		text += "." + strconv.FormatInt(int64(one+rounded%one), 10)[1:][:decimals]
+	}
+	return text
+}
+
 // Cost is what a day takes from a balance, or gives to it.
 type Cost struct {
 	Day    string

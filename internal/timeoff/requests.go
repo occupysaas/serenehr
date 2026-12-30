@@ -117,6 +117,8 @@ type plan struct {
 	// Approving says that other requests that wait don't count: the first that is approved
 	// gets the time.
 	Approving bool
+	// Looking says that nothing is decided, so nobody has to wait for it. It needs a snapshot.
+	Looking bool
 }
 
 // The reasons why a plan isn't possible. The interface knows them.
@@ -158,8 +160,12 @@ func (s *Service) look(ctx context.Context, tx pgx.Tx, p *plan) (*outcome, error
 	var kind, units string
 	var below int64
 	// The lock keeps the units and the policy as they are.
+	lock := " FOR SHARE OF a, t"
+	if p.Looking {
+		lock = ""
+	}
 	err := tx.QueryRow(ctx, `SELECT p.kind, (p.below * 10000)::bigint, t.units FROM time_off_assignments a JOIN time_off_policies p ON p.id = a.policy_id JOIN time_off_types t ON t.id = a.type_id
-		WHERE a.employee_id = $1 AND a.type_id = $2 FOR SHARE OF a, t`, p.Employee, p.Type).Scan(&kind, &below, &units)
+		WHERE a.employee_id = $1 AND a.type_id = $2`+lock, p.Employee, p.Type).Scan(&kind, &below, &units)
 	if errors.Is(err, pgx.ErrNoRows) {
 		o.Problem = noPolicy
 		return o, nil
@@ -661,15 +667,15 @@ func (s *Service) created(w http.ResponseWriter, r *http.Request, v *access.View
 	}
 	out["approvers"], out["comments"], out["overlappingRequests"] = steps, []any{}, []any{}
 	out["policyType"], out["usedYearToDate"], out["balanceOnDateOfRequest"] = "", nil, nil
-	balances, err := s.Balances(r.Context(), q.Employee, q.End, 4)
+	balances, err := s.Balances(r.Context(), q.Employee, q.End)
 	if err != nil {
 		return err
 	}
 	for _, b := range balances {
 		if b.Type == q.Type && b.Policy != nil {
-			out["policyType"], out["usedYearToDate"] = *b.Kind, json.Number(b.Used)
+			out["policyType"], out["usedYearToDate"] = *b.Kind, json.Number(b.Used.fixed(4))
 			if *b.Kind != "discretionary" {
-				out["balanceOnDateOfRequest"] = json.Number(b.Amount)
+				out["balanceOnDateOfRequest"] = json.Number(b.Amount.fixed(4))
 			}
 		}
 	}
@@ -800,8 +806,9 @@ func (s *Service) preview(w http.ResponseWriter, r *http.Request, v *access.View
 	if err != nil {
 		return err
 	}
+	p.Looking = true
 	var o *outcome
-	if err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+	if err := pgx.BeginTxFunc(ctx, s.DB, snapshot, func(tx pgx.Tx) error {
 		if body.Replaces != nil {
 			old, _ := httpapi.ParseID(*body.Replaces)
 			if _, err := s.replaced(ctx, tx, v, p, old); err != nil {

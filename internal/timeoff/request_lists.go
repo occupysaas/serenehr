@@ -150,7 +150,7 @@ func (s *Service) forInterface(ctx context.Context, v *access.Viewer, all []*Req
 		return nil, err
 	}
 	var opened access.Opened
-	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+	err = pgx.BeginTxFunc(ctx, s.DB, snapshot, func(tx pgx.Tx) error {
 		for _, q := range all {
 			opened.Add(v, q.Employee, fields.TimeOff)
 			change := canChange(v, q)
@@ -164,7 +164,9 @@ func (s *Service) forInterface(ctx context.Context, v *access.Viewer, all []*Req
 				one.WaitingFor = append(one.WaitingFor, d.Name)
 			}
 			if q.State == requested {
-				o, err := s.look(ctx, tx, approving(q))
+				p := approving(q)
+				p.Looking = true
+				o, err := s.look(ctx, tx, p)
 				if err != nil {
 					return err
 				}
