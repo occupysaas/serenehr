@@ -1,6 +1,6 @@
 # T4: Accrual and carry-over
 
-Status: approved by the maintainer (2026-12-29), with the six calls at the end.
+Status: built. Approved by the maintainer (2026-12-29), with the six calls at the end.
 
 Issue: [#19](https://github.com/occupysaas/serenehr/issues/19). Needs T1 (balances), which is built,
 and changes the check of requests from T3.

@@ -164,7 +164,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request, v *access.Vie
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"types": all})
+	httpapi.JSON(w, http.StatusOK, map[string]any{"types": all, "today": v.Today})
 	return nil
 }
 

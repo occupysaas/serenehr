@@ -275,13 +275,16 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		Type     string `json:"typeId"`
 		TypeName string `json:"typeName"`
 		Kind     string `json:"kind"`
+		Units    string `json:"units"`
 	}
 	out := struct {
 		Edit     bool      `json:"canEdit"`
 		Today    string    `json:"today"`
 		Balances []balance `json:"balances"`
 		Policies []choice  `json:"policies"`
-	}{v.Field(id, fields.TimeOff) == access.Edit, v.Today, []balance{}, []choice{}}
+		// Hired is for whoever gives a policy, if they may see it.
+		Hired *string `json:"hired"`
+	}{v.Field(id, fields.TimeOff) == access.Edit, v.Today, []balance{}, []choice{}, nil}
 	for _, b := range all {
 		one := balance{Type: strconv.FormatInt(b.Type, 10), Name: b.Name, Units: b.Units, PolicyName: b.PolicyName, Kind: b.Kind, Balance: b.Amount.fixed(2), Used: b.Used.fixed(2), Archived: b.Archived, ByHours: byHours[b.Type]}
 		for _, e := range coming[b.Type] {
@@ -299,7 +302,12 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		out.Balances = append(out.Balances, one)
 	}
 	if out.Edit {
-		rows, err := s.DB.Query(r.Context(), `SELECT p.id::text, p.name, t.id::text, t.name, p.kind FROM time_off_policies p JOIN time_off_types t ON t.id = p.type_id
+		if v.Field(id, hireDate) >= access.View {
+			if err := s.DB.QueryRow(r.Context(), "SELECT hire_date::text FROM employees WHERE id = $1", id).Scan(&out.Hired); err != nil {
+				return err
+			}
+		}
+		rows, err := s.DB.Query(r.Context(), `SELECT p.id::text, p.name, t.id::text, t.name, p.kind, t.units FROM time_off_policies p JOIN time_off_types t ON t.id = p.type_id
 			WHERE NOT p.archived AND NOT t.archived ORDER BY lower(t.name), lower(p.name)`)
 		if err != nil {
 			return err
@@ -313,6 +321,8 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 }
 
 const pageSize = 100
+
+var hireDate = fields.Find("hireDate")
 
 // entries explains a balance: each entry with the balance after it, newest first.
 func (s *Service) entries(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {

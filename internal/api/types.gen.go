@@ -1246,6 +1246,24 @@ func (e TimeOffChoiceKind) Valid() bool {
 	}
 }
 
+// Defines values for TimeOffChoiceUnits.
+const (
+	TimeOffChoiceUnitsDays  TimeOffChoiceUnits = "days"
+	TimeOffChoiceUnitsHours TimeOffChoiceUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffChoiceUnits enum.
+func (e TimeOffChoiceUnits) Valid() bool {
+	switch e {
+	case TimeOffChoiceUnitsDays:
+		return true
+	case TimeOffChoiceUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeOffEntryKind.
 const (
 	TimeOffEntryKindAccrued    TimeOffEntryKind = "accrued"
@@ -3511,6 +3529,9 @@ type TimeOff struct {
 	Balances []TimeOffBalance `json:"balances"`
 	CanEdit  bool             `json:"canEdit"`
 
+	// Hired The hire date, for whoever may give a policy and see it.
+	Hired *string `json:"hired"`
+
 	// Policies Those that can be given. Empty for whoever can't.
 	Policies []TimeOffChoice    `json:"policies"`
 	Today    openapi_types.Date `json:"today"`
@@ -3586,15 +3607,19 @@ type TimeOffChange struct {
 
 // TimeOffChoice defines model for TimeOffChoice.
 type TimeOffChoice struct {
-	Id       string            `json:"id"`
-	Kind     TimeOffChoiceKind `json:"kind"`
-	Name     string            `json:"name"`
-	TypeId   string            `json:"typeId"`
-	TypeName string            `json:"typeName"`
+	Id       string             `json:"id"`
+	Kind     TimeOffChoiceKind  `json:"kind"`
+	Name     string             `json:"name"`
+	TypeId   string             `json:"typeId"`
+	TypeName string             `json:"typeName"`
+	Units    TimeOffChoiceUnits `json:"units"`
 }
 
 // TimeOffChoiceKind defines model for TimeOffChoice.Kind.
 type TimeOffChoiceKind string
+
+// TimeOffChoiceUnits defines model for TimeOffChoice.Units.
+type TimeOffChoiceUnits string
 
 // TimeOffEntry defines model for TimeOffEntry.
 type TimeOffEntry struct {

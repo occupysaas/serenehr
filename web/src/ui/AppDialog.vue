@@ -23,7 +23,7 @@ const id = useId()
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const body = useTemplateRef<HTMLElement>('body')
 const asking = ref(false)
-// Without a field to start at, the text is read out with the title.
+// Without a field to start at, the text is read out with the title, and the keyboard scrolls it.
 const described = ref(false)
 // Closed dialogs inside this one have fields too.
 const firstField = () => [...body.value?.querySelectorAll<HTMLElement>(':is(input, select, textarea, a[href]):not(:disabled)') ?? []].find(field => field.checkVisibility())
@@ -97,7 +97,7 @@ const sizes = () => props.large
       <IconButton icon="close" :label="t('action.close')" @click="requestClose" />
     </header>
     <!-- In a very low window, such as at 400% zoom, the whole dialog scrolls. -->
-    <div :id="`${id}-text`" ref="body" class="min-h-0 grow overflow-y-auto px-4 pt-1 pb-4 [@media(height<30rem)]:shrink-0 [@media(height<30rem)]:overflow-y-visible"><slot /></div>
+    <div :id="`${id}-text`" ref="body" :tabindex="described ? 0 : undefined" class="min-h-0 grow overflow-y-auto px-4 pt-1 pb-4 [@media(height<30rem)]:shrink-0 [@media(height<30rem)]:overflow-y-visible"><slot /></div>
     <footer v-if="asking" class="flex flex-wrap items-center justify-end gap-2 border-t border-rule bg-accent-soft p-4">
       <p role="alert" class="grow font-bold">{{ t('dialog.discardQuestion') }}</p>
       <AppButton data-keep @click="keepEditing">{{ t('dialog.keepEditing') }}</AppButton>

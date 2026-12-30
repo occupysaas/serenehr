@@ -1254,7 +1254,8 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "types"
+                    "types",
+                    "today"
                   ],
                   "properties": {
                     "types": {
@@ -1262,6 +1263,10 @@
                       "items": {
                         "$ref": "#/components/schemas/TimeOffType"
                       }
+                    },
+                    "today": {
+                      "type": "string",
+                      "format": "date"
                     }
                   }
                 }
@@ -11799,7 +11804,8 @@
           "name",
           "typeId",
           "typeName",
-          "kind"
+          "kind",
+          "units"
         ],
         "properties": {
           "id": {
@@ -11821,6 +11827,13 @@
               "manual",
               "discretionary"
             ]
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "days"
+            ]
           }
         }
       },
@@ -11830,7 +11843,8 @@
           "canEdit",
           "today",
           "balances",
-          "policies"
+          "policies",
+          "hired"
         ],
         "properties": {
           "canEdit": {
@@ -11852,6 +11866,13 @@
               "$ref": "#/components/schemas/TimeOffChoice"
             },
             "description": "Those that can be given. Empty for whoever can't."
+          },
+          "hired": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hire date, for whoever may give a policy and see it."
           }
         }
       },

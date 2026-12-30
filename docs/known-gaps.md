@@ -26,11 +26,14 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | T2 | Holidays are entered by hand, each year again. There is no catalog, so `globalHolidayUuid` answers 404. | |
 | T2 | The country of an address must be a code or the English name to match a holiday. | Choose by location instead. |
 | T2 | A change to the company's usual week also changes how the past counts. | Give people their own week from the day it changes. |
-| T1 | Balances don't grow by themselves, and `accrualStartDate` isn't kept. | Adjust balances by hand until T4. |
 | T1 | The log says that someone's time off policy changed, not from which to which. | |
 | A3 | Signing in isn't in the log, and neither are requests that were refused. | |
 | A3 | Whoever runs the database can still remove the log's protection. | Give that access to few people, and keep backups elsewhere. |
 | A3 | A connection pooler such as PgBouncer must keep a connection for a whole session (`pool_mode = session`). Otherwise the log can name the wrong person. | |
 | A3 | The log grows forever. | A4 decides how long it is kept. |
-| T3 | The days of next year count only once someone has entered them, so nobody can ask for them before. | Adjust balances with a date in that year until T4. |
 | T3 | Nobody gets a message when a request waits or was decided. | The menu shows how many wait, until N1. |
+| T4 | Time can't carry over on the work anniversary, only on one day of the year for everyone with the policy. | Give each group its own policy with its own day. |
+| T4 | Someone who already earned time gets another accruing policy only from today, not from a later day. | Change it on that day, or plan a new schedule for the policy. |
+| T4 | If someone's leaving is recorded late, what they earned since then stays. | Adjust the balance. |
+| T4 | Time can't be earned and locked for a while. A policy can only start earning later. | Say in the policy's name from when it may be used. |
+| T4 | Hours of work are entered by hand, one person at a time. | Enter them for each pay period. |

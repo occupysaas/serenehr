@@ -2031,6 +2031,8 @@ export interface components {
             typeName: string;
             /** @enum {string} */
             kind: "accruing" | "manual" | "discretionary";
+            /** @enum {string} */
+            units: "hours" | "days";
         };
         TimeOff: {
             canEdit: boolean;
@@ -2039,6 +2041,8 @@ export interface components {
             balances: components["schemas"]["TimeOffBalance"][];
             /** @description Those that can be given. Empty for whoever can't. */
             policies: components["schemas"]["TimeOffChoice"][];
+            /** @description The hire date, for whoever may give a policy and see it. */
+            hired: string | null;
         };
         TimeOffEntry: {
             id: string;
@@ -4192,6 +4196,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         types: components["schemas"]["TimeOffType"][];
+                        /** Format: date */
+                        today: string;
                     };
                 };
             };
