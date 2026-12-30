@@ -1,6 +1,6 @@
 # E6: People update their own details
 
-Status: draft, waits for the maintainer's approval. The calls to approve are at the end.
+Status: approved by the maintainer (2026-12-30), with the six calls at the end.
 
 ## Goal
 
