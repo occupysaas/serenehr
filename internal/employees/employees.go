@@ -69,9 +69,14 @@ func Load(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, wanted []*fie
 	return all, nil
 }
 
+// querier is a pool or a transaction.
+type querier interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
 // LoadAll reads fields of employees without asking who may see them. Only code with a rule of
 // its own may use it, such as the directory. Everything else uses Load.
-func LoadAll(ctx context.Context, db *pgxpool.Pool, today string, wanted []*fields.Field, ids []int64) ([]Record, error) {
+func LoadAll(ctx context.Context, db querier, today string, wanted []*fields.Field, ids []int64) ([]Record, error) {
 	columns := []string{"e.id"}
 	for _, f := range wanted {
 		columns = append(columns, f.Select())
@@ -316,6 +321,16 @@ func taken(err error) error {
 	return err
 }
 
+// Set writes columns of an employee. The caller has asked who may, and checked the values.
+func Set(ctx context.Context, tx pgx.Tx, employee int64, columns []string, values []any) error {
+	sets := []string{"changed_at = now()"}
+	for i, column := range columns {
+		sets = append(sets, column+" = $"+strconv.Itoa(i+2))
+	}
+	_, err := tx.Exec(ctx, "UPDATE employees SET "+strings.Join(sets, ", ")+" WHERE id = $1", append([]any{employee}, values...)...)
+	return taken(err)
+}
+
 func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
 	if !v.May(access.AddEmployees) {
 		return httpapi.Fail(http.StatusForbidden, "You don't have permission to add an employee.")
@@ -383,13 +398,9 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if len(c.columns) == 0 && len(c.rows) == 0 {
 		return httpapi.Fail(http.StatusBadRequest, "There is nothing to change.")
 	}
-	sets := []string{"changed_at = now()"}
-	for i, column := range c.columns {
-		sets = append(sets, column+" = $"+strconv.Itoa(i+2))
-	}
 	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(r.Context(), "UPDATE employees SET "+strings.Join(sets, ", ")+" WHERE id = $1", append([]any{record.ID}, c.values...)...); err != nil {
-			return taken(err)
+		if err := Set(r.Context(), tx, record.ID, c.columns, c.values); err != nil {
+			return err
 		}
 		dates := map[string]string{}
 		// The status starts with the hire date only if that changes too.
@@ -425,6 +436,7 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request, v *access.View
 		Type     string   `json:"type"`
 		Value    *string  `json:"value"`
 		Editable bool     `json:"editable"`
+		Asks     bool     `json:"asks"`
 		Required bool     `json:"required"`
 		Options  []string `json:"options"`
 	}
@@ -439,7 +451,7 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request, v *access.View
 	}{ID: strconv.FormatInt(record.ID, 10), Own: record.ID == v.Employee, Fields: []field{}, CanSetAccount: v.User.Administrator, TimeOff: v.Field(record.ID, fields.TimeOff) >= access.View}
 	for _, f := range fields.All {
 		if level := record.Can(f); level >= access.View {
-			answer.Fields = append(answer.Fields, field{f.Name, f.Group, f.Type, record.Values[f.Name], level == access.Edit, f.Required, append([]string{}, f.Options...)})
+			answer.Fields = append(answer.Fields, field{f.Name, f.Group, f.Type, record.Values[f.Name], level == access.Edit, level == access.Ask, f.Required, append([]string{}, f.Options...)})
 		}
 	}
 	if v.User.Administrator {

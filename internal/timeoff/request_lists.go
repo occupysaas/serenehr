@@ -304,13 +304,3 @@ func (s *Service) waiting(w http.ResponseWriter, r *http.Request, v *access.View
 	httpapi.JSON(w, http.StatusOK, map[string]any{"requests": out, "count": len(ids), "hasMore": to < len(ids)})
 	return nil
 }
-
-// countWaiting is for the menu. It opens nothing, so nothing goes into the log.
-func (s *Service) countWaiting(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	ids, err := s.waitingIDs(r.Context(), v)
-	if err != nil {
-		return err
-	}
-	httpapi.JSON(w, http.StatusOK, map[string]int{"count": len(ids)})
-	return nil
-}

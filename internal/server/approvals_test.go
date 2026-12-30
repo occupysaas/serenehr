@@ -27,15 +27,15 @@ func TestApprovalRules(t *testing.T) {
 	}
 	kinds := ada.want(200, "GET", rulesPath, "").at("rules").([]any)
 	equal(t, "kinds", len(kinds), len(approvals.Kinds))
-	equal(t, "at first", ada.want(200, "GET", rulesPath, "").at("rules", 0, "steps", 0, "approvers", 0, "kind"), "manager")
+	equal(t, "at first", ada.want(200, "GET", rulesPath, "").at("rules", 1, "steps", 0, "approvers", 0, "kind"), "manager")
 
 	role := s.role(ada, "Office", s.number(ada, "mei@example.com"), "", "")
 	person := `{"kind":"person","id":` + s.number(ada, "ada@example.com") + `}`
 	office := `{"kind":"role","id":"` + role + `"}`
 	ada.want(204, "PUT", rulesPath+"/timeOff", `{"steps":[{"all":false,"approvers":[{"kind":"managersManager"}]},{"all":true,"approvers":[`+person+`,`+office+`]}]}`)
 	got := ada.want(200, "GET", rulesPath, "")
-	equal(t, "second step", got.at("rules", 0, "steps", 1, "all"), true)
-	equal(t, "role", got.at("rules", 0, "steps", 1, "approvers", 1, "id"), role)
+	equal(t, "second step", got.at("rules", 1, "steps", 1, "all"), true)
+	equal(t, "role", got.at("rules", 1, "steps", 1, "approvers", 1, "id"), role)
 	equal(t, "name", got.at("roles", 1, "name"), "Office") // after HR
 	// A role that approves something can't go.
 	ada.want(409, "DELETE", roles+"/"+role, "")

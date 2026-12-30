@@ -95,6 +95,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, _ *Viewer) error 
 		Name     string `json:"name"`
 		Group    string `json:"group"`
 		Editable bool   `json:"editable"`
+		Askable  bool   `json:"askable"`
 	}
 	catalog := []field{}
 	for _, f := range fields.ForAccess() {
@@ -102,7 +103,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, _ *Viewer) error 
 		if f.Table != nil {
 			group = f.Table.Name
 		}
-		catalog = append(catalog, field{f.Name, group, f.Writable() || f.Separate})
+		catalog = append(catalog, field{f.Name, group, f.Writable() || f.Separate, f.Askable()})
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"roles": all, "fields": catalog, "permissions": Permissions})
 	return nil
@@ -128,10 +129,13 @@ func (c *roleChange) check() error {
 	}
 	seen := map[[2]string]bool{}
 	for _, g := range c.Access {
-		known := g.Field == "*" || slices.ContainsFunc(fields.ForAccess(), func(f *fields.Field) bool { return f.Name == g.Field })
+		at := slices.IndexFunc(fields.ForAccess(), func(f *fields.Field) bool { return f.Name == g.Field })
+		known := g.Field == "*" || at >= 0
 		key := [2]string{g.Scope, g.Field}
 		if !slices.Contains(Scopes, g.Scope) || levels[g.Level] == None || seen[key] || !known {
 			wrong["access"] = "Something is wrong about " + g.Scope + " " + g.Field + " " + g.Level + "."
+		} else if levels[g.Level] == Ask && (g.Scope != "self" || at < 0 || !fields.ForAccess()[at].Askable()) {
+			wrong["access"] = "People can only ask to change their own record, and not " + g.Field + "."
 		}
 		seen[key] = true
 	}

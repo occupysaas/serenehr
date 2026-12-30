@@ -65,6 +65,10 @@ type Field struct {
 // Writable says whether it can be changed.
 func (f *Field) Writable() bool { return f.Column != "" }
 
+// Askable says whether people can ask to change it in their own record. What has a history
+// isn't, such as the job and pay.
+func (f *Field) Askable() bool { return f.Writable() && f.Table == nil }
+
 // alias is what the field's table is called in From.
 func (f *Field) alias() string {
 	if f.Table != nil {
