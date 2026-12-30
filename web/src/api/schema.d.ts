@@ -934,6 +934,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/employees/{id}/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Goals of an employee, 50 a page, by due date. */
+        get: operations["list-goals-of"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/goals/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Goals of others that are shared with the person. */
+        get: operations["list-shared-goals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/goals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One goal, with what the person may do. */
+        get: operations["get-goal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/goals/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comments on a goal, newest first, 50 a page. */
+        get: operations["list-comments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -2077,6 +2145,7 @@ export interface components {
             /** @description Null unless the person can set it. */
             account: components["schemas"]["LinkedAccount"] | null;
             canSeeTimeOff: boolean;
+            canSeeGoals: boolean;
         };
         AccountChoice: {
             /** @description The address of the account, or null for none. */
@@ -2731,6 +2800,95 @@ export interface components {
             name: string;
             shared: boolean;
             choices: components["schemas"]["ReportChoices"];
+        };
+        /** @enum {string} */
+        GoalState: "inProgress" | "completed" | "closed";
+        GoalCounts: {
+            inProgress: number;
+            completed: number;
+            closed: number;
+        };
+        GoalStep: {
+            id: string;
+            title: string;
+            done: boolean;
+        };
+        GoalPerson: {
+            id: string;
+            name: string;
+        };
+        GoalRights: {
+            canSetProgress: boolean;
+            canShare: boolean;
+            canEdit: boolean;
+            canReopen: boolean;
+            canDelete: boolean;
+            canAlign: boolean;
+            canComment: boolean;
+        };
+        GoalLine: {
+            id: string;
+            employeeId: string;
+            employeeName: string;
+            title: string;
+            /** Format: date */
+            dueDate: string;
+            percentComplete: number;
+            state: components["schemas"]["GoalState"];
+            /** Format: date */
+            completedOn: string | null;
+            /** @description How many there are. Without any, the progress is set by hand. */
+            milestones: number;
+            milestonesDone: number;
+            comments: number;
+        };
+        GoalDetails: {
+            id: string;
+            employeeId: string;
+            employeeName: string;
+            title: string;
+            /** Format: date */
+            dueDate: string;
+            percentComplete: number;
+            state: components["schemas"]["GoalState"];
+            /** Format: date */
+            completedOn: string | null;
+            /** @description How many there are. Without any, the progress is set by hand. */
+            milestones: number;
+            milestonesDone: number;
+            comments: number;
+            description: string;
+            steps: components["schemas"]["GoalStep"][];
+            /** @description Without the owner. */
+            sharedWith: components["schemas"]["GoalPerson"][];
+            /** @description The goal that this one helps with. Null also if the person may not see it. */
+            alignedWith: components["schemas"]["GoalPerson"] | null;
+            rights: components["schemas"]["GoalRights"];
+        };
+        GoalPage: {
+            goals: components["schemas"]["GoalLine"][];
+            hasMore: boolean;
+            counts: components["schemas"]["GoalCounts"];
+            canCreate: boolean;
+            canAlign: boolean;
+        };
+        SharedGoals: {
+            goals: components["schemas"]["GoalLine"][];
+            hasMore: boolean;
+            counts: components["schemas"]["GoalCounts"];
+        };
+        WrittenComment: {
+            id: string;
+            author: string | null;
+            /** Format: date-time */
+            at: string;
+            text: string;
+            canEdit: boolean;
+            canDelete: boolean;
+        };
+        CommentPage: {
+            comments: components["schemas"]["WrittenComment"][];
+            hasMore: boolean;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -6867,6 +7025,199 @@ export interface operations {
             };
             /** @description The person may not do this. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-goals-of": {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["GoalState"];
+                page?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalPage"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-shared-goals": {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["GoalState"];
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedGoals"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-goal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalDetails"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-comments": {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPage"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
