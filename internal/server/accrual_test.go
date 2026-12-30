@@ -401,3 +401,50 @@ func TestLeaves(t *testing.T) {
 	leave(late, "2026-06-15")
 	equal(t, "what was earned stays", o.has(late, o.vacation, "2026-12-31"), "2.0000")
 }
+
+func TestAskAhead(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	// Mei has 2 days now, 5 at the start of September and 9 at the end of the year, of which 5 stay.
+	o.adjust(o.mei, o.vacation, "2026-01-01", "-10")
+	o.ada.want(200, "PUT", assignPath(o.mei), from(o.accruing(o.vacation, "Grows", strings.Replace(monthly, "1.25", "1", 1)), "2026-04-01"))
+	preview := func(start, end string) string {
+		t.Helper()
+		got := o.meiC.want(200, "POST", previewPath(o.mei), fmt.Sprintf(`{"typeId":%q,"start":%q,"end":%q}`, o.vacation, start, end))
+		return fmt.Sprint(got.at("before"), " ", got.at("after"), " ", got.at("problem"), " ", got.at("problemDay"))
+	}
+	refused := func(start, end, message string) {
+		t.Helper()
+		got := o.meiC.want(400, "PUT", askPath(o.mei), asked("requested", o.vacation, start, end, ""))
+		equal(t, start+" to "+end, got.at("error", "fields", "timeOffTypeId"), "The balance isn't enough: "+message+".")
+	}
+	equal(t, "now", preview("2026-06-22", "2026-06-24"), "2 -1 tooMuch 2026-06-24")
+	equal(t, "5 days in September", preview("2026-09-07", "2026-09-14"), "5 0 <nil> <nil>")
+	equal(t, "6 days", preview("2026-09-07", "2026-09-15"), "5 -1 tooMuch 2026-09-15")
+	refused("2026-09-07", "2026-09-15", "1 is missing on 2026-09-15")
+	equal(t, "5 in January", preview("2027-01-04", "2027-01-11"), "5 0 <nil> <nil>")
+	refused("2027-01-04", "2027-01-12", "1 is missing on 2027-01-12")
+
+	// Time taken in December isn't cut in January.
+	december := o.ask("2026-12-07", "2026-12-10", "")
+	equal(t, "with 4 in December", preview("2027-01-04", "2027-01-11"), "5 0 <nil> <nil>")
+	o.rosa.want(200, "PUT", statusPath(december), yes)
+	equal(t, "approved", o.has(o.mei, o.vacation, "2027-01-01"), "5.0000")
+
+	// What is promised for September can't be used in July.
+	september := o.ask("2026-09-07", "2026-09-07", "")
+	list := o.rosa.want(200, "GET", "/api/serenehr/1/time-off/waiting", "")
+	equal(t, "the approver sees", fmt.Sprint(list.at("requests", 0, "before"), " ", list.at("requests", 0, "after")), "5 4")
+	o.rosa.want(200, "PUT", statusPath(september), yes)
+	o.meiC.want(200, "PUT", statusPath(december), `{"status":"canceled"}`)
+	rest := o.ask("2026-09-08", "2026-09-14", "") // 4 days, so all 5 of September are gone
+	o.rosa.want(200, "PUT", statusPath(rest), yes)
+	refused("2026-07-06", "2026-07-06", "1 is missing on 2026-09-14")
+	// In December there are 4 again, and nothing is cut.
+	equal(t, "at the end", o.has(o.mei, o.vacation, "2027-01-01"), "4.0000")
+
+	// It fails at approval if less was earned than promised.
+	november := o.ask("2026-11-02", "2026-11-03", "")
+	o.ada.want(200, "PUT", assignPath(o.mei), from(o.full, "2026-06-15"))
+	o.rosa.want(400, "PUT", statusPath(november), yes)
+}

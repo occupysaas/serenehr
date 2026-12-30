@@ -182,16 +182,15 @@ func (s *Service) look(ctx context.Context, tx pgx.Tx, p *plan) (*outcome, error
 		if err != nil {
 			return nil, err
 		}
-		for _, entry := range entries {
-			if entry.Day <= p.Last {
-				o.Before += entry.Amount
-			}
+		without, with, err := s.foresee(ctx, tx, p, entries)
+		if err != nil {
+			return nil, err
 		}
-		o.After = o.Before
+		o.Before, o.After = sum(without, p.Last), sum(with, p.Last)
 		for _, cost := range p.Costs {
 			o.After -= cost.Amount
 		}
-		if low, day := lowest(entries, p.Costs); len(p.Costs) > 0 && low < -o.Below {
+		if low, day := lowest(with, p.Costs); len(p.Costs) > 0 && low < -o.Below {
 			o.Problem, o.Day, o.Missing = tooMuch, day, -o.Below-low
 		}
 	}
@@ -208,6 +207,52 @@ func (s *Service) look(ctx context.Context, tx pgx.Tx, p *plan) (*outcome, error
 		o.Problem = nothing
 	}
 	return o, nil
+}
+
+// foresee adds what will be earned and cut to the entries, once without the plan and once with
+// it: time that is taken before a cut isn't lost there. The costs of the plan aren't in either.
+func (s *Service) foresee(ctx context.Context, tx pgx.Tx, p *plan, entries []Cost) (without, with []Cost, err error) {
+	r, err := s.rules(ctx, tx, p.Employee, p.Type)
+	if err != nil || r == nil {
+		return entries, entries, err
+	}
+	until := p.Last
+	for _, entry := range entries {
+		until = max(until, entry.Day)
+	}
+	until = min(until, furthest(s.today()))
+	// The last cut is worked out again, so what is there of it doesn't count.
+	last := r.lastCarry(r.Done)
+	_, cut, err := written(ctx, tx, p.Employee, p.Type, last)
+	if err != nil {
+		return nil, nil, err
+	}
+	if cut != 0 {
+		entries = append(entries, Cost{last, -cut})
+	}
+	add := func(costs []Cost) []Cost {
+		all := slices.Clone(entries)
+		for _, cost := range costs {
+			all = append(all, Cost{cost.Day, -cost.Amount})
+		}
+		done := slices.Clone(entries)
+		for _, e := range r.replay(all, until) {
+			done = append(done, Cost{e.Day, e.Amount})
+		}
+		return done
+	}
+	return add(nil), add(p.Costs), nil
+}
+
+// sum is the balance at the end of a day.
+func sum(entries []Cost, day string) Amount {
+	var all Amount
+	for _, entry := range entries {
+		if entry.Day <= day {
+			all += entry.Amount
+		}
+	}
+	return all
 }
 
 // check is look for a plan that must be possible.
