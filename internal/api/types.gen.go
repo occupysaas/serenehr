@@ -1061,6 +1061,7 @@ func (e ListFieldValuesOptionsArchived) Valid() bool {
 const (
 	LogEntryActionAdd    LogEntryAction = "add"
 	LogEntryActionChange LogEntryAction = "change"
+	LogEntryActionExport LogEntryAction = "export"
 	LogEntryActionRemove LogEntryAction = "remove"
 	LogEntryActionView   LogEntryAction = "view"
 )
@@ -1071,6 +1072,8 @@ func (e LogEntryAction) Valid() bool {
 	case LogEntryActionAdd:
 		return true
 	case LogEntryActionChange:
+		return true
+	case LogEntryActionExport:
 		return true
 	case LogEntryActionRemove:
 		return true
@@ -1141,6 +1144,24 @@ func (e ProfileFieldType) Valid() bool {
 	case ProfileFieldTypeUrl:
 		return true
 	case ProfileFieldTypeWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportChoicesWho.
+const (
+	ReportChoicesWhoAll     ReportChoicesWho = "all"
+	ReportChoicesWhoWorking ReportChoicesWho = "working"
+)
+
+// Valid indicates whether the value is a known member of the ReportChoicesWho enum.
+func (e ReportChoicesWho) Valid() bool {
+	switch e {
+	case ReportChoicesWhoAll:
+		return true
+	case ReportChoicesWhoWorking:
 		return true
 	default:
 		return false
@@ -1711,6 +1732,33 @@ func (e ListLogParamsKind) Valid() bool {
 	case Changes:
 		return true
 	case Views:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ShowHeadcountParamsBy.
+const (
+	ShowHeadcountParamsByDepartment              ShowHeadcountParamsBy = "department"
+	ShowHeadcountParamsByDivision                ShowHeadcountParamsBy = "division"
+	ShowHeadcountParamsByEmploymentHistoryStatus ShowHeadcountParamsBy = "employmentHistoryStatus"
+	ShowHeadcountParamsByJobTitle                ShowHeadcountParamsBy = "jobTitle"
+	ShowHeadcountParamsByLocation                ShowHeadcountParamsBy = "location"
+)
+
+// Valid indicates whether the value is a known member of the ShowHeadcountParamsBy enum.
+func (e ShowHeadcountParamsBy) Valid() bool {
+	switch e {
+	case ShowHeadcountParamsByDepartment:
+		return true
+	case ShowHeadcountParamsByDivision:
+		return true
+	case ShowHeadcountParamsByEmploymentHistoryStatus:
+		return true
+	case ShowHeadcountParamsByJobTitle:
+		return true
+	case ShowHeadcountParamsByLocation:
 		return true
 	default:
 		return false
@@ -3207,6 +3255,26 @@ type GrantLevel string
 // GrantScope defines model for Grant.Scope.
 type GrantScope string
 
+// Headcount defines model for Headcount.
+type Headcount struct {
+	Day    openapi_types.Date `json:"day"`
+	Groups []struct {
+		Count int `json:"count"`
+
+		// Name Null for people without a value.
+		Name *string `json:"name"`
+	} `json:"groups"`
+
+	// LeftOut People of whom the reader may not see what is needed to count them.
+	LeftOut int `json:"leftOut"`
+	Months  []struct {
+		Count int                `json:"count"`
+		Day   openapi_types.Date `json:"day"`
+	} `json:"months"`
+	Today openapi_types.Date `json:"today"`
+	Total int                `json:"total"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Status HealthStatus `json:"status"`
@@ -3415,6 +3483,14 @@ type ListFieldValues struct {
 // ListFieldValuesOptionsArchived defines model for ListFieldValues.Options.Archived.
 type ListFieldValuesOptionsArchived string
 
+// ListToSave defines model for ListToSave.
+type ListToSave struct {
+	// Choices What a list shows.
+	Choices ReportChoices `json:"choices"`
+	Name    string        `json:"name"`
+	Shared  bool          `json:"shared"`
+}
+
 // LogEntry defines model for LogEntry.
 type LogEntry struct {
 	// Account The account that it is about.
@@ -3449,6 +3525,23 @@ type LogPerson struct {
 	Name *string `json:"name"`
 }
 
+// Move defines model for Move.
+type Move struct {
+	Day    openapi_types.Date `json:"day"`
+	Id     string             `json:"id"`
+	Name   *string            `json:"name"`
+	Reason *string            `json:"reason"`
+	Type   *string            `json:"type"`
+}
+
+// Moves defines model for Moves.
+type Moves struct {
+	Count   int    `json:"count"`
+	HasMore bool   `json:"hasMore"`
+	LeftOut int    `json:"leftOut"`
+	People  []Move `json:"people"`
+}
+
 // NewId defines model for NewId.
 type NewId struct {
 	Id string `json:"id"`
@@ -3479,6 +3572,9 @@ type OwnAccess struct {
 	// EmployeeId The person's own employee record.
 	EmployeeId  *string      `json:"employeeId"`
 	Permissions []Permission `json:"permissions"`
+
+	// Reports Whether the person sees anyone else, whom reports are for.
+	Reports bool `json:"reports"`
 }
 
 // PagedResponse defines model for PagedResponse.
@@ -3566,6 +3662,70 @@ type ReorderCustomTableFieldsRequest struct {
 	Id      *int  `json:"id,omitempty"`
 }
 
+// ReportChoices What a list shows.
+type ReportChoices struct {
+	// Day Whose values count, or empty for today.
+	Day     *string         `json:"day,omitempty"`
+	Down    *bool           `json:"down,omitempty"`
+	Fields  []string        `json:"fields"`
+	Filters *[]ReportFilter `json:"filters,omitempty"`
+
+	// Sort A field, or empty.
+	Sort *string `json:"sort,omitempty"`
+
+	// Who Those who work here on the day, or all.
+	Who ReportChoicesWho `json:"who"`
+}
+
+// ReportChoicesWho Those who work here on the day, or all.
+type ReportChoicesWho string
+
+// ReportField defines model for ReportField.
+type ReportField struct {
+	Group   string `json:"group"`
+	Name    string `json:"name"`
+	Options []struct {
+		Label string `json:"label"`
+		Value string `json:"value"`
+	} `json:"options"`
+	Type string `json:"type"`
+}
+
+// ReportFields defines model for ReportFields.
+type ReportFields struct {
+	Fields []ReportField      `json:"fields"`
+	Today  openapi_types.Date `json:"today"`
+}
+
+// ReportFilter A field with one kind of test.
+type ReportFilter struct {
+	// Any One of several values of a list: ids for the company's own lists, names for others.
+	Any      *[]string           `json:"any,omitempty"`
+	Contains *string             `json:"contains,omitempty"`
+	Field    string              `json:"field"`
+	From     *openapi_types.Date `json:"from,omitempty"`
+	Given    *bool               `json:"given,omitempty"`
+	To       *openapi_types.Date `json:"to,omitempty"`
+}
+
+// ReportRow defines model for ReportRow.
+type ReportRow struct {
+	// Hidden The places of the values that the reader may not see.
+	Hidden []int     `json:"hidden"`
+	Id     string    `json:"id"`
+	Values []*string `json:"values"`
+}
+
+// ReportRows defines model for ReportRows.
+type ReportRows struct {
+	HasMore bool `json:"hasMore"`
+
+	// LeftOut People who are missing because the reader may not see a value that decides.
+	LeftOut int         `json:"leftOut"`
+	Rows    []ReportRow `json:"rows"`
+	Total   int         `json:"total"`
+}
+
 // Role defines model for Role.
 type Role struct {
 	Access []Grant `json:"access"`
@@ -3613,6 +3773,20 @@ type Roles struct {
 	Fields      []RoleField  `json:"fields"`
 	Permissions []Permission `json:"permissions"`
 	Roles       []Role       `json:"roles"`
+}
+
+// SavedList defines model for SavedList.
+type SavedList struct {
+	// Choices What a list shows.
+	Choices  ReportChoices `json:"choices"`
+	Editable bool          `json:"editable"`
+	Id       string        `json:"id"`
+	Name     string        `json:"name"`
+	Own      bool          `json:"own"`
+	Owner    string        `json:"owner"`
+
+	// Shared Everyone who can open reports sees it.
+	Shared bool `json:"shared"`
 }
 
 // Session defines model for Session.
@@ -4394,6 +4568,43 @@ type StartSingleSignOnParams struct {
 	Return *string `form:"return,omitempty" json:"return,omitempty"`
 }
 
+// ExportReportJSONBody defines body for ExportReport for application/json ContentType.
+type ExportReportJSONBody struct {
+	// Choices What a list shows.
+	Choices  ReportChoices `json:"choices"`
+	Language string        `json:"language"`
+}
+
+// ShowHeadcountParams defines parameters for ShowHeadcount.
+type ShowHeadcountParams struct {
+	Day *openapi_types.Date    `form:"day,omitempty" json:"day,omitempty"`
+	By  *ShowHeadcountParamsBy `form:"by,omitempty" json:"by,omitempty"`
+}
+
+// ShowHeadcountParamsBy defines parameters for ShowHeadcount.
+type ShowHeadcountParamsBy string
+
+// ListJoinersParams defines parameters for ListJoiners.
+type ListJoinersParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+	To   openapi_types.Date `form:"to" json:"to"`
+	Page *int               `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListLeaversParams defines parameters for ListLeavers.
+type ListLeaversParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+	To   openapi_types.Date `form:"to" json:"to"`
+	Page *int               `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// RunReportJSONBody defines body for RunReport for application/json ContentType.
+type RunReportJSONBody struct {
+	// Choices What a list shows.
+	Choices ReportChoices `json:"choices"`
+	Page    int           `json:"page"`
+}
+
 // ListStandInsParams defines parameters for ListStandIns.
 type ListStandInsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -4953,6 +5164,18 @@ type AddTimeOffHoursJSONRequestBody = TimeOffHours
 
 // PreviewTimeOffStartJSONRequestBody defines body for PreviewTimeOffStart for application/json ContentType.
 type PreviewTimeOffStartJSONRequestBody = TimeOffStart
+
+// ExportReportJSONRequestBody defines body for ExportReport for application/json ContentType.
+type ExportReportJSONRequestBody ExportReportJSONBody
+
+// SaveListJSONRequestBody defines body for SaveList for application/json ContentType.
+type SaveListJSONRequestBody = ListToSave
+
+// ChangeListJSONRequestBody defines body for ChangeList for application/json ContentType.
+type ChangeListJSONRequestBody = ListToSave
+
+// RunReportJSONRequestBody defines body for RunReport for application/json ContentType.
+type RunReportJSONRequestBody RunReportJSONBody
 
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleChange

@@ -43,3 +43,8 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E6 | Programs written for BambooHR can't ask for a change that needs approval. | The web app, or our own API under `/api/serenehr/1`. |
 | E6 | What was asked for is kept with the request forever, also after it was refused. | A4 decides how long it is kept. |
 | E6 | A work email address or employee number that someone else has can be asked for, if a role allows it, and then can't be approved. | The approver is told, and can refuse. |
+| E7 | Someone who came back counts only from the new hire date, if it was never recorded that they left. | Add the day they left to the employment status history. |
+| E7 | Choices of a list that weren't saved are gone after leaving the page. | Save the list. |
+| E7 | Reports don't have time off, sums or averages, charts, or a schedule. | Export the list. |
+| E7 | A CSV file opens in a single column if the computer's region expects another separator than the language of SereneHR. | Import the file, and choose the separator there. |
+| E7 | `GET /api/v1/employees` can be filtered by a sensitive field, and the log has only those who were found. | |

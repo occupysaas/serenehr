@@ -32,7 +32,7 @@ void list.restart()
 watch([about, by, kind], () => void list.restart())
 
 const tables = ['jobInfo', 'compensation', 'employmentStatus', 'workWeek']
-const subject = (e: Entry) => t(e.action === 'view' ? 'log.view' : `log.${e.action}`, { what: e.action === 'view' ? '' : t(tables.includes(e.subject) ? `table.${e.subject}` : `log.subject.${e.subject}`) })
+const subject = (e: Entry) => t(`log.${e.action}`, { what: !e.subject ? '' : t(tables.includes(e.subject) ? `table.${e.subject}` : `log.subject.${e.subject}`) })
 function field(name: string) {
   const [scope, of] = name.split('.')
   if (of) return `${t(`scope.${scope}`)}: ${of === '*' ? t('roles.everything') : t(`field.${of}`)}`
