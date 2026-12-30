@@ -2535,6 +2535,64 @@
         }
       }
     },
+    "/api/serenehr/1/time-off/example": {
+      "post": {
+        "operationId": "exampleTimeOffSchedule",
+        "summary": "What a made-up person earns with a schedule in two years",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffExampleAsked"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeOffExample"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/employees": {
       "post": {
         "operationId": "create-employee",
@@ -11250,7 +11308,9 @@
           "kind",
           "archived",
           "people",
-          "below"
+          "below",
+          "schedule",
+          "planned"
         ],
         "properties": {
           "id": {
@@ -11262,6 +11322,7 @@
           "kind": {
             "type": "string",
             "enum": [
+              "accruing",
               "manual",
               "discretionary"
             ]
@@ -11276,6 +11337,38 @@
           "below": {
             "type": "string",
             "description": "How far below zero a balance may go, in the units of the category."
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimeOffSchedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planned": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "from",
+                  "schedule"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "schedule": {
+                    "$ref": "#/components/schemas/TimeOffSchedule"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -11353,12 +11446,16 @@
           "kind": {
             "type": "string",
             "enum": [
+              "accruing",
               "manual",
               "discretionary"
             ]
           },
           "below": {
             "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TimeOffSchedule"
           }
         }
       },
@@ -11377,6 +11474,13 @@
           },
           "below": {
             "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TimeOffSchedule"
+          },
+          "from": {
+            "type": "string",
+            "description": "The first day of the schedule, today or later."
           }
         }
       },
@@ -12091,6 +12195,172 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "TimeOffLevel": {
+        "type": "object",
+        "required": [
+          "after",
+          "unit",
+          "amount"
+        ],
+        "properties": {
+          "after": {
+            "type": "integer",
+            "description": "How long after service began the level starts."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "days",
+              "weeks",
+              "months",
+              "years"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "description": "A number with at most 4 decimals, in the units of the category."
+          },
+          "perHours": {
+            "type": "string",
+            "description": "The hours of work that earn the amount. Only for hour."
+          },
+          "most": {
+            "type": "string",
+            "description": "The highest balance. Without it there is none."
+          },
+          "carry": {
+            "type": "string",
+            "description": "How much may carry over. Without it all does."
+          }
+        }
+      },
+      "TimeOffSchedule": {
+        "type": "object",
+        "required": [
+          "every",
+          "carryOver",
+          "levels"
+        ],
+        "properties": {
+          "every": {
+            "type": "string",
+            "enum": [
+              "hour",
+              "day",
+              "week",
+              "twoWeeks",
+              "halfMonth",
+              "month",
+              "quarter",
+              "halfYear",
+              "year",
+              "anniversary"
+            ]
+          },
+          "anchor": {
+            "type": "string",
+            "description": "A Monday on which a period of two weeks starts."
+          },
+          "early": {
+            "type": "boolean",
+            "description": "Adds the time on the first day of a period, not on its last."
+          },
+          "nextPeriod": {
+            "type": "boolean",
+            "description": "A new level counts from the next period."
+          },
+          "fullFirst": {
+            "type": "boolean",
+            "description": "The first period counts in full."
+          },
+          "carryOver": {
+            "type": "string",
+            "description": "The month and day of the carry-over, such as 01-01."
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "A balance below zero starts again at zero then."
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeOffLevel"
+            }
+          }
+        }
+      },
+      "TimeOffExample": {
+        "type": "object",
+        "required": [
+          "entries",
+          "hasMore"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "kind",
+                "amount",
+                "balance",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "accrued",
+                    "expired",
+                    "reset"
+                  ]
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "balance": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "to": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TimeOffExampleAsked": {
+        "type": "object",
+        "required": [
+          "start",
+          "schedule"
+        ],
+        "properties": {
+          "start": {
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TimeOffSchedule"
           }
         }
       },

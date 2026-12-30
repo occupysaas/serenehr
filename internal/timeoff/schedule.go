@@ -12,32 +12,33 @@ import (
 // Schedule says how a balance grows and what carries over. A policy has several of them after
 // each other when it is changed.
 type Schedule struct {
-	Starts string // the first day that it counts, or empty for from the beginning
-	Every  string // one of periods
+	Starts string `json:"-"`     // the first day that it counts, or empty for from the beginning
+	Every  string `json:"every"` // one of periods
 	// Anchor is a Monday on which a period of two weeks starts.
-	Anchor string
+	Anchor string `json:"anchor,omitempty"`
 	// Early adds the time on the first day of the period, and not on its last.
-	Early bool
+	Early bool `json:"early"`
 	// NextPeriod lets a new level wait for the next period.
-	NextPeriod bool
+	NextPeriod bool `json:"nextPeriod"`
 	// FullFirst gives the whole amount for a first period that began before the policy.
-	FullFirst bool
+	FullFirst bool `json:"fullFirst"`
 	// CarryOver is the month and day of the cut, such as 01-01.
-	CarryOver string
+	CarryOver string `json:"carryOver"`
 	// Reset lets a balance below zero start again at zero on that day.
-	Reset  bool
-	Levels []Level
+	Reset  bool    `json:"reset"`
+	Levels []Level `json:"levels"`
 }
 
 // Level is what someone earns from some time after their service began.
 type Level struct {
-	After  int
-	Unit   string // days, weeks, months or years
-	Amount Amount // for each period, or for PerHours hours of work
+	After  int    `json:"after"`
+	Unit   string `json:"unit"`   // days, weeks, months or years
+	Amount Amount `json:"amount"` // for each period, or for PerHours hours of work
 	// PerHours is only for hour.
-	PerHours Amount
+	PerHours Amount `json:"perHours,omitzero"`
 	// Most is the highest balance, and Carry how much carries over. Nil is without a limit.
-	Most, Carry *Amount
+	Most  *Amount `json:"most,omitempty"`
+	Carry *Amount `json:"carry,omitempty"`
 }
 
 const hourly = "hour"

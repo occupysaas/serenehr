@@ -39,6 +39,21 @@ func (a Amount) String() string {
 	return sign + strconv.FormatInt(int64(a/one), 10) + part
 }
 
+// unreadable stands for text that isn't an amount. Every check refuses it.
+const unreadable Amount = math.MinInt64
+
+// MarshalText and UnmarshalText let JSON have amounts as text, as everywhere in the API.
+func (a Amount) MarshalText() ([]byte, error) { return []byte(a.String()), nil }
+
+// UnmarshalText doesn't fail, so that the check can name the field.
+func (a *Amount) UnmarshalText(text []byte) error {
+	var ok bool
+	if *a, ok = ParseAmount(string(text)); !ok {
+		*a = unreadable
+	}
+	return nil
+}
+
 // Cost is what a day takes from a balance, or gives to it.
 type Cost struct {
 	Day    string
