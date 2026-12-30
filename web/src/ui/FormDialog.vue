@@ -7,7 +7,8 @@ import AppDialog from './AppDialog.vue'
 
 // A small dialog with a form. `save` checks it and sends it: it returns the answer, or
 // nothing if something in the form is wrong. `refused` can explain an answer in the form.
-const props = defineProps<{ title: string; dirty: boolean; save: () => Promise<{ response: Response }> | undefined; refused?: (status: number) => boolean }>()
+// `action` is another word for Save.
+const props = defineProps<{ title: string; dirty: boolean; save: () => Promise<{ response: Response }> | undefined; refused?: (status: number) => boolean; action?: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()
 const { t } = useI18n()
@@ -39,7 +40,7 @@ async function go() {
     </form>
     <template #footer="{ close }">
       <AppButton @click="close">{{ t('action.cancel') }}</AppButton>
-      <AppButton type="submit" :form="form" variant="primary" :aria-busy="busy">{{ t(busy ? 'state.loading' : 'action.save') }}</AppButton>
+      <AppButton type="submit" :form="form" variant="primary" :aria-busy="busy">{{ busy ? t('state.loading') : (action ?? t('action.save')) }}</AppButton>
     </template>
   </AppDialog>
 </template>

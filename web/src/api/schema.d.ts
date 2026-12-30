@@ -555,6 +555,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/employees/{id}/time-off/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a request for time off would cost, and whether it is possible. */
+        post: operations["previewTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/time-off/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An employee's requests for time off, newest first. */
+        get: operations["listTimeOffAsked"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/time-off/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The requests that wait for the person, oldest first. */
+        get: operations["listTimeOffWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/time-off/waiting/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many requests wait for the person. */
+        get: operations["countTimeOffWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -1846,6 +1914,8 @@ export interface components {
             archived: boolean;
             /** @description How many have it. */
             people: number;
+            /** @description How far below zero a balance may go, in the units of the category. */
+            below: string;
         };
         TimeOffType: {
             id: string;
@@ -1867,10 +1937,12 @@ export interface components {
             name: string;
             /** @enum {string} */
             kind: "manual" | "discretionary";
+            below?: string;
         };
         TimeOffPolicyChange: {
             name: string;
             archived: boolean;
+            below?: string;
         };
         TimeOffBalance: {
             typeId: string;
@@ -1885,6 +1957,8 @@ export interface components {
             balance: string;
             /** @description Since the year began. */
             used: string;
+            /** @description Whether the category is archived, so that nobody can ask for more of it. */
+            archived: boolean;
         };
         TimeOffChoice: {
             id: string;
@@ -1990,6 +2064,69 @@ export interface components {
             starts: string;
             /** Format: date */
             ends: string;
+        };
+        TimeOffPreviewRequest: {
+            typeId: string;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            days?: {
+                /** Format: date */
+                date: string;
+                amount: string;
+            }[];
+            replaces?: string;
+        };
+        TimeOffPreview: {
+            /** @enum {string} */
+            units: "hours" | "days";
+            days: {
+                /** Format: date */
+                date: string;
+                full: string;
+                amount: string;
+                holiday: string | null;
+            }[];
+            total: string;
+            before: string | null;
+            after: string | null;
+            below: string;
+            /** @enum {string|null} */
+            problem: "noPolicy" | "nothing" | "taken" | "tooMuch" | null;
+            /** Format: date */
+            problemDay: string | null;
+        };
+        TimeOffAsked: {
+            id: string;
+            employeeId: string;
+            name: string;
+            typeId: string;
+            typeName: string;
+            /** @enum {string} */
+            units: "hours" | "days";
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            total: string;
+            days: {
+                /** Format: date */
+                date: string;
+                amount: string;
+            }[];
+            /** @enum {string} */
+            state: "requested" | "approved" | "denied" | "canceled" | "superceded";
+            note: string;
+            answer: string;
+            waitingFor: string[];
+            canCancel: boolean;
+            canChange: boolean;
+            canDecide: boolean;
+            before: string | null;
+            after: string | null;
+            /** Format: date-time */
+            createdAt: string;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -4698,6 +4835,215 @@ export interface operations {
             };
             /** @description It doesn't exist, or the person may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeOffPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOffPreview"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It can't be done in the present state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTimeOffAsked: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        requests: components["schemas"]["TimeOffAsked"][];
+                        hasMore: boolean;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTimeOffWaiting: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        requests: components["schemas"]["TimeOffAsked"][];
+                        count: number;
+                        hasMore: boolean;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    countTimeOffWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        count: number;
+                    };
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -119,7 +119,7 @@ func TestLog(t *testing.T) {
 	const types = "/api/serenehr/1/time-off/types"
 	kind := ada.want(201, "POST", types, `{"name":"Sick","units":"days"}`).at("id").(string)
 	policy := ada.want(201, "POST", types+"/"+kind+"/policies", `{"name":"All","kind":"manual"}`).at("id").(string)
-	equal(t, "policy", last(2, ""), "Ada Bello add timeOffPolicy All [name]; Ada Bello add timeOffType Sick [name]")
+	equal(t, "policy", last(2, ""), "Ada Bello add timeOffPolicy All [below name]; Ada Bello add timeOffType Sick [name]")
 	ada.want(200, "PUT", "/api/v1_1/employees/"+other+"/time_off/policies", `[{"timeOffPolicyId":`+policy+`,"accrualStartDate":null}]`)
 	ada.want(201, "PUT", "/api/v1/employees/"+other+"/time_off/balance_adjustment", `{"date":"2026-01-01","timeOffTypeId":`+kind+`,"amount":2}`)
 	ada.want(200, "GET", "/api/serenehr/1/employees/"+other+"/time-off/"+kind+"/entries", "")
@@ -199,7 +199,7 @@ func TestLogHasEveryTable(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
 	without := map[string]string{
-		"log": "is the log", "approval_decisions": "says itself who decided what and when, and is never changed", "schema_migrations": "is about the server", "history_changes": "comes with a change to a row that is in the log",
+		"log": "is the log", "time_off_request_days": "belongs to a request that is in the log, and is never changed", "approval_decisions": "says itself who decided what and when, and is never changed", "schema_migrations": "is about the server", "history_changes": "comes with a change to a row that is in the log",
 		"sessions": "is signing in", "oidc_attempts": "is signing in", "sign_in_attempts": "is signing in", "known_browsers": "is signing in",
 	}
 	rows, err := s.db.Query(t.Context(), `SELECT c.relname FROM pg_class c WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace

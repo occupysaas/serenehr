@@ -2253,6 +2253,288 @@
         }
       }
     },
+    "/api/serenehr/1/employees/{id}/time-off/preview": {
+      "post": {
+        "operationId": "previewTimeOff",
+        "summary": "What a request for time off would cost, and whether it is possible.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeOffPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can't be done in the present state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/time-off/requests": {
+      "get": {
+        "operationId": "listTimeOffAsked",
+        "summary": "An employee's requests for time off, newest first.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "requests",
+                    "hasMore"
+                  ],
+                  "properties": {
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TimeOffAsked"
+                      }
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/time-off/waiting": {
+      "get": {
+        "operationId": "listTimeOffWaiting",
+        "summary": "The requests that wait for the person, oldest first.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "requests",
+                    "count",
+                    "hasMore"
+                  ],
+                  "properties": {
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TimeOffAsked"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/time-off/waiting/count": {
+      "get": {
+        "operationId": "countTimeOffWaiting",
+        "summary": "How many requests wait for the person.",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "count"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/employees": {
       "post": {
         "operationId": "create-employee",
@@ -3289,8 +3571,7 @@
               }
             }
           }
-        },
-        "x-planned": "T3"
+        }
       }
     },
     "/api/v1/employees/{employeeId}/time_off/request": {
@@ -3499,8 +3780,7 @@
               }
             }
           }
-        },
-        "x-planned": "T3"
+        }
       }
     },
     "/api/v1/employees/{id}": {
@@ -9024,8 +9304,7 @@
               }
             }
           }
-        },
-        "x-planned": "T3"
+        }
       }
     },
     "/api/v1/time_off/requests/{requestId}/status": {
@@ -9104,8 +9383,7 @@
               }
             }
           }
-        },
-        "x-planned": "T3"
+        }
       }
     },
     "/api/v1/whos-out": {
@@ -10971,7 +11249,8 @@
           "name",
           "kind",
           "archived",
-          "people"
+          "people",
+          "below"
         ],
         "properties": {
           "id": {
@@ -10993,6 +11272,10 @@
           "people": {
             "type": "integer",
             "description": "How many have it."
+          },
+          "below": {
+            "type": "string",
+            "description": "How far below zero a balance may go, in the units of the category."
           }
         }
       },
@@ -11073,6 +11356,9 @@
               "manual",
               "discretionary"
             ]
+          },
+          "below": {
+            "type": "string"
           }
         }
       },
@@ -11088,6 +11374,9 @@
           },
           "archived": {
             "type": "boolean"
+          },
+          "below": {
+            "type": "string"
           }
         }
       },
@@ -11101,7 +11390,8 @@
           "policyName",
           "policyKind",
           "balance",
-          "used"
+          "used",
+          "archived"
         ],
         "properties": {
           "typeId": {
@@ -11147,6 +11437,10 @@
           "used": {
             "type": "string",
             "description": "Since the year began."
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Whether the category is archived, so that nobody can ask for more of it."
           }
         }
       },
@@ -11538,6 +11832,265 @@
           "ends": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "TimeOffPreviewRequest": {
+        "type": "object",
+        "required": [
+          "typeId",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "typeId": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "amount"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "amount": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "replaces": {
+            "type": "string"
+          }
+        }
+      },
+      "TimeOffPreview": {
+        "type": "object",
+        "required": [
+          "units",
+          "days",
+          "total",
+          "before",
+          "after",
+          "below",
+          "problem",
+          "problemDay"
+        ],
+        "properties": {
+          "units": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "full",
+                "amount",
+                "holiday"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "full": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "holiday": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "below": {
+            "type": "string"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "noPolicy",
+              "nothing",
+              "taken",
+              "tooMuch",
+              null
+            ]
+          },
+          "problemDay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "TimeOffAsked": {
+        "type": "object",
+        "required": [
+          "id",
+          "employeeId",
+          "name",
+          "typeId",
+          "typeName",
+          "units",
+          "start",
+          "end",
+          "total",
+          "days",
+          "state",
+          "note",
+          "answer",
+          "waitingFor",
+          "canCancel",
+          "canChange",
+          "canDecide",
+          "before",
+          "after",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "typeId": {
+            "type": "string"
+          },
+          "typeName": {
+            "type": "string"
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "days"
+            ]
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "total": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "amount"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "amount": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "approved",
+              "denied",
+              "canceled",
+              "superceded"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          },
+          "waitingFor": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "canCancel": {
+            "type": "boolean"
+          },
+          "canChange": {
+            "type": "boolean"
+          },
+          "canDecide": {
+            "type": "boolean"
+          },
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

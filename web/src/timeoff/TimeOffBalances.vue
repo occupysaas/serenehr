@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import { useSessionStore } from '../stores/session'
 import RemoveDialog from '../people/RemoveDialog.vue'
 import AppButton from '../ui/AppButton.vue'
 import EmptyState from '../ui/EmptyState.vue'
@@ -10,11 +11,13 @@ import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import AdjustDialog from './AdjustDialog.vue'
 import AssignDialog from './AssignDialog.vue'
 import EntriesDialog from './EntriesDialog.vue'
+import RequestList from './RequestList.vue'
 import { showAmount } from './amounts'
 
-// What time off someone has. Whoever may, also changes it here.
+// What time off someone has and asked for. Whoever may, also changes it here.
 const props = defineProps<{ employee: string }>()
 const { t } = useI18n()
+const session = useSessionStore()
 type Balance = Schemas['TimeOffBalance']
 const data = ref<Schemas['TimeOff']>()
 const state = ref<'loading' | 'failed' | 'hidden' | 'done'>('loading')
@@ -31,6 +34,7 @@ watch(() => props.employee, () => {
   void load()
 }, { immediate: true })
 const balance = ref<Balance>()
+const types = computed(() => data.value?.balances.filter((b) => b.policyId && !b.archived) ?? [])
 const explaining = ref(false)
 const adjusting = ref(false)
 const giving = ref(false)
@@ -42,7 +46,10 @@ const removing = ref(false)
   <EmptyState v-else-if="state === 'hidden'" quiet :title="t('timeOff.hidden')" :text="t('directory.hiddenText')" />
   <EmptyState v-else-if="state === 'failed' || !data" quiet :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
   <template v-else>
-    <div v-if="data.canEdit" class="mb-4"><AppButton @click="giving = true">{{ t('timeOff.give') }}</AppButton></div>
+    <div class="mb-2 flex flex-wrap items-center gap-4">
+      <h2 class="grow text-lg">{{ t('timeOff.balances') }}</h2>
+      <AppButton v-if="data.canEdit" @click="giving = true">{{ t('timeOff.give') }}</AppButton>
+    </div>
     <p v-if="!data.balances.length" class="text-muted">{{ t('timeOff.none') }}</p>
     <ul v-else class="divide-y divide-hair border-y border-hair">
       <li v-for="b in data.balances" :key="b.typeId" class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
@@ -61,6 +68,7 @@ const removing = ref(false)
         </div>
       </li>
     </ul>
+    <RequestList class="mt-8" :employee="employee" :types="types" :may-ask="data.canEdit || session.access?.employeeId === employee" @changed="load" />
     <AssignDialog v-if="data.canEdit" v-model:open="giving" :employee="employee" :policies="data.policies" @saved="load" />
     <template v-if="balance">
       <EntriesDialog v-model:open="explaining" :employee="employee" :today="data.today" :balance="balance" />

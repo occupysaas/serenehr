@@ -4,8 +4,9 @@ import { useI18n } from 'vue-i18n'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
 
-// Asks before something is removed, and removes it. `conflict` explains a 409.
-const props = defineProps<{ title: string; text: string; remove: () => Promise<{ response: Response }>; conflict?: string }>()
+// Asks before something is removed, and removes it. `conflict` explains a 409. `action` and
+// `keep` are other words for the buttons.
+const props = defineProps<{ title: string; text: string; remove: () => Promise<{ response: Response }>; conflict?: string; action?: string; keep?: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ removed: [] }>()
 const { t } = useI18n()
@@ -29,8 +30,8 @@ async function go() {
     <p>{{ text }}</p>
     <div role="alert"><p v-if="failed" class="pt-2 font-bold text-accent">{{ failed }}</p></div>
     <template #footer="{ close }">
-      <AppButton @click="close">{{ t('action.cancel') }}</AppButton>
-      <AppButton variant="danger" :aria-busy="busy" @click="go">{{ t(busy ? 'state.loading' : 'action.remove') }}</AppButton>
+      <AppButton @click="close">{{ keep ?? t('action.cancel') }}</AppButton>
+      <AppButton variant="danger" :aria-busy="busy" @click="go">{{ busy ? t('state.loading') : (action ?? t('action.remove')) }}</AppButton>
     </template>
   </AppDialog>
 </template>

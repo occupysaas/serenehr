@@ -41,7 +41,9 @@ $changed = $fields->updateListFieldValues($department, new Model\ListFieldValues
 $options = $changed->getOptions();
 same('a new department', end($options)->getName(), 'Workshop H');
 same('tables', in_array('jobInfo', array_map(fn($t) => $t->getAlias(), $fields->listTabularFields()), true), true);
-same('accounts', array_values(array_map(fn($u) => $u->getEmail(), $client->accountInformation()->listUsers())), ['ada@example.com']);
+$accounts = array_values(array_map(fn($u) => $u->getEmail(), $client->accountInformation()->listUsers()));
+sort($accounts);
+same('accounts', $accounts, ['ada@example.com', 'omar@example.com']);
 
 // People
 $people = $client->employees();
@@ -98,6 +100,20 @@ same('assigned', $timeOff->listEmployeeTimeOffPoliciesV11($id)[0]->getTimeOffPol
 $timeOff->adjustTimeOffBalance((int) $id, new Model\AdjustTimeOffBalance(['date' => new DateTime('2026-01-01'), 'time_off_type_id' => $category, 'amount' => 12.5, 'note' => 'Agreed']));
 $balance = $timeOff->getTimeOffBalance($id, null, '2026-12-31')[0];
 same('balance', [$balance->getBalance(), $balance->getUnits()], ['12.50', 'days']);
+$asked = $timeOff->createTimeOffRequest($id, new Model\TimeOffRequest([
+    'status' => 'requested', 'start' => new DateTime('2026-07-06'), 'end' => new DateTime('2026-07-07'), 'time_off_type_id' => (string) $category,
+    'amount' => 1.5, 'notes' => [new Model\TimeOffRequestNotesInner(['from' => 'employee', 'note' => 'By the sea'])],
+]));
+same('asked', [$asked->getStatus()->getStatus(), $asked->getAmount()->getAmount(), $asked->getNotes()->getEmployee()], ['requested', 1.5, 'By the sea']);
+same('waits for', $asked->getApprovers()[0][0]->displayName, 'Omar Haddad');
+$approver = connect(getenv('APPROVER_KEY'))->timeOff();
+$waiting = $approver->listTimeOffRequests(null, null, 'approve', null, '2026-07-06', '2026-07-06');
+same('waiting', array_map(fn($r) => [$r->getId(), $r->getEmployeeId(), $r->getActions()->getApprove()], $waiting), [[(string) $asked->getId(), $id, true]]);
+$approver->updateTimeOffRequestStatus((string) $asked->getId(), new Model\Request(['status' => 'approved', 'note' => 'Enjoy']));
+$done = $timeOff->listTimeOffRequests(null, null, 'view', $id, null, null, $start, null, 'approved');
+same('approved', array_map(fn($r) => [$r->getId(), $r->getStatus()->getStatus(), $r->getNotes()->getManager()], $done), [[(string) $asked->getId(), 'approved', 'Enjoy']]);
+$timeOff->createTimeOffHistoryAsync((int) $id, new Model\TimeOffHistory(['date' => new DateTime('2026-01-02'), 'event_type' => 'override', 'time_off_type_id' => $category, 'amount' => 1]))->wait();
+same('taken', $timeOff->getTimeOffBalance($id, null, '2026-12-31')[0]->getBalance(), '12.00');
 
 // What goes wrong
 foreach ([

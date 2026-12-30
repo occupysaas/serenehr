@@ -121,7 +121,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&employees.Service{DB: c.DB, History: rows}).Routes(mux, as)
 	(&audit.Service{DB: c.DB}).Routes(mux, as)
 	(&calendar.Service{DB: c.DB}).Routes(mux, as)
-	(&timeoff.Service{DB: c.DB}).Routes(mux, as)
+	(&timeoff.Service{DB: c.DB, Company: c.Company}).Routes(mux, as)
 	(&approvals.Service{DB: c.DB}).Routes(mux, as)
 	(&directory.Service{DB: c.DB}).Routes(mux, as)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
