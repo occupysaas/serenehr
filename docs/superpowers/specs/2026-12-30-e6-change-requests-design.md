@@ -46,8 +46,9 @@ level, and one that was taken away stays away.
   "Save" changes the first kind at once and asks for the others, and then says which is which.
 - A note is optional. They can take a request back until someone has decided.
 - What waits is shown in the profile beside the value that counts: "Asked for: 12 Harbour Street".
-- **One request at a time.** Whoever wants something else takes the first back. Otherwise two answers
-  could arrive in the wrong order.
+- **One request at a time.** Whoever asks for more while it waits gets one new request with both,
+  because the profile has a form for each group and a wedding changes three of them. Two requests
+  side by side could be answered in the wrong order.
 - What was typed is checked at once, as in any other change. Nobody waits for an approval to
   learn that a date was wrong.
 
