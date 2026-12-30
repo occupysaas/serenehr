@@ -113,13 +113,38 @@ func (s *Service) give(ctx context.Context, tx pgx.Tx, employee, policy int64, s
 	if start != nil && !fields.ValidDate(*start) {
 		return kind, "It must be a date such as 2026-12-31.", nil
 	}
+	var old assignment
+	err = tx.QueryRow(ctx, "SELECT policy_id, type_id, starts::text FROM time_off_assignments WHERE employee_id = $1 AND type_id = $2", employee, kind).Scan(&old.Policy, &old.Type, &old.Start)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return kind, "", err
+	}
 	if word != "accruing" {
 		start = nil
 	} else if wrong, err = s.wrongStart(ctx, tx, employee, start); wrong != "" || err != nil {
 		return kind, wrong, err
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO time_off_assignments (employee_id, type_id, policy_id, starts) VALUES ($1, $2, $3, $4::text::date)
-		ON CONFLICT (employee_id, type_id) DO UPDATE SET policy_id = excluded.policy_id, starts = excluded.starts, paid = NULL, done = NULL`, employee, kind, policy, start); err != nil {
+	if old.Policy == policy {
+		if start == nil || *start == *old.Start {
+			return kind, "", nil
+		}
+	} else if err := s.finish(ctx, tx, employee, kind); err != nil {
+		return kind, "", err
+	}
+	// What was earned stays, so the next policy goes on after the days that it was earned for.
+	var paid *string
+	if err := tx.QueryRow(ctx, "SELECT max(to_day)::text FROM time_off_entries WHERE employee_id = $1 AND type_id = $2", employee, kind).Scan(&paid); err != nil {
+		return kind, "", err
+	}
+	if start != nil && paid != nil {
+		if old.Policy == policy {
+			return kind, "", httpapi.Fail(http.StatusConflict, "Time was already earned with this policy, so its start can't change anymore. Adjust the balance instead.")
+		}
+		if *start != s.today() {
+			return kind, "Time was already earned in this category, so another policy can only start today.", nil
+		}
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO time_off_assignments (employee_id, type_id, policy_id, starts, paid) VALUES ($1, $2, $3, $4::text::date, CASE WHEN $4 IS NOT NULL THEN $5::text::date END)
+		ON CONFLICT (employee_id, type_id) DO UPDATE SET policy_id = excluded.policy_id, starts = excluded.starts, paid = excluded.paid, done = NULL`, employee, kind, policy, start, paid); err != nil {
 		return kind, "", err
 	}
 	return kind, "", s.settle(ctx, tx, employee, kind)
@@ -141,6 +166,17 @@ func (s *Service) wrongStart(ctx context.Context, tx pgx.Tx, employee int64, sta
 		return "It must be a day in the last 60 or the next 5 years.", nil
 	}
 	return "", nil
+}
+
+// finish writes the share of the running period, because the policy ends: yesterday was its
+// last day.
+func (s *Service) finish(ctx context.Context, tx pgx.Tx, employee, kind int64) error {
+	r, err := s.rules(ctx, tx, employee, kind)
+	if err != nil || r == nil {
+		return err
+	}
+	r.endOn(addDays(s.today(), -1))
+	return s.write(ctx, tx, employee, kind, r)
 }
 
 var errOnlyLooking = errors.New("only looking")
@@ -201,6 +237,9 @@ func (s *Service) unassign(w http.ResponseWriter, r *http.Request, v *access.Vie
 	kind, _ := httpapi.ParseID(r.PathValue("type"))
 	if err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
 		if err := lockEmployee(r.Context(), tx, id); err != nil {
+			return err
+		}
+		if err := s.finish(r.Context(), tx, id, kind); err != nil {
 			return err
 		}
 		_, err := tx.Exec(r.Context(), "DELETE FROM time_off_assignments WHERE employee_id = $1 AND type_id = $2", id, kind)

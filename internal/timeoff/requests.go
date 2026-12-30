@@ -454,7 +454,33 @@ func (s *Service) becomeApproved(ctx context.Context, tx pgx.Tx, id int64, repla
 			}
 		}
 	}
-	return s.take(ctx, tx, id, user)
+	if err := s.take(ctx, tx, id, user); err != nil {
+		return err
+	}
+	if replaces != nil {
+		return s.settleFor(ctx, tx, id, *replaces)
+	}
+	return s.settleFor(ctx, tx, id)
+}
+
+// settleFor settles the categories of requests whose entries just changed, because some of
+// the days can be before the last cut.
+func (s *Service) settleFor(ctx context.Context, tx pgx.Tx, requests ...int64) error {
+	rows, err := tx.Query(ctx, "SELECT DISTINCT employee_id, type_id FROM time_off_requests WHERE id = ANY($1) ORDER BY 1, 2", requests)
+	if err != nil {
+		return err
+	}
+	type pair struct{ Employee, Type int64 }
+	all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[pair])
+	if err != nil {
+		return err
+	}
+	for _, one := range all {
+		if err := s.settle(ctx, tx, one.Employee, one.Type); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // cleanNote checks a note. The text says what is wrong with it.

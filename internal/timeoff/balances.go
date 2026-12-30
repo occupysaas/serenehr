@@ -204,7 +204,10 @@ func (s *Service) addAdjustment(ctx context.Context, v *access.Viewer, employee 
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount, note, created_by)
 			VALUES ($1, $2, $3::text::date, 'adjustment', $4::text::numeric, $5, $6)`, employee, a.Type, a.Date, a.Amount.String(), a.Note, v.User.ID)
-		return err
+		if err != nil {
+			return err
+		}
+		return s.settle(ctx, tx, employee, a.Type)
 	})
 }
 

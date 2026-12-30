@@ -65,6 +65,20 @@ func (r *Rules) employed(day date) (date, date, bool) {
 	return 0, 0, false
 }
 
+// endOn lets nothing be earned after a day.
+func (r *Rules) endOn(day string) {
+	var all []span
+	for _, s := range r.Employed {
+		if s.From <= day {
+			if s.To == "" || s.To > day {
+				s.To = day
+			}
+			all = append(all, s)
+		}
+	}
+	r.Employed = all
+}
+
 // grant is time for the days from from to to, before the highest balance is looked at.
 type grant struct {
 	day, from, to date
