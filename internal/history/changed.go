@@ -20,18 +20,6 @@ type changedEmployee struct {
 	employee int64
 }
 
-// parseTime reads the forms of ISO 8601 that programs send. Without a time zone it's UTC.
-func parseTime(text string) (time.Time, bool) {
-	// A + that wasn't encoded arrives as a space.
-	text = strings.ReplaceAll(text, " ", "+")
-	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05Z0700", "2006-01-02T15:04:05", time.DateOnly} {
-		if t, err := time.Parse(layout, text); err == nil {
-			return t, true
-		}
-	}
-	return time.Time{}, false
-}
-
 // changedSince finds the employees that v may see and that changed. A row that takes effect
 // is a change too, at midnight of its day.
 func (s *Service) changedSince(r *http.Request, v *access.Viewer, since time.Time) ([]changedEmployee, error) {
@@ -60,7 +48,7 @@ func (s *Service) changedSince(r *http.Request, v *access.Viewer, since time.Tim
 
 func (s *Service) changed(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
 	q := httpapi.ReadQuery(r)
-	since, ok := parseTime(q.Text("since"))
+	since, ok := httpapi.ParseTime(q.Text("since"))
 	if !ok {
 		q.Wrong("since", "It must be a time such as 2026-12-31T00:00:00Z.")
 	}
@@ -92,7 +80,7 @@ func (s *Service) changedRows(w http.ResponseWriter, r *http.Request, v *access.
 		return errTable
 	}
 	q := httpapi.ReadQuery(r)
-	since, ok := parseTime(q.Text("since"))
+	since, ok := httpapi.ParseTime(q.Text("since"))
 	if !ok {
 		q.Wrong("since", "It must be a time such as 2026-12-31T00:00:00Z.")
 	}

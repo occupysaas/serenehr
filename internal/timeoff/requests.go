@@ -631,7 +631,12 @@ func (s *Service) created(w http.ResponseWriter, r *http.Request, v *access.View
 	for _, d := range deciders[q.ID] {
 		approvers = append(approvers, map[string]any{"userId": d.Number, "displayName": d.Name, "employeeId": d.Employee, "photoUrl": nil})
 	}
-	out["approvers"], out["comments"], out["overlappingRequests"] = approvers, []any{}, []any{}
+	// Each step has a list of its own. Only the present one is told.
+	steps := [][]map[string]any{}
+	if len(approvers) > 0 {
+		steps = append(steps, approvers)
+	}
+	out["approvers"], out["comments"], out["overlappingRequests"] = steps, []any{}, []any{}
 	out["policyType"], out["usedYearToDate"], out["balanceOnDateOfRequest"] = "", nil, nil
 	balances, err := s.Balances(r.Context(), q.Employee, q.End, 4)
 	if err != nil {
@@ -655,7 +660,7 @@ type decider struct {
 	User     string
 	Number   int64
 	Name     string
-	Employee *int64
+	Employee int64 // 0 for an account of nobody who works here
 }
 
 // deciders finds who the requests wait for, by the id of the request.
@@ -680,7 +685,7 @@ func (s *Service) deciders(ctx context.Context, v *access.Viewer, all []*Request
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.Query(ctx, "SELECT replace(u.id::text, '-', ''), u.number, u.name, e.id FROM users u LEFT JOIN employees e ON e.user_id = u.id")
+	rows, err := s.DB.Query(ctx, "SELECT replace(u.id::text, '-', ''), u.number, u.name, coalesce(e.id, 0) FROM users u LEFT JOIN employees e ON e.user_id = u.id")
 	if err != nil {
 		return nil, err
 	}
@@ -720,7 +725,7 @@ func (s *Service) compatible(v *access.Viewer, q *Request, waiting []decider) ma
 		by = &text
 	}
 	change := canChange(v, q)
-	decide := slices.ContainsFunc(waiting, func(d decider) bool { return d.User == v.User.ID })
+	decide := waitsFor(v, waiting)
 	return map[string]any{
 		"id": strconv.FormatInt(q.ID, 10), "employeeId": strconv.FormatInt(q.Employee, 10), "name": q.Name, "start": q.Start, "end": q.End,
 		"created": q.Created.In(zone).Format(time.DateOnly), "updated": q.Changed.UTC().Format(time.RFC3339),

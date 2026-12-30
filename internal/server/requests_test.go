@@ -146,7 +146,7 @@ func TestAskForTimeOff(t *testing.T) {
 	equal(t, "amount", fmt.Sprint(made.at("amount")), "map[amount:3 unit:days]")
 	equal(t, "note", made.at("notes", "employee"), "By the sea")
 	equal(t, "approvers", len(made.at("approvers").([]any)), 1)
-	equal(t, "Rosa", made.at("approvers", 0, "displayName"), "Rosa Diaz")
+	equal(t, "Rosa", made.at("approvers", 0, 0, "displayName"), "Rosa Diaz")
 	equal(t, "name", made.at("name"), "Mei Tanaka")
 	equal(t, "can't approve", made.at("actions", "approve"), false)
 	equal(t, "can cancel", made.at("actions", "cancel"), true)
@@ -258,7 +258,7 @@ func TestRecord(t *testing.T) {
 	o.lena.want(400, "PUT", askPath(o.mei), asked("approved", o.vacation, "2026-08-03", "2026-08-30", ""))
 
 	// Asking for someone else waits for their manager.
-	equal(t, "for Mei", o.lena.want(201, "PUT", askPath(o.mei), asked("requested", o.vacation, "2026-07-20", "2026-07-20", "")).at("approvers", 0, "displayName"), "Rosa Diaz")
+	equal(t, "for Mei", o.lena.want(201, "PUT", askPath(o.mei), asked("requested", o.vacation, "2026-07-20", "2026-07-20", "")).at("approvers", 0, 0, "displayName"), "Rosa Diaz")
 
 	// Nobody records their own.
 	for _, state := range []string{"approved", "denied"} {
@@ -539,4 +539,171 @@ func TestHistoryItems(t *testing.T) {
 		c.want(403, "PUT", path, override)
 	}
 	o.anonymous().want(401, "PUT", path, override)
+}
+
+const (
+	requestsPath = "/api/v1/time_off/requests"
+	waitingPath  = "/api/serenehr/1/time-off/waiting"
+)
+
+func ownRequests(id string) string { return "/api/serenehr/1/employees/" + id + "/time-off/requests" }
+
+// listed are the ids that c gets from BambooHR's list.
+func listed(c *client, query string) string {
+	c.site.t.Helper()
+	ids := []string{}
+	for _, one := range c.want(200, "GET", requestsPath+"?"+query, "").body.([]any) {
+		ids = append(ids, one.(map[string]any)["id"].(string))
+	}
+	return strings.Join(ids, " ")
+}
+
+func TestRequestLists(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	one := o.ask("2026-07-06", "2026-07-07", `,"notes":[{"from":"employee","note":"By the sea"}]`)
+	two := fmt.Sprint(o.meiC.want(201, "PUT", askPath(o.mei), asked("requested", o.sick, "2026-08-03", "2026-08-03", "")).at("id"))
+	three := fmt.Sprint(o.lena.want(201, "PUT", askPath(o.hr), asked("requested", o.vacation, "2026-07-06", "2026-07-06", "")).at("id"))
+	o.rosa.want(200, "PUT", statusPath(two), no)
+
+	const year = "start=2026-01-01&end=2026-12-31"
+	for _, c := range []struct {
+		who         *client
+		query, want string
+	}{
+		{o.meiC, year, one + " " + two},
+		{o.meiC, "start=2026-07-07&end=2026-07-31", one}, // touches its last day
+		{o.meiC, "start=2026-06-01&end=2026-07-06", one}, // and its first
+		{o.meiC, "start=2026-07-08&end=2026-08-02", ""},
+		{o.meiC, year + "&status=denied", two},
+		{o.meiC, year + "&status=denied,requested", one + " " + two},
+		{o.meiC, year + "&type=" + o.sick + "," + o.vacation, one + " " + two},
+		{o.meiC, year + "&type=" + o.sick, two},
+		{o.meiC, year + "&id=" + two, two},
+		{o.lena, year, one + " " + two + " " + three},
+		{o.lena, year + "&action=myRequests", three},
+		{o.lena, year + "&employeeId=" + o.mei, one + " " + two},
+		{o.rosa, year, one + " " + two},
+		{o.rosa, year + "&action=approve", one},
+		{o.meiC, year + "&action=approve", ""},
+		{o.ada, year + "&action=approve", three}, // Lena has no manager
+		{o.jonas, year, ""},
+		{o.jonas, year + "&employeeId=" + o.mei, ""},
+		{o.meiC, year + "&employeeId=0", ""},
+		{o.meiC, "updatedSince=2020-01-01T00:00:00Z", one + " " + two},
+		{o.meiC, "updatedSince=2100-01-01T00:00:00Z", ""},
+		{o.meiC, "updatedSince=2100-01-01T00:00:00Z&start=2026-07-01&end=2026-07-31", one}, // either is enough
+	} {
+		if got := listed(c.who, c.query); got != c.want {
+			t.Errorf("%s as %s = %q, want %q", c.query, c.who.who(), got, c.want)
+		}
+	}
+	for _, bad := range []string{"", "start=2026-01-01", "end=2026-01-01", "start=2026-02-01&end=2026-01-01", "start=x&end=2026-01-01", "updatedSince=x", year + "&status=maybe", year + "&action=all", year + "&type=x", year + "&page=2"} {
+		o.meiC.want(400, "GET", requestsPath+"?"+bad, "")
+	}
+	o.anonymous().want(401, "GET", requestsPath+"?"+year, "")
+
+	shown := o.rosa.want(200, "GET", requestsPath+"?"+year+"&id="+one, "")
+	equal(t, "note", shown.at(0, "notes", "employee"), "By the sea")
+	equal(t, "ids are text", shown.at(0, "employeeId"), o.mei)
+	hidden := o.rosa.want(200, "GET", requestsPath+"?"+year+"&excludeNote=1&id="+one, "")
+	equal(t, "no notes", hidden.at(0, "notes"), nil)
+	for _, c := range []struct {
+		who  *client
+		want string
+	}{
+		{o.meiC, "map[approve:false bypass:false cancel:true deny:false edit:true view:true]"},
+		{o.rosa, "map[approve:true bypass:false cancel:false deny:true edit:false view:true]"},
+		{o.ada, "map[approve:false bypass:false cancel:true deny:false edit:true view:true]"},
+	} {
+		equal(t, "actions of "+c.who.who(), fmt.Sprint(c.who.want(200, "GET", requestsPath+"?"+year+"&id="+one, "").at(0, "actions")), c.want)
+	}
+
+	// For the interface: newest first, with who it waits for.
+	own := o.meiC.want(200, "GET", ownRequests(o.mei), "")
+	equal(t, "newest", own.at("requests", 0, "id"), two)
+	equal(t, "answer", own.at("requests", 0, "answer"), "Too many are away")
+	equal(t, "waits for", fmt.Sprint(own.at("requests", 1, "waitingFor")), "[Rosa Diaz]")
+	equal(t, "total", own.at("requests", 1, "total"), "2")
+	equal(t, "days", len(own.at("requests", 1, "days").([]any)), 2)
+	equal(t, "can change", own.at("requests", 1, "canChange"), true)
+	equal(t, "over", own.at("requests", 0, "canCancel"), false)
+	o.jonas.want(403, "GET", ownRequests(o.mei), "")
+	o.anonymous().want(401, "GET", ownRequests(o.mei), "")
+}
+
+func TestApproverSeesOnlyTheRequest(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	o.ada.want(204, "PUT", rulesPath+"/timeOff", `{"steps":[{"all":false,"approvers":[{"kind":"role","id":"`+
+		o.role(o.ada, "Office", o.number(o.ada, "jonas@example.com")+","+o.number(o.ada, "rosa@example.com"), "", "")+`"}]}]}`)
+	one := o.ask("2026-07-06", "2026-07-07", `,"notes":[{"from":"employee","note":"By the sea"}]`)
+	o.ask("2026-08-03", "2026-08-03", "")
+
+	views := func() (n int) {
+		t.Helper()
+		if err := o.db.QueryRow(t.Context(), "SELECT count(*) FROM log WHERE action = 'view' AND fields = '{timeOff}'").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := views()
+	count := func(c *client) any { t.Helper(); return c.want(200, "GET", waitingPath+"/count", "").at("count") }
+	equal(t, "count", count(o.jonas), float64(2))
+	equal(t, "counting opens nothing", views(), before)
+	got := o.jonas.want(200, "GET", waitingPath, "")
+	equal(t, "logged", views(), before+1)
+	equal(t, "oldest first", got.at("requests", 0, "id"), one)
+	for name, want := range map[string]any{"name": "Mei Tanaka", "typeName": "Vacation", "note": "By the sea", "before": "10", "after": "8", "canDecide": true, "canCancel": false, "canChange": false} {
+		equal(t, name, got.at("requests", 0, name), want)
+	}
+	const year = "?start=2026-01-01&end=2026-12-31"
+	o.jonas.want(200, "GET", requestsPath+year, "")
+	equal(t, "logged too", views(), before+2)
+	o.jonas.want(200, "GET", requestsPath+year+"&excludeNote=true", "")
+	o.meiC.want(200, "GET", requestsPath+year, "")
+	o.meiC.want(200, "GET", ownRequests(o.mei), "")
+	equal(t, "without notes, and one's own", views(), before+2)
+
+	// And nothing else.
+	o.jonas.want(403, "GET", people+"/"+o.mei+"?fields=firstName,hireDate", "")
+	o.jonas.want(403, "GET", "/api/serenehr/1/employees/"+o.mei+"/time-off", "")
+	o.jonas.want(403, "GET", ownRequests(o.mei), "")
+
+	// Once someone else decides it is gone. What Jonas decides stays readable.
+	o.rosa.want(200, "PUT", statusPath(one), yes)
+	equal(t, "gone", count(o.jonas), float64(1))
+	equal(t, "not in the list", strings.Contains(listed(o.jonas, year[1:]), one), false)
+	last := o.jonas.want(200, "GET", waitingPath, "").at("requests", 0, "id").(string)
+	o.jonas.want(200, "PUT", statusPath(last), no)
+	equal(t, "nothing waits", count(o.jonas), float64(0))
+	equal(t, "still readable", listed(o.jonas, year[1:]), last)
+
+	// A new manager sees what waits, and the old one doesn't anymore.
+	o.ada.want(204, "PUT", rulesPath+"/timeOff", `{"steps":[{"all":false,"approvers":[{"kind":"manager"}]}]}`)
+	o.ask("2026-09-07", "2026-09-07", "")
+	equal(t, "Rosa", count(o.rosa), float64(1))
+	o.ada.want(200, "POST", people+"/"+o.mei+"/tables/jobInfo", `{"date":"2026-06-01","reportsTo":"`+o.other+`"}`)
+	equal(t, "not Rosa", count(o.rosa), float64(0))
+	equal(t, "but Jonas", count(o.jonas), float64(1))
+	o.anonymous().want(401, "GET", waitingPath, "")
+	o.anonymous().want(401, "GET", waitingPath+"/count", "")
+}
+
+func TestManyRequests(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	o.ask("2026-07-06", "2026-07-06", "")
+	o.exec(`WITH a AS (INSERT INTO approvals (kind, employee_id, asked_by, steps) SELECT kind, employee_id, asked_by, steps FROM approvals, generate_series(1, 100) RETURNING id)
+		INSERT INTO time_off_requests (employee_id, type_id, approval_id, state, starts, ends) SELECT $1::text::bigint, $2::text::bigint, id, 'requested', '2026-07-07', '2026-07-07' FROM a`, o.mei, o.vacation)
+	for path, c := range map[string]*client{ownRequests(o.mei): o.meiC, waitingPath: o.rosa} {
+		first, second := c.want(200, "GET", path, ""), c.want(200, "GET", path+"?page=2", "")
+		equal(t, "a page", len(first.at("requests").([]any)), 100)
+		equal(t, "more", first.at("hasMore"), true)
+		equal(t, "the rest", len(second.at("requests").([]any)), 1)
+		equal(t, "no more", second.at("hasMore"), false)
+		equal(t, "after the end", len(c.want(200, "GET", path+"?page=3", "").at("requests").([]any)), 0)
+		c.want(400, "GET", path+"?page=0", "")
+	}
+	equal(t, "all of them", o.rosa.want(200, "GET", waitingPath, "").at("count"), float64(101))
 }

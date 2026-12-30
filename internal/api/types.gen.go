@@ -1138,6 +1138,51 @@ func (e RoleKind) Valid() bool {
 	}
 }
 
+// Defines values for TimeOffAskedState.
+const (
+	TimeOffAskedStateApproved   TimeOffAskedState = "approved"
+	TimeOffAskedStateCanceled   TimeOffAskedState = "canceled"
+	TimeOffAskedStateDenied     TimeOffAskedState = "denied"
+	TimeOffAskedStateRequested  TimeOffAskedState = "requested"
+	TimeOffAskedStateSuperceded TimeOffAskedState = "superceded"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffAskedState enum.
+func (e TimeOffAskedState) Valid() bool {
+	switch e {
+	case TimeOffAskedStateApproved:
+		return true
+	case TimeOffAskedStateCanceled:
+		return true
+	case TimeOffAskedStateDenied:
+		return true
+	case TimeOffAskedStateRequested:
+		return true
+	case TimeOffAskedStateSuperceded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeOffAskedUnits.
+const (
+	TimeOffAskedUnitsDays  TimeOffAskedUnits = "days"
+	TimeOffAskedUnitsHours TimeOffAskedUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffAskedUnits enum.
+func (e TimeOffAskedUnits) Valid() bool {
+	switch e {
+	case TimeOffAskedUnitsDays:
+		return true
+	case TimeOffAskedUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeOffBalancePolicyKind.
 const (
 	TimeOffBalancePolicyKindDiscretionary TimeOffBalancePolicyKind = "discretionary"
@@ -3345,6 +3390,39 @@ type TimeOff struct {
 	Today    openapi_types.Date `json:"today"`
 }
 
+// TimeOffAsked defines model for TimeOffAsked.
+type TimeOffAsked struct {
+	After     *string   `json:"after"`
+	Answer    string    `json:"answer"`
+	Before    *string   `json:"before"`
+	CanCancel bool      `json:"canCancel"`
+	CanChange bool      `json:"canChange"`
+	CanDecide bool      `json:"canDecide"`
+	CreatedAt time.Time `json:"createdAt"`
+	Days      []struct {
+		Amount string             `json:"amount"`
+		Date   openapi_types.Date `json:"date"`
+	} `json:"days"`
+	EmployeeId string             `json:"employeeId"`
+	End        openapi_types.Date `json:"end"`
+	Id         string             `json:"id"`
+	Name       string             `json:"name"`
+	Note       string             `json:"note"`
+	Start      openapi_types.Date `json:"start"`
+	State      TimeOffAskedState  `json:"state"`
+	Total      string             `json:"total"`
+	TypeId     string             `json:"typeId"`
+	TypeName   string             `json:"typeName"`
+	Units      TimeOffAskedUnits  `json:"units"`
+	WaitingFor []string           `json:"waitingFor"`
+}
+
+// TimeOffAskedState defines model for TimeOffAsked.State.
+type TimeOffAskedState string
+
+// TimeOffAskedUnits defines model for TimeOffAsked.Units.
+type TimeOffAskedUnits string
+
 // TimeOffBalance defines model for TimeOffBalance.
 type TimeOffBalance struct {
 	// Balance A decimal with two places.
@@ -3744,6 +3822,11 @@ type ChangeApprovalRuleJSONBody struct {
 	Steps []ApprovalStep `json:"steps"`
 }
 
+// ListTimeOffAskedParams defines parameters for ListTimeOffAsked.
+type ListTimeOffAskedParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // GetTimeOffEntriesParams defines parameters for GetTimeOffEntries.
 type GetTimeOffEntriesParams struct {
 	Page *int `form:"page,omitempty" json:"page,omitempty"`
@@ -3801,6 +3884,11 @@ type StartSingleSignOnParams struct {
 // ListStandInsParams defines parameters for ListStandIns.
 type ListStandInsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListTimeOffWaitingParams defines parameters for ListTimeOffWaiting.
+type ListTimeOffWaitingParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // ListEmployeesParams defines parameters for ListEmployees.

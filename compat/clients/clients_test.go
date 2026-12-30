@@ -41,8 +41,11 @@ func check(t *testing.T, client string) {
 	}
 
 	db := storetest.New(t)
-	if _, err := auth.AddUser(t.Context(), db, auth.User{Email: "ada@example.com", Name: "Ada Bello", Administrator: true}, password); err != nil {
-		t.Fatal(err)
+	// Nobody approves what they asked for themselves, so it takes two.
+	for email, name := range map[string]string{"ada@example.com": "Ada Bello", "omar@example.com": "Omar Haddad"} {
+		if _, err := auth.AddUser(t.Context(), db, auth.User{Email: email, Name: name, Administrator: true}, password); err != nil {
+			t.Fatal(err)
+		}
 	}
 	handler, err := server.New(server.Config{App: fstest.MapFS{}, DB: db})
 	if err != nil {
@@ -75,6 +78,8 @@ func check(t *testing.T, client string) {
 		}
 		return texts
 	}
+	post("/session", fmt.Sprintf(`{"email":"omar@example.com","password":%q}`, password))
+	approver := post("/tokens", `{"name":"Library"}`)["token"]
 	post("/session", fmt.Sprintf(`{"email":"ada@example.com","password":%q}`, password))
 	key := post("/tokens", `{"name":"Library"}`)["token"]
 	category := post("/time-off/types", `{"name":"Vacation","units":"days"}`)["id"]
@@ -99,7 +104,7 @@ func check(t *testing.T, client string) {
 	}
 
 	out, err := exec.CommandContext(t.Context(), "docker", "run", "--rm", "--network=host", "-v", site+":/site:ro", "-e", "SITE="+srv.URL,
-		"-e", "SSL_CERT_FILE=/site/ca.pem", "-e", "API_KEY="+key, "-e", "CATEGORY="+category, "-e", "POLICY="+policy, name).CombinedOutput()
+		"-e", "SSL_CERT_FILE=/site/ca.pem", "-e", "API_KEY="+key, "-e", "APPROVER_KEY="+approver, "-e", "CATEGORY="+category, "-e", "POLICY="+policy, name).CombinedOutput()
 	if err != nil || !strings.HasSuffix(strings.TrimSpace(string(out)), "done") {
 		t.Fatalf("%v\n%s\nRefused requests:\n%s", err, out, strings.Join(used.refused, "\n"))
 	}

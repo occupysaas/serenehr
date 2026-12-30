@@ -125,12 +125,7 @@ func (s *Service) answer(ctx context.Context, tx pgx.Tx, v *access.Viewer, q *Re
 	case approvals.Refused:
 		return setState(ctx, tx, q.ID, denied, v.User.ID)
 	case approvals.Approved:
-		p := &plan{Employee: q.Employee, Type: q.Type, Units: q.Units, Costs: q.Days, Last: q.End, Skip: []int64{q.ID}, Approving: true}
-		if q.Replaces != nil {
-			p.Skip = append(p.Skip, *q.Replaces)
-		}
-		// The days keep what they cost, whatever became a holiday since.
-		if err := s.check(ctx, tx, p); err != nil {
+		if err := s.check(ctx, tx, approving(q)); err != nil {
 			return err
 		}
 		if err := setState(ctx, tx, q.ID, approved, v.User.ID); err != nil {
@@ -139,6 +134,16 @@ func (s *Service) answer(ctx context.Context, tx pgx.Tx, v *access.Viewer, q *Re
 		return s.becomeApproved(ctx, tx, q.ID, q.Replaces, v.User.ID)
 	}
 	return nil
+}
+
+// approving is the plan of a request that waits. Its days keep what they cost, whatever became
+// a holiday since.
+func approving(q *Request) *plan {
+	p := &plan{Employee: q.Employee, Type: q.Type, Units: q.Units, Costs: q.Days, Last: q.End, Skip: []int64{q.ID}, Approving: true}
+	if q.Replaces != nil {
+		p.Skip = append(p.Skip, *q.Replaces)
+	}
+	return p
 }
 
 // cancel ends a request. Approved time comes back.

@@ -23,7 +23,12 @@ from bamboohr_sdk.models import (
     ListFieldValues,
     ListFieldValuesOptionsInner,
     PostNewEmployee,
+    Request,
     TableRowUpdate,
+    TimeOffHistory,
+    TimeOffRequest,
+    TimeOffRequestDatesInner,
+    TimeOffRequestNotesInner,
 )
 
 
@@ -50,7 +55,7 @@ changed = fields.update_list_field_values(
 )
 same("a new department", changed.options[-1].name, "Workshop P")
 same("tables", "jobInfo" in [t.alias for t in fields.list_tabular_fields()], True)
-same("accounts", [u.email for u in client.account_information().list_users().values()], ["ada@example.com"])
+same("accounts", sorted(u.email for u in client.account_information().list_users().values()), ["ada@example.com", "omar@example.com"])
 
 # People
 people = client.employees()
@@ -110,6 +115,22 @@ same("assigned", time_off.list_employee_time_off_policies_v11(new.id)[0].time_of
 time_off.adjust_time_off_balance(int(new.id), AdjustTimeOffBalance(date=date(2026, 1, 1), timeOffTypeId=category, amount=12.5, note="Agreed"))
 balance = time_off.get_time_off_balance(new.id, end=date(2026, 12, 31))[0]
 same("balance", (balance.balance, balance.units), ("12.50", "days"))
+monday, tuesday = date(2026, 7, 6), date(2026, 7, 7)
+asked = time_off.create_time_off_request(new.id, TimeOffRequest(
+    status="requested", start=monday, end=tuesday, timeOffTypeId=str(category),
+    dates=[TimeOffRequestDatesInner(ymd=monday, amount=1), TimeOffRequestDatesInner(ymd=tuesday, amount=0.5)],
+    notes=[TimeOffRequestNotesInner(**{"from": "employee", "note": "By the sea"})],
+))
+same("asked", (asked.status.status, asked.amount.amount, asked.dates, asked.notes.employee), ("requested", 1.5, {"2026-07-06": 1, "2026-07-07": 0.5}, "By the sea"))
+same("waits for", [p.display_name for p in asked.approvers[0]], ["Omar Haddad"])
+approver = connect(os.environ["APPROVER_KEY"]).time_off()
+waiting = approver.list_time_off_requests(action="approve", start=monday, end=monday)
+same("waiting", [(r.id, r.employee_id, r.actions.approve) for r in waiting], [(str(asked.id), new.id, True)])
+approver.update_time_off_request_status(str(asked.id), Request(status="approved", note="Enjoy"))
+listed = time_off.list_time_off_requests(updated_since=start, status="approved", employee_id=new.id)
+same("approved", [(r.id, r.status.status, r.notes.manager) for r in listed], [(str(asked.id), "approved", "Enjoy")])
+time_off.create_time_off_history(int(new.id), TimeOffHistory(date=date(2026, 1, 2), eventType="override", timeOffTypeId=category, amount=1))
+same("taken", time_off.get_time_off_balance(new.id, end=date(2026, 12, 31))[0].balance, "12.00")
 
 # What goes wrong
 for what, status, call in (
