@@ -140,7 +140,7 @@ for name in Workshop Shop; do api ada PUT /api/v1/meta/lists/department "{\"opti
 row() { api ada POST "/api/v1/employees/$1/tables/$2" "$3" >/dev/null; }
 row "$mei" jobInfo "{\"date\":\"2022-03-01\",\"department\":\"Workshop\",\"reportsTo\":\"$rosa\"}"
 row "$mei" jobInfo "{\"date\":\"2024-01-01\",\"department\":\"Shop\",\"reportsTo\":\"$rosa\"}"
-row "$mei" compensation '{"startDate":"2022-03-01","rate":{"value":"52000","currency":"USD"},"type":"Salary","paidPer":"Year"}'
+row "$mei" compensation '{"date":"2022-03-01","rate":"52000 USD","type":"Salary","paidPer":"Year"}'
 row "$omar" employmentStatus '{"date":"2023-05-01","employmentStatus":"Terminated"}'
 
 hr=$(api ada GET /api/serenehr/1/roles | jq -c '.roles[] | select(.name == "HR")')
@@ -165,6 +165,8 @@ api lena POST /api/serenehr/1/reports/lists '{"name":"Everyone","shared":true,"c
 token=$(api mei POST /api/serenehr/1/tokens '{"name":"Script"}' | jq -r .token)
 
 snapshot "$work/before"
+# Otherwise the comparison would be about error messages.
+if grep -vx 200 "$work"/before/ada/*.status; then echo "Ada was refused something"; exit 1; fi
 grep -q Bergen "$work"/before/ada/*.json
 grep -q Vacation "$work"/before/mei/*.json
 echo "Kept $(cat "$work"/before/*/paths | wc -l) answers"
