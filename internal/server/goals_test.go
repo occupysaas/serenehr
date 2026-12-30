@@ -543,3 +543,112 @@ func sorted(list string) string {
 	slices.Sort(all)
 	return strings.Join(all, ";")
 }
+
+const ownGoals = "/api/serenehr/1/goals"
+
+func TestGoalPages(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	mine := "/api/serenehr/1/employees/" + o.mei + "/goals"
+	id := o.rosa.want(201, "POST", goalsPath(o.mei), goalBody("First aid", o.mei+","+o.other, threeSteps+`,"description":"For the shop"`)).at("goal", "id").(string)
+	o.exec("INSERT INTO goals (employee_id, title, due) SELECT $1::text::bigint, 'Goal ' || n, '2027-01-01' FROM generate_series(2, 51) n", o.mei)
+	o.rosa.want(201, "POST", goalPath(o.mei, id, "/comments"), `{"text":"First"}`)
+	o.jonas.want(201, "POST", goalPath(o.mei, id, "/comments"), `{"text":"Second"}`)
+
+	got := o.meiC.want(200, "GET", mine+"?state=inProgress", "")
+	equal(t, "a page", len(got.at("goals").([]any)), 50)
+	equal(t, "more", got.at("hasMore"), true)
+	equal(t, "counts", asJSON(got.at("counts")), `{"closed":0,"completed":0,"inProgress":51}`)
+	equal(t, "may", fmt.Sprint(got.at("canCreate"), got.at("canAlign")), "true false")
+	equal(t, "line", asJSON(got.at("goals", 0)), `{"comments":2,"completedOn":null,"dueDate":"2026-12-31","employeeId":"`+o.mei+`","employeeName":"Mei Tanaka","id":"`+id+`","milestones":3,"milestonesDone":0,"percentComplete":0,"state":"inProgress","title":"First aid"}`)
+	got = o.meiC.want(200, "GET", mine+"?state=inProgress&page=2", "")
+	equal(t, "goal 51", titles(got), "Goal 51")
+	equal(t, "no more", got.at("hasMore"), false)
+	equal(t, "none completed", titles(o.meiC.want(200, "GET", mine+"?state=completed", "")), "")
+	o.meiC.want(400, "GET", mine+"?state=open", "")
+	o.meiC.want(400, "GET", mine+"?page=0", "")
+	for _, c := range []*client{o.jonas, o.lena} {
+		c.want(403, "GET", mine, "")
+	}
+
+	got = o.jonas.want(200, "GET", ownGoals+"/shared?state=inProgress", "")
+	equal(t, "shared with Jonas", titles(got), "First aid")
+	equal(t, "whose", got.at("goals", 0, "employeeName"), "Mei Tanaka")
+	equal(t, "how many", asJSON(got.at("counts")), `{"closed":0,"completed":0,"inProgress":1}`)
+	equal(t, "nothing for Lena", asJSON(o.lena.want(200, "GET", ownGoals+"/shared", "").at("counts")), `{"closed":0,"completed":0,"inProgress":0}`)
+	equal(t, "nor for Ada", titles(o.ada.want(200, "GET", ownGoals+"/shared", "")), "")
+
+	got = o.jonas.want(200, "GET", ownGoals+"/"+id, "")
+	equal(t, "description", got.at("description"), "For the shop")
+	equal(t, "step", got.at("steps", 0, "title"), "Choose a course")
+	equal(t, "not done", got.at("steps", 0, "done"), false)
+	equal(t, "persons", got.at("sharedWith", 0, "name"), "Jonas Weber")
+	equal(t, "rights", asJSON(got.at("rights")), `{"canAlign":false,"canComment":true,"canDelete":false,"canEdit":false,"canReopen":false,"canSetProgress":false,"canShare":false}`)
+	equal(t, "Rosa's rights", asJSON(o.rosa.want(200, "GET", ownGoals+"/"+id, "").at("rights")), `{"canAlign":true,"canComment":true,"canDelete":true,"canEdit":true,"canReopen":false,"canSetProgress":true,"canShare":true}`)
+	written := o.jonas.want(200, "GET", ownGoals+"/"+id+"/comments", "")
+	equal(t, "newest", fmt.Sprint(written.at("comments", 0, "text"), written.at("comments", 0, "author"), written.at("comments", 0, "canEdit")), "SecondJonas Webertrue")
+	equal(t, "first", fmt.Sprint(written.at("comments", 1, "text"), written.at("comments", 1, "author"), written.at("comments", 1, "canEdit")), "FirstRosa Diazfalse")
+	equal(t, "that is all", written.at("hasMore"), false)
+	for _, path := range []string{ownGoals + "/" + id, ownGoals + "/" + id + "/comments", ownGoals + "/99999", ownGoals + "/abc"} {
+		o.lena.want(404, "GET", path, "")
+	}
+	o.ada.want(404, "GET", ownGoals+"/99999", "")
+
+	equal(t, "in the profile", o.rosa.want(200, "GET", "/api/serenehr/1/employees/"+o.mei+"/profile", "").at("canSeeGoals"), true)
+	equal(t, "not in it", o.lena.want(200, "GET", "/api/serenehr/1/employees/"+o.mei+"/profile", "").at("canSeeGoals"), false)
+
+	// What Jonas gets when he isn't here anymore.
+	o.ada.want(200, "POST", people+"/"+o.other+"/tables/employmentStatus", `{"date":"2026-06-01","employmentStatus":"Terminated"}`)
+	got = o.jonas.want(200, "GET", ownGoals+"/shared", "")
+	equal(t, "nothing", titles(got)+asJSON(got.at("counts")), `{"closed":0,"completed":0,"inProgress":0}`)
+	o.jonas.want(404, "GET", ownGoals+"/"+id, "")
+}
+
+func TestGoalLog(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	last := func() (id int64) {
+		if err := o.db.QueryRow(t.Context(), "SELECT coalesce(max(id), 0) FROM log").Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	// since are the entries that something made: what happened to what, with the parts.
+	since := func(do func()) string {
+		t.Helper()
+		before := last()
+		do()
+		all := []string{}
+		for _, one := range o.ada.want(200, "GET", "/api/serenehr/1/log", "").at("results").([]any) {
+			one := one.(map[string]any)
+			if int64(one["id"].(float64)) > before {
+				all = append(all, fmt.Sprint(one["by"], " ", one["action"], " ", one["subject"], " ", one["people"].([]any)[0].(map[string]any)["name"], " ", asJSON(one["fields"]), one["label"]))
+			}
+		}
+		slices.Reverse(all)
+		return strings.Join(all, "\n")
+	}
+	var made reply
+	equal(t, "set", since(func() {
+		made = o.rosa.want(201, "POST", goalsPath(o.mei), goalBody("Secret plan", o.mei+","+o.other, `,"milestones":[{"title":"Secret step"}],"description":"Secret words"`))
+	}), `Rosa Diaz add goal Mei Tanaka ["goalText","dueDate","progress","goalTitle","milestones"]
+Rosa Diaz add goalMilestone Mei Tanaka ["goalTitle"]
+Rosa Diaz add goalShare Mei Tanaka ["sharedWith"]`)
+	id := made.at("goal", "id").(string)
+	equal(t, "opened", since(func() {
+		o.rosa.want(200, "GET", goalPath(o.mei, id, "/aggregate"), "")
+		o.rosa.want(200, "GET", ownGoals+"/"+id, "")
+		o.rosa.want(200, "GET", goalsPath(o.mei), "")
+	}), "")
+	equal(t, "ticked", since(func() {
+		o.meiC.want(200, "PUT", goalPath(o.mei, id, "/milestones/"+step(made, 0)+"/progress"), `{"complete":true}`)
+	}), `Mei Tanaka change goalMilestone Mei Tanaka ["completed"]
+Mei Tanaka change goal Mei Tanaka ["completed","progress"]`)
+	equal(t, "commented", since(func() { o.jonas.want(201, "POST", goalPath(o.mei, id, "/comments"), `{"text":"Secret note"}`) }), `Jonas Weber add goalComment Mei Tanaka ["goalText"]`)
+	equal(t, "deleted", since(func() { o.rosa.want(204, "DELETE", goalPath(o.mei, id, ""), "") }), `Rosa Diaz remove goal Mei Tanaka []`)
+	var told int
+	if err := o.db.QueryRow(t.Context(), "SELECT count(*) FROM log l WHERE l::text ILIKE '%secret%'").Scan(&told); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "texts in the log", told, 0)
+}

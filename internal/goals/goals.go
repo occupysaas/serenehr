@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
+	"github.com/occupysaas/serenehr/internal/auth"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
@@ -38,6 +39,10 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST /api/v1/performance/employees/{employeeId}/goals/{goalId}/comments", as(s.comment))
 	mux.HandleFunc("PUT /api/v1/performance/employees/{employeeId}/goals/{goalId}/comments/{commentId}", as(s.changeComment))
 	mux.HandleFunc("DELETE /api/v1/performance/employees/{employeeId}/goals/{goalId}/comments/{commentId}", as(s.removeComment))
+	mux.HandleFunc("GET "+auth.Path+"/employees/{id}/goals", as(s.pageOf))
+	mux.HandleFunc("GET "+auth.Path+"/goals/shared", as(s.shared))
+	mux.HandleFunc("GET "+auth.Path+"/goals/{id}", as(s.details))
+	mux.HandleFunc("GET "+auth.Path+"/goals/{id}/comments", as(s.pageOfComments))
 }
 
 // most is how many goals or comments BambooHR's lists have, and a page of ours.
@@ -248,9 +253,9 @@ type filter struct {
 	} `json:"actions"`
 }
 
-// count returns how many goals of an employee are in each state.
-func (s *Service) count(ctx context.Context, employee int64) (map[string]int, error) {
-	rows, err := s.DB.Query(ctx, "SELECT "+stateSQL+", count(*) FROM goals g WHERE g.employee_id = $1 GROUP BY 1", employee)
+// count returns how many goals are in each state, of those for which where is true.
+func (s *Service) count(ctx context.Context, where string, arg int64) (map[string]int, error) {
+	rows, err := s.DB.Query(ctx, "SELECT "+stateSQL+", count(*) FROM goals g WHERE "+where+" GROUP BY 1", arg)
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +267,7 @@ func (s *Service) count(ctx context.Context, employee int64) (map[string]int, er
 }
 
 func (s *Service) filtersOf(ctx context.Context, v *access.Viewer, employee int64) ([]filter, error) {
-	counts, err := s.count(ctx, employee)
+	counts, err := s.count(ctx, ofOne, employee)
 	if err != nil {
 		return nil, err
 	}

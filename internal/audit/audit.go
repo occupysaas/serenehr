@@ -32,6 +32,7 @@ var subjects = map[string]string{
 	"time_off_entries": "timeOffEntry", "roles": "role", "role_access": "roleAccess", "role_members": "roleMember", "users": "account",
 	"api_tokens": "token", "oidc_links": "signInLink", "approval_rules": "approvalRule", "approvals": "approval", "stand_ins": "standIn", "time_off_requests": "timeOffRequest",
 	"away_feeds": "awayFeed", "change_requests": "changeRequest", "saved_lists": "savedList",
+	"goals": "goal", "goal_milestones": "goalMilestone", "goal_shares": "goalShare", "goal_comments": "goalComment",
 }
 
 // other are columns that aren't fields of an employee and are worth telling.
@@ -40,6 +41,8 @@ var other = map[string]string{
 	"email": "email", "name": "name", "archived": "archived", "permissions": "permissions", "amount": "amount", "note": "note",
 	"ends": "lastDay", "state": "state", "below": "below", "schedule_changed": "schedule",
 	"work_week": "workWeek", "away_everyone": "awayEveryone", "away_feeds": "awayFeeds", "shared": "shared", "choices": "choices",
+	"title": "goalTitle", "description": "goalText", "text": "goalText", "due": "dueDate", "percent": "progress", "completed_on": "completed", "done_at": "completed", "closed_at": "closed",
+	"with_milestones": "milestones", "aligns_with": "alignedWith", "shared_with": "sharedWith",
 }
 
 // names turns columns into the names that the interface knows. The others are left out.

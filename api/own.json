@@ -4166,6 +4166,258 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/employees/{id}/goals": {
+      "get": {
+        "operationId": "list-goals-of",
+        "summary": "Goals of an employee, 50 a page, by due date.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/GoalState"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/goals/shared": {
+      "get": {
+        "operationId": "list-shared-goals",
+        "summary": "Goals of others that are shared with the person.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/GoalState"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedGoals"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/goals/{id}": {
+      "get": {
+        "operationId": "get-goal",
+        "summary": "One goal, with what the person may do.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/goals/{id}/comments": {
+      "get": {
+        "operationId": "list-comments",
+        "summary": "Comments on a goal, newest first, 50 a page.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4466,7 +4718,8 @@
           "fields",
           "canSetAccount",
           "account",
-          "canSeeTimeOff"
+          "canSeeTimeOff",
+          "canSeeGoals"
         ],
         "properties": {
           "id": {
@@ -4498,6 +4751,9 @@
             "description": "Null unless the person can set it."
           },
           "canSeeTimeOff": {
+            "type": "boolean"
+          },
+          "canSeeGoals": {
             "type": "boolean"
           }
         }
@@ -7025,6 +7281,356 @@
           },
           "choices": {
             "$ref": "#/components/schemas/ReportChoices"
+          }
+        }
+      },
+      "GoalState": {
+        "type": "string",
+        "enum": [
+          "inProgress",
+          "completed",
+          "closed"
+        ]
+      },
+      "GoalCounts": {
+        "type": "object",
+        "required": [
+          "inProgress",
+          "completed",
+          "closed"
+        ],
+        "properties": {
+          "inProgress": {
+            "type": "integer"
+          },
+          "completed": {
+            "type": "integer"
+          },
+          "closed": {
+            "type": "integer"
+          }
+        }
+      },
+      "GoalStep": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "done"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GoalPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "GoalRights": {
+        "type": "object",
+        "required": [
+          "canSetProgress",
+          "canShare",
+          "canEdit",
+          "canReopen",
+          "canDelete",
+          "canAlign",
+          "canComment"
+        ],
+        "properties": {
+          "canSetProgress": {
+            "type": "boolean"
+          },
+          "canShare": {
+            "type": "boolean"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "canReopen": {
+            "type": "boolean"
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "canAlign": {
+            "type": "boolean"
+          },
+          "canComment": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GoalLine": {
+        "type": "object",
+        "required": [
+          "id",
+          "employeeId",
+          "employeeName",
+          "title",
+          "dueDate",
+          "percentComplete",
+          "state",
+          "completedOn",
+          "milestones",
+          "milestonesDone",
+          "comments"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": "string"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "percentComplete": {
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GoalState"
+          },
+          "completedOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "milestones": {
+            "type": "integer",
+            "description": "How many there are. Without any, the progress is set by hand."
+          },
+          "milestonesDone": {
+            "type": "integer"
+          },
+          "comments": {
+            "type": "integer"
+          }
+        }
+      },
+      "GoalDetails": {
+        "type": "object",
+        "required": [
+          "id",
+          "employeeId",
+          "employeeName",
+          "title",
+          "dueDate",
+          "percentComplete",
+          "state",
+          "completedOn",
+          "milestones",
+          "milestonesDone",
+          "comments",
+          "description",
+          "steps",
+          "sharedWith",
+          "alignedWith",
+          "rights"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": "string"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "percentComplete": {
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GoalState"
+          },
+          "completedOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "milestones": {
+            "type": "integer",
+            "description": "How many there are. Without any, the progress is set by hand."
+          },
+          "milestonesDone": {
+            "type": "integer"
+          },
+          "comments": {
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalStep"
+            }
+          },
+          "sharedWith": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalPerson"
+            },
+            "description": "Without the owner."
+          },
+          "alignedWith": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GoalPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The goal that this one helps with. Null also if the person may not see it."
+          },
+          "rights": {
+            "$ref": "#/components/schemas/GoalRights"
+          }
+        }
+      },
+      "GoalPage": {
+        "type": "object",
+        "required": [
+          "goals",
+          "hasMore",
+          "counts",
+          "canCreate",
+          "canAlign"
+        ],
+        "properties": {
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalLine"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/GoalCounts"
+          },
+          "canCreate": {
+            "type": "boolean"
+          },
+          "canAlign": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SharedGoals": {
+        "type": "object",
+        "required": [
+          "goals",
+          "hasMore",
+          "counts"
+        ],
+        "properties": {
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalLine"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/GoalCounts"
+          }
+        }
+      },
+      "WrittenComment": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "at",
+          "text",
+          "canEdit",
+          "canDelete"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "string"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "canDelete": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CommentPage": {
+        "type": "object",
+        "required": [
+          "comments",
+          "hasMore"
+        ],
+        "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WrittenComment"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
           }
         }
       }

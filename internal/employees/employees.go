@@ -462,10 +462,11 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request, v *access.View
 		Own     bool    `json:"own"`
 		Fields  []field `json:"fields"`
 		TimeOff bool    `json:"canSeeTimeOff"`
+		Goals   bool    `json:"canSeeGoals"`
 		// Account is only there for administrators, who can change it.
 		CanSetAccount bool     `json:"canSetAccount"`
 		Account       *account `json:"account"`
-	}{ID: strconv.FormatInt(record.ID, 10), Own: record.ID == v.Employee, Fields: []field{}, CanSetAccount: v.User.Administrator, TimeOff: v.Field(record.ID, fields.TimeOff) >= access.View}
+	}{ID: strconv.FormatInt(record.ID, 10), Own: record.ID == v.Employee, Fields: []field{}, CanSetAccount: v.User.Administrator, TimeOff: v.Field(record.ID, fields.TimeOff) >= access.View, Goals: v.Field(record.ID, fields.Goals) >= access.View}
 	for _, f := range fields.All {
 		if level := record.Can(f); level >= access.View {
 			answer.Fields = append(answer.Fields, field{f.Name, f.Group, f.Type, record.Values[f.Name], level == access.Edit, level == access.Ask, f.Required, append([]string{}, f.Options...)})
