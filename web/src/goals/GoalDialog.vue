@@ -65,10 +65,15 @@ async function tick(step: Schemas['GoalStep'], complete: boolean) {
   if (reply?.response.ok) emit('changed')
   else failed.value = true
 }
+const reopening = ref(false)
 async function reopen() {
+  if (reopening.value) return
+  reopening.value = true
+  failed.value = false
   const reply = await api.POST('/api/v1/performance/employees/{employeeId}/goals/{goalId}/reopen', { params: params.value }).catch(() => undefined)
   if (reply?.response.ok) await changed()
   else failed.value = true
+  reopening.value = false
 }
 function removed() {
   open.value = false
@@ -97,7 +102,7 @@ const removing = ref(false)
       <div class="mb-4 flex flex-wrap gap-2 empty:hidden">
         <AppButton v-if="goal.rights.canEdit" @click="editing = true">{{ t('goals.changeShort') }}</AppButton>
         <AppButton v-if="goal.rights.canEdit" @click="closing = true">{{ t('goals.close') }}</AppButton>
-        <AppButton v-if="goal.rights.canReopen" @click="reopen">{{ t('goals.reopen') }}</AppButton>
+        <AppButton v-if="goal.rights.canReopen" :aria-busy="reopening" @click="reopen">{{ t('goals.reopen') }}</AppButton>
         <AppButton v-if="goal.rights.canDelete" variant="danger" @click="removing = true">{{ t('goals.deleteShort') }}</AppButton>
       </div>
       <div role="alert"><p v-if="failed" class="mb-3 font-bold text-accent">{{ t('error.connection') }}</p></div>

@@ -59,12 +59,14 @@ func newest(ctx context.Context, db querier, v *access.Viewer, g *goal) ([]comme
 }
 
 func (s *Service) listComments(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	g, _, err := find(r, s.DB, v, false)
-	if err != nil {
+	var all []comment
+	if err := s.atOnce(r.Context(), func(tx pgx.Tx) error {
+		g, _, err := find(r, tx, v, false)
+		if err == nil {
+			all, err = newest(r.Context(), tx, v, g)
+		}
 		return err
-	}
-	all, err := newest(r.Context(), s.DB, v, g)
-	if err != nil {
+	}); err != nil {
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"comments": all})

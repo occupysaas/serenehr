@@ -238,7 +238,12 @@ func align(ctx context.Context, tx pgx.Tx, v *access.Viewer, g *goal, to *int64)
 		if err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(all, func(a aligned) bool { return a.ID == *to }) {
+		// It stays until the end of tx, unless it was deleted meanwhile.
+		locked, err := tx.Exec(ctx, "SELECT FROM goals WHERE id = $1 FOR KEY SHARE", *to)
+		if err != nil {
+			return err
+		}
+		if locked.RowsAffected() == 0 || !slices.ContainsFunc(all, func(a aligned) bool { return a.ID == *to }) {
 			return httpapi.Invalid(map[string]string{"alignsWithOptionId": "It must be a goal in progress of someone above the employee that you can see."})
 		}
 	}

@@ -30,6 +30,9 @@ test('set a goal with milestones, and reach it', async ({ page }) => {
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(form.getByText('Fill this in.')).toHaveCount(2)
   await form.getByLabel('Goal', { exact: true }).fill('First aid')
+  await form.getByLabel('Due date').fill('0026-12-31')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form.getByText('Enter a year with four digits, such as 2027.')).toBeVisible()
   await form.getByLabel('Due date').fill('2030-12-31')
   await form.getByLabel('Description').fill('For the workshop')
   await form.getByLabel('With milestones').check()
@@ -128,8 +131,26 @@ test('a manager sets a goal, and both follow it', async ({ page }) => {
   await expect(goal.getByText('We stopped selling them')).toBeVisible()
   await expect(goal.getByText(`Mei ${last}`).first()).toBeVisible()
   await expect(goal.getByRole('button', { name: 'Add a comment' })).toHaveCount(0)
-  await goal.getByRole('button', { name: 'Open it again' }).click()
+  let sent = 0
+  await page.route('**/reopen', async (route) => {
+    sent++
+    await route.continue()
+  })
+  await goal.getByRole('button', { name: 'Open it again' }).dblclick()
   await expect(goal.getByRole('button', { name: 'Add a comment' })).toBeVisible()
+  await expect(goal.getByRole('alert').first()).toBeEmpty()
+  expect(sent).toBe(1)
+})
+
+test('someone who may not see goals is told so', async ({ page }) => {
+  const { mei } = await team(page)
+  await signInAs(page, mei.email)
+  // A company can take the goals out of the employees' role, but the other tests need them.
+  await page.route('**/api/serenehr/1/employees/*/goals?*', (route) => route.fulfill({ status: 403, json: { error: { message: 'No' } } }))
+  await open(page, '/goals')
+  await expect(page.getByText('You can’t see these goals')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  await checkPage(page)
 })
 
 test('share a goal and talk about it', async ({ page }) => {

@@ -54,7 +54,8 @@ const length = (text: string) => [...text.trim()].length
 const tooLong = (text: string, most: number) => (length(text) > most ? t('goals.tooLong', { n: most }) : undefined)
 const wrong = computed(() => ({
   title: title.value.trim() ? tooLong(title.value, 1024) : t('wrong.required'),
-  due: due.value ? undefined : t('wrong.required'),
+  // The browser takes a year such as 26 for the year 26.
+  due: !due.value ? t('wrong.required') : due.value < '1900' || due.value > '2200-12-31' ? t('goals.wrongYear') : undefined,
   description: tooLong(description.value, 65536),
   steps: stepped.value ? steps.value.map((s) => (s.title.trim() ? tooLong(s.title, 100) : t('wrong.required'))) : [],
 }))

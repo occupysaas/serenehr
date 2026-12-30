@@ -297,25 +297,28 @@ func (s *Service) filters(w http.ResponseWriter, r *http.Request, v *access.View
 // one answers with everything about a goal.
 func (s *Service) one(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
 	ctx := r.Context()
-	g, may, err := find(r, s.DB, v, false)
-	if err != nil {
-		return err
-	}
-	written, err := newest(ctx, s.DB, v, g)
-	if err != nil {
-		return err
-	}
-	persons, err := around(ctx, s.DB, v, []*goal{g})
-	if err != nil {
-		return err
-	}
+	var g *goal
+	var may Rights
+	var written []comment
+	var persons []person
 	all := []aligned{}
-	if may.Align {
-		all, err = options(ctx, s.DB, v, g.employee, g)
-	} else if g.aligned != nil {
-		all = append(all, *g.aligned)
-	}
-	if err != nil {
+	if err := s.atOnce(ctx, func(tx pgx.Tx) (err error) {
+		if g, may, err = find(r, tx, v, false); err != nil {
+			return err
+		}
+		if written, err = newest(ctx, tx, v, g); err != nil {
+			return err
+		}
+		if persons, err = around(ctx, tx, v, []*goal{g}); err != nil {
+			return err
+		}
+		if may.Align {
+			all, err = options(ctx, tx, v, g.employee, g)
+		} else if g.aligned != nil {
+			all = append(all, *g.aligned)
+		}
+		return err
+	}); err != nil {
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"goal": asAnswer(v, g), "canAlign": may.Align, "canCreateGoals": maySet(v, g.employee),
