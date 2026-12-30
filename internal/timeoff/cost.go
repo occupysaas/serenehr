@@ -144,3 +144,18 @@ func lowest(entries, ask []Cost) (Amount, string) {
 	}
 	return low, when
 }
+
+// inAddition is what a change that waits can take beside the time that it replaces. Only one of
+// the two becomes true, so on each day the balance is the lower one of both. change has what
+// each day takes more, or less, in the order of the days. The answer is entries for lowest.
+func inAddition(change []Cost) []Cost {
+	entries := make([]Cost, 0, len(change))
+	var more, counted Amount
+	for _, day := range change {
+		more += day.Amount
+		now := max(more, 0)
+		entries = append(entries, Cost{day.Day, counted - now})
+		counted = now
+	}
+	return entries
+}

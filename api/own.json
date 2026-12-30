@@ -3647,7 +3647,8 @@
           "policyName",
           "policyKind",
           "balance",
-          "used"
+          "used",
+          "archived"
         ],
         "properties": {
           "typeId": {
@@ -3693,6 +3694,10 @@
           "used": {
             "type": "string",
             "description": "Since the year began."
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Whether the category is archived, so that nobody can ask for more of it."
           }
         }
       },

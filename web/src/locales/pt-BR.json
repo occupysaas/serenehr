@@ -307,6 +307,7 @@
   "picker.suggested": "Sugestões: {count}. Use as setas para escolher.",
   "requestProblem.noPolicy": "Não há mais política nesta categoria.",
   "requestProblem.nothing": "Não há nenhum dia de trabalho nesse período.",
+  "requestProblem.refused": "Isso não é mais possível. Escolha outra categoria ou recarregue a página.",
   "requestProblem.taken": "Já há uma ausência em {date}.",
   "requestProblem.tooMuch": "O saldo não é suficiente em {date}.",
   "requestState.approved": "Aprovado",

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { checkPage, giveDays, hire, june, open, signInAs, unique } from './helpers'
 
 test('someone asks for time off, changes it and cancels it', async ({ page }) => {
@@ -102,4 +102,74 @@ test('the manager approves one request and refuses another', async ({ page }) =>
   await expect(page.getByText('Nothing is waiting for you')).toBeVisible()
   if (await menu.isVisible()) await menu.click()
   await expect(page.getByRole('link', { name: 'Approvals', exact: true })).toBeVisible()
+})
+
+/** Someone with days and hours to take, who has asked for Monday and half of Tuesday out of four days. */
+async function partly(page: Page) {
+  const last = `Azulay${unique()}`
+  const mei = await hire(page, 'Mei', last)
+  const type = await giveDays(page, `Vacation ${last}`, 9, mei.id)
+  await giveDays(page, `Sick ${last}`, 90, mei.id, 'hours')
+  await signInAs(page, mei.email)
+  const reply = await page.request.put(`/api/v1/employees/${mei.id}/time_off/request`, {
+    data: { status: 'requested', timeOffTypeId: type, start: june(), end: june(3), dates: [{ ymd: june(), amount: 1 }, { ymd: june(1), amount: 0.5 }] },
+  })
+  expect(reply.status()).toBe(201)
+  return { last, request: (await reply.json()) as { id: number } }
+}
+
+test('changing part of some days keeps the days that were left out', async ({ page }) => {
+  const { last } = await partly(page)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/time-off/preview', async (route) => (await held, route.continue()))
+  await open(page, '/time-off')
+  await page.getByRole('button', { name: /^Change/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Change time off' })
+  await dialog.getByLabel('Note').fill('On a slow connection')
+  release()
+  await expect(dialog.getByLabel('Wed')).toHaveValue('0')
+  await expect(dialog.getByText('1.5 days in total')).toBeVisible()
+  await dialog.getByLabel('Category').selectOption({ label: `Sick ${last}` })
+  await expect(dialog.getByLabel('Mon')).toHaveValue('8')
+  await expect(dialog.getByLabel('Wed')).toHaveValue('0')
+  await expect(dialog.getByText('16 hours in total')).toBeVisible()
+})
+
+test('saving at once sends what the form says', async ({ page }) => {
+  const { last } = await partly(page)
+  await open(page, '/time-off')
+  await page.getByRole('button', { name: 'Ask for time off' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Ask for time off' })
+  await dialog.getByLabel('Category').selectOption({ label: `Vacation ${last}` })
+  await dialog.getByLabel('First day').fill(june(7))
+  await dialog.getByLabel('Last day').fill(june(7))
+  await dialog.getByLabel('Mon').fill('0,5')
+  await expect(dialog.getByText('0.5 days in total')).toBeVisible()
+  await dialog.getByLabel('Last day').fill(june(9))
+  await dialog.getByLabel('Last day').press('Enter')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'Requests' }).getByRole('listitem').first().getByText('2.5 days')).toBeVisible()
+})
+
+test('a request that ended meanwhile says so', async ({ page }) => {
+  const { request } = await partly(page)
+  await open(page, '/time-off')
+  await page.getByRole('button', { name: /^Change/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Change time off' })
+  await expect(dialog.getByText('1.5 days in total')).toBeVisible()
+  expect((await page.request.put(`/api/v1/time_off/requests/${request.id}/status`, { data: { status: 'canceled' } })).ok()).toBe(true)
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog.getByText('This request was already decided or cancelled.')).toBeVisible()
+})
+
+test('nobody asks for an archived category', async ({ page }) => {
+  const last = `Peretz${unique()}`
+  const mei = await hire(page, 'Mei', last)
+  const type = await giveDays(page, `Vacation ${last}`, 9, mei.id)
+  expect((await page.request.put(`/api/serenehr/1/time-off/types/${type}`, { data: { name: `Vacation ${last}`, units: 'days', archived: true } })).ok()).toBe(true)
+  await signInAs(page, mei.email)
+  await open(page, '/time-off')
+  await expect(page.getByText('9 days', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ask for time off' })).toHaveCount(0)
 })

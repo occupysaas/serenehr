@@ -1957,6 +1957,8 @@ export interface components {
             balance: string;
             /** @description Since the year began. */
             used: string;
+            /** @description Whether the category is archived, so that nobody can ask for more of it. */
+            archived: boolean;
         };
         TimeOffChoice: {
             id: string;

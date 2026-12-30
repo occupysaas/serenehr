@@ -213,21 +213,44 @@ func (s *Service) check(ctx context.Context, tx pgx.Tx, p *plan) error {
 	return o.err()
 }
 
-// counted has the entries by day, with the other requests that wait. One that waits to replace
-// approved time counts with what it takes in addition, so that either of the two fits.
+// counted has the entries by day, with the other requests that wait.
 func (s *Service) counted(ctx context.Context, tx pgx.Tx, p *plan) ([]Cost, error) {
 	rows, err := tx.Query(ctx, `SELECT day::text, (sum(amount) * 10000)::bigint FROM (
 			SELECT day, amount FROM time_off_entries WHERE employee_id = $1 AND type_id = $2 AND NOT coalesce(request_id = ANY($3), false)
 			UNION ALL
-			SELECT d.day, -greatest(d.amount - coalesce(old.amount, 0), 0) FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id
-				LEFT JOIN time_off_requests o ON o.id = q.replaces AND o.state = 'approved' AND o.type_id = q.type_id
-				LEFT JOIN time_off_request_days old ON old.request_id = o.id AND old.day = d.day
+			SELECT d.day, -d.amount FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id
 				WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'requested' AND NOT q.id = ANY($3) AND NOT $4
+					AND NOT EXISTS (SELECT FROM time_off_requests o WHERE o.id = q.replaces AND o.state = 'approved' AND o.type_id = q.type_id)
 		) x GROUP BY day`, p.Employee, p.Type, p.skip(), p.Approving)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, scanCost)
+	entries, err := pgx.CollectRows(rows, scanCost)
+	if err != nil || p.Approving {
+		return entries, err
+	}
+	// Those that wait to replace approved time of the same category: what they take, and what
+	// comes back for it.
+	rows, err = tx.Query(ctx, `SELECT q.id, d.day::text, (sum(CASE WHEN d.request_id = q.id THEN d.amount ELSE -d.amount END) * 10000)::bigint
+		FROM time_off_requests q JOIN time_off_requests o ON o.id = q.replaces AND o.state = 'approved' AND o.type_id = q.type_id
+		JOIN time_off_request_days d ON d.request_id IN (q.id, o.id)
+		WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'requested' AND NOT q.id = ANY($3) GROUP BY q.id, d.day ORDER BY q.id, d.day`, p.Employee, p.Type, p.skip())
+	if err != nil {
+		return nil, err
+	}
+	changes := map[int64][]Cost{}
+	var id int64
+	var cost Cost
+	if _, err := pgx.ForEachRow(rows, []any{&id, &cost.Day, &cost.Amount}, func() error {
+		changes[id] = append(changes[id], cost)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	for _, change := range changes {
+		entries = append(entries, inAddition(change)...)
+	}
+	return entries, nil
 }
 
 func (p *plan) skip() []int64 { return append([]int64{}, p.Skip...) }

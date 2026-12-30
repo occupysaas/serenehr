@@ -1,8 +1,11 @@
 package server
 
 import (
+	"bufio"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -706,4 +709,63 @@ func TestManyRequests(t *testing.T) {
 		c.want(400, "GET", path+"?page=0", "")
 	}
 	equal(t, "all of them", o.rosa.want(200, "GET", waitingPath, "").at("count"), float64(101))
+}
+
+// Someone who starts to send an answer and never finishes must not keep others from the employee.
+func TestSlowBodyLocksNothing(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	id := o.ask("2026-07-06", "2026-07-06", "")
+	at, _ := url.Parse(o.url)
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", at.Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	cookie := o.meiC.http.Jar.Cookies(at)[0]
+	// The server says 100 when it starts to read the body, so nothing here depends on time.
+	_, _ = fmt.Fprintf(conn, "PUT %s HTTP/1.1\r\nHost: %s\r\nCookie: %s=%s\r\nContent-Type: application/json\r\nContent-Length: 100\r\nExpect: 100-continue\r\n\r\n", statusPath(id), at.Host, cookie.Name, cookie.Value)
+	line, err := bufio.NewReader(conn).ReadString('\n')
+	if err != nil || !strings.Contains(line, "100") {
+		t.Fatalf("%q, %v", line, err)
+	}
+	if _, err := o.db.Exec(t.Context(), "SELECT FROM employees WHERE id = $1::text::bigint FOR UPDATE NOWAIT", o.mei); err != nil {
+		t.Errorf("the employee is locked: %v", err)
+	}
+}
+
+func TestMovedTimeCountsOnce(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	// 6 of 10 days are approved, and a change waits to move them to later.
+	first := o.ask("2026-07-06", "2026-07-14", "")
+	o.rosa.want(200, "PUT", statusPath(first), yes)
+	o.ask("2026-08-03", "2026-08-11", `,"previousRequest":"`+first+`"`)
+	preview := func(day string) string {
+		t.Helper()
+		got := o.meiC.want(200, "POST", previewPath(o.mei), fmt.Sprintf(`{"typeId":%q,"start":%q,"end":%q}`, o.vacation, day, day))
+		return fmt.Sprint(got.at("before"), " ", got.at("after"), " ", got.at("problem"))
+	}
+	equal(t, "after both", preview("2026-09-01"), "4 3 <nil>")
+	equal(t, "between them", preview("2026-07-20"), "4 3 <nil>")
+	o.ask("2026-09-01", "2026-09-07", "") // 4 days, Tuesday to Monday
+	o.meiC.want(400, "PUT", askPath(o.mei), asked("requested", o.vacation, "2026-09-14", "2026-09-14", ""))
+
+	// To earlier: until the old days come, the new ones are missing.
+	p := newOffice(t)
+	first = p.ask("2026-08-03", "2026-08-11", "")
+	p.rosa.want(200, "PUT", statusPath(first), yes)
+	p.ask("2026-07-06", "2026-07-14", `,"previousRequest":"`+first+`"`)
+	p.adjust(p.mei, p.vacation, "2026-01-01", "-4")
+	p.adjust(p.mei, p.vacation, "2026-08-01", "4")
+	p.meiC.want(400, "PUT", askPath(p.mei), asked("requested", p.vacation, "2026-06-22", "2026-06-22", ""))
+	p.ask("2026-09-01", "2026-09-01", "")
+
+	// To another category: the old days still count in the first until that is approved.
+	q := newOffice(t)
+	first = q.ask("2026-07-06", "2026-07-14", "")
+	q.rosa.want(200, "PUT", statusPath(first), yes)
+	q.meiC.want(201, "PUT", askPath(q.mei), asked("requested", q.sick, "2026-07-06", "2026-07-14", `,"previousRequest":"`+first+`"`))
+	q.meiC.want(400, "PUT", askPath(q.mei), asked("requested", q.vacation, "2026-09-01", "2026-09-08", ""))
+	q.ask("2026-09-01", "2026-09-07", "")
 }

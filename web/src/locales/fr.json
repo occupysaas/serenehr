@@ -307,6 +307,7 @@
   "picker.suggested": "Suggestions : {count}. Utilisez les flèches pour choisir.",
   "requestProblem.noPolicy": "Il n’y a plus de règle dans cette catégorie.",
   "requestProblem.nothing": "Il n’y a aucun jour travaillé dans cette période.",
+  "requestProblem.refused": "Ce n’est plus possible. Choisissez une autre catégorie ou rechargez la page.",
   "requestProblem.taken": "Il y a déjà des congés le {date}.",
   "requestProblem.tooMuch": "Le solde ne suffit pas le {date}.",
   "requestState.approved": "Approuvé",

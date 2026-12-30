@@ -3425,6 +3425,9 @@ type TimeOffAskedUnits string
 
 // TimeOffBalance defines model for TimeOffBalance.
 type TimeOffBalance struct {
+	// Archived Whether the category is archived, so that nobody can ask for more of it.
+	Archived bool `json:"archived"`
+
 	// Balance A decimal with two places.
 	Balance    string                    `json:"balance"`
 	Name       string                    `json:"name"`

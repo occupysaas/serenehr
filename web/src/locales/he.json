@@ -307,6 +307,7 @@
   "picker.suggested": "הצעות: {count}. לבחירה השתמשו במקשי החיצים.",
   "requestProblem.noPolicy": "אין עוד מדיניות בקטגוריה הזו.",
   "requestProblem.nothing": "אין בתקופה הזו יום עבודה.",
+  "requestProblem.refused": "זה כבר לא אפשרי. יש לבחור קטגוריה אחרת או לטעון את הדף מחדש.",
   "requestProblem.taken": "כבר יש חופשה ב-{date}.",
   "requestProblem.tooMuch": "היתרה לא מספיקה ב-{date}.",
   "requestState.approved": "אושר",

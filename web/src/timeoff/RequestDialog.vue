@@ -9,7 +9,7 @@ import FormRow from '../ui/FormRow.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import TextArea from '../ui/TextArea.vue'
 import TextInput from '../ui/TextInput.vue'
-import { readPart, showAmount, showDay, writePart } from './amounts'
+import { datesBetween, readPart, showAmount, showDay, writePart } from './amounts'
 
 // Asks for time off, or for a change of a request. While someone types, it shows what each day
 // takes and what would remain.
@@ -25,10 +25,13 @@ const type = ref('')
 const start = ref('')
 const end = ref('')
 const note = ref('')
-/** What someone typed for a day, by date. Other days are taken in full. */
+/** What someone typed for a day, by date, in the units below. Other days are taken in full. */
 const typed = ref<Record<string, string>>({})
+let units: string | undefined
 const preview = ref<Preview>()
 const looking = ref(false)
+/** Why the server doesn't take it, if that isn't about the days. */
+const answer = ref('')
 const wrong = ref<{ type?: string; start?: string; end?: string }>({})
 const initial = ref('')
 const everything = () => JSON.stringify([type.value, start.value, end.value, note.value, typed.value])
@@ -51,7 +54,7 @@ const problems = computed(() => {
   const { problem, problemDay } = preview.value ?? {}
   const date = problemDay ? showDate(problemDay) : ''
   return {
-    type: problem === 'noPolicy' ? t('requestProblem.noPolicy') : undefined,
+    type: answer.value || (problem === 'noPolicy' ? t('requestProblem.noPolicy') : undefined),
     end: problem === 'tooMuch' ? t('requestProblem.tooMuch', { date }) : problem === 'nothing' ? t('requestProblem.nothing') : problem === 'taken' ? t('requestProblem.taken', { date }) : undefined,
     ...wrong.value,
   }
@@ -59,16 +62,23 @@ const problems = computed(() => {
 
 let latest = 0
 let timer = 0
-async function ask(days?: { date: string; amount: string }[]) {
+async function ask(mine: number, days?: { date: string; amount: string }[]) {
   const reply = await api.POST('/api/serenehr/1/employees/{id}/time-off/preview', {
     params: { path: { id: props.employee } }, body: { typeId: type.value, start: start.value, end: end.value, days, replaces: props.request?.id },
   }).catch(() => undefined)
+  if (mayAnswer(mine) && reply && !reply.data) refusedWith(reply.response.status)
   return reply?.data
+}
+const mayAnswer = (mine: number) => mine === latest
+function refusedWith(status: number) {
+  if (status === 400) answer.value = t('requestProblem.refused')
+  if (status === 403 || status === 409) answer.value = t('requests.over')
 }
 const amounts = (days: Preview['days']) => days.filter((day) => Number(day.full) > 0).map((day) => ({ date: day.date, amount: part(day) || '0' }))
 async function look() {
   window.clearTimeout(timer)
   const mine = ++latest
+  answer.value = ''
   if (!type.value || !start.value || !end.value || end.value < start.value) {
     preview.value = undefined
     looking.value = false
@@ -76,15 +86,21 @@ async function look() {
   }
   looking.value = true
   // First what the days are, then what is left of them.
-  let answer = await ask()
+  let found = await ask(mine)
   if (mine !== latest) return
-  if (answer?.days.some((day) => day.date in typed.value)) answer = await ask(amounts(answer.days))
+  if (found && found.units !== units) {
+    // 1 day isn't 1 hour. Only a day that was left out stays that way.
+    if (units) typed.value = Object.fromEntries(Object.entries(typed.value).filter(([, text]) => readPart(text, '0') === '0'))
+    units = found.units
+  }
+  if (found?.days.some((day) => day.date in typed.value)) found = await ask(mine, amounts(found.days))
   if (mine !== latest) return
-  preview.value = answer
+  preview.value = found
   looking.value = false
 }
 function lookSoon() {
   window.clearTimeout(timer)
+  looking.value = true
   timer = window.setTimeout(look, 300)
 }
 watch(open, (shown) => {
@@ -96,16 +112,13 @@ watch(open, (shown) => {
   start.value = old?.start ?? ''
   end.value = old?.end ?? ''
   note.value = old?.note ?? ''
-  typed.value = Object.fromEntries((old?.days ?? []).map((day) => [day.date, writePart(day.amount)]))
+  // Days that were left out before are 0, and not taken in full now.
+  typed.value = old ? { ...Object.fromEntries(datesBetween(old.start, old.end).map((day) => [day, '0'])), ...Object.fromEntries(old.days.map((day) => [day.date, writePart(day.amount)])) } : {}
+  units = old?.units
   wrong.value = {}
   preview.value = undefined
   initial.value = everything()
-  void look().then(() => {
-    // Days that someone left out before are 0, and not taken in full now.
-    if (!old || !preview.value || dirty.value) return
-    for (const day of working.value) if (!(day.date in typed.value)) typed.value[day.date] = '0'
-    initial.value = everything()
-  })
+  void look()
 }, { immediate: true })
 onUnmounted(() => window.clearTimeout(timer))
 watch([type, start, end], () => {
@@ -117,34 +130,41 @@ watch(typed, () => {
 }, { deep: true })
 
 async function send() {
-  const days = preview.value && changed.value ? amounts(preview.value.days).filter((day) => Number(day.amount) > 0) : []
+  // Without the days nobody knows what would be sent. FormDialog says that the connection failed.
+  if (!preview.value) throw new Error('no preview')
+  const days = changed.value ? amounts(preview.value.days).filter((day) => Number(day.amount) > 0) : undefined
   const reply = await api.PUT('/api/v1/employees/{employeeId}/time_off/request', {
     params: { path: { employeeId: props.employee } },
     body: {
       status: 'requested', timeOffTypeId: type.value, start: start.value, end: end.value, previousRequest: props.request?.id,
-      dates: days.length ? days.map((day) => ({ ymd: day.date, amount: Number(day.amount) })) : undefined,
+      dates: days?.map((day) => ({ ymd: day.date, amount: Number(day.amount) })),
       notes: note.value.trim() ? [{ from: 'employee', note: note.value.trim() }] : undefined,
     },
   })
   // Something changed since the preview: say what.
-  if (!reply.response.ok) await look()
+  if (!reply.response.ok) {
+    await look()
+    if (!hasProblem()) refusedWith(reply.response.status)
+  }
   return reply
 }
 const hasProblem = () => Object.values(problems.value).some(Boolean)
+const blocked = () => hasProblem() || wrongDays.value
 function save() {
   wrong.value = {}
   if (!type.value) wrong.value.type = t('wrong.required')
   if (!start.value) wrong.value.start = t('wrong.date')
   if (!end.value) wrong.value.end = t('wrong.date')
   else if (start.value && (end.value < start.value || Date.parse(end.value) - Date.parse(start.value) > 365 * 86_400_000)) wrong.value.end = t('requests.wrongEnd')
-  if (hasProblem() || wrongDays.value) return
-  // The days have to be known before what someone typed for them can be sent.
-  return looking.value ? look().then(() => (hasProblem() || wrongDays.value ? { response: new Response(null, { status: 400 }) } : send())) : send()
+  if (Object.values(wrong.value).some(Boolean)) return
+  // What is shown can be from before the last change. Look again before it is sent.
+  if (looking.value || !preview.value) return look().then(() => (blocked() ? { response: new Response(null, { status: 400 }) } : send()))
+  return blocked() ? undefined : send()
 }
 </script>
 
 <template>
-  <FormDialog v-model:open="open" :title="t(request ? 'requests.change' : 'requests.ask')" :dirty="dirty" :save="save" :refused="hasProblem" @saved="$emit('saved')">
+  <FormDialog v-model:open="open" :title="t(request ? 'requests.change' : 'requests.ask')" :dirty="dirty" :save="save" :refused="blocked" @saved="$emit('saved')">
     <p v-if="request?.state === 'approved'" class="mb-4">{{ t('requests.approvedStays') }}</p>
     <FormField :label="t('requests.category')" :error="problems.type"><SelectInput v-model="type" :options="options" /></FormField>
     <FormRow>

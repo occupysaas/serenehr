@@ -34,7 +34,7 @@ watch(() => props.employee, () => {
   void load()
 }, { immediate: true })
 const balance = ref<Balance>()
-const types = computed(() => data.value?.balances.filter((b) => b.policyId) ?? [])
+const types = computed(() => data.value?.balances.filter((b) => b.policyId && !b.archived) ?? [])
 const explaining = ref(false)
 const adjusting = ref(false)
 const giving = ref(false)

@@ -145,6 +145,7 @@ type Balance struct {
 	Policy     *int64
 	PolicyName *string
 	Kind       *string
+	Archived   bool // the type
 	// Amount and Used are decimals. Used is since the year began.
 	Amount string
 	Used   string
@@ -153,7 +154,7 @@ type Balance struct {
 // Balances adds up the entries until the end of a day. What isn't limited has a balance of 0.
 // The caller asks the access rule.
 func (s *Service) Balances(ctx context.Context, employee int64, end string, precision int) ([]Balance, error) {
-	rows, err := s.DB.Query(ctx, `SELECT t.id, t.name, t.units, p.id, p.name, p.kind,
+	rows, err := s.DB.Query(ctx, `SELECT t.id, t.name, t.units, p.id, p.name, p.kind, t.archived,
 			round(CASE WHEN p.kind = 'discretionary' THEN 0 ELSE coalesce(e.amount, 0) END, $3)::text, round(coalesce(e.used, 0), $3)::text
 		FROM time_off_types t
 		LEFT JOIN time_off_assignments a ON a.type_id = t.id AND a.employee_id = $1
@@ -296,6 +297,7 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		Kind       *string `json:"policyKind"`
 		Balance    string  `json:"balance"`
 		Used       string  `json:"used"`
+		Archived   bool    `json:"archived"`
 	}
 	type choice struct {
 		ID       string `json:"id"`
@@ -310,7 +312,7 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		Policies []choice  `json:"policies"`
 	}{v.Field(id, fields.TimeOff) == access.Edit, v.Today, []balance{}, []choice{}}
 	for _, b := range all {
-		one := balance{Type: strconv.FormatInt(b.Type, 10), Name: b.Name, Units: b.Units, PolicyName: b.PolicyName, Kind: b.Kind, Balance: b.Amount, Used: b.Used}
+		one := balance{Type: strconv.FormatInt(b.Type, 10), Name: b.Name, Units: b.Units, PolicyName: b.PolicyName, Kind: b.Kind, Balance: b.Amount, Used: b.Used, Archived: b.Archived}
 		if b.Policy != nil {
 			policy := strconv.FormatInt(*b.Policy, 10)
 			one.Policy = &policy

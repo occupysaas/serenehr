@@ -57,6 +57,12 @@ func (s *Service) decide(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	} else if err != nil {
 		return err
 	}
+	// Read it before anything is locked: it can take as long as the sender likes. What is wrong
+	// with it is only told to people who may know of the request.
+	body, wrongBody := httpapi.ReadKnown[struct {
+		Status string `json:"status"`
+		Note   string `json:"note"`
+	}](w, r)
 	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		if err := lockEmployee(ctx, tx, employee); err != nil {
 			return err
@@ -74,13 +80,8 @@ func (s *Service) decide(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		} else if !known {
 			return hiddenRequest(v)
 		}
-		// Only now, so that a stranger learns nothing.
-		body, err := httpapi.ReadKnown[struct {
-			Status string `json:"status"`
-			Note   string `json:"note"`
-		}](w, r)
-		if err != nil {
-			return err
+		if wrongBody != nil {
+			return wrongBody
 		}
 		if message := cleanNote(&body.Note); message != "" {
 			return httpapi.Invalid(map[string]string{"note": message})

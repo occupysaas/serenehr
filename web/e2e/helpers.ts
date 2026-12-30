@@ -44,15 +44,13 @@ export async function signInAs(page: Page, email: string) {
   expect((await page.request.post('/api/serenehr/1/session', { data: { email, password } })).ok()).toBe(true)
 }
 
-/** A policy in a new category with days to take, for some people. Returns the category. */
-export async function giveDays(page: Page, category: string, amount: number, ...people: string[]) {
+/** A policy in a new category with time to take, for someone. Returns the category. */
+export async function giveDays(page: Page, category: string, amount: number, person: string, units = 'days') {
   const post = async (path: string, data: object) => ((await (await page.request.post(`/api/serenehr/1/time-off/types${path}`, { data })).json()) as { id: string }).id
-  const type = await post('', { name: category, units: 'days' })
+  const type = await post('', { name: category, units })
   const policy = await post(`/${type}/policies`, { name: 'Full-time', kind: 'manual' })
-  for (const id of people) {
-    expect((await page.request.put(`/api/v1_1/employees/${id}/time_off/policies`, { data: [{ timeOffPolicyId: Number(policy), accrualStartDate: null }] })).ok()).toBe(true)
-    expect((await page.request.put(`/api/v1/employees/${id}/time_off/balance_adjustment`, { data: { date: '2020-01-01', timeOffTypeId: Number(type), amount } })).ok()).toBe(true)
-  }
+  expect((await page.request.put(`/api/v1_1/employees/${person}/time_off/policies`, { data: [{ timeOffPolicyId: Number(policy), accrualStartDate: null }] })).ok()).toBe(true)
+  expect((await page.request.put(`/api/v1/employees/${person}/time_off/balance_adjustment`, { data: { date: '2020-01-01', timeOffTypeId: Number(type), amount } })).ok()).toBe(true)
   return type
 }
 

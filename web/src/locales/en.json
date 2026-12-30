@@ -307,6 +307,7 @@
   "picker.suggested": "Suggestions: {count}. Use the arrow keys to choose.",
   "requestProblem.noPolicy": "There is no policy in this category anymore.",
   "requestProblem.nothing": "There is no working day in it.",
+  "requestProblem.refused": "This isn’t possible anymore. Choose another category, or load the page again.",
   "requestProblem.taken": "There is already time off on {date}.",
   "requestProblem.tooMuch": "The balance isn’t enough on {date}.",
   "requestState.approved": "Approved",

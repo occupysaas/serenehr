@@ -41,3 +41,10 @@ export const showRange = (t: (key: string, named: Record<string, string>) => str
 
 /** Names of whom one is enough: Rosa or Omar. */
 export const anyOf = (names: string[]) => new Intl.ListFormat(i18n.global.locale.value, { type: 'disjunction' }).format(names)
+
+/** Every date from one to another. */
+export function datesBetween(start: string, end: string) {
+  const dates: string[] = []
+  for (let at = Date.parse(start); at <= Date.parse(end); at += 86_400_000) dates.push(new Date(at).toISOString().slice(0, 10))
+  return dates
+}

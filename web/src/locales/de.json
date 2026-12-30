@@ -307,6 +307,7 @@
   "picker.suggested": "Vorschläge: {count}. Wählen Sie mit den Pfeiltasten.",
   "requestProblem.noPolicy": "In dieser Kategorie gibt es keine Regelung mehr.",
   "requestProblem.nothing": "Darin liegt kein Arbeitstag.",
+  "requestProblem.refused": "Das ist nicht mehr möglich. Wählen Sie eine andere Kategorie, oder laden Sie die Seite neu.",
   "requestProblem.taken": "Am {date} gibt es schon eine Abwesenheit.",
   "requestProblem.tooMuch": "Der Saldo reicht am {date} nicht aus.",
   "requestState.approved": "Genehmigt",
