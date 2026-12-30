@@ -651,7 +651,7 @@ func TestApproverSeesOnlyTheRequest(t *testing.T) {
 		return n
 	}
 	before := views()
-	count := func(c *client) any { t.Helper(); return c.want(200, "GET", waitingPath+"/count", "").at("count") }
+	count := func(c *client) any { t.Helper(); return c.want(200, "GET", "/api/serenehr/1/approvals/waiting/count", "").at("count") }
 	equal(t, "count", count(o.jonas), float64(2))
 	equal(t, "counting opens nothing", views(), before)
 	got := o.jonas.want(200, "GET", waitingPath, "")
@@ -690,7 +690,7 @@ func TestApproverSeesOnlyTheRequest(t *testing.T) {
 	equal(t, "not Rosa", count(o.rosa), float64(0))
 	equal(t, "but Jonas", count(o.jonas), float64(1))
 	o.anonymous().want(401, "GET", waitingPath, "")
-	o.anonymous().want(401, "GET", waitingPath+"/count", "")
+	o.anonymous().want(401, "GET", "/api/serenehr/1/approvals/waiting/count", "")
 }
 
 func TestManyRequests(t *testing.T) {
