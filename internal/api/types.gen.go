@@ -1717,6 +1717,33 @@ func (e ListLogParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for ShowHeadcountParamsBy.
+const (
+	ShowHeadcountParamsByDepartment              ShowHeadcountParamsBy = "department"
+	ShowHeadcountParamsByDivision                ShowHeadcountParamsBy = "division"
+	ShowHeadcountParamsByEmploymentHistoryStatus ShowHeadcountParamsBy = "employmentHistoryStatus"
+	ShowHeadcountParamsByJobTitle                ShowHeadcountParamsBy = "jobTitle"
+	ShowHeadcountParamsByLocation                ShowHeadcountParamsBy = "location"
+)
+
+// Valid indicates whether the value is a known member of the ShowHeadcountParamsBy enum.
+func (e ShowHeadcountParamsBy) Valid() bool {
+	switch e {
+	case ShowHeadcountParamsByDepartment:
+		return true
+	case ShowHeadcountParamsByDivision:
+		return true
+	case ShowHeadcountParamsByEmploymentHistoryStatus:
+		return true
+	case ShowHeadcountParamsByJobTitle:
+		return true
+	case ShowHeadcountParamsByLocation:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetChangedEmployeeIdsParamsType.
 const (
 	GetChangedEmployeeIdsParamsTypeAll      GetChangedEmployeeIdsParamsType = "all"
@@ -3207,6 +3234,26 @@ type GrantLevel string
 // GrantScope defines model for Grant.Scope.
 type GrantScope string
 
+// Headcount defines model for Headcount.
+type Headcount struct {
+	Day    openapi_types.Date `json:"day"`
+	Groups []struct {
+		Count int `json:"count"`
+
+		// Name Null for people without a value.
+		Name *string `json:"name"`
+	} `json:"groups"`
+
+	// LeftOut People of whom the reader may not see what is needed to count them.
+	LeftOut int `json:"leftOut"`
+	Months  []struct {
+		Count int                `json:"count"`
+		Day   openapi_types.Date `json:"day"`
+	} `json:"months"`
+	Today openapi_types.Date `json:"today"`
+	Total int                `json:"total"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Status HealthStatus `json:"status"`
@@ -3449,6 +3496,23 @@ type LogPerson struct {
 	Name *string `json:"name"`
 }
 
+// Move defines model for Move.
+type Move struct {
+	Day    openapi_types.Date `json:"day"`
+	Id     string             `json:"id"`
+	Name   *string            `json:"name"`
+	Reason *string            `json:"reason"`
+	Type   *string            `json:"type"`
+}
+
+// Moves defines model for Moves.
+type Moves struct {
+	Count   int    `json:"count"`
+	HasMore bool   `json:"hasMore"`
+	LeftOut int    `json:"leftOut"`
+	People  []Move `json:"people"`
+}
+
 // NewId defines model for NewId.
 type NewId struct {
 	Id string `json:"id"`
@@ -3479,6 +3543,9 @@ type OwnAccess struct {
 	// EmployeeId The person's own employee record.
 	EmployeeId  *string      `json:"employeeId"`
 	Permissions []Permission `json:"permissions"`
+
+	// Reports Whether the person sees anyone else, whom reports are for.
+	Reports bool `json:"reports"`
 }
 
 // PagedResponse defines model for PagedResponse.
@@ -4392,6 +4459,29 @@ type SignedOutParams struct {
 type StartSingleSignOnParams struct {
 	// Return The page to open afterwards, a path on this site.
 	Return *string `form:"return,omitempty" json:"return,omitempty"`
+}
+
+// ShowHeadcountParams defines parameters for ShowHeadcount.
+type ShowHeadcountParams struct {
+	Day *openapi_types.Date    `form:"day,omitempty" json:"day,omitempty"`
+	By  *ShowHeadcountParamsBy `form:"by,omitempty" json:"by,omitempty"`
+}
+
+// ShowHeadcountParamsBy defines parameters for ShowHeadcount.
+type ShowHeadcountParamsBy string
+
+// ListJoinersParams defines parameters for ListJoiners.
+type ListJoinersParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+	To   openapi_types.Date `form:"to" json:"to"`
+	Page *int               `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListLeaversParams defines parameters for ListLeavers.
+type ListLeaversParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+	To   openapi_types.Date `form:"to" json:"to"`
+	Page *int               `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // ListStandInsParams defines parameters for ListStandIns.

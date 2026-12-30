@@ -229,6 +229,19 @@ func (v *Viewer) Sees(employee int64) bool {
 	return false
 }
 
+// SeesOthers says whether the viewer may see anything of anyone else. Reports are for them.
+func (v *Viewer) SeesOthers() bool {
+	if v.User.Administrator {
+		return true
+	}
+	for scope, granted := range v.grants {
+		if len(granted) > 0 && (scope == "everyone" || len(v.people[scope]) > 0) {
+			return true
+		}
+	}
+	return false
+}
+
 // WorksHere says whether the viewer is one of the people that the directory is for.
 func (v *Viewer) WorksHere() bool { return v.User.Administrator || v.Employee != 0 && v.active }
 

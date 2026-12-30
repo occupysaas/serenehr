@@ -45,21 +45,38 @@ type Record struct {
 	ID     int64
 	Values map[string]*string
 	viewer *access.Viewer
+	day    string
 }
 
 // Can says what the viewer may do with a field of this record.
-func (r *Record) Can(f *fields.Field) access.Level { return r.viewer.Field(r.ID, f) }
+func (r *Record) Can(f *fields.Field) access.Level {
+	level := r.viewer.Field(r.ID, f)
+	if r.day != r.viewer.Today && f.Name == "status" {
+		// Only who sees the history learns what it was on another day.
+		level = min(level, r.viewer.Field(r.ID, fields.Find("employmentHistoryStatus")))
+	}
+	return level
+}
 
 // Load reads fields of the employees that v may see anything of. ids limits them, nil is
 // everyone. Values that v may not see never leave this function.
 func Load(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, wanted []*fields.Field, ids []int64) ([]Record, error) {
-	all, err := LoadAll(ctx, db, v.Today, wanted, ids)
+	return LoadOn(ctx, db, v, v.Today, wanted, ids)
+}
+
+// LoadOn is Load with the values that counted on a day. It must not be after today: what is
+// planned isn't for everyone who sees the present.
+func LoadOn(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, day string, wanted []*fields.Field, ids []int64) ([]Record, error) {
+	if day > v.Today {
+		return nil, errors.New("employees can't be loaded for a day after today")
+	}
+	all, err := LoadAll(ctx, db, day, wanted, ids)
 	if err != nil {
 		return nil, err
 	}
 	all = slices.DeleteFunc(all, func(record Record) bool { return !v.Sees(record.ID) })
 	for i := range all {
-		all[i].viewer = v
+		all[i].viewer, all[i].day = v, day
 		for _, f := range wanted {
 			if all[i].Can(f) < access.View {
 				delete(all[i].Values, f.Name)

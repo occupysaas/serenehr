@@ -44,7 +44,8 @@ func (s *Service) own(w http.ResponseWriter, _ *http.Request, v *Viewer) error {
 	answer := struct {
 		Employee    *string  `json:"employeeId"`
 		Permissions []string `json:"permissions"`
-	}{Permissions: []string{}}
+		Reports     bool     `json:"reports"`
+	}{Permissions: []string{}, Reports: v.SeesOthers()}
 	if v.Employee != 0 {
 		id := strconv.FormatInt(v.Employee, 10)
 		answer.Employee = &id
