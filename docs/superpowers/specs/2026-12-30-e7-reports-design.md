@@ -1,6 +1,6 @@
 # E7: Reports and export
 
-Status: draft for the maintainer's approval (2026-12-30), with the seven calls at the end.
+Status: approved by the maintainer (2026-12-30) with the seven calls at the end.
 
 ## Goal
 
