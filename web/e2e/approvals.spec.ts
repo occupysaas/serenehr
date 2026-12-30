@@ -22,7 +22,7 @@ test('an administrator decides who approves time off', async ({ page }, info) =>
   await rule.getByRole('button', { name: 'Save' }).click()
   await expect(rule).toHaveCount(0)
   await expect(page.getByText('Step 2 · All of them are needed')).toBeVisible()
-  await expect(page.locator('ol').getByText('Role: HR')).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Step 2' }).getByText('Role: HR').first()).toBeVisible()
   await checkPage(page)
 
   await page.goto('/roles')

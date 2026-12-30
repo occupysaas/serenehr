@@ -28,7 +28,6 @@ async function load(to = page.value) {
   if (reply?.data && !reply.data.requests.length && to > 1) return load(to - 1)
   data.value = reply?.data
   failed.value = !reply?.data
-  if (reply?.data) session.waiting = reply.data.count
 }
 void load()
 const chosen = ref<Request>()
@@ -38,6 +37,11 @@ function decide(one: Request, yes: boolean) {
   chosen.value = one
   approve.value = yes
   deciding.value = true
+}
+const send = (note: string) => api.PUT('/api/v1/time_off/requests/{requestId}/status', { params: { path: { requestId: chosen.value!.id } }, body: { status: approve.value ? 'approved' : 'denied', note: note || undefined } })
+function saved() {
+  void load()
+  void session.countWaiting()
 }
 const nameOf = (one: Request) => ({ name: one.name, type: one.typeName, when: showRange(t, one.start, one.end) })
 // Days that aren't taken in full, or not at all, are easy to miss in "from Monday to Friday".
@@ -75,6 +79,6 @@ const alsoAway = ({ names, more }: NonNullable<Request['away']>) => {
       <AppButton :disabled="page === 1" @click="load(page - 1)">{{ t('pager.previous') }}</AppButton>
       <AppButton :disabled="!data.hasMore" @click="load(page + 1)">{{ t('pager.next') }}</AppButton>
     </nav>
-    <DecideDialog v-if="chosen" v-model:open="deciding" :request="chosen" :approve="approve" :title="t(approve ? 'waiting.approveOf' : 'waiting.refuseOf', nameOf(chosen))" @saved="load()" />
+    <DecideDialog v-if="chosen" v-model:open="deciding" :send="send" :approve="approve" :impossible="t('waiting.notPossible')" :title="t(approve ? 'waiting.approveOf' : 'waiting.refuseOf', nameOf(chosen))" @saved="saved" />
   </section>
 </template>

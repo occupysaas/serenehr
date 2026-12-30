@@ -99,7 +99,7 @@ test('the manager approves one request and refuses another', async ({ page }) =>
   await refuse.getByLabel('Note').fill('Too many are away')
   await refuse.getByRole('button', { name: 'Refuse' }).click()
   await expect(waiting).toHaveCount(0)
-  await expect(page.getByText('Nothing is waiting for you')).toBeVisible()
+  await expect(page.getByText('No time off request is waiting for you')).toBeVisible()
   if (await menu.isVisible()) await menu.click()
   await expect(page.getByRole('link', { name: 'Approvals', exact: true })).toBeVisible()
 })

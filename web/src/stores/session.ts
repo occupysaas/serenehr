@@ -26,7 +26,7 @@ export const useSessionStore = defineStore('session', () => {
     if (who) void countWaiting()
   }
   async function countWaiting() {
-    const reply = await api.GET('/api/serenehr/1/time-off/waiting/count').catch(() => undefined)
+    const reply = await api.GET('/api/serenehr/1/approvals/waiting/count').catch(() => undefined)
     if (reply?.data && status.value === 'signedIn') waiting.value = reply.data.count
   }
   /** Whether to show what needs a permission. */

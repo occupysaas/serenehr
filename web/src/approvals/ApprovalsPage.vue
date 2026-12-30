@@ -14,6 +14,7 @@ import PageHeader from '../ui/PageHeader.vue'
 import { useCursorList } from '../ui/cursorList'
 import ApprovalRules from './ApprovalRules.vue'
 import StandInDialog from './StandInDialog.vue'
+import WaitingDetails from './WaitingDetails.vue'
 import WaitingRequests from './WaitingRequests.vue'
 
 // What waits for the person. Then who decides on requests: the rules, for administrators, and
@@ -28,6 +29,8 @@ const list = useCursorList<StandIn>(async (cursor) => {
   return reply.data
 })
 void list.restart()
+// The number in the menu can be old by now.
+void session.countWaiting()
 const own = session.access?.employeeId ?? ''
 const mayRemove = (s: StandIn) => session.user?.administrator || s.employee.id === own
 const when = (s: StandIn) => (s.starts === s.ends ? showDate(s.starts) : t('holidays.range', { from: showDate(s.starts), to: showDate(s.ends) }))
@@ -44,6 +47,7 @@ function remove(one: StandIn) {
   <PageHeader :title="t('approvals.title')" />
   <div class="max-w-3xl">
     <WaitingRequests class="mb-10" />
+    <WaitingDetails class="mb-10" />
     <ApprovalRules v-if="session.user?.administrator" class="mb-10" />
     <section v-if="!hidden">
       <div class="mb-2 flex flex-wrap items-center gap-4">
