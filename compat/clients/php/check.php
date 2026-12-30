@@ -44,7 +44,7 @@ same('a new department', end($options)->getName(), 'Workshop H');
 same('tables', in_array('jobInfo', array_map(fn($t) => $t->getAlias(), $fields->listTabularFields()), true), true);
 $accounts = array_values(array_map(fn($u) => $u->getEmail(), $client->accountInformation()->listUsers()));
 sort($accounts);
-same('accounts', $accounts, ['ada@example.com', 'omar@example.com']);
+same('accounts', $accounts, ['ada@example.com', 'kim@example.com', 'omar@example.com']);
 
 // People
 $people = $client->employees();
@@ -120,6 +120,19 @@ $timeOff->assignTimeOffPoliciesV11((int) $id, [['timeOffPolicyId' => $growing, '
 same('grows from', $timeOff->listEmployeeTimeOffPoliciesV11($id)[0]->getAccrualStartDate()->format('Y-m-d'), "$following-01-01");
 $grown = $timeOff->getTimeOffBalance($id, null, "$following-12-31")[0];
 same('next year', [$grown->getBalance(), $grown->getPolicyType()], ['24.00', 'accruing']);
+
+// Who is away. A colleague doesn't learn the category, which would say why.
+$monday = new DateTime('monday next week');
+$friday = (clone $monday)->modify('+4 days');
+$away = $timeOff->createTimeOffRequest($id, new Model\TimeOffRequest(['status' => 'approved', 'start' => $monday, 'end' => $friday, 'time_off_type_id' => (string) $category]));
+[$from, $to] = [$monday->format('Y-m-d'), $friday->format('Y-m-d')];
+same('away', array_map(fn($e) => [$e->getType(), $e->getEmployeeId(), $e->getStart()->format('Y-m-d')], $timeOff->listWhosOut(start: $from, end: $to)), [['timeOff', (int) $id, $from]]);
+$colleague = connect(getenv('COLLEAGUE_KEY'))->timeOff();
+foreach ([[$timeOff, $category], [$colleague, null]] as [$api, $kind]) {
+    $out = $api->listWhosOutV1($from, $to, "employeeId eq $id", null, true);
+    same('away for ' . ($kind ?? 'a colleague'), array_map(fn($o) => [$o->getId(), $o->getEmployeeId(), $o->getTimeOffTypeId(), $o->getEnd()->format('Y-m-d')], $out->getData()), [[(string) $away->getId(), (int) $id, $kind, $to]]);
+    same('persons', count($out->getPersons()), 1);
+}
 
 // What goes wrong
 foreach ([

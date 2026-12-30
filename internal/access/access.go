@@ -52,6 +52,7 @@ type Viewer struct {
 	Today string
 
 	active      bool
+	started     bool
 	permissions []string
 	// grants has the levels of fields by scope. * is every field.
 	grants map[string]map[string]Level
@@ -62,8 +63,8 @@ type Viewer struct {
 // Load finds out what u may do. Ask again for each request, so that a change counts at once.
 func Load(ctx context.Context, db *pgxpool.Pool, u auth.User, today string) (*Viewer, error) {
 	v := &Viewer{User: u, Today: today}
-	v.active = true
-	err := db.QueryRow(ctx, "SELECT e.id, "+fields.Find("status").Select()+" = 'Active' FROM "+fields.From+" WHERE e.user_id = $2", today, u.ID).Scan(&v.Employee, &v.active)
+	v.active, v.started = true, true
+	err := db.QueryRow(ctx, "SELECT e.id, "+fields.Find("status").Select()+" = 'Active', coalesce(e.hire_date <= $1::text::date, true) FROM "+fields.From+" WHERE e.user_id = $2", today, u.ID).Scan(&v.Employee, &v.active, &v.started)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -102,7 +103,32 @@ func Load(ctx context.Context, db *pgxpool.Pool, u auth.User, today string) (*Vi
 	return v, err
 }
 
-// findPeople finds who is below the viewer and in the same department today.
+// LoadTeam makes sure that the viewer's team is known. Load leaves it out for
+// administrators, who may see everyone without it.
+func (v *Viewer) LoadTeam(ctx context.Context, db *pgxpool.Pool) error {
+	if v.people != nil || v.Employee == 0 || !v.active {
+		return nil
+	}
+	return v.findPeople(ctx, db)
+}
+
+// Reports says whether an employee reports to the viewer.
+func (v *Viewer) Reports(employee int64) bool { return v.people["reports"][employee] }
+
+// HasReports says whether anyone reports to the viewer.
+func (v *Viewer) HasReports() bool { return len(v.people["reports"]) > 0 }
+
+// InTeam says whether an employee is the viewer's manager, has the same manager, is in the same
+// department, or is anywhere below the viewer. It isn't a scope that roles know.
+func (v *Viewer) InTeam(employee int64) bool {
+	return v.people["below"][employee] || v.people["department"][employee] || v.people["beside"][employee]
+}
+
+// NotHere says whether the viewer has a record, but left or hasn't started yet.
+func (v *Viewer) NotHere() bool { return v.Employee != 0 && !(v.active && v.started) }
+
+// findPeople finds the people around the viewer today: below, in the same department, and
+// beside, which is their manager and who else has that manager.
 func (v *Viewer) findPeople(ctx context.Context, db *pgxpool.Pool) error {
 	rows, err := db.Query(ctx, `SELECT DISTINCT ON (employee_id) employee_id, coalesce(manager_id, 0), coalesce(department_id, 0)
 		FROM job_rows WHERE starts <= $1::date ORDER BY employee_id, starts DESC, id DESC`, v.Today)
@@ -110,17 +136,26 @@ func (v *Viewer) findPeople(ctx context.Context, db *pgxpool.Pool) error {
 		return err
 	}
 	reports, departments := map[int64][]int64{}, map[int64]int64{}
-	var employee, manager, department int64
+	var employee, manager, department, boss int64
 	if _, err := pgx.ForEachRow(rows, []any{&employee, &manager, &department}, func() error {
 		reports[manager] = append(reports[manager], employee)
 		departments[employee] = department
+		if employee == v.Employee {
+			boss = manager
+		}
 		return nil
 	}); err != nil {
 		return err
 	}
-	v.people = map[string]map[int64]bool{"reports": {}, "below": {}, "department": {}}
+	v.people = map[string]map[int64]bool{"reports": {}, "below": {}, "department": {}, "beside": {}}
 	for _, id := range reports[v.Employee] {
 		v.people["reports"][id] = true
+	}
+	if boss != 0 {
+		v.people["beside"][boss] = true
+		for _, id := range reports[boss] {
+			v.people["beside"][id] = true
+		}
 	}
 	next := slices.Clone(reports[v.Employee])
 	for len(next) > 0 {

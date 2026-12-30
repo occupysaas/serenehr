@@ -10,7 +10,7 @@ import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import DecideDialog from './DecideDialog.vue'
 
 // The requests that wait for the person, oldest first.
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const session = useSessionStore()
 type Request = Schemas['TimeOffAsked']
 const data = ref<{ requests: Request[]; count: number; hasMore: boolean }>()
@@ -42,6 +42,11 @@ function decide(one: Request, yes: boolean) {
 const nameOf = (one: Request) => ({ name: one.name, type: one.typeName, when: showRange(t, one.start, one.end) })
 // Days that aren't taken in full, or not at all, are easy to miss in "from Monday to Friday".
 const days = (one: Request) => one.days.map((day) => `${showDay(day.date)}: ${showAmount(day.amount, one.units)}`)
+const alsoAway = ({ names, more }: NonNullable<Request['away']>) => {
+  if (!names.length) return t('waiting.nobodyAway')
+  const list = new Intl.ListFormat(locale.value, { type: more ? 'unit' : 'conjunction' }).format(names)
+  return more ? t('waiting.alsoAwayMore', { names: list, n: more }, more) : t('waiting.alsoAway', { names: list })
+}
 </script>
 
 <template>
@@ -56,6 +61,7 @@ const days = (one: Request) => one.days.map((day) => `${showDay(day.date)}: ${sh
           <h3 class="font-bold"><bdi>{{ one.name }}</bdi></h3>
           <p><bdi>{{ one.typeName }}</bdi> · {{ showRange(t, one.start, one.end) }} · {{ showAmount(one.total, one.units) }}</p>
           <p v-if="one.before !== null && one.after !== null">{{ t('requests.balance', { before: showAmount(one.before, one.units), after: showAmount(one.after, one.units) }) }}</p>
+          <p v-if="one.away">{{ alsoAway(one.away) }}</p>
           <p v-if="one.note" class="whitespace-pre-line"><bdi>{{ one.note }}</bdi></p>
           <details v-if="one.days.length > 1"><summary class="min-h-6 cursor-pointer text-muted">{{ t('waiting.eachDay') }}</summary><ul><li v-for="day in days(one)" :key="day">{{ day }}</li></ul></details>
         </div>

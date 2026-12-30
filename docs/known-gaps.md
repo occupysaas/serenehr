@@ -37,3 +37,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | T4 | If someone's leaving is recorded late, what they earned since then stays. | Adjust the balance. |
 | T4 | Time can't be earned and locked for a while. A policy can only start earning later. | Say in the policy's name from when it may be used. |
 | T4 | Hours of work are entered by hand, one person at a time. | Enter them for each pay period. |
+| T5 | A proxy in front of the server may write the addresses of calendar feeds into its log. They work like passwords. | Leave `/api/serenehr/1/calendar/` out of the proxy's log. |
+| T5 | Calendar apps read a feed when they like, often only once a day. | The page is always current. |
+| T5 | `list-calendar-events` isn't there yet. | C3 adds it. |

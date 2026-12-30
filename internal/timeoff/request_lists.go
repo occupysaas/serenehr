@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/approvals"
+	"github.com/occupysaas/serenehr/internal/away"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
@@ -140,6 +141,60 @@ type shownRequest struct {
 	Before  *string   `json:"before"`
 	After   *string   `json:"after"`
 	Created time.Time `json:"createdAt"`
+	// Away is who else is away then. It is only there for whoever has to decide.
+	Away *alsoAway `json:"away"`
+}
+
+// alsoAway names the first people, and counts the others.
+type alsoAway struct {
+	Names []string `json:"names"`
+	More  int      `json:"more"`
+}
+
+const mostNames = 10
+
+// addAway tells an approver who else is away on the days of each request, of the people whom
+// they may see. If they can't know it for all days, it says nothing instead of nobody.
+func (s *Service) addAway(ctx context.Context, v *access.Viewer, shown []shownRequest) error {
+	first, last := "", ""
+	for _, one := range shown {
+		for _, day := range one.Days {
+			if first == "" || day.Date < first {
+				first = day.Date
+			}
+			last = max(last, day.Date)
+		}
+	}
+	// Whoever left or hasn't started may still have something to decide, but sees nobody.
+	if first == "" || v.NotHere() {
+		return nil
+	}
+	people, err := (&away.Service{DB: s.DB}).Away(ctx, v, away.Filter{}, first, last)
+	if err != nil {
+		return err
+	}
+	low, high := away.Window(v.Today)
+	for i := range shown {
+		one := &shown[i]
+		also, known := alsoAway{Names: []string{}}, true
+		for _, day := range one.Days {
+			known = known && low <= day.Date && day.Date <= high
+		}
+		for _, p := range people {
+			if strconv.FormatInt(p.ID, 10) == one.Employee || !slices.ContainsFunc(one.Days, func(day costDay) bool { return p.On(day.Date) }) {
+				continue
+			}
+			if len(also.Names) < mostNames {
+				also.Names = append(also.Names, p.Name)
+			} else {
+				also.More++
+			}
+		}
+		if known || len(also.Names) > 0 {
+			one.Away = &also
+		}
+	}
+	return nil
 }
 
 // forInterface shows requests, and writes to the log that their notes were opened.
@@ -241,6 +296,9 @@ func (s *Service) waiting(w http.ResponseWriter, r *http.Request, v *access.View
 	}
 	out, err := s.forInterface(r.Context(), v, all)
 	if err != nil {
+		return err
+	}
+	if err := s.addAway(r.Context(), v, out); err != nil {
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"requests": out, "count": len(ids), "hasMore": to < len(ids)})

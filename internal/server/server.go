@@ -14,6 +14,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/approvals"
 	"github.com/occupysaas/serenehr/internal/audit"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/away"
 	"github.com/occupysaas/serenehr/internal/calendar"
 	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/directory"
@@ -106,15 +107,17 @@ func routes(c Config) (*http.ServeMux, error) {
 	if c.Company == nil {
 		c.Company = &company.Company{}
 	}
-	as := func(h access.Handler) http.HandlerFunc {
-		return accounts.Require(func(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	viewer := func(h access.Handler) func(http.ResponseWriter, *http.Request, auth.User) error {
+		return func(w http.ResponseWriter, r *http.Request, u auth.User) error {
 			v, err := access.Load(r.Context(), c.DB, u, c.Company.Today())
 			if err != nil {
 				return err
 			}
 			return h(w, r, v)
-		})
+		}
 	}
+	as := func(h access.Handler) http.HandlerFunc { return accounts.Require(viewer(h)) }
+	browser := func(h access.Handler) http.HandlerFunc { return accounts.RequireSession(viewer(h)) }
 	(&access.Service{DB: c.DB}).Routes(mux, as)
 	rows := &history.Service{DB: c.DB, Company: c.Company}
 	rows.Routes(mux, as)
@@ -123,6 +126,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&calendar.Service{DB: c.DB}).Routes(mux, as)
 	(&timeoff.Service{DB: c.DB, Company: c.Company}).Routes(mux, as)
 	(&approvals.Service{DB: c.DB}).Routes(mux, as)
+	(&away.Service{DB: c.DB, Company: c.Company, Accounts: accounts}).Routes(mux, as, browser)
 	(&directory.Service{DB: c.DB}).Routes(mux, as)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
