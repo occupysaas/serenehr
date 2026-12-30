@@ -185,6 +185,8 @@ echo "Back up and restore into a new installation"
 keys=$(docker compose run --rm -T backup backup-key)
 SERENEHR_BACKUP_KEY=$(grep '^age1' <<<"$keys")
 export SERENEHR_BACKUP_KEY
+# Again, because using the token changed when it was last used.
+snapshot "$work/kept"
 docker compose stop serenehr
 file=$(./scripts/backup.sh "$work")
 sums >"$work/sums"
@@ -198,7 +200,7 @@ sums | diff "$work/sums" -
 docker compose up -d --no-build
 healthy
 snapshot "$work/restored"
-same "$work/after" "$work/restored"
+same "$work/kept" "$work/restored"
 if sql -c "DELETE FROM log" 2>"$work/refused"; then echo "The log can be changed"; exit 1; fi
 grep -q "can't be changed" "$work/refused"
 api mei POST /api/serenehr/1/tokens '{"name":"After"}' >/dev/null
