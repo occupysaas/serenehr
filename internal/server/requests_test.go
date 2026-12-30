@@ -104,6 +104,22 @@ func (o *office) holiday(day, name string) {
 	o.ada.want(201, "POST", holidays, fmt.Sprintf(`{"name":%q,"startDate":%q,"endDate":%q,"audience":{"mode":"ALL_EMPLOYEES"}}`, name, day, day))
 }
 
+// status sends something and returns only the status, also outside of the test's goroutine.
+func (c *client) status(method, path, body string) int {
+	req, err := http.NewRequestWithContext(c.site.t.Context(), method, c.site.url+path, strings.NewReader(body))
+	if err != nil {
+		c.site.t.Error(err)
+		return 0
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		c.site.t.Error(err)
+		return 0
+	}
+	_ = res.Body.Close()
+	return res.StatusCode
+}
+
 func TestAskForTimeOff(t *testing.T) {
 	t.Parallel()
 	o := newOffice(t)
@@ -218,14 +234,7 @@ func TestTwoAtOnce(t *testing.T) {
 	got := make([]int, 2)
 	for i, days := range [][2]string{{"2026-07-06", "2026-07-15"}, {"2026-08-03", "2026-08-12"}} {
 		all.Go(func() {
-			req, _ := http.NewRequestWithContext(t.Context(), "PUT", o.url+askPath(o.mei), strings.NewReader(asked("requested", o.vacation, days[0], days[1], `,"amount":6`)))
-			res, err := o.meiC.http.Do(req)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			_ = res.Body.Close()
-			got[i] = res.StatusCode
+			got[i] = o.meiC.status("PUT", askPath(o.mei), asked("requested", o.vacation, days[0], days[1], `,"amount":6`))
 		})
 	}
 	all.Wait()
@@ -300,4 +309,234 @@ func TestReplace(t *testing.T) {
 	change(o.meiC, 403, last, "2026-06-16", "2026-06-16")
 	change(o.lena, 201, last, "2026-06-16", "2026-06-16")
 	o.lena.want(400, "PUT", askPath(o.hr), asked("requested", o.vacation, "2026-07-06", "2026-07-06", `,"previousRequest":"`+last+`"`))
+}
+
+func statusPath(id string) string { return "/api/v1/time_off/requests/" + id + "/status" }
+
+const (
+	yes    = `{"status":"approved"}`
+	no     = `{"status":"denied","note":"Too many are away"}`
+	cancel = `{"status":"canceled"}`
+)
+
+func TestDecide(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	first := o.ask("2026-06-15", "2026-06-16", "")
+	o.meiC.want(403, "PUT", statusPath(first), yes)
+	o.jonas.want(403, "PUT", statusPath(first), yes)
+	o.lena.want(403, "PUT", statusPath(first), yes) // may change it, but it isn't hers to decide
+	o.ada.want(403, "PUT", statusPath(first), yes)
+	o.anonymous().want(401, "PUT", statusPath(first), yes)
+	for _, bad := range []string{`{}`, `{"status":"requested"}`, `{"status":"denied"}`, `{"status":"denied","note":"  "}`, `{"status":"approved","note":5}`} {
+		o.rosa.want(400, "PUT", statusPath(first), bad)
+	}
+	equal(t, "still waiting", o.states(), "requested")
+	o.rosa.want(200, "PUT", statusPath(first), `{"status":"approved","note":"Enjoy"}`)
+	equal(t, "approved", o.states(), "approved")
+	equal(t, "the first day", o.balance("2026-06-15"), "9.00")
+	equal(t, "the second day", o.balance("2026-06-16"), "8.00")
+	equal(t, "used", o.ada.want(200, "GET", "/api/v1/employees/"+o.mei+"/time_off/calculator?end=2026-12-31", "").at(1, "usedYearToDate"), "2.00")
+	o.rosa.want(409, "PUT", statusPath(first), yes)
+	o.rosa.want(409, "PUT", statusPath(first), no)
+	o.jonas.want(403, "PUT", statusPath(first), yes) // doesn't learn that it is decided
+	equal(t, "taken once", o.balance("2026-12-31"), "8.00")
+
+	second := o.ask("2026-07-06", "2026-07-06", "")
+	o.rosa.want(200, "PUT", statusPath(second), no)
+	equal(t, "denied", o.states(), "approved denied")
+	equal(t, "nothing taken", o.balance("2026-12-31"), "8.00")
+	o.ask("2026-07-06", "2026-07-06", "") // the day is free again
+
+	// What was recorded waits for nobody.
+	recorded := fmt.Sprint(o.lena.want(201, "PUT", askPath(o.mei), asked("approved", o.vacation, "2026-07-07", "2026-07-07", "")).at("id"))
+	o.lena.want(409, "PUT", statusPath(recorded), yes)
+
+	for _, id := range []string{"999", "x"} {
+		o.ada.want(404, "PUT", statusPath(id), yes)
+		o.rosa.want(403, "PUT", statusPath(id), yes)
+	}
+
+	// Two steps.
+	o.ada.want(204, "PUT", rulesPath+"/timeOff", `{"steps":[{"all":false,"approvers":[{"kind":"manager"}]},{"all":false,"approvers":[{"kind":"person","id":`+o.number(o.ada, "jonas@example.com")+`}]}]}`)
+	third := o.ask("2026-07-13", "2026-07-13", "")
+	o.jonas.want(403, "PUT", statusPath(third), yes)
+	o.rosa.want(200, "PUT", statusPath(third), yes)
+	equal(t, "not yet", o.balance("2026-07-13"), "7.00")
+	o.rosa.want(403, "PUT", statusPath(third), yes)
+	o.jonas.want(200, "PUT", statusPath(third), yes)
+	equal(t, "now", o.balance("2026-07-13"), "6.00")
+}
+
+func TestHardCases(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	policy := func(below string) {
+		t.Helper()
+		o.ada.want(204, "PUT", "/api/serenehr/1/time-off/policies/"+o.full, `{"name":"Full-time","archived":false,"below":"`+below+`"}`)
+	}
+	id := o.ask("2026-07-06", "2026-07-16", "") // 8 days
+	o.adjust(o.mei, o.vacation, "2026-06-01", "-4")
+	o.rosa.want(400, "PUT", statusPath(id), yes)
+	equal(t, "still waits", o.states(), "requested")
+	policy("1.5")
+	o.rosa.want(400, "PUT", statusPath(id), yes)
+	policy("2")
+	// A holiday and a shorter week that come later change nothing.
+	o.holiday("2026-07-08", "Summer Day")
+	o.ada.want(200, "POST", people+"/"+o.mei+"/tables/workWeek", `{"date":"2026-06-01","hours":"8,8,0,0,0,0,0"}`)
+	o.rosa.want(200, "PUT", statusPath(id), yes)
+	equal(t, "taken", o.balance("2026-12-31"), "-2.00")
+	policy("0")
+	equal(t, "stays", o.states(), "approved")
+	o.meiC.want(400, "PUT", askPath(o.mei), asked("requested", o.vacation, "2026-08-03", "2026-08-03", ""))
+
+	// The policy ends while something waits. It can still be refused or cancelled.
+	o.adjust(o.mei, o.vacation, "2026-06-01", "6")
+	one, two := o.ask("2026-08-03", "2026-08-03", ""), o.ask("2026-08-04", "2026-08-04", "")
+	o.ada.want(204, "DELETE", "/api/serenehr/1/employees/"+o.mei+"/time-off/"+o.vacation+"/policy", "")
+	o.rosa.want(400, "PUT", statusPath(one), yes)
+	o.rosa.want(200, "PUT", statusPath(one), no)
+	o.meiC.want(200, "PUT", statusPath(two), cancel)
+	equal(t, "ended", o.states(), "approved denied canceled")
+
+	// Hours, on days of different length and across the year's end.
+	hours := fmt.Sprint(o.meiC.want(201, "PUT", askPath(o.mei), asked("requested", o.sick, "2026-12-28", "2027-01-05", "")).at("amount", "amount"))
+	equal(t, "Monday and Tuesday, twice", hours, "32")
+}
+
+func TestCancel(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	waiting := o.ask("2026-07-06", "2026-07-06", "")
+	for _, c := range []*client{o.jonas, o.rosa} {
+		c.want(403, "PUT", statusPath(waiting), cancel)
+	}
+	o.meiC.want(200, "PUT", statusPath(waiting), cancel)
+	o.meiC.want(409, "PUT", statusPath(waiting), cancel)
+	o.rosa.want(409, "PUT", statusPath(waiting), yes)
+
+	approve := func(start, end string) string {
+		t.Helper()
+		id := o.ask(start, end, "")
+		o.rosa.want(200, "PUT", statusPath(id), yes)
+		return id
+	}
+	later := approve("2026-07-06", "2026-07-07")
+	equal(t, "taken", o.balance("2026-12-31"), "8.00")
+	o.rosa.want(403, "PUT", statusPath(later), cancel)
+	o.meiC.want(200, "PUT", statusPath(later), `{"status":"cancelled"}`)
+	equal(t, "given back", o.balance("2026-12-31"), "10.00")
+	entries := o.meiC.want(200, "GET", "/api/serenehr/1/employees/"+o.mei+"/time-off/"+o.vacation+"/entries", "").at("entries").([]any)
+	equal(t, "entries for both ways", len(entries), 5)
+
+	// Until the day before for the person, and always for whoever may change it.
+	now := approve("2026-07-06", "2026-07-07")
+	still := o.ask("2026-07-08", "2026-07-08", "")
+	o.now.set(t, "2026-07-08T12:00:00Z")
+	o.meiC.want(403, "PUT", statusPath(now), cancel)
+	o.lena.want(200, "PUT", statusPath(now), cancel)
+	equal(t, "given back too", o.balance("2026-12-31"), "10.00")
+	o.meiC.want(200, "PUT", statusPath(still), cancel)
+}
+
+func TestReplaceApproved(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	change := func(id, start, end string) string {
+		t.Helper()
+		return o.ask(start, end, `,"previousRequest":"`+id+`"`)
+	}
+	first := o.ask("2026-07-06", "2026-07-16", "") // 8 days
+	o.rosa.want(200, "PUT", statusPath(first), yes)
+	second := change(first, "2026-07-07", "2026-07-20")
+	equal(t, "until then", o.balance("2026-12-31"), "2.00")
+	o.rosa.want(200, "PUT", statusPath(second), yes)
+	equal(t, "states", o.states(), "superceded approved")
+	equal(t, "one of them counts", o.balance("2026-12-31"), "2.00")
+	equal(t, "and not the first day", o.balance("2026-07-06"), "10.00")
+
+	// Refused, the old one stands.
+	third := change(second, "2026-08-03", "2026-08-03")
+	o.rosa.want(200, "PUT", statusPath(third), no)
+	equal(t, "as before", o.balance("2026-12-31"), "2.00")
+
+	// The old one is cancelled while its change waits: nothing is given back twice.
+	fourth := change(second, "2026-08-03", "2026-08-04")
+	o.meiC.want(200, "PUT", statusPath(second), cancel)
+	equal(t, "all back", o.balance("2026-12-31"), "10.00")
+	o.rosa.want(200, "PUT", statusPath(fourth), yes)
+	equal(t, "two taken", o.balance("2026-12-31"), "8.00")
+	equal(t, "states", o.states(), "superceded canceled denied approved")
+}
+
+// atOnce sends two changes at the same moment.
+func atOnce(a, b func() int) (int, int) {
+	var both sync.WaitGroup
+	var x, y int
+	both.Go(func() { x = a() })
+	both.Go(func() { y = b() })
+	both.Wait()
+	return x, y
+}
+
+func TestCancelWhileApproving(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	for range 20 {
+		id := o.ask("2026-07-06", "2026-07-07", "")
+		approved, cancelled := atOnce(
+			func() int { return o.rosa.status("PUT", statusPath(id), yes) },
+			func() int { return o.meiC.status("PUT", statusPath(id), cancel) })
+		// Approved time can be cancelled too, so cancelling always works in the end.
+		equal(t, "cancelled", cancelled, 200)
+		if approved != 200 && approved != 409 {
+			t.Errorf("approving = %d", approved)
+		}
+		equal(t, "balance", o.balance("2026-12-31"), "10.00")
+	}
+	equal(t, "states", strings.Trim(o.states(), "canceled "), "")
+}
+
+func TestApproveTwoAtOnce(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	one, two := o.ask("2026-07-06", "2026-07-07", ""), o.ask("2026-07-13", "2026-07-14", "")
+	o.adjust(o.mei, o.vacation, "2026-01-01", "-7")
+	a, b := atOnce(func() int { return o.rosa.status("PUT", statusPath(one), yes) }, func() int { return o.rosa.status("PUT", statusPath(two), yes) })
+	// With 3 days left only one of them fits.
+	equal(t, "one of them", a+b, 200+400)
+	equal(t, "one is left", o.balance("2026-12-31"), "1.00")
+	// The same one twice.
+	o.adjust(o.mei, o.vacation, "2026-01-01", "5")
+	three := o.ask("2026-07-20", "2026-07-20", "")
+	a, b = atOnce(func() int { return o.rosa.status("PUT", statusPath(three), yes) }, func() int { return o.rosa.status("PUT", statusPath(three), yes) })
+	equal(t, "once", a+b, 200+409)
+	equal(t, "taken once", o.balance("2026-12-31"), "5.00")
+}
+
+func TestHistoryItems(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	path := "/api/v1/employees/" + o.mei + "/time_off/history"
+	override := `{"date":"2026-02-01","eventType":"override","timeOffTypeId":` + o.vacation + `,"amount":2.5,"note":"Carried over"}`
+	o.lena.want(201, "PUT", path, override)
+	equal(t, "adjusted", o.balance("2026-12-31"), "12.50")
+	waiting := o.ask("2026-07-06", "2026-07-06", "")
+	item := func(id string) string {
+		return `{"date":"2026-07-06","eventType":"used","timeOffRequestId":` + id + `}`
+	}
+	o.lena.want(400, "PUT", path, item(waiting))
+	o.rosa.want(200, "PUT", statusPath(waiting), yes)
+	o.lena.want(409, "PUT", path, item(waiting))
+	o.lena.want(409, "PUT", path, `{"date":"2026-07-06","timeOffRequestId":`+waiting+`}`) // used is the default
+	equal(t, "taken once", o.balance("2026-12-31"), "11.50")
+	for _, bad := range []string{item("999"), `{"date":"2026-07-06"}`, `{"date":"soon","timeOffRequestId":` + waiting + `}`, `{"date":"2026-07-06","eventType":"other"}`,
+		`{"date":"2026-07-06","eventType":"override","amount":1}`, `{"date":"2026-07-06","eventType":"override","timeOffTypeId":` + o.vacation + `}`} {
+		o.lena.want(400, "PUT", path, bad)
+	}
+	for _, c := range []*client{o.jonas, o.rosa, o.meiC} {
+		c.want(403, "PUT", path, override)
+	}
+	o.anonymous().want(401, "PUT", path, override)
 }

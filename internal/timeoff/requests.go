@@ -114,6 +114,9 @@ type plan struct {
 	// Days are the days with their hours, to see whether they are free. Nil if that was
 	// checked before.
 	Days []calendar.Day
+	// Approving says that other requests that wait don't count: the first that is approved
+	// gets the time.
+	Approving bool
 }
 
 // The reasons why a plan isn't possible. The interface knows them.
@@ -219,8 +222,8 @@ func (s *Service) counted(ctx context.Context, tx pgx.Tx, p *plan) ([]Cost, erro
 			SELECT d.day, -greatest(d.amount - coalesce(old.amount, 0), 0) FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id
 				LEFT JOIN time_off_requests o ON o.id = q.replaces AND o.state = 'approved' AND o.type_id = q.type_id
 				LEFT JOIN time_off_request_days old ON old.request_id = o.id AND old.day = d.day
-				WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'requested' AND NOT q.id = ANY($3)
-		) x GROUP BY day`, p.Employee, p.Type, p.skip())
+				WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'requested' AND NOT q.id = ANY($3) AND NOT $4
+		) x GROUP BY day`, p.Employee, p.Type, p.skip(), p.Approving)
 	if err != nil {
 		return nil, err
 	}
@@ -677,7 +680,7 @@ func (s *Service) deciders(ctx context.Context, v *access.Viewer, all []*Request
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.Query(ctx, "SELECT u.id::text, u.number, u.name, e.id FROM users u LEFT JOIN employees e ON e.user_id = u.id")
+	rows, err := s.DB.Query(ctx, "SELECT replace(u.id::text, '-', ''), u.number, u.name, e.id FROM users u LEFT JOIN employees e ON e.user_id = u.id")
 	if err != nil {
 		return nil, err
 	}

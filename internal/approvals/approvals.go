@@ -66,6 +66,9 @@ type People struct {
 	standIn        map[int64]int64     // for whoever is away today
 }
 
+// accountID reads the id of an account as auth.User has it: without dashes.
+func accountID(column string) string { return "replace(" + column + "::text, '-', '')" }
+
 // LoadPeople reads them. today is the company's day.
 func LoadPeople(ctx context.Context, db DB, today string) (*People, error) {
 	p := &People{usable: map[string]bool{}, account: map[int64]string{}, employee: map[string]int64{}, numbers: map[string]string{},
@@ -82,19 +85,19 @@ func LoadPeople(ctx context.Context, db DB, today string) (*People, error) {
 		return err
 	}
 	return p, errors.Join(
-		each("SELECT id::text, number::text, active, administrator FROM users ORDER BY number", []any{&user, &number, &usable, &administrator}, func() {
+		each("SELECT "+accountID("id")+", number::text, active, administrator FROM users ORDER BY number", []any{&user, &number, &usable, &administrator}, func() {
 			p.usable[user], p.numbers[number] = usable, user
 			if administrator {
 				p.administrators = append(p.administrators, user)
 			}
 		}),
-		each("SELECT e.id, e.user_id::text, "+fields.Find("status").Select()+" = 'Active' FROM "+fields.From+" WHERE e.user_id IS NOT NULL", []any{&employee, &user, &usable}, func() {
+		each("SELECT e.id, "+accountID("e.user_id")+", "+fields.Find("status").Select()+" = 'Active' FROM "+fields.From+" WHERE e.user_id IS NOT NULL", []any{&employee, &user, &usable}, func() {
 			p.account[employee], p.employee[user] = user, employee
 			p.usable[user] = p.usable[user] && usable
 		}, today),
 		each(`SELECT DISTINCT ON (employee_id) employee_id, coalesce(manager_id, 0) FROM job_rows WHERE starts <= $1::date
 			ORDER BY employee_id, starts DESC, id DESC`, []any{&employee, &other}, func() { p.manager[employee] = other }, today),
-		each("SELECT role_id::text, user_id::text FROM role_members", []any{&role, &user}, func() { p.members[role] = append(p.members[role], user) }),
+		each("SELECT role_id::text, "+accountID("user_id")+" FROM role_members", []any{&role, &user}, func() { p.members[role] = append(p.members[role], user) }),
 		each("SELECT employee_id, stand_in_id FROM stand_ins WHERE $1::date BETWEEN starts AND ends", []any{&employee, &other}, func() { p.standIn[employee] = other }, today),
 	)
 }
@@ -155,7 +158,7 @@ type Request struct {
 	approved []int // approvers of this step who said yes
 }
 
-const request = `SELECT a.id, a.kind, a.employee_id, coalesce(a.asked_by::text, ''), a.steps, a.step, a.state,
+const request = `SELECT a.id, a.kind, a.employee_id, coalesce(replace(a.asked_by::text, '-', ''), ''), a.steps, a.step, a.state,
 	ARRAY(SELECT DISTINCT unnest(d.slots) FROM approval_decisions d WHERE d.approval_id = a.id AND d.step = a.step) FROM approvals a `
 
 func scan(row pgx.CollectableRow) (*Request, error) {

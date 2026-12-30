@@ -28,7 +28,7 @@ func newShop(t *testing.T) *shop {
 	s := &shop{t: t, db: storetest.New(t), account: map[string]string{}, id: map[string]int64{}}
 	for _, one := range []struct{ name, manager string }{{"rosa", ""}, {"mei", "rosa"}, {"noa", "mei"}, {"jonas", "mei"}, {"ada", "rosa"}, {"omar", "-"}} {
 		var account string
-		s.scan(&account, "INSERT INTO users (email, name, administrator) VALUES ($1 || '@example.com', $1, $1 IN ('ada', 'omar')) RETURNING id::text", one.name)
+		s.scan(&account, "INSERT INTO users (email, name, administrator) VALUES ($1 || '@example.com', $1, $1 IN ('ada', 'omar')) RETURNING replace(id::text, '-', '')", one.name)
 		s.account[one.name] = account
 		if one.manager == "-" {
 			continue

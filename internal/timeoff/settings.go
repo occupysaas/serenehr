@@ -35,6 +35,8 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("PUT /api/v1/employees/{employeeId}/time_off/balance_adjustment", as(s.adjust))
 
 	mux.HandleFunc("PUT /api/v1/employees/{employeeId}/time_off/request", as(s.ask))
+	mux.HandleFunc("PUT /api/v1/employees/{employeeId}/time_off/history", as(s.addHistory))
+	mux.HandleFunc("PUT /api/v1/time_off/requests/{requestId}/status", as(s.decide))
 
 	mux.HandleFunc("POST "+auth.Path+"/employees/{id}/time-off/preview", as(s.preview))
 	mux.HandleFunc("GET "+auth.Path+"/time-off/types", as(managers(s.settings)))

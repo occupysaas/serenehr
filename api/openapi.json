@@ -3377,8 +3377,7 @@
               }
             }
           }
-        },
-        "x-planned": "T3"
+        }
       }
     },
     "/api/v1/employees/{employeeId}/time_off/request": {
@@ -9191,8 +9190,7 @@
               }
             }
           }
-        },
-        "x-planned": "T3"
+        }
       }
     },
     "/api/v1/whos-out": {

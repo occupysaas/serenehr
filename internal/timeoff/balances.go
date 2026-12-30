@@ -228,24 +228,40 @@ func (s *Service) adjust(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
+	if err := s.addAdjustment(r.Context(), v, id, adjustment(body)); err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusCreated, struct{}{})
+	return nil
+}
+
+// adjustment is a change of a balance by hand.
+type adjustment struct {
+	Date   string
+	Type   int64
+	Amount json.Number
+	Note   string
+}
+
+func (s *Service) addAdjustment(ctx context.Context, v *access.Viewer, employee int64, a adjustment) error {
 	wrong := map[string]string{}
-	if !fields.ValidDate(body.Date) {
+	if !fields.ValidDate(a.Date) {
 		wrong["date"] = "It must be a date such as 2026-12-31."
 	}
-	if !amounts.MatchString(body.Amount.String()) {
+	if !amounts.MatchString(a.Amount.String()) {
 		wrong["amount"] = "It must be a number below 100000 with at most 4 decimals."
 	}
-	if message := cleanNote(&body.Note); message != "" {
+	if message := cleanNote(&a.Note); message != "" {
 		wrong["note"] = message
 	}
 	if len(wrong) > 0 {
 		return httpapi.Invalid(wrong)
 	}
-	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		// The lock keeps the units and the policy as they are until the entry is there.
 		var kind string
-		err := tx.QueryRow(r.Context(), `SELECT p.kind FROM time_off_assignments a JOIN time_off_policies p ON p.id = a.policy_id JOIN time_off_types t ON t.id = a.type_id
-			WHERE a.employee_id = $1 AND a.type_id = $2 FOR SHARE OF a, t`, id, body.Type).Scan(&kind)
+		err := tx.QueryRow(ctx, `SELECT p.kind FROM time_off_assignments a JOIN time_off_policies p ON p.id = a.policy_id JOIN time_off_types t ON t.id = a.type_id
+			WHERE a.employee_id = $1 AND a.type_id = $2 FOR SHARE OF a, t`, employee, a.Type).Scan(&kind)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpapi.Invalid(map[string]string{"timeOffTypeId": "The employee has no policy for this time off type."})
 		}
@@ -255,15 +271,10 @@ func (s *Service) adjust(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		if kind == "discretionary" {
 			return httpapi.Invalid(map[string]string{"timeOffTypeId": "This time off isn't limited, so it has no balance to adjust."})
 		}
-		_, err = tx.Exec(r.Context(), `INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount, note, created_by)
-			VALUES ($1, $2, $3::text::date, 'adjustment', $4::text::numeric, $5, $6)`, id, body.Type, body.Date, body.Amount.String(), body.Note, v.User.ID)
+		_, err = tx.Exec(ctx, `INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount, note, created_by)
+			VALUES ($1, $2, $3::text::date, 'adjustment', $4::text::numeric, $5, $6)`, employee, a.Type, a.Date, a.Amount.String(), a.Note, v.User.ID)
 		return err
 	})
-	if err != nil {
-		return err
-	}
-	httpapi.JSON(w, http.StatusCreated, struct{}{})
-	return nil
 }
 
 // show is what the interface shows of someone's time off.
