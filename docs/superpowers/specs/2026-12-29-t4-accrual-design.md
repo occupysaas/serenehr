@@ -1,6 +1,6 @@
 # T4: Accrual and carry-over
 
-Status: waiting for the maintainer's approval.
+Status: approved by the maintainer (2026-12-29), with the six calls at the end.
 
 Issue: [#19](https://github.com/occupysaas/serenehr/issues/19). Needs T1 (balances), which is built,
 and changes the check of requests from T3.
@@ -140,7 +140,7 @@ worked are entered by whoever may change that person's time off.
 
 ## Calls made here
 
-For the maintainer to confirm with the rest:
+Approved by the maintainer with the rest:
 
 1. What was earned stays when a policy changes. Changes count from today or later.
 2. People can ask now for time that they will have earned by then.
