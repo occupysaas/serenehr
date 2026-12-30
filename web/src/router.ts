@@ -16,6 +16,8 @@ declare module 'vue-router' {
     permission?: Schemas['Permission']
     /** Shows how many requests wait for the person. */
     count?: boolean
+    /** Only in the navigation of people who may see others. */
+    others?: boolean
   }
 }
 
@@ -27,6 +29,7 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/time-off', meta: { title: 'timeOff.title' }, component: () => import('./timeoff/TimeOffPage.vue') },
   { path: '/away', meta: { title: 'away.title' }, component: () => import('./away/AwayPage.vue') },
   { path: '/holidays', meta: { title: 'holidays.title' }, component: () => import('./holidays/HolidaysPage.vue') },
+  { path: '/reports', meta: { title: 'reports.title', others: true }, component: () => import('./reports/ReportsPage.vue') },
   { path: '/approvals', meta: { title: 'approvals.title', count: true }, component: () => import('./approvals/ApprovalsPage.vue') },
   { path: '/time-off/policies', meta: { title: 'timeOff.policies', permission: 'timeoff.manage' }, component: () => import('./timeoff/PoliciesPage.vue') },
   { path: '/lists', meta: { title: 'lists.title', permission: 'lists.manage' }, component: () => import('./admin/ListsPage.vue') },

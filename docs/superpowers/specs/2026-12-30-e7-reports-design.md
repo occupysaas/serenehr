@@ -1,6 +1,6 @@
 # E7: Reports and export
 
-Status: approved by the maintainer (2026-12-30) with the seven calls at the end.
+Status: built (2026-12-30). The maintainer approved it with the seven calls at the end.
 
 ## Goal
 
@@ -25,6 +25,7 @@ left and came back is in both lists.
 
 - Fields are those of the catalog that the reader may see for anyone. For fields with history it is the
   value on a day that the reader chooses, today at first.
+- Who: those who work here on that day, by the rule of the headcount, or everyone.
 - Filters: a value from a list is one of several; a date is between two days; text contains; any field
   is given or not. All of them have to fit.
 - The page shows 100 people at a time. "Export" gives all of them.

@@ -5,7 +5,7 @@ import { navigation } from '../router'
 import { useSessionStore } from '../stores/session'
 const { t } = useI18n()
 const session = useSessionStore()
-const pages = computed(() => navigation.filter((page) => (!page.meta.administrators || session.user?.administrator) && (!page.meta.permission || session.can(page.meta.permission))))
+const pages = computed(() => navigation.filter((page) => (!page.meta.administrators || session.user?.administrator) && (!page.meta.permission || session.can(page.meta.permission)) && (!page.meta.others || session.access?.reports)))
 </script>
 
 <template>
