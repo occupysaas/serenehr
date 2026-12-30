@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+# Usage: scripts/smoke-upgrade.sh <release or commit>
+# Starts an earlier version with its own compose.yaml, fills it with a made-up company, upgrades
+# it to this copy of the repository, and checks that everyone gets the same answers. Then it
+# restores an encrypted backup into a new installation and checks that too. Needs Docker, curl
+# and jq. It has its own project names and ports, and deletes all of it at the end.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+from=${1:?usage: smoke-upgrade.sh <release or commit>}
+export COMPOSE_PROJECT_NAME=serenehr-upgrade SERENEHR_PORT=18491
+site=http://127.0.0.1:$SERENEHR_PORT
+work=$(mktemp -d)
+mkdir "$work/old"
+finish() {
+	status=$?
+	for project in serenehr-upgrade serenehr-restored; do
+		[ "$status" = 0 ] || COMPOSE_PROJECT_NAME=$project docker compose logs --tail 50 || true
+		COMPOSE_PROJECT_NAME=$project docker compose down --volumes || status=1
+	done
+	rm -rf "$work"
+	exit "$status"
+}
+trap finish EXIT
+
+healthy() { curl -sS --fail --retry 150 --retry-delay 1 --retry-all-errors "$site/healthz" >/dev/null 2>&1; }
+sql() { docker compose exec -T db psql -U serenehr -qAt -v ON_ERROR_STOP=1 "$@"; }
+# api <person> <method> <path> [body] sends a request as someone who signed in.
+api() {
+	printf '%s' "${4-}" | curl -sS --fail-with-body --max-time 60 -b "$work/$1.cookies" -c "$work/$1.cookies" \
+		-X "$2" -H 'Content-Type: application/json' --data-binary @- "$site$3" ||
+		{ echo; echo "$1 $2 $3 failed" >&2; return 1; }
+}
+sign_in() {
+	api "$1" POST /api/serenehr/1/session \
+		"$(jq -n --arg email "$1@example.com" --arg password "$password" '{$email, $password}')" >/dev/null
+}
+
+people=(ada lena rosa mei)
+# snapshot <folder> keeps what each person gets for the same requests, also what is refused.
+snapshot() {
+	local who id path n
+	for who in "${people[@]}"; do
+		mkdir -p "$1/$who"
+		{
+			printf '%s\n' /api/serenehr/1/{access,roles,directory,tokens,stand-ins,approval-rules,away,time-off/types,time-off/waiting} \
+				/api/serenehr/1/{change-requests/waiting,approvals/waiting/count,holidays,reports/lists,reports/fields} \
+				'/api/serenehr/1/log?kind=changes' '/api/serenehr/1/reports/headcount?by=department&day=2026-06-01' \
+				'/api/serenehr/1/reports/joiners?from=2020-01-01&to=2024-01-01' \
+				'/api/serenehr/1/reports/leavers?from=2022-01-01&to=2026-12-01' \
+				/api/v1/employees /api/v1/employees/directory /api/v1/holidays \
+				/api/v1/meta/{fields,lists,tables,users,time_off/types,time_off/policies} \
+				'/api/v1/time_off/requests?start=2027-01-01&end=2027-12-31' '/api/v1/time_off/whos_out?start=2027-03-01&end=2027-03-31'
+			for id in "${ids[@]}"; do
+				printf '%s\n' "/api/serenehr/1/employees/$id/"{profile,history,time-off,time-off/requests,details} \
+					"/api/v1/employees/$id?fields=firstName,lastName,birthDate,city,payRate,department,supervisor,status,hireDate" \
+					"/api/v1/employees/$id/tables/"{jobInfo,compensation,employmentStatus} \
+					"/api/v1/employees/$id/time_off/calculator?end=2027-06-30" "/api/v1_1/employees/$id/time_off/policies"
+			done
+		} >"$1/$who/paths"
+		n=0
+		while read -r path; do
+			n=$((n + 1))
+			curl -sS --globoff --max-time 60 -b "$work/$who.cookies" -H 'Accept: application/json' \
+				-o "$1/$who/$n.json" -w '%{http_code}\n' "$site$path" >"$1/$who/$n.status"
+		done <"$1/$who/paths"
+	done
+}
+# compare <before> <after> prints everything that is gone or different. New fields in an answer
+# are fine. If a new version adds to a list on purpose, such as a permission, say so here.
+compare() {
+	local who path n
+	for who in "${people[@]}"; do
+		n=0
+		while read -r path; do
+			n=$((n + 1))
+			cmp -s "$1/$who/$n.status" "$2/$who/$n.status" ||
+				echo "$who $path: status $(cat "$1/$who/$n.status") became $(cat "$2/$who/$n.status")"
+			[ -s "$1/$who/$n.json" ] || continue
+			jq -nr --arg where "$who $path" --slurpfile before "$1/$who/$n.json" --slurpfile after "$2/$who/$n.json" '
+				def changes($b): . as $a |
+					if type == "object" and ($b | type) == "object" then
+						keys[] as $k | ".\($k)" + if $b | has($k) then $a[$k] | changes($b[$k]) else " is gone" end
+					elif type == "array" and ($b | type) == "array" and length == ($b | length) then
+						range(length) as $i | "[\($i)]" + ($a[$i] | changes($b[$i]))
+					elif $a == $b then empty
+					else ": \($a | tojson | .[:300]) became \($b | tojson | .[:300])" end;
+				$before[0] | changes($after[0]) | "\($where) \(.)"'
+		done <"$1/$who/paths"
+	done
+}
+same() {
+	compare "$1" "$2" >"$work/changes"
+	[ ! -s "$work/changes" ] || { echo "$(wc -l <"$work/changes") answers differ, of which some are:"; head -100 "$work/changes"; exit 1; }
+}
+# sums has a checksum of each table.
+sums() {
+	sql <<'SQL'
+SELECT format('SELECT %L, count(*), md5(coalesce(string_agg(t::text, chr(10) ORDER BY t::text), '''')) FROM %I t', tablename, tablename)
+FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename \gexec
+SQL
+}
+
+echo "Start SereneHR $from"
+if [[ $from =~ ^[0-9a-f]{40}$ ]]; then
+	ref=$from version=old
+else
+	ref=v$from version=$from
+fi
+# CI has only the newest commit.
+git rev-parse -q --verify "$ref^{commit}" >/dev/null || git fetch -q --depth 1 origin ${ref/#v/tag v}
+git archive "$ref" | tar -x -C "$work/old"
+(
+	cd "$work/old"
+	export SERENEHR_VERSION=$version
+	if [ "$version" = old ]; then docker compose build --quiet serenehr; fi
+	docker compose up -d --no-build
+)
+healthy
+password=$(openssl rand -hex 16)
+for who in "${people[@]}"; do
+	admin=()
+	[ "$who" != ada ] || admin=(-admin)
+	(cd "$work/old" && SERENEHR_VERSION=$version docker compose run --rm -T serenehr add-user \
+		-email "$who@example.com" -name "${who^}" "${admin[@]}" <<<"$password")
+	sign_in "$who"
+done
+
+echo "Fill it"
+hire() { api ada POST /api/v1/employees "$1" | jq -r .id; }
+lena=$(hire '{"firstName":"Lena","lastName":"Koch","hireDate":"2020-01-01"}')
+rosa=$(hire '{"firstName":"Rosa","lastName":"Diaz","hireDate":"2021-02-01"}')
+mei=$(hire '{"firstName":"Mei","lastName":"Tanaka","preferredName":"May","hireDate":"2022-03-01","birthDate":"1990-02-03","city":"Bergen"}')
+omar=$(hire '{"firstName":"Omar","lastName":"Haddad","hireDate":"2020-01-01"}')
+ids=("$lena" "$rosa" "$mei" "$omar")
+for who in lena rosa mei; do
+	api ada PUT "/api/serenehr/1/employees/${!who}/account" "{\"email\":\"$who@example.com\"}"
+done
+for name in Workshop Shop; do api ada PUT /api/v1/meta/lists/department "{\"options\":[{\"value\":\"$name\"}]}" >/dev/null; done
+row() { api ada POST "/api/v1/employees/$1/tables/$2" "$3" >/dev/null; }
+row "$mei" jobInfo "{\"date\":\"2022-03-01\",\"department\":\"Workshop\",\"reportsTo\":\"$rosa\"}"
+row "$mei" jobInfo "{\"date\":\"2024-01-01\",\"department\":\"Shop\",\"reportsTo\":\"$rosa\"}"
+row "$mei" compensation '{"date":"2022-03-01","rate":"52000 USD","type":"Salary","paidPer":"Year"}'
+row "$omar" employmentStatus '{"date":"2023-05-01","employmentStatus":"Terminated"}'
+
+hr=$(api ada GET /api/serenehr/1/roles | jq -c '.roles[] | select(.name == "HR")')
+number=$(api ada GET /api/v1/meta/users | jq -r '[.. | objects | select(.email? == "lena@example.com")][0].id')
+api ada PUT "/api/serenehr/1/roles/$(jq -r .id <<<"$hr")" \
+	"$(jq --arg n "$number" '{name, permissions, access: [.access[] | {scope, field, level}], members: [$n]}' <<<"$hr")" >/dev/null
+
+types=/api/serenehr/1/time-off/types
+vacation=$(api ada POST $types '{"name":"Vacation","units":"days"}' | jq -r .id)
+policy=$(api ada POST "$types/$vacation/policies" '{"name":"Full-time","kind":"accruing","schedule":{"every":"month","carryOver":"01-01","levels":[{"after":0,"unit":"days","amount":"1.25","carry":"5"}]}}' | jq -r .id)
+api ada PUT "/api/v1_1/employees/$mei/time_off/policies" "[{\"timeOffPolicyId\":$policy,\"accrualStartDate\":\"2024-01-01\"}]" >/dev/null
+ask() {
+	api mei PUT "/api/v1/employees/$mei/time_off/request" \
+		"{\"status\":\"requested\",\"start\":\"$1\",\"end\":\"$2\",\"timeOffTypeId\":\"$vacation\",\"notes\":[{\"from\":\"employee\",\"note\":\"By the sea\"}]}" | jq -r .id
+}
+approved=$(ask 2027-03-01 2027-03-03)
+api rosa PUT "/api/v1/time_off/requests/$approved/status" '{"status":"approved"}' >/dev/null
+ask 2027-05-03 2027-05-04 >/dev/null
+api mei POST "/api/serenehr/1/employees/$mei/details" '{"fields":{"city":"Porto"},"note":"I moved"}' >/dev/null
+api ada POST /api/v1/holidays '{"name":"Founders Day","startDate":"2027-04-06","audience":{"mode":"ALL_EMPLOYEES"}}' >/dev/null
+api lena POST /api/serenehr/1/reports/lists '{"name":"Everyone","shared":true,"choices":{"fields":["displayName","department"],"who":"all"}}' >/dev/null
+token=$(api mei POST /api/serenehr/1/tokens '{"name":"Script"}' | jq -r .token)
+
+snapshot "$work/before"
+# Otherwise the comparison would be about error messages.
+if grep -vx 200 "$work"/before/ada/*.status; then echo "Ada was refused something"; exit 1; fi
+grep -q Bergen "$work"/before/ada/*.json
+grep -q Vacation "$work"/before/mei/*.json
+echo "Kept $(cat "$work"/before/*/paths | wc -l) answers"
+
+echo "Upgrade to this version"
+export SERENEHR_VERSION=upgrade
+docker compose build --quiet serenehr
+docker compose up -d --no-build
+healthy
+snapshot "$work/after"
+same "$work/before" "$work/after"
+curl -sS --fail -u "$token:x" -H 'Accept: application/json' "$site/api/v1/employees/$mei?fields=firstName" | jq -e '.firstName == "Mei"' >/dev/null
+echo "Everyone gets the same answers, with the sessions and tokens from before"
+
+echo "Back up and restore into a new installation"
+keys=$(docker compose run --rm -T backup backup-key)
+SERENEHR_BACKUP_KEY=$(grep '^age1' <<<"$keys")
+export SERENEHR_BACKUP_KEY
+# Again, because using the token changed when it was last used.
+snapshot "$work/kept"
+docker compose stop serenehr
+file=$(./scripts/backup.sh "$work")
+sums >"$work/sums"
+[ -s "$work/sums" ]
+docker compose stop
+
+export COMPOSE_PROJECT_NAME=serenehr-restored SERENEHR_PORT=18493
+site=http://127.0.0.1:$SERENEHR_PORT
+grep '^AGE-SECRET-KEY-' <<<"$keys" | ./scripts/restore.sh "$file"
+sums | diff "$work/sums" -
+docker compose up -d --no-build
+healthy
+snapshot "$work/restored"
+same "$work/kept" "$work/restored"
+if sql -c "DELETE FROM log" 2>"$work/refused"; then echo "The log can be changed"; exit 1; fi
+grep -q "can't be changed" "$work/refused"
+api mei POST /api/serenehr/1/tokens '{"name":"After"}' >/dev/null
+echo "All good"

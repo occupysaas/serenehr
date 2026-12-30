@@ -48,6 +48,19 @@ services:
     ports: ["127.0.0.1:${SERENEHR_PORT:-8080}:8080"]
     volumes: ["database-password:/run/database-password:ro"]
 
+  # Encrypts and opens backups for backup.sh and restore.sh. What it prints can be a private
+  # key or everyone's data, so nothing of it may stay in a log.
+  backup:
+    image: ghcr.io/occupysaas/serenehr:${SERENEHR_VERSION:-dev}
+    profiles: [tools]
+    logging: {driver: none}
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [*locked]
+    environment:
+      SERENEHR_BACKUP_KEY: ${SERENEHR_BACKUP_KEY:-}
+
   # Publishes no port: only the containers in this file can reach it.
   db:
     image: &postgres docker.io/library/postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579

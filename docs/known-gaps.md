@@ -48,3 +48,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E7 | Reports don't have time off, sums or averages, charts, or a schedule. | Export the list. |
 | E7 | A CSV file opens in a single column if the computer's region expects another separator than the language of SereneHR. | Import the file, and choose the separator there. |
 | E7 | `GET /api/v1/employees` can be filtered by a sensitive field, and the log has only those who were found. | |
+| L1 | Nothing starts backups by itself or says that one failed. | Use the computer's timetable, which can send an email: see [Backups](backup.md). |
+| L1 | A backup doesn't have the settings in `.env`, nor the private key. | Keep both in a password manager. |
+| L1 | Moving to the next major version of PostgreSQL isn't automatic. | Make a backup, and restore it into a new installation with the newer version. |
+| L1 | There are no programs for Windows, and those for macOS aren't signed by Apple. | Use Docker. |

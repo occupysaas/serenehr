@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Releases run it too.
+  workflow_call:
 
 permissions: {}
 
@@ -130,6 +132,70 @@ jobs:
           persist-credentials: false
       - name: Build the image and try compose.yaml
         run: ./scripts/smoke-compose.sh
+      - name: What can go wrong with a backup
+        run: ./scripts/smoke-backup.sh
+
+  # Which versions to upgrade from.
+  earlier:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      versions: ${{ steps.list.outputs.versions }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/test-upgrade-from.sh
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          released=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name | ltrimstr("v")')
+          versions=$(./scripts/upgrade-from.sh <<<"$released")
+          echo "$versions"
+          echo "versions=$versions" >>"$GITHUB_OUTPUT"
+
+  upgrade:
+    needs: earlier
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ${{ fromJSON(needs.earlier.outputs.versions) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Upgrade, back up and restore
+        env:
+          FROM: ${{ matrix.from }}
+        run: ./scripts/smoke-upgrade.sh "$FROM"
+
+  # So that a release doesn't fail for the first time on its day.
+  release-files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: ./scripts/build-release.sh 0.0.0-ci "$RUNNER_TEMP/release"
+      - run: ls -l "$RUNNER_TEMP/release" && cd "$RUNNER_TEMP/release" && sha256sum --check SHA256SUMS
 
   # BambooHR's own Python and PHP libraries against this server.
   clients:
@@ -152,7 +218,7 @@ jobs:
       - run: go test -count=1 -tags clients ./compat/clients
 
   gate:
-    needs: [go, web, browser, clients, image]
+    needs: [go, web, browser, clients, image, earlier, upgrade, release-files]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 15
