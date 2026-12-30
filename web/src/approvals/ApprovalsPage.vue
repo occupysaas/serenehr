@@ -14,8 +14,10 @@ import PageHeader from '../ui/PageHeader.vue'
 import { useCursorList } from '../ui/cursorList'
 import ApprovalRules from './ApprovalRules.vue'
 import StandInDialog from './StandInDialog.vue'
+import WaitingRequests from './WaitingRequests.vue'
 
-// Who decides on requests: the rules, for administrators, and who stands in for whom.
+// What waits for the person. Then who decides on requests: the rules, for administrators, and
+// who stands in for whom.
 const { t } = useI18n()
 const session = useSessionStore()
 type StandIn = Schemas['StandIn']
@@ -40,10 +42,10 @@ function remove(one: StandIn) {
 
 <template>
   <PageHeader :title="t('approvals.title')" />
-  <EmptyState v-if="hidden" :title="t('approvals.hidden')" :text="t('directory.hiddenText')" />
-  <div v-else class="max-w-3xl">
+  <div class="max-w-3xl">
+    <WaitingRequests class="mb-10" />
     <ApprovalRules v-if="session.user?.administrator" class="mb-10" />
-    <section>
+    <section v-if="!hidden">
       <div class="mb-2 flex flex-wrap items-center gap-4">
         <h2 class="grow text-lg">{{ t('standIns.title') }}</h2>
         <AppButton variant="primary" @click="adding = true">{{ t('standIns.add') }}</AppButton>

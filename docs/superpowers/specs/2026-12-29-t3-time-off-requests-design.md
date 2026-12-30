@@ -1,6 +1,6 @@
 # T3: Requests and approval of time off
 
-Status: approved by the maintainer (2026-12-29), with the five calls at the end.
+Status: built. Approved by the maintainer (2026-12-29), with the five calls at the end.
 
 Issue: [#18](https://github.com/occupysaas/serenehr/issues/18). Needs T1 (balances), T2 (working
 days) and A2 (approvals), which are built.
@@ -33,6 +33,7 @@ messages about what is waiting (N1).
   entries with later dates and all other waiting requests. So time off in March can't use up what an
   approved week in May needs.
 - It is made when someone asks and again at the last approval, because the balance can change between.
+  At approval the requests that still wait don't count: the first one gets the time.
 - An adjustment by HR may still go below the limit: it records what is true.
 
 Until T4, next year's days count only once someone has entered them with a date in that year.

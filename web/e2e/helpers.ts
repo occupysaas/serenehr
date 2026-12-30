@@ -39,6 +39,8 @@ export async function hire(page: Page, firstName: string, lastName: string, mana
 
 /** Signs in as someone else, only in this test. */
 export async function signInAs(page: Page, email: string) {
+  // Signing in ends the session of the cookie, and the other tests need that one.
+  await page.context().clearCookies()
   expect((await page.request.post('/api/serenehr/1/session', { data: { email, password } })).ok()).toBe(true)
 }
 

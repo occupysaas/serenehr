@@ -59,3 +59,47 @@ test('someone asks for time off, changes it and cancels it', async ({ page }) =>
   await expect(row.first().getByText('Cancelled')).toBeVisible()
   await expect(row.first().getByRole('button')).toHaveCount(0)
 })
+
+test('the manager approves one request and refuses another', async ({ page }) => {
+  const last = `Cohen${unique()}`
+  const category = `Vacation ${last}`
+  const rosa = await hire(page, 'Rosa', last)
+  const mei = await hire(page, 'Mei', last, rosa.id)
+  const type = await giveDays(page, category, 5, mei.id)
+  await signInAs(page, mei.email)
+  for (const [start, end] of [[june(), june(1)], [june(7), june(7)]]) {
+    const reply = await page.request.put(`/api/v1/employees/${mei.id}/time_off/request`, { data: { status: 'requested', timeOffTypeId: type, start, end, notes: [{ from: 'employee', note: 'By the sea' }] } })
+    expect(reply.status()).toBe(201)
+  }
+  await signInAs(page, rosa.email)
+
+  await open(page, '/')
+  const menu = page.getByRole('button', { name: 'Open the main menu' })
+  if (await menu.isVisible()) await menu.click()
+  await page.getByRole('link', { name: 'Approvals, 2 waiting' }).click()
+  const waiting = page.getByRole('list', { name: 'Waiting for you' }).getByRole('listitem').filter({ hasText: `Mei ${last}` })
+  await expect(waiting).toHaveCount(2)
+  await expect(waiting.first().getByText('2 days', { exact: false }).first()).toBeVisible()
+  await expect(waiting.first().getByText('By the sea')).toBeVisible()
+  await expect(waiting.first().getByText('5 days before, 3 days after')).toBeVisible()
+  await checkPage(page)
+  await waiting.first().getByRole('button', { name: /^Approve/ }).click()
+  const approve = page.locator('dialog[open]')
+  await checkPage(page)
+  await approve.getByRole('button', { name: 'Approve' }).click()
+  await expect(waiting).toHaveCount(1)
+
+  await open(page, '/approvals', 'he', 'dark')
+  await checkPage(page)
+  await open(page, '/approvals')
+  await waiting.getByRole('button', { name: /^Refuse/ }).click()
+  const refuse = page.locator('dialog[open]')
+  await refuse.getByRole('button', { name: 'Refuse' }).click()
+  await expect(refuse.getByText('Fill this in.')).toBeVisible()
+  await refuse.getByLabel('Note').fill('Too many are away')
+  await refuse.getByRole('button', { name: 'Refuse' }).click()
+  await expect(waiting).toHaveCount(0)
+  await expect(page.getByText('Nothing is waiting for you')).toBeVisible()
+  if (await menu.isVisible()) await menu.click()
+  await expect(page.getByRole('link', { name: 'Approvals', exact: true })).toBeVisible()
+})
