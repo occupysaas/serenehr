@@ -7,7 +7,7 @@ checks that every operation that SereneHR has was used.
 import base64
 import json
 import os
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from bamboohr_sdk.client import BambooHRClient
 from bamboohr_sdk.exceptions import ApiException
@@ -55,7 +55,7 @@ changed = fields.update_list_field_values(
 )
 same("a new department", changed.options[-1].name, "Workshop P")
 same("tables", "jobInfo" in [t.alias for t in fields.list_tabular_fields()], True)
-same("accounts", sorted(u.email for u in client.account_information().list_users().values()), ["ada@example.com", "omar@example.com"])
+same("accounts", sorted(u.email for u in client.account_information().list_users().values()), ["ada@example.com", "kim@example.com", "omar@example.com"])
 
 # People
 people = client.employees()
@@ -136,6 +136,17 @@ time_off.assign_time_off_policies_v11(int(new.id), [AssignTimeOffPoliciesV11Requ
 same("grows from", time_off.list_employee_time_off_policies_v11(new.id)[0].accrual_start_date, date(following, 1, 1))
 grown = time_off.get_time_off_balance(new.id, end=date(following, 12, 31))[0]
 same("next year", (grown.balance, grown.policy_type), ("24.00", "accruing"))
+
+# Who is away. A colleague doesn't learn the category, which would say why.
+monday = date.today() + timedelta(days=14 - date.today().weekday())
+friday = monday + timedelta(days=4)
+away = time_off.create_time_off_request(new.id, TimeOffRequest(status="approved", start=monday, end=friday, timeOffTypeId=str(category)))
+same("away", [(e.type, e.employee_id, e.start, e.end) for e in time_off.list_whos_out(start=monday, end=friday)], [("timeOff", int(new.id), monday, friday)])
+colleague = connect(os.environ["COLLEAGUE_KEY"]).time_off()
+for who, api, kind in (("the administrator", time_off, category), ("a colleague", colleague, None)):
+    out = api.list_whos_out_v1(start=monday, end=friday, filter=f"employeeId eq {new.id}", include_persons=True)
+    same(f"away for {who}", [(o.id, o.employee_id, o.time_off_type_id, o.start, o.end) for o in out.data], [(str(away.id), int(new.id), kind, monday, friday)])
+    same(f"persons for {who}", (list(out.persons), out.meta.total_items), ([new.id], 1))
 
 # What goes wrong
 for what, status, call in (

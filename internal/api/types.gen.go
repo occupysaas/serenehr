@@ -2269,6 +2269,39 @@ func (e ListTimeOffRequests200JSONResponseBodyAmountUnit) Valid() bool {
 	}
 }
 
+// Defines values for ListWhosOutParamsFilter.
+const (
+	Off ListWhosOutParamsFilter = "off"
+)
+
+// Valid indicates whether the value is a known member of the ListWhosOutParamsFilter enum.
+func (e ListWhosOutParamsFilter) Valid() bool {
+	switch e {
+	case Off:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWhosOut200JSONResponseBodyType.
+const (
+	ListWhosOut200JSONResponseBodyTypeHoliday ListWhosOut200JSONResponseBodyType = "holiday"
+	ListWhosOut200JSONResponseBodyTypeTimeOff ListWhosOut200JSONResponseBodyType = "timeOff"
+)
+
+// Valid indicates whether the value is a known member of the ListWhosOut200JSONResponseBodyType enum.
+func (e ListWhosOut200JSONResponseBodyType) Valid() bool {
+	switch e {
+	case ListWhosOut200JSONResponseBodyTypeHoliday:
+		return true
+	case ListWhosOut200JSONResponseBodyTypeTimeOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccountChoice defines model for AccountChoice.
 type AccountChoice struct {
 	// Email The address of the account, or null for none.
@@ -4712,6 +4745,19 @@ type ListTimeOffRequestsParamsAction string
 
 // ListTimeOffRequests200JSONResponseBodyAmountUnit defines model for ListTimeOffRequests200JSONResponseBody.Amount.Unit.
 type ListTimeOffRequests200JSONResponseBodyAmountUnit string
+
+// ListWhosOutParams defines parameters for ListWhosOut.
+type ListWhosOutParams struct {
+	Start  *openapi_types.Date      `form:"start,omitempty" json:"start,omitempty"`
+	End    *openapi_types.Date      `form:"end,omitempty" json:"end,omitempty"`
+	Filter *ListWhosOutParamsFilter `form:"filter,omitempty" json:"filter,omitempty"`
+}
+
+// ListWhosOutParamsFilter defines parameters for ListWhosOut.
+type ListWhosOutParamsFilter string
+
+// ListWhosOut200JSONResponseBodyType defines model for ListWhosOut200JSONResponseBody.Type.
+type ListWhosOut200JSONResponseBodyType string
 
 // ListWhosOutV1Params defines parameters for ListWhosOutV1.
 type ListWhosOutV1Params struct {

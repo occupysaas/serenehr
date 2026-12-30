@@ -227,3 +227,122 @@ func TestManyAway(t *testing.T) {
 		equal(t, "page "+page, fmt.Sprint(len(answer.at("people").([]any)), " ", answer.at("hasMore")), want)
 	}
 }
+
+const (
+	whosOut   = "/api/v1/time_off/whos_out"
+	whosOutV1 = "/api/v1/whos-out"
+)
+
+// items tells the time off in an answer: who, from when to when, the id and the type.
+func items(all any) string {
+	var out []string
+	for _, i := range all.([]any) {
+		i := i.(map[string]any)
+		if i["type"] == "holiday" {
+			out = append(out, fmt.Sprint(i["name"], " ", i["start"].(string)[5:], "..", i["end"].(string)[5:]))
+			continue
+		}
+		text := fmt.Sprint(i["employeeId"], " ", i["start"].(string)[5:], "..", i["end"].(string)[5:], " #", i["id"])
+		if i["timeOffTypeId"] != nil {
+			text += fmt.Sprint(" type ", i["timeOffTypeId"])
+		}
+		out = append(out, text)
+	}
+	return strings.Join(out, ", ")
+}
+
+func TestWhosOut(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	first := o.off(o.mei, o.vacation, "approved", "2026-06-29", "2026-06-29", "1")
+	second := o.off(o.mei, o.sick, "approved", "2026-06-30", "2026-06-30", "8")
+	o.off(o.mei, o.sick, "requested", "2026-06-24", "2026-06-24", "8")
+	today := o.off(o.omar, o.vacation, "approved", "2026-06-10", "2026-06-15", "1")
+	past := o.off(o.mei, o.vacation, "approved", "2026-05-11", "2026-05-20", "1")
+	o.holiday("2026-06-19", "Founders' Day")
+	o.holiday("2026-06-30", "Too late")
+	get := func(c *client, path string) string {
+		t.Helper()
+		return items(c.want(200, "GET", path, "").body)
+	}
+	// Today and the 14 days after it, which is June 29.
+	want := fmt.Sprintf("%s 06-10..06-15 #%d, Founders' Day 06-19..06-19, %s 06-29..06-30 #%d", o.omar, today, o.mei, first)
+	equal(t, "without dates", get(o.omarC, whosOut), want)
+	equal(t, "without a filter", get(o.omarC, whosOut+"?filter=off"), want)
+	equal(t, "from a day", get(o.omarC, whosOut+"?start=2026-06-28"), fmt.Sprintf("%s 06-29..06-30 #%d, Too late 06-30..06-30", o.mei, first))
+	june := "?start=2026-06-29&end=2026-06-30"
+	equal(t, "each request", get(o.lena, whosOut+june), fmt.Sprintf("%s 06-29..06-29 #%d, %s 06-30..06-30 #%d, Too late 06-30..06-30", o.mei, first, o.mei, second))
+	equal(t, "long ago", get(o.omarC, whosOut+"?start=2020-01-01&end=2026-05-31"), fmt.Sprintf("%s 05-15..05-20 #%d", o.mei, past))
+	equal(t, "long ago, for whoever may", get(o.lena, whosOut+"?start=2020-01-01&end=2026-05-31"), fmt.Sprintf("%s 05-11..05-20 #%d", o.mei, past))
+	equal(t, "name", o.omarC.want(200, "GET", whosOut+june, "").at(0, "name"), "Mei Tanaka")
+	equal(t, "Jonas", get(o.jonas, whosOut), "Founders' Day 06-19..06-19")
+	for _, query := range []string{"?start=x", "?end=2026-06-31", "?start=2026-06-15&end=2026-06-14", "?filter=on"} {
+		o.omarC.want(400, "GET", whosOut+query, "")
+	}
+	o.anonymous().want(401, "GET", whosOut, "")
+	o.ada.want(200, "POST", people+"/"+o.omar+"/tables/employmentStatus", `{"date":"2026-06-10","employmentStatus":"Terminated"}`)
+	o.omarC.want(403, "GET", whosOut, "")
+	o.omarC.want(403, "GET", whosOutV1+june, "")
+}
+
+func TestWhosOutV1(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	first := o.off(o.mei, o.vacation, "approved", "2026-07-06", "2026-07-06", "1")
+	second := o.off(o.mei, o.sick, "approved", "2026-07-07", "2026-07-07", "8")
+	omar := o.off(o.omar, o.vacation, "approved", "2026-07-06", "2026-07-08", "1")
+	const july = whosOutV1 + "?start=2026-07-01&end=2026-07-31"
+	get := func(c *client, more string) string {
+		t.Helper()
+		return items(c.want(200, "GET", july+more, "").at("data"))
+	}
+	filter := func(text string) string { return "&filter=" + strings.ReplaceAll(text, " ", "%20") }
+	mine := fmt.Sprintf("%s 07-06..07-08 #%d type %s", o.omar, omar, o.vacation)
+	equal(t, "Omar", get(o.omarC, ""), fmt.Sprintf("%s 07-06..07-07 #%d, %s", o.mei, first, mine))
+	each := fmt.Sprintf("%s 07-06..07-06 #%d type %s", o.mei, first, o.vacation)
+	equal(t, "Lena", get(o.lena, ""), fmt.Sprintf("%s, %s, %s 07-07..07-07 #%d type %s", each, mine, o.mei, second, o.sick))
+	answer := o.omarC.want(200, "GET", july, "")
+	equal(t, "types", fmt.Sprintf("%T %T", answer.at("data", 0, "id"), answer.at("data", 0, "employeeId")), "string float64")
+	if _, there := answer.at("data", 0).(map[string]any)["timeOffTypeId"]; there {
+		t.Error("Omar gets the key of the reason")
+	}
+	equal(t, "without persons", answer.at("persons"), nil)
+
+	equal(t, "one person", get(o.omarC, filter("employeeId eq "+o.omar)), mine)
+	equal(t, "reports", get(o.omarC, "&directReportsOnly=true"), "")
+	equal(t, "reports of Rosa", len(o.rosa.want(200, "GET", july+"&directReportsOnly=true", "").at("data").([]any)), 3)
+	o.ada.want(204, "PUT", "/api/serenehr/1/directory/fields", `{"fields":["department","jobTitle"]}`)
+	var workshop, bergen string
+	if err := o.db.QueryRow(t.Context(), "SELECT min(id) FILTER (WHERE name = 'Workshop')::text, min(id) FILTER (WHERE name = 'Bergen')::text FROM list_options").Scan(&workshop, &bergen); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "department", get(o.omarC, filter("department in ("+workshop+", 999999)")), fmt.Sprintf("%s 07-06..07-07 #%d", o.mei, first))
+	equal(t, "a location that he can't know", get(o.omarC, filter("location eq "+bergen)), "")
+	equal(t, "nobody has 0", get(o.ada, filter("division eq 0")), "")
+	equal(t, "both", get(o.ada, filter("department eq "+workshop+" and location eq "+bergen+" and employeeId eq "+o.omar)), "")
+
+	persons := o.omarC.want(200, "GET", july+"&includePersons=true", "").at("persons")
+	equal(t, "persons", asJSON(persons.(map[string]any)[o.mei]), `{"displayName":"Mei Tanaka","firstName":"Mei","id":`+o.mei+`,"jobTitle":null,"lastName":"Tanaka","photoUrl":null}`)
+	equal(t, "how many", len(persons.(map[string]any)), 2)
+
+	for _, query := range []string{"", "?start=2026-07-01", "?start=2026-07-02&end=2026-07-01", "?start=2026-07-01&end=2027-07-02", "?start=2026-07-01&end=2026-07-32"} {
+		o.omarC.want(422, "GET", whosOutV1+query, "")
+	}
+	o.omarC.want(200, "GET", whosOutV1+"?start=2026-07-01&end=2027-07-01", "")
+	for _, more := range []string{"&pageSize=9", "&pageSize=101", "&page=0", filter("status eq 1"), filter("department gt 1"), filter("department in ()"), filter("employeeId eq 42 and"), filter("employeeId eq x"), filter("employeeId in (1 2)")} {
+		o.omarC.want(422, "GET", july+more, "")
+	}
+	o.anonymous().want(401, "GET", july, "")
+
+	o.exec(`INSERT INTO time_off_requests (employee_id, type_id, state, starts, ends) SELECT $1::text::bigint, $2::text::bigint, 'approved', '2026-08-03', '2026-08-03' FROM generate_series(1, 21)`, o.omar, o.vacation)
+	o.exec(`INSERT INTO time_off_request_days SELECT id, starts, 0.01 FROM time_off_requests WHERE starts = '2026-08-03'`)
+	for page, want := range map[int]string{1: "10 false true", 2: "10 true true", 3: "1 true false"} {
+		answer := o.lena.want(200, "GET", fmt.Sprintf("%s?start=2026-08-01&end=2026-08-31&pageSize=10&page=%d", whosOutV1, page), "")
+		links := answer.at("_links").(map[string]any)
+		equal(t, fmt.Sprint("page ", page), fmt.Sprint(len(answer.at("data").([]any)), links["prev"] != nil, links["next"] != nil), want)
+		equal(t, "meta", asJSON(answer.at("meta")), fmt.Sprintf(`{"page":%d,"pageSize":10,"totalItems":21,"totalPages":3}`, page))
+		if next, ok := links["next"].(map[string]any); ok && !strings.Contains(next["href"].(string), fmt.Sprintf("page=%d", page+1)) {
+			t.Error(next)
+		}
+	}
+}

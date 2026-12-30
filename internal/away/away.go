@@ -26,6 +26,8 @@ type Service struct{ DB *pgxpool.Pool }
 func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.HandlerFunc) {
 	mux.HandleFunc("GET "+auth.Path+"/away", as(s.show))
 	mux.HandleFunc("PUT "+auth.Path+"/away/settings", as(s.setSettings))
+	mux.HandleFunc("GET /api/v1/time_off/whos_out", as(s.whosOut))
+	mux.HandleFunc("GET /api/v1/whos-out", as(s.whosOutV1))
 }
 
 // Person is someone whom the viewer sees here.
@@ -39,6 +41,7 @@ type Person struct {
 	first, last string
 	// What the viewer may not know is missing in these.
 	photo, title                   *string
+	firstName, lastName            string
 	department, division, location int64
 }
 
@@ -49,7 +52,7 @@ type Filter struct {
 }
 
 func (f *Filter) fits(v *access.Viewer, p *Person) bool {
-	in := func(ids []int64, id int64) bool { return len(ids) == 0 || slices.Contains(ids, id) }
+	in := func(ids []int64, id int64) bool { return len(ids) == 0 || id != 0 && slices.Contains(ids, id) }
 	return (!f.Reports || v.Reports(p.ID)) && in(f.Employees, p.ID) && in(f.Departments, p.department) && in(f.Divisions, p.division) && in(f.Locations, p.location)
 }
 
@@ -77,7 +80,7 @@ func (s *Service) visible(ctx context.Context, v *access.Viewer) ([]Person, erro
 		return v.WorksHere() && slices.Contains(directory, name) || v.Field(id, fields.Find(name)) >= access.View
 	}
 	wanted := []*fields.Field{}
-	for _, name := range []string{"displayName", "status", "hireDate", "photoUrl", "jobTitle"} {
+	for _, name := range []string{"displayName", "firstName", "lastName", "status", "hireDate", "photoUrl", "jobTitle"} {
 		wanted = append(wanted, fields.Find(name))
 	}
 	records, err := employees.LoadAll(ctx, s.DB, v.Today, wanted, nil)
@@ -104,6 +107,7 @@ func (s *Service) visible(ctx context.Context, v *access.Viewer) ([]Person, erro
 			continue
 		}
 		p := Person{ID: e.ID, Name: *e.Values["displayName"], Private: v.Field(e.ID, fields.TimeOff) >= access.View}
+		p.firstName, p.lastName = value(e.Values["firstName"]), value(e.Values["lastName"])
 		if !p.Private && !everyone && e.ID != v.Employee && !v.InTeam(e.ID) {
 			continue
 		}
@@ -216,6 +220,13 @@ const pageSize = 100
 type settings struct {
 	Everyone bool `json:"everyone"`
 	Feeds    bool `json:"feeds"`
+}
+
+func value(text *string) string {
+	if text == nil {
+		return ""
+	}
+	return *text
 }
 
 func text(id int64) string { return strconv.FormatInt(id, 10) }

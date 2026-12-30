@@ -47,6 +47,16 @@ func check(t *testing.T, client string) {
 			t.Fatal(err)
 		}
 	}
+	// A colleague may see that someone is away, but not why.
+	if _, err := auth.AddUser(t.Context(), db, auth.User{Email: "kim@example.com", Name: "Kim Lund"}, password); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(t.Context(), `INSERT INTO employees (first_name, last_name, hire_date, user_id) SELECT 'Kim', 'Lund', '2020-01-01', id FROM users WHERE email = 'kim@example.com'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(t.Context(), "UPDATE company_settings SET away_everyone = true"); err != nil {
+		t.Fatal(err)
+	}
 	handler, err := server.New(server.Config{App: fstest.MapFS{}, DB: db})
 	if err != nil {
 		t.Fatal(err)
@@ -80,6 +90,8 @@ func check(t *testing.T, client string) {
 	}
 	post("/session", fmt.Sprintf(`{"email":"omar@example.com","password":%q}`, password))
 	approver := post("/tokens", `{"name":"Library"}`)["token"]
+	post("/session", fmt.Sprintf(`{"email":"kim@example.com","password":%q}`, password))
+	colleague := post("/tokens", `{"name":"Library"}`)["token"]
 	post("/session", fmt.Sprintf(`{"email":"ada@example.com","password":%q}`, password))
 	key := post("/tokens", `{"name":"Library"}`)["token"]
 	category := post("/time-off/types", `{"name":"Vacation","units":"days"}`)["id"]
@@ -105,7 +117,7 @@ func check(t *testing.T, client string) {
 	}
 
 	out, err := exec.CommandContext(t.Context(), "docker", "run", "--rm", "--network=host", "-v", site+":/site:ro", "-e", "SITE="+srv.URL,
-		"-e", "SSL_CERT_FILE=/site/ca.pem", "-e", "API_KEY="+key, "-e", "APPROVER_KEY="+approver, "-e", "CATEGORY="+category, "-e", "POLICY="+policy, "-e", "GROWING="+growing, name).CombinedOutput()
+		"-e", "SSL_CERT_FILE=/site/ca.pem", "-e", "API_KEY="+key, "-e", "APPROVER_KEY="+approver, "-e", "COLLEAGUE_KEY="+colleague, "-e", "CATEGORY="+category, "-e", "POLICY="+policy, "-e", "GROWING="+growing, name).CombinedOutput()
 	if err != nil || !strings.HasSuffix(strings.TrimSpace(string(out)), "done") {
 		t.Fatalf("%v\n%s\nRefused requests:\n%s", err, out, strings.Join(used.refused, "\n"))
 	}
