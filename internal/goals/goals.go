@@ -23,6 +23,12 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST /api/v1/performance/employees/{employeeId}/goals", as(s.create))
 	mux.HandleFunc("GET /api/v1/performance/employees/{employeeId}/goals/canCreateGoals", as(s.canCreate))
 	mux.HandleFunc("GET /api/v1_2/performance/employees/{employeeId}/goals/filters", as(s.filters))
+	mux.HandleFunc("PUT /api/v1_1/performance/employees/{employeeId}/goals/{goalId}", as(s.update))
+	mux.HandleFunc("DELETE /api/v1/performance/employees/{employeeId}/goals/{goalId}", as(s.remove))
+	mux.HandleFunc("PUT /api/v1/performance/employees/{employeeId}/goals/{goalId}/progress", as(s.setProgress))
+	mux.HandleFunc("PUT /api/v1/performance/employees/{employeeId}/goals/{goalId}/milestones/{milestoneId}/progress", as(s.tick))
+	mux.HandleFunc("POST /api/v1/performance/employees/{employeeId}/goals/{goalId}/close", as(s.end))
+	mux.HandleFunc("POST /api/v1/performance/employees/{employeeId}/goals/{goalId}/reopen", as(s.reopen))
 }
 
 // most is how many goals or comments BambooHR's lists have, and a page of ours.

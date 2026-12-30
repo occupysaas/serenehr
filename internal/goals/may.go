@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
@@ -82,4 +83,40 @@ var (
 type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
+// find reads the goal in the path. With lock, nobody else changes it until the end of db, which
+// is a transaction then. Only whoever may see all goals of the employee learns that there is
+// no such goal.
+func find(r *http.Request, db querier, v *access.Viewer, lock bool) (*goal, Rights, error) {
+	ctx := r.Context()
+	id, ok := httpapi.ParseID(r.PathValue("goalId"))
+	if !ok {
+		return nil, Rights{}, errNone
+	}
+	employee, ok := httpapi.ParseID(r.PathValue("employeeId"))
+	if r.PathValue("employeeId") == "0" {
+		employee, ok = v.Employee, v.Employee != 0
+	}
+	if !ok {
+		return nil, Rights{}, v.Hidden()
+	}
+	if lock {
+		// Before reading: what belongs to the goal must be as it is after the wait.
+		if _, err := db.Exec(ctx, "SELECT FROM goals WHERE id = $1 AND employee_id = $2 FOR UPDATE", id, employee); err != nil {
+			return nil, Rights{}, err
+		}
+	}
+	all, err := load(ctx, db, v, "WHERE g.id = $1 AND g.employee_id = $2", id, employee)
+	if err != nil {
+		return nil, Rights{}, err
+	}
+	if len(all) == 0 {
+		if level(v, employee) >= access.View {
+			return nil, Rights{}, errNone
+		}
+		return nil, Rights{}, errHidden
+	}
+	return all[0], may(v, all[0]), nil
 }

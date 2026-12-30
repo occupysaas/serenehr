@@ -9727,8 +9727,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/{goalId}/aggregate": {
@@ -9952,8 +9951,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/{goalId}/comments": {
@@ -10435,8 +10433,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/{goalId}/progress": {
@@ -10532,8 +10529,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/{goalId}/reopen": {
@@ -10607,8 +10603,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/{goalId}/sharedWith": {
@@ -11841,8 +11836,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1_2/performance/employees/{employeeId}/goals/aggregate": {
