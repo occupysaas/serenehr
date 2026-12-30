@@ -555,6 +555,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/employees/{id}/time-off/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a request for time off would cost, and whether it is possible. */
+        post: operations["previewTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -1994,6 +2011,38 @@ export interface components {
             starts: string;
             /** Format: date */
             ends: string;
+        };
+        TimeOffPreviewRequest: {
+            typeId: string;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            days?: {
+                /** Format: date */
+                date: string;
+                amount: string;
+            }[];
+            replaces?: string;
+        };
+        TimeOffPreview: {
+            /** @enum {string} */
+            units: "hours" | "days";
+            days: {
+                /** Format: date */
+                date: string;
+                full: string;
+                amount: string;
+                holiday: string | null;
+            }[];
+            total: string;
+            before: string | null;
+            after: string | null;
+            below: string;
+            /** @enum {string|null} */
+            problem: "noPolicy" | "nothing" | "taken" | "tooMuch" | null;
+            /** Format: date */
+            problemDay: string | null;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -4702,6 +4751,77 @@ export interface operations {
             };
             /** @description It doesn't exist, or the person may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeOffPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOffPreview"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It can't be done in the present state. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

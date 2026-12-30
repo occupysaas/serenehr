@@ -2252,6 +2252,94 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/employees/{id}/time-off/preview": {
+      "post": {
+        "operationId": "previewTimeOff",
+        "summary": "What a request for time off would cost, and whether it is possible.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeOffPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can't be done in the present state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3801,6 +3889,139 @@
           },
           "ends": {
             "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "TimeOffPreviewRequest": {
+        "type": "object",
+        "required": [
+          "typeId",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "typeId": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "amount"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "amount": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "replaces": {
+            "type": "string"
+          }
+        }
+      },
+      "TimeOffPreview": {
+        "type": "object",
+        "required": [
+          "units",
+          "days",
+          "total",
+          "before",
+          "after",
+          "below",
+          "problem",
+          "problemDay"
+        ],
+        "properties": {
+          "units": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "full",
+                "amount",
+                "holiday"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "full": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "holiday": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "below": {
+            "type": "string"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "noPolicy",
+              "nothing",
+              "taken",
+              "tooMuch",
+              null
+            ]
+          },
+          "problemDay": {
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           }
         }

@@ -1249,6 +1249,51 @@ func (e TimeOffPolicyNewKind) Valid() bool {
 	}
 }
 
+// Defines values for TimeOffPreviewProblem.
+const (
+	TimeOffPreviewProblemLessThannil TimeOffPreviewProblem = "<nil>"
+	TimeOffPreviewProblemNoPolicy    TimeOffPreviewProblem = "noPolicy"
+	TimeOffPreviewProblemNothing     TimeOffPreviewProblem = "nothing"
+	TimeOffPreviewProblemTaken       TimeOffPreviewProblem = "taken"
+	TimeOffPreviewProblemTooMuch     TimeOffPreviewProblem = "tooMuch"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffPreviewProblem enum.
+func (e TimeOffPreviewProblem) Valid() bool {
+	switch e {
+	case TimeOffPreviewProblemLessThannil:
+		return true
+	case TimeOffPreviewProblemNoPolicy:
+		return true
+	case TimeOffPreviewProblemNothing:
+		return true
+	case TimeOffPreviewProblemTaken:
+		return true
+	case TimeOffPreviewProblemTooMuch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeOffPreviewUnits.
+const (
+	TimeOffPreviewUnitsDays  TimeOffPreviewUnits = "days"
+	TimeOffPreviewUnitsHours TimeOffPreviewUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffPreviewUnits enum.
+func (e TimeOffPreviewUnits) Valid() bool {
+	switch e {
+	case TimeOffPreviewUnitsDays:
+		return true
+	case TimeOffPreviewUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeOffRequestNotesFrom.
 const (
 	TimeOffRequestNotesFromEmployee TimeOffRequestNotesFrom = "employee"
@@ -3393,6 +3438,41 @@ type TimeOffPolicyNew struct {
 // TimeOffPolicyNewKind defines model for TimeOffPolicyNew.Kind.
 type TimeOffPolicyNewKind string
 
+// TimeOffPreview defines model for TimeOffPreview.
+type TimeOffPreview struct {
+	After  *string `json:"after"`
+	Before *string `json:"before"`
+	Below  string  `json:"below"`
+	Days   []struct {
+		Amount  string             `json:"amount"`
+		Date    openapi_types.Date `json:"date"`
+		Full    string             `json:"full"`
+		Holiday *string            `json:"holiday"`
+	} `json:"days"`
+	Problem    *TimeOffPreviewProblem `json:"problem"`
+	ProblemDay *openapi_types.Date    `json:"problemDay"`
+	Total      string                 `json:"total"`
+	Units      TimeOffPreviewUnits    `json:"units"`
+}
+
+// TimeOffPreviewProblem defines model for TimeOffPreview.Problem.
+type TimeOffPreviewProblem string
+
+// TimeOffPreviewUnits defines model for TimeOffPreview.Units.
+type TimeOffPreviewUnits string
+
+// TimeOffPreviewRequest defines model for TimeOffPreviewRequest.
+type TimeOffPreviewRequest struct {
+	Days *[]struct {
+		Amount string             `json:"amount"`
+		Date   openapi_types.Date `json:"date"`
+	} `json:"days,omitempty"`
+	End      openapi_types.Date `json:"end"`
+	Replaces *string            `json:"replaces,omitempty"`
+	Start    openapi_types.Date `json:"start"`
+	TypeId   string             `json:"typeId"`
+}
+
 // TimeOffRequest defines model for TimeOffRequest.
 type TimeOffRequest struct {
 	Amount *float32 `json:"amount,omitempty"`
@@ -4238,6 +4318,9 @@ type SetDirectoryFieldsJSONRequestBody = DirectoryFields
 
 // SetEmployeeAccountJSONRequestBody defines body for SetEmployeeAccount for application/json ContentType.
 type SetEmployeeAccountJSONRequestBody = AccountChoice
+
+// PreviewTimeOffJSONRequestBody defines body for PreviewTimeOff for application/json ContentType.
+type PreviewTimeOffJSONRequestBody = TimeOffPreviewRequest
 
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleChange

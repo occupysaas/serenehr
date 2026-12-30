@@ -7,9 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
-	"strings"
 	"time"
-	"unicode"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/serenehr/internal/access"
@@ -237,9 +235,8 @@ func (s *Service) adjust(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if !amounts.MatchString(body.Amount.String()) {
 		wrong["amount"] = "It must be a number below 100000 with at most 4 decimals."
 	}
-	body.Note = strings.TrimSpace(body.Note)
-	if len([]rune(body.Note)) > 1000 || strings.ContainsFunc(body.Note, func(c rune) bool { return unicode.IsControl(c) && c != '\n' && c != '\r' && c != '\t' }) {
-		wrong["note"] = "It must be text of at most 1000 characters."
+	if message := cleanNote(&body.Note); message != "" {
+		wrong["note"] = message
 	}
 	if len(wrong) > 0 {
 		return httpapi.Invalid(wrong)

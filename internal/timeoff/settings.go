@@ -15,11 +15,15 @@ import (
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
 	"github.com/occupysaas/serenehr/internal/calendar"
+	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
 // Service answers the operations on time off.
-type Service struct{ DB *pgxpool.Pool }
+type Service struct {
+	DB      *pgxpool.Pool
+	Company *company.Company
+}
 
 // Routes adds the operations. as asks for a person who is signed in.
 func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.HandlerFunc) {
@@ -30,6 +34,9 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("GET /api/v1/employees/{employeeId}/time_off/calculator", as(s.calculator))
 	mux.HandleFunc("PUT /api/v1/employees/{employeeId}/time_off/balance_adjustment", as(s.adjust))
 
+	mux.HandleFunc("PUT /api/v1/employees/{employeeId}/time_off/request", as(s.ask))
+
+	mux.HandleFunc("POST "+auth.Path+"/employees/{id}/time-off/preview", as(s.preview))
 	mux.HandleFunc("GET "+auth.Path+"/time-off/types", as(managers(s.settings)))
 	mux.HandleFunc("POST "+auth.Path+"/time-off/types", as(managers(s.addType)))
 	mux.HandleFunc("PUT "+auth.Path+"/time-off/types/{id}", as(managers(s.changeType)))

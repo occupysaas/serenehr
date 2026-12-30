@@ -209,6 +209,15 @@ func Waiting(ctx context.Context, db DB, p *People, kind, user string) ([]*Reque
 	return slices.DeleteFunc(all, func(r *Request) bool { return !p.CanDecide(r, user) }), err
 }
 
+// Load reads requests by their ids.
+func Load(ctx context.Context, db DB, ids []int64) ([]*Request, error) {
+	rows, err := db.Query(ctx, request+"WHERE a.id = ANY($1) ORDER BY a.id", ids)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, scan)
+}
+
 // Start makes a request about an employee, with the present rule of its kind.
 func Start(ctx context.Context, tx pgx.Tx, kind string, employee int64, askedBy string) (id int64, err error) {
 	err = tx.QueryRow(ctx, "INSERT INTO approvals (kind, employee_id, asked_by, steps) SELECT kind, $2, $3, steps FROM approval_rules WHERE kind = $1 RETURNING id",
