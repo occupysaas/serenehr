@@ -70,3 +70,4 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 64 | 2026-12-30 | E6 | Each person has one request that waits. Whoever asks for more gets a new one with both, and the old one is cancelled. | The profile has a form for each group. An approver can't approve something that was added after they looked. |
 | 65 | 2026-12-30 | E6 | Whoever left can still correct their own details while their account works, and approving still works. | Papers are still sent to them. |
 | 66 | 2026-12-30 | E6 | People see the answer to their last request for 30 days. | Nobody gets a message yet. |
+| 67 | 2026-12-30 | E6 | The note and the answers are only for the person and for whoever the request waits for, also if others may see the fields. | People write why, such as a divorce, and the form says who reads it. |

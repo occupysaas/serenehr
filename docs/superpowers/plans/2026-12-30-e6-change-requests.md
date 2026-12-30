@@ -86,5 +86,5 @@
 ### Task 4: The end
 
 - [x] Decisions 61 on, known gaps, the spec's status "built".
-- [ ] One fresh reviewer for the whole branch. Fix what is serious, each with a test that failed first.
+- [x] One fresh reviewer for the whole branch. Fix what is serious, each with a test that failed first.
 - [ ] Pull request with `Closes #10`, wait for CI, merge when `gate` is green.

@@ -3166,7 +3166,8 @@
                     }
                   },
                   "note": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Without one, the note of what already waits stays."
                   }
                 }
               }
@@ -13821,7 +13822,7 @@
           },
           "note": {
             "type": "string",
-            "description": "Empty if a field is left out."
+            "description": "Only for the person and for whoever it waits for, as is the answer."
           },
           "answer": {
             "type": "string"

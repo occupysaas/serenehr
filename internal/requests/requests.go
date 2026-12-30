@@ -3,6 +3,7 @@
 package requests
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -159,7 +160,8 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	}
 	body, err := httpapi.ReadKnown[struct {
 		Fields map[string]any `json:"fields"`
-		Note   string         `json:"note"`
+		// Without one, the note of what already waits stays.
+		Note *string `json:"note"`
 	}](w, r)
 	if err != nil {
 		return err
@@ -168,8 +170,10 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	if message := cleanNote(&body.Note); message != "" {
-		return httpapi.Invalid(map[string]string{"note": message})
+	if body.Note != nil {
+		if message := cleanNote(body.Note); message != "" {
+			return httpapi.Invalid(map[string]string{"note": message})
+		}
 	}
 	asked := []string{}
 	if err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
@@ -201,15 +205,23 @@ func write(ctx context.Context, tx pgx.Tx, employee int64, values map[string]*st
 }
 
 // ask adds what was asked for to what waits already. Fields that go back to the value that
-// counts, or that the person just changed, aren't asked for anymore.
-func (s *Service) ask(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, now, ask map[string]*string, note string) ([]string, error) {
+// counts, that the person just changed or that they may not ask for anymore are left out. What
+// others change leaves the request as it is.
+func (s *Service) ask(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, now, ask map[string]*string, note *string) ([]string, error) {
+	if employee != v.Employee {
+		return []string{}, nil
+	}
 	old, err := waits(ctx, tx, employee)
 	if err != nil {
 		return nil, err
 	}
 	wanted := map[string]*string{}
 	if old != nil {
-		maps.Copy(wanted, old.fields)
+		for _, f := range catalog(old.fields) {
+			if v.Field(employee, f) >= access.Ask {
+				wanted[f.Name] = old.fields[f.Name]
+			}
+		}
 	}
 	asked := []string{}
 	values, err := employees.LoadAll(ctx, tx, v.Today, catalog(ask), []int64{employee})
@@ -229,11 +241,11 @@ func (s *Service) ask(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee
 	}
 	slices.Sort(asked)
 	if old != nil {
-		if maps.EqualFunc(wanted, old.fields, same) && (note == "" || note == old.note || len(ask) == 0) {
+		if maps.EqualFunc(wanted, old.fields, same) && (note == nil || *note == old.note || len(ask) == 0) {
 			return asked, nil
 		}
-		if note == "" {
-			note = old.note
+		if note == nil {
+			note = &old.note
 		}
 		// Whoever looks at the old one must not approve something that they didn't see.
 		if err := approvals.Cancel(ctx, tx, old.id); err != nil {
@@ -251,7 +263,7 @@ func (s *Service) ask(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee
 	if err != nil {
 		return nil, err
 	}
-	_, err = tx.Exec(ctx, "INSERT INTO change_requests (approval_id, employee_id, fields, note) VALUES ($1, $2, $3::text::jsonb, $4)", id, employee, string(text), note)
+	_, err = tx.Exec(ctx, "INSERT INTO change_requests (approval_id, employee_id, fields, note) VALUES ($1, $2, $3::text::jsonb, $4)", id, employee, string(text), cmp.Or(note, new(string)))
 	return asked, err
 }
 
@@ -299,13 +311,13 @@ func (s *Service) show(ctx context.Context, v *access.Viewer, all []*request, ma
 	for _, record := range records {
 		values[record.ID] = record.Values
 	}
-	waiting, err := s.waitingFor(ctx, v, pending)
+	waiting, mine, err := s.waitingFor(ctx, v, pending)
 	if err != nil {
 		return nil, err
 	}
 	var opened access.Opened
 	for _, q := range all {
-		one := shown{ID: strconv.FormatInt(q.id, 10), Employee: strconv.FormatInt(q.employee, 10), State: q.state, Fields: []shownField{}, Answer: q.answer,
+		one := shown{ID: strconv.FormatInt(q.id, 10), Employee: strconv.FormatInt(q.employee, 10), State: q.state, Fields: []shownField{},
 			WaitingFor: append([]string{}, waiting[q.id]...), CanCancel: q.employee == v.Employee && q.state == approvals.Pending, Created: q.created}
 		if display := values[q.employee][name.Name]; display != nil {
 			one.Name = *display
@@ -319,39 +331,40 @@ func (s *Service) show(ctx context.Context, v *access.Viewer, all []*request, ma
 		if len(one.Fields) == 0 {
 			continue
 		}
-		// A note can tell about the fields that are left out.
-		if len(one.Fields) == len(q.fields) {
-			one.Note = q.note
+		// What they write to each other can tell more than the fields do.
+		if q.employee == v.Employee || mine[q.id] {
+			one.Note, one.Answer = q.note, q.answer
 		}
 		out = append(out, one)
 	}
 	return out, opened.Save(ctx, s.DB, v)
 }
 
-// waitingFor names who can decide on requests now.
-func (s *Service) waitingFor(ctx context.Context, v *access.Viewer, ids []int64) (map[int64][]string, error) {
-	all := map[int64][]string{}
+// waitingFor names who can decide on requests now, and says which wait for the viewer.
+func (s *Service) waitingFor(ctx context.Context, v *access.Viewer, ids []int64) (all map[int64][]string, mine map[int64]bool, err error) {
+	all, mine = map[int64][]string{}, map[int64]bool{}
 	if len(ids) == 0 {
-		return all, nil
+		return all, mine, nil
 	}
 	people, err := approvals.LoadPeople(ctx, s.DB, v.Today)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	steps, err := approvals.Load(ctx, s.DB, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, step := range steps {
+		mine[step.ID] = people.CanDecide(step, v.User.ID)
 		rows, err := s.DB.Query(ctx, "SELECT name FROM users WHERE id = ANY($1::text[]::uuid[]) ORDER BY lower(name), number", people.Deciders(step))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if all[step.ID], err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return all, nil
+	return all, mine, nil
 }
 
 // told is how long people see the answer to their last request.
@@ -365,16 +378,16 @@ func (s *Service) latest(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	all, err := load(ctx, s.DB, "WHERE c.employee_id = $1 ORDER BY c.approval_id DESC LIMIT 1", id)
+	all, err := load(ctx, s.DB, "WHERE c.employee_id = $1 AND a.state <> 'cancelled' ORDER BY c.approval_id DESC LIMIT 1", id)
 	if err != nil {
 		return err
 	}
 	all = slices.DeleteFunc(all, func(q *request) bool {
-		answered := id == v.Employee && q.state != approvals.Cancelled && q.decided != nil && time.Since(*q.decided) < told
+		answered := id == v.Employee && q.decided != nil && time.Since(*q.decided) < told
 		return q.state != approvals.Pending && !answered
 	})
 	found, err := s.show(ctx, v, all, func(q *request, f *fields.Field) bool {
-		return q.employee == v.Employee || v.Field(q.employee, f) >= access.View
+		return v.Field(q.employee, f) >= access.View
 	})
 	if err != nil {
 		return err

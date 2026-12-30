@@ -2482,7 +2482,7 @@ export interface components {
                 now: string | null;
                 asked: string | null;
             }[];
-            /** @description Empty if a field is left out. */
+            /** @description Only for the person and for whoever it waits for, as is the answer. */
             note: string;
             answer: string;
             waitingFor: string[];
@@ -5930,6 +5930,7 @@ export interface operations {
                     fields: {
                         [key: string]: string | null;
                     };
+                    /** @description Without one, the note of what already waits stays. */
                     note?: string;
                 };
             };

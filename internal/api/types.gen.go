@@ -2502,7 +2502,7 @@ type ChangeRequest struct {
 	Id   string `json:"id"`
 	Name string `json:"name"`
 
-	// Note Empty if a field is left out.
+	// Note Only for the person and for whoever it waits for, as is the answer.
 	Note       string             `json:"note"`
 	State      ChangeRequestState `json:"state"`
 	WaitingFor []string           `json:"waitingFor"`
@@ -4324,7 +4324,9 @@ type DecideOnChangeJSONBodyStatus string
 // ChangeDetailsJSONBody defines body for ChangeDetails for application/json ContentType.
 type ChangeDetailsJSONBody struct {
 	Fields map[string]*string `json:"fields"`
-	Note   *string            `json:"note,omitempty"`
+
+	// Note Without one, the note of what already waits stays.
+	Note *string `json:"note,omitempty"`
 }
 
 // GetTimeOffParams defines parameters for GetTimeOff.

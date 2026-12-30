@@ -12,8 +12,8 @@ import FieldInput from './FieldInput.vue'
 import { problem, type ProfileField } from './fields'
 
 // Changes the fields of one group, or without an employee adds one. Some fields of one's own
-// record are only asked for: `asked` has what already waits.
-const props = defineProps<{ title: string; fields: ProfileField[]; employee?: string; asked?: Record<string, string | null> }>()
+// record are only asked for: `asked` has what already waits, with its `note`.
+const props = defineProps<{ title: string; fields: ProfileField[]; employee?: string; asked?: Record<string, string | null>; note?: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [id: string, result?: { changed: string[]; asked: string[] }] }>()
 const { t } = useI18n()
@@ -28,7 +28,7 @@ const failed = ref(false)
 watch(open, (shown) => {
   if (!shown) return
   before.value = Object.fromEntries(props.fields.map((f) => [f.name, (f.asks && props.asked && f.name in props.asked ? props.asked[f.name] : f.value) ?? '']))
-  note.value = ''
+  note.value = props.note ?? ''
   values.value = { ...before.value }
   errors.value = {}
   failed.value = false

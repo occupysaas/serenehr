@@ -34,6 +34,10 @@ test('someone changes a detail at once, and asks for others', async ({ page }) =
   await expect(profile.getByText(`Asked for: Berg${last}`)).toBeVisible()
   await profile.getByRole('button', { name: 'Edit: Name' }).click()
   await expect(name.getByLabel('Last name')).toHaveValue(`Berg${last}`)
+  // The note is there too, and isn't replaced without being seen.
+  await name.getByLabel('Middle name').fill('Lin')
+  await expect(name.getByLabel('Note')).toHaveValue('I married in June')
+  await name.getByLabel('Middle name').fill('')
   await name.getByRole('button', { name: 'Close' }).click()
 
   await profile.getByRole('button', { name: 'Take back' }).click()

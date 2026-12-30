@@ -80,7 +80,11 @@ func hrTeam(t *testing.T) *office {
 // asksFor sends changes of Mei by herself, and tells what happened to them.
 func (o *office) asksFor(fields, note string) string {
 	o.t.Helper()
-	got := o.meiC.want(200, "POST", detailsPath(o.mei), fmt.Sprintf(`{"fields":{%s},"note":%q}`, fields, note))
+	body := `{"fields":{` + fields + `}}`
+	if note != "" {
+		body = fmt.Sprintf(`{"fields":{%s},"note":%q}`, fields, note)
+	}
+	got := o.meiC.want(200, "POST", detailsPath(o.mei), body)
 	return asJSON(got.at("changed")) + asJSON(got.at("asked"))
 }
 
@@ -292,4 +296,69 @@ func TestDetailsAreHidden(t *testing.T) {
 	o.anonymous().want(401, "PUT", changes+"/"+id, `{"status":"approved"}`)
 	o.jonas.want(403, "PUT", changes+"/999999", `{"status":"approved"}`)
 	o.ada.want(404, "PUT", changes+"/999999", `{"status":"approved"}`)
+}
+
+// What people write to each other about a request is for them, not for everyone who may see
+// the fields.
+func TestDetailsNotesArePrivate(t *testing.T) {
+	t.Parallel()
+	o := hrTeam(t)
+	texts := func(c *client) string {
+		t.Helper()
+		got := c.want(200, "GET", detailsPath(o.mei), "")
+		return fmt.Sprint(got.at("request", "note"), "|", got.at("request", "answer"))
+	}
+	rosa, lena := o.number(o.ada, "rosa@example.com"), o.number(o.ada, "lena@example.com")
+	jonas := `{"all":false,"approvers":[{"kind":"person","id":` + o.number(o.ada, "jonas@example.com") + `}]}`
+	o.ada.want(204, "PUT", "/api/serenehr/1/approval-rules/details", `{"steps":[`+jonas+`,{"all":false,"approvers":[{"kind":"person","id":`+lena+`}]}]}`)
+	o.asksFor(`"lastName":"Berg"`, "Private")
+	equal(t, "manager", texts(o.rosa), "|")
+	equal(t, "not Lena's turn", texts(o.lena), "|")
+	o.jonas.want(200, "PUT", changes+"/"+o.detailsID(), `{"status":"approved","note":"I saw the certificate"}`)
+	equal(t, "manager after the first step", texts(o.rosa), "|")
+	equal(t, "next approver", texts(o.lena), "Private|I saw the certificate")
+	equal(t, "Mei", texts(o.meiC), "Private|I saw the certificate")
+
+	// A manager who approves reads them.
+	o.ada.want(204, "PUT", "/api/serenehr/1/approval-rules/details", `{"steps":[{"all":false,"approvers":[{"kind":"person","id":`+rosa+`}]}]}`)
+	o.asksFor(`"lastName":"Bergen"`, "For Rosa")
+	equal(t, "Rosa approves", texts(o.rosa), "For Rosa|")
+}
+
+func TestDetailsOfOthersStay(t *testing.T) {
+	t.Parallel()
+	o := hrTeam(t)
+	o.asksFor(`"lastName":"Berg","city":"Porto"`, "I moved")
+	id := o.detailsID()
+	o.lena.want(200, "POST", detailsPath(o.mei), `{"fields":{"city":"Porto"}}`)
+	equal(t, "still the same", o.detailsID(), id)
+	equal(t, "still Lena's", detailsFor(o.lena), "Mei Tanaka lastName:Tanaka>Berg city:Porto>Porto I moved")
+
+	// An empty note takes the old one away, and no note leaves it.
+	o.meiC.want(200, "POST", detailsPath(o.mei), `{"fields":{"state":"Norte"},"note":""}`)
+	equal(t, "emptied", detailsFor(o.lena), "Mei Tanaka lastName:Tanaka>Berg city:Porto>Porto state:<nil>>Norte ")
+}
+
+func TestDetailsWithoutAccessAnymore(t *testing.T) {
+	t.Parallel()
+	o := hrTeam(t)
+	o.asksFor(`"marital":"Married","city":"Porto"`, "")
+	o.exec("DELETE FROM role_access a USING roles r WHERE r.id = a.role_id AND r.kind = 'employees' AND a.field = 'marital'")
+	o.ada.want(200, "POST", people+"/"+o.mei, `{"marital":"Single"}`)
+	own := asJSON(o.meiC.want(200, "GET", detailsPath(o.mei), "").at("request", "fields"))
+	if strings.Contains(own, "marital") || !strings.Contains(own, "Porto") {
+		t.Error(own)
+	}
+	o.asksFor(`"state":"Norte"`, "")
+	equal(t, "joined without it", detailsFor(o.lena), "Mei Tanaka city:<nil>>Porto state:<nil>>Norte ")
+}
+
+func TestDetailsAnswerStays(t *testing.T) {
+	t.Parallel()
+	o := hrTeam(t)
+	o.asksFor(`"city":"Porto"`, "")
+	o.lena.want(200, "PUT", changes+"/"+o.detailsID(), `{"status":"refused","note":"Send the lease"}`)
+	o.asksFor(`"city":"Porto"`, "")
+	o.meiC.want(200, "PUT", changes+"/"+o.detailsID(), `{"status":"cancelled"}`)
+	equal(t, "answer", o.meiC.want(200, "GET", detailsPath(o.mei), "").at("request", "answer"), "Send the lease")
 }
