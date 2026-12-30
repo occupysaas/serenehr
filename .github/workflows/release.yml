@@ -32,6 +32,15 @@ jobs:
         run: |
           git merge-base --is-ancestor HEAD origin/main ||
             { echo "::error::This commit isn't on main"; exit 1; }
+      - name: It has no release yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF "$GITHUB_REF_NAME" <<<"$releases"; then
+            echo "::error::$GITHUB_REF_NAME already has a release"
+            exit 1
+          fi
       - name: The changelog describes it
         run: ./scripts/release-text.sh "${GITHUB_REF_NAME#v}" "$GITHUB_REPOSITORY"
 
@@ -121,10 +130,16 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
           docker buildx create --use
-          docker buildx build --platform linux/amd64,linux/arm64 \
-            --build-arg "VERSION=$version" --tag "$IMAGE:$version" \
-            --push --metadata-file "$RUNNER_TEMP/image.json" .
-          digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/image.json")
+          # A version never gets another image. It is there already if this job failed after
+          # pushing it and runs again.
+          if digest=$(docker buildx imagetools inspect "$IMAGE:$version" --format '{{.Manifest.Digest}}'); then
+            echo "Using the image that was pushed before"
+          else
+            docker buildx build --platform linux/amd64,linux/arm64 \
+              --build-arg "VERSION=$version" --tag "$IMAGE:$version" \
+              --push --metadata-file "$RUNNER_TEMP/image.json" .
+            digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/image.json")
+          fi
           [ "$(docker run --rm "$IMAGE@$digest" version)" = "$version" ]
           echo "digest=$digest" >>"$GITHUB_OUTPUT"
       # Signed proofs that this workflow built them. The registry keeps the image's

@@ -13,7 +13,7 @@ file=$folder/serenehr-$(date -u +%Y-%m-%dT%H%M%SZ).backup
 trap 'rm -f -- "$file.part"' EXIT
 
 docker compose exec -T db pg_dump -U serenehr -Fc serenehr </dev/null |
-	docker compose run --rm -T --no-deps serenehr encrypt >"$file.part" ||
+	docker compose run --rm -T backup encrypt >"$file.part" ||
 	{ echo "There is no new backup: see the message above" >&2; exit 1; }
 mv -- "$file.part" "$file"
 printf '%s\n' "$file"

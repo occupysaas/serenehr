@@ -27,8 +27,6 @@ services:
       SERENEHR_CURRENCY: ${SERENEHR_CURRENCY:-}
       # Networks of proxies in front of SereneHR.
       SERENEHR_PROXIES: ${SERENEHR_PROXIES:-}
-      # The public key that backup.sh encrypts for: see docs/backup.md.
-      SERENEHR_BACKUP_KEY: ${SERENEHR_BACKUP_KEY:-}
       # Sign-in with an OpenID Connect provider. It also needs SERENEHR_URL.
       SERENEHR_OIDC_ISSUER: ${SERENEHR_OIDC_ISSUER:-}
       SERENEHR_OIDC_CLIENT_ID: ${SERENEHR_OIDC_CLIENT_ID:-}
@@ -49,6 +47,19 @@ services:
     # Only this computer can reach it.
     ports: ["127.0.0.1:${SERENEHR_PORT:-8080}:8080"]
     volumes: ["database-password:/run/database-password:ro"]
+
+  # Encrypts and opens backups for backup.sh and restore.sh. What it prints can be a private
+  # key or everyone's data, so nothing of it may stay in a log.
+  backup:
+    image: ghcr.io/occupysaas/serenehr:${SERENEHR_VERSION:-dev}
+    profiles: [tools]
+    logging: {driver: none}
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [*locked]
+    environment:
+      SERENEHR_BACKUP_KEY: ${SERENEHR_BACKUP_KEY:-}
 
   # Publishes no port: only the containers in this file can reach it.
   db:

@@ -7,16 +7,17 @@ set -euo pipefail
 
 file=${1:?usage: restore.sh <file>}
 [ -r "$file" ] || { echo "$file can't be read" >&2; exit 1; }
-if [ -t 0 ]; then
-	IFS= read -rs -p "Private key: " key
-	echo >&2
-else
-	IFS= read -r key || [ -n "$key" ]
-fi
+[ ! -t 0 ] || printf 'Private key: ' >&2
+# Skips empty lines, which are easily copied along.
+key=
+while [ -z "${key//[[:space:]]/}" ]; do
+	IFS= read -rs key || [ -n "$key" ] || { echo "There is no private key" >&2; exit 1; }
+done
+[ ! -t 0 ] || echo >&2
 
 # The key goes through a pipe, so that no list of programs shows it.
 copy() {
-	{ printf '%s\n' "$key" && cat -- "$file"; } | docker compose run --rm -T --no-deps serenehr decrypt
+	{ printf '%s\n' "$key" && cat -- "$file"; } | docker compose run --rm -T backup decrypt
 }
 db() { docker compose exec -T db "$@"; }
 
@@ -36,4 +37,4 @@ tables=$(db psql -U serenehr -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg
 echo "Restoring" >&2
 copy | db pg_restore -U serenehr -d serenehr --no-owner --exit-on-error --single-transaction ||
 	{ echo "It failed, and the database is still empty" >&2; exit 1; }
-echo "Done. Start SereneHR with: docker compose up -d" >&2
+echo "Done. Start SereneHR with: docker compose up -d --no-build" >&2

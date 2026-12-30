@@ -5,9 +5,10 @@ This starts SereneHR and its database. The image is for amd64 and arm64.
 
 ```sh
 mkdir serenehr && cd serenehr
-for file in compose.yaml backup.sh restore.sh; do
+for file in compose.yaml backup.sh restore.sh SHA256SUMS; do
   curl -fsSLO https://github.com/@REPOSITORY@/releases/download/@TAG@/$file
 done
+sha256sum --ignore-missing -c SHA256SUMS
 chmod +x backup.sh restore.sh
 echo SERENEHR_VERSION=@VERSION@ > .env
 docker compose up -d --no-build
@@ -26,8 +27,10 @@ warns about them.
 
 ## Check what you downloaded
 
+The checksums say that a file arrived whole. These say that it is ours, and need the
+[GitHub CLI](https://cli.github.com):
+
 ```sh
-sha256sum --ignore-missing -c SHA256SUMS
 gh attestation verify compose.yaml --repo @REPOSITORY@
 gh attestation verify oci://ghcr.io/@REPOSITORY@:@VERSION@ --repo @REPOSITORY@
 ```

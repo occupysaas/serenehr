@@ -5,9 +5,9 @@ after it and to its release. Each is tried automatically with made-up data.
 
 1. Read the [changelog](../CHANGELOG.md).
 2. **Make a [backup](backup.md).** There is no other way back.
-3. Get the new `compose.yaml`, `backup.sh` and `restore.sh` from the
+3. Keep a copy of `compose.yaml`, `backup.sh` and `restore.sh`, for the way back. Then get the new `compose.yaml`, `backup.sh` and `restore.sh` from the
    [release](https://github.com/occupysaas/serenehr/releases). If you changed `compose.yaml`, make the
-   same changes again.
+   same changes again. `chmod +x backup.sh restore.sh` makes the scripts run.
 4. Write the new version into `.env`, such as `SERENEHR_VERSION=0.1.0`.
 5. Start it:
 
@@ -21,5 +21,9 @@ SereneHR changes the database when it starts, all of it or nothing. People stay 
 
 ## Go back
 
-An older version refuses a newer database. Write the old version into `.env`, then
-[restore the backup](backup.md#restore) from step 2. What people entered since is lost.
+An older version refuses a newer database, so this needs the backup from step 2. What people
+entered since then is lost.
+
+1. [Keep today's database aside](backup.md#where-there-is-a-database-already).
+2. Put back the old `compose.yaml`, `backup.sh` and `restore.sh`, and the old version in `.env`.
+3. `./restore.sh` with the backup, then `docker compose up -d --no-build`.

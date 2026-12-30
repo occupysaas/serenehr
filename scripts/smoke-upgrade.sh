@@ -182,7 +182,7 @@ curl -sS --fail -u "$token:x" -H 'Accept: application/json' "$site/api/v1/employ
 echo "Everyone gets the same answers, with the sessions and tokens from before"
 
 echo "Back up and restore into a new installation"
-keys=$(docker compose run --rm -T --no-deps serenehr backup-key)
+keys=$(docker compose run --rm -T backup backup-key)
 SERENEHR_BACKUP_KEY=$(grep '^age1' <<<"$keys")
 export SERENEHR_BACKUP_KEY
 docker compose stop serenehr

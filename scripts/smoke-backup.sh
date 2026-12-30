@@ -34,11 +34,17 @@ docker compose stop serenehr
 
 mkdir "$work/none" "$work/good"
 fails "No key" "SERENEHR_BACKUP_KEY" ./scripts/backup.sh "$work/none"
-docker compose run --rm -T --no-deps serenehr backup-key >"$work/keys"
+docker compose run --rm -T backup backup-key >"$work/keys"
 private=$(grep '^AGE-SECRET-KEY-' "$work/keys")
 SERENEHR_BACKUP_KEY=$(grep '^age1' "$work/keys")
 export SERENEHR_BACKUP_KEY
-other=$(docker compose run --rm -T --no-deps serenehr backup-key | grep '^AGE-SECRET-KEY-')
+other=$(docker compose run --rm -T backup backup-key | grep '^AGE-SECRET-KEY-')
+
+echo "No log keeps a private key"
+docker compose run -T --name serenehr-backup-log backup backup-key | grep -q '^AGE-SECRET-KEY-'
+kept=$(docker logs serenehr-backup-log 2>&1 || true)
+docker rm serenehr-backup-log >/dev/null
+if grep -q AGE-SECRET-KEY <<<"$kept"; then echo "The log has the private key"; exit 1; fi
 
 # A pg_dump that stops halfway, but looks fine to what reads from it.
 mkdir "$work/bin"
@@ -52,13 +58,15 @@ esac
 FAKE
 chmod +x "$work/bin/docker"
 fails "pg_dump stops halfway" "There is no new backup" env PATH="$work/bin:$PATH" ./scripts/backup.sh "$work/none"
+# It was pg_dump that failed, not the encryption.
+if grep -q "serenehr stopped" "$work/out"; then cat "$work/out"; exit 1; fi
 [ -z "$(ls -A "$work/none")" ] || { echo "Something was left behind"; ls -la "$work/none"; exit 1; }
 
 file=$(./scripts/backup.sh "$work/good")
 [ "$(stat -c %a "$file")" = 600 ]
 if grep -q PGDMP "$file"; then echo "The backup can be read"; exit 1; fi
 
-restore() { printf '%s\n' "$1" | ./scripts/restore.sh "$2"; }
+restore() { printf '\n%s\n' "$1" | ./scripts/restore.sh "$2"; }
 size=$(stat -c %s "$file")
 head -c $((size / 2)) "$file" >"$work/short"
 cp "$file" "$work/changed"

@@ -83,3 +83,4 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 77 | 2026-12-30 | L1 | Backups are encrypted with age for a public key. The server never has the private one, and `backup.sh` doesn't make a readable copy. | Whoever finds a backup or breaks into the server can't read old copies. |
 | 78 | 2026-12-30 | L1 | Restoring needs an empty database. | A mistake can't replace the data of today with that of last month. |
 | 79 | 2026-12-30 | L1 | Every release upgrades to every later one, and CI tries each. Previews are tried until their release is out. | Nobody should have to install versions in between. |
+| 80 | 2026-12-30 | L1 | Backups are encrypted and opened in a service of their own in `compose.yaml`, without a log or a network. | Docker keeps what a container prints, which would be the private key or everyone's data. |
