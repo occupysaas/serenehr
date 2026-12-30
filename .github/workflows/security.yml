@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths: [go.mod, go.sum, '**/package-lock.json', '.github/**']
   workflow_dispatch:
+  workflow_call:
 
 permissions: {}
 

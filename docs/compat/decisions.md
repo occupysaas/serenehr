@@ -80,3 +80,6 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 74 | 2026-12-30 | E7 | A saved list keeps the ids of a company's own options, not their names. | A department that gets another name still fits. |
 | 75 | 2026-12-30 | E7 | BambooHR's operations for reports and datasets come with C3. | They are of little use without custom fields. |
 | 76 | 2026-12-30 | E7 | If a list is filtered or sorted by a sensitive field, the log names everyone whose value was looked at, also if nobody fits. | Otherwise someone could find out a birth date by searching, and no entry would tell. |
+| 77 | 2026-12-30 | L1 | Backups are encrypted with age for a public key. The server never has the private one, and `backup.sh` doesn't make a readable copy. | Whoever finds a backup or breaks into the server can't read old copies. |
+| 78 | 2026-12-30 | L1 | Restoring needs an empty database. | A mistake can't replace the data of today with that of last month. |
+| 79 | 2026-12-30 | L1 | Every release upgrades to every later one, and CI tries each. Previews are tried until their release is out. | Nobody should have to install versions in between. |

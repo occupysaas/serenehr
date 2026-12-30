@@ -27,6 +27,8 @@ services:
       SERENEHR_CURRENCY: ${SERENEHR_CURRENCY:-}
       # Networks of proxies in front of SereneHR.
       SERENEHR_PROXIES: ${SERENEHR_PROXIES:-}
+      # The public key that backup.sh encrypts for: see docs/backup.md.
+      SERENEHR_BACKUP_KEY: ${SERENEHR_BACKUP_KEY:-}
       # Sign-in with an OpenID Connect provider. It also needs SERENEHR_URL.
       SERENEHR_OIDC_ISSUER: ${SERENEHR_OIDC_ISSUER:-}
       SERENEHR_OIDC_CLIENT_ID: ${SERENEHR_OIDC_CLIENT_ID:-}

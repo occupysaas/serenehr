@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0-rc.1
+
+The first preview of SereneHR, to try out with made-up people. See the
+[known gaps](docs/known-gaps.md) and the [security policy](SECURITY.md).
+
+- Employees with their job, pay and status over time, photos, a directory and an org chart.
+- Roles that decide who sees and changes each field, and a log of who did what.
+- Time off: balances that grow by themselves, requests, approvals, holidays, and who is away.
+- People change their own details, with approval where it is needed.
+- Headcount, joiners, leavers and lists, also as a spreadsheet.
+- The parts of BambooHR's API that belong to these, for programs written for it.
+- [Encrypted backups](docs/backup.md), and [upgrades](docs/upgrade.md) that are tried from each version.
+- In English, German, French, Portuguese and Hebrew. AI translated the texts.
