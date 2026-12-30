@@ -2,6 +2,8 @@ package server
 
 import (
 	"fmt"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -330,4 +332,128 @@ func TestListHidesValues(t *testing.T) {
 	equal(t, "found by it", last(), "Lena Koch view 3 [birthDate]")
 	o.lena.want(200, "POST", reportsPath+"/run", `{"choices":{"fields":["firstName","city"],`+noFilters+`,`+everyone+`},"page":1}`)
 	equal(t, "shown", last(), "Lena Koch view 3 [city]")
+}
+
+// export returns the lines of a file, without the mark at its start.
+func export(c *client, choices, language string) string {
+	c.site.t.Helper()
+	request, err := http.NewRequestWithContext(c.site.t.Context(), "POST", c.site.url+reportsPath+"/export", strings.NewReader(`{"choices":{`+choices+`},"language":"`+language+`"}`))
+	if err != nil {
+		c.site.t.Fatal(err)
+	}
+	answer, err := c.http.Do(request)
+	if err != nil {
+		c.site.t.Fatal(err)
+	}
+	defer answer.Body.Close()
+	text, err := io.ReadAll(answer.Body)
+	if err != nil {
+		c.site.t.Fatal(err)
+	}
+	equal(c.site.t, "status", answer.StatusCode, 200)
+	equal(c.site.t, "type", answer.Header.Get("Content-Type"), "text/csv; charset=utf-8")
+	equal(c.site.t, "not kept", answer.Header.Get("Cache-Control"), "no-store")
+	rest, found := strings.CutPrefix(string(text), "\ufeff")
+	equal(c.site.t, "mark for UTF-8", found, true)
+	return rest
+}
+
+func TestExport(t *testing.T) {
+	t.Parallel()
+	o := newStaff(t)
+	o.set(o.mei, `"preferredName":"=HYPERLINK(\"https://example.com\",\"Mei\")","birthDate":"1990-02-03","gender":"Female","mobilePhone":"+1 555-0100"`)
+	o.set(o.noa, `"firstName":"נועה","lastName":"Levi, \"Noa\"","birthDate":"1991-02-03"`)
+	o.ada.want(200, "POST", people+"/"+o.mei+"/tables/compensation", `{"date":"2020-01-01","rate":"100000 USD","type":"Salary","paidPer":"Year"}`)
+	const fields = `"fields":["firstName","lastName","preferredName","birthDate","gender","payRate","mobilePhone"],`
+	const some = `"filters":[{"field":"supervisor","given":true},{"field":"lastName","contains":"a"}],` + everyone + `,` + byName
+	const mei = `Mei,Tanaka,"'=HYPERLINK(""https://example.com"",""Mei"")",1990-02-03,`
+	equal(t, "German", export(o.lena, fields+some, "de"),
+		"Vorname,Nachname,Rufname,Geburtsdatum,Geschlecht,Vergütung,Vergütung: Währung,Mobiltelefon\r\n"+
+			"Ben,Adler,,,,,,\r\n"+mei+"Weiblich,100000.00,USD,'+1 555-0100\r\n"+"Omar,Adler,,,,,,\r\n"+
+			"נועה,\"Levi, \"\"Noa\"\"\",,1991-02-03,,,,\r\n")
+	entries := o.ada.want(200, "GET", logPath+"?kind=views", "").at("results").([]any)
+	log := ""
+	for _, e := range entries[:2] {
+		e := e.(map[string]any)
+		log += fmt.Sprintf("%v %v %v %v; ", e["by"], e["action"], e["peopleCount"], e["fields"])
+	}
+	equal(t, "log", log, "Lena Koch export 4 [birthDate firstName gender lastName mobilePhone payRate preferredName supervisor]; Lena Koch view 2 [birthDate gender payRate]; ")
+
+	// A manager gets the same list with what they may see.
+	equal(t, "hidden", export(o.meiC, fields+`"filters":[],`+everyone+`,"sort":"lastName","down":false`, "en"),
+		"First name,Last name,Preferred name,Date of birth,Gender,Pay,Pay: currency,Mobile phone\r\n"+
+			"נועה,\"Levi, \"\"Noa\"\"\",,No access,No access,No access,No access,\r\n"+mei+"Female,100000.00,USD,'+1 555-0100\r\n")
+
+	const body = `{"choices":{"fields":["firstName"],` + noFilters + `,` + everyone + `},"language":"en"}`
+	o.jonas.want(403, "POST", reportsPath+"/export", body)
+	o.ada.want(400, "POST", reportsPath+"/export", strings.Replace(body, `"en"`, `"xx"`, 1))
+	o.ada.want(400, "POST", reportsPath+"/export", strings.Replace(body, `firstName`, `shoeSize`, 1))
+	o.exec("INSERT INTO employees (first_name, last_name) SELECT 'P' || n, 'Many' FROM generate_series(1, 9993) n")
+	equal(t, "10,000 people", strings.Count(export(o.ada, `"fields":["firstName"],`+noFilters+`,`+everyone, "en"), "\r\n"), 10001)
+	o.exec("INSERT INTO employees (first_name, last_name) VALUES ('One', 'More')")
+	o.ada.want(413, "POST", reportsPath+"/export", body)
+}
+
+func TestSavedLists(t *testing.T) {
+	t.Parallel()
+	o := newStaff(t)
+	const path = reportsPath + "/lists"
+	names := func(c *client) string {
+		t.Helper()
+		var all []string
+		for _, l := range c.want(200, "GET", path, "").at("lists").([]any) {
+			l := l.(map[string]any)
+			all = append(all, fmt.Sprintf("%v shared:%v own:%v editable:%v by:%v", l["name"], l["shared"], l["own"], l["editable"], l["owner"]))
+		}
+		return strings.Join(all, "; ")
+	}
+	workshop := o.option("department", "Workshop")
+	list := func(name string, shared bool, filters string) string {
+		return fmt.Sprintf(`{"name":%q,"shared":%v,"choices":{"fields":["firstName","birthDate"],"filters":[%s],%s,%s}}`, name, shared, filters, everyone, byName)
+	}
+	inWorkshop := `{"field":"department","any":["` + workshop + `"]}`
+	private := o.lena.want(201, "POST", path, list(" Secret plans ", false, "")).at("id").(string)
+	shared := o.lena.want(201, "POST", path, list("Workshop", true, inWorkshop)).at("id").(string)
+	equal(t, "own", names(o.lena), "Secret plans shared:false own:true editable:true by:Lena Koch; Workshop shared:true own:true editable:true by:Lena Koch")
+	equal(t, "administrator", names(o.ada), "Workshop shared:true own:false editable:true by:Lena Koch")
+	equal(t, "manager", names(o.rosa), "Workshop shared:true own:false editable:false by:Lena Koch")
+	equal(t, "choices", asJSON(o.rosa.want(200, "GET", path, "").at("lists", 0, "choices")),
+		`{"day":"","down":false,"fields":["firstName","birthDate"],"filters":[{"any":["`+workshop+`"],"field":"department"}],"sort":"firstName","who":"all"}`)
+
+	// Each reader gets their own people, also after the department got another name.
+	o.exec("UPDATE list_options SET name = 'Repairs' WHERE id = $1::text::bigint", workshop)
+	const choices = `"fields":["firstName","birthDate"],` + everyone + `,` + byName
+	equal(t, "HR", listOf(o.lena, choices+`,"filters":[`+inWorkshop+`]`), "2-0; Ben|-; Mei|-")
+	equal(t, "manager's people", listOf(o.rosa, choices+`,"filters":[`+inWorkshop+`]`), "1-0; Mei|#")
+
+	for _, c := range []*client{o.ada, o.rosa} {
+		c.want(404, "PUT", path+"/"+private, list("Mine", false, ""))
+		c.want(404, "DELETE", path+"/"+private, "")
+	}
+	o.rosa.want(403, "PUT", path+"/"+shared, list("Mine", true, ""))
+	o.rosa.want(403, "DELETE", path+"/"+shared, "")
+	o.ada.want(204, "PUT", path+"/"+shared, list("Repairs", true, inWorkshop))
+	equal(t, "changed by an administrator, and still Lena's", names(o.rosa), "Repairs shared:true own:false editable:false by:Lena Koch")
+	// Only its owner takes back that others see it: it would be gone for the administrator.
+	o.ada.want(403, "PUT", path+"/"+shared, list("Repairs", false, inWorkshop))
+	o.lena.want(204, "PUT", path+"/"+shared, list("Repairs", false, inWorkshop))
+	equal(t, "not shared anymore", names(o.rosa)+names(o.ada), "")
+	o.lena.want(204, "DELETE", path+"/"+shared, "")
+	o.lena.want(404, "DELETE", path+"/"+shared, "")
+	o.lena.want(404, "PUT", path+"/x", list("X", false, ""))
+
+	for what, body := range map[string]string{"no name": list("  ", false, ""), "a long name": list(strings.Repeat("x", 101), false, ""), "wrong choices": list("X", false, `{"field":"city"}`)} {
+		if got := o.lena.status("POST", path, body); got != 400 {
+			t.Errorf("%s: %d", what, got)
+		}
+	}
+	o.jonas.want(403, "GET", path, "")
+	o.jonas.want(403, "POST", path, list("X", false, ""))
+	o.jonas.want(403, "PUT", path+"/"+private, list("X", false, ""))
+	o.jonas.want(403, "DELETE", path+"/"+private, "")
+
+	// The log tells that a list changed, and never its name, which may be private.
+	log := asJSON(o.ada.want(200, "GET", logPath+"?kind=changes", "").at("results"))
+	equal(t, "in the log", strings.Contains(log, `"subject":"savedList"`), true)
+	equal(t, "without names", strings.Contains(log, "Secret plans"), false)
 }

@@ -1061,6 +1061,7 @@ func (e ListFieldValuesOptionsArchived) Valid() bool {
 const (
 	LogEntryActionAdd    LogEntryAction = "add"
 	LogEntryActionChange LogEntryAction = "change"
+	LogEntryActionExport LogEntryAction = "export"
 	LogEntryActionRemove LogEntryAction = "remove"
 	LogEntryActionView   LogEntryAction = "view"
 )
@@ -1071,6 +1072,8 @@ func (e LogEntryAction) Valid() bool {
 	case LogEntryActionAdd:
 		return true
 	case LogEntryActionChange:
+		return true
+	case LogEntryActionExport:
 		return true
 	case LogEntryActionRemove:
 		return true
@@ -3480,6 +3483,14 @@ type ListFieldValues struct {
 // ListFieldValuesOptionsArchived defines model for ListFieldValues.Options.Archived.
 type ListFieldValuesOptionsArchived string
 
+// ListToSave defines model for ListToSave.
+type ListToSave struct {
+	// Choices What a list shows.
+	Choices ReportChoices `json:"choices"`
+	Name    string        `json:"name"`
+	Shared  bool          `json:"shared"`
+}
+
 // LogEntry defines model for LogEntry.
 type LogEntry struct {
 	// Account The account that it is about.
@@ -3762,6 +3773,20 @@ type Roles struct {
 	Fields      []RoleField  `json:"fields"`
 	Permissions []Permission `json:"permissions"`
 	Roles       []Role       `json:"roles"`
+}
+
+// SavedList defines model for SavedList.
+type SavedList struct {
+	// Choices What a list shows.
+	Choices  ReportChoices `json:"choices"`
+	Editable bool          `json:"editable"`
+	Id       string        `json:"id"`
+	Name     string        `json:"name"`
+	Own      bool          `json:"own"`
+	Owner    string        `json:"owner"`
+
+	// Shared Everyone who can open reports sees it.
+	Shared bool `json:"shared"`
 }
 
 // Session defines model for Session.
@@ -4543,6 +4568,13 @@ type StartSingleSignOnParams struct {
 	Return *string `form:"return,omitempty" json:"return,omitempty"`
 }
 
+// ExportReportJSONBody defines body for ExportReport for application/json ContentType.
+type ExportReportJSONBody struct {
+	// Choices What a list shows.
+	Choices  ReportChoices `json:"choices"`
+	Language string        `json:"language"`
+}
+
 // ShowHeadcountParams defines parameters for ShowHeadcount.
 type ShowHeadcountParams struct {
 	Day *openapi_types.Date    `form:"day,omitempty" json:"day,omitempty"`
@@ -5132,6 +5164,15 @@ type AddTimeOffHoursJSONRequestBody = TimeOffHours
 
 // PreviewTimeOffStartJSONRequestBody defines body for PreviewTimeOffStart for application/json ContentType.
 type PreviewTimeOffStartJSONRequestBody = TimeOffStart
+
+// ExportReportJSONRequestBody defines body for ExportReport for application/json ContentType.
+type ExportReportJSONRequestBody ExportReportJSONBody
+
+// SaveListJSONRequestBody defines body for SaveList for application/json ContentType.
+type SaveListJSONRequestBody = ListToSave
+
+// ChangeListJSONRequestBody defines body for ChangeList for application/json ContentType.
+type ChangeListJSONRequestBody = ListToSave
 
 // RunReportJSONRequestBody defines body for RunReport for application/json ContentType.
 type RunReportJSONRequestBody RunReportJSONBody

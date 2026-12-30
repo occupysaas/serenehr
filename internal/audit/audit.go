@@ -31,7 +31,7 @@ var subjects = map[string]string{
 	"holidays": "holiday", "time_off_types": "timeOffType", "time_off_policies": "timeOffPolicy", "time_off_assignments": "timeOffAssignment",
 	"time_off_entries": "timeOffEntry", "roles": "role", "role_access": "roleAccess", "role_members": "roleMember", "users": "account",
 	"api_tokens": "token", "oidc_links": "signInLink", "approval_rules": "approvalRule", "approvals": "approval", "stand_ins": "standIn", "time_off_requests": "timeOffRequest",
-	"away_feeds": "awayFeed", "change_requests": "changeRequest",
+	"away_feeds": "awayFeed", "change_requests": "changeRequest", "saved_lists": "savedList",
 }
 
 // other are columns that aren't fields of an employee and are worth telling.
@@ -39,7 +39,7 @@ var other = map[string]string{
 	"starts": "date", "day": "date", "user_id": "account", "password_hash": "password", "administrator": "administrator", "active": "active",
 	"email": "email", "name": "name", "archived": "archived", "permissions": "permissions", "amount": "amount", "note": "note",
 	"ends": "lastDay", "state": "state", "below": "below", "schedule_changed": "schedule",
-	"work_week": "workWeek", "away_everyone": "awayEveryone", "away_feeds": "awayFeeds",
+	"work_week": "workWeek", "away_everyone": "awayEveryone", "away_feeds": "awayFeeds", "shared": "shared", "choices": "choices",
 }
 
 // names turns columns into the names that the interface knows. The others are left out.
@@ -118,7 +118,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		FROM log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN users a ON a.id = l.account
 		WHERE ($1::bigint IS NULL OR l.employees @> ARRAY[$1::bigint] OR l.account = (SELECT user_id FROM employees WHERE id = $1))
 			AND ($2::bigint IS NULL OR l.user_id = (SELECT user_id FROM employees WHERE id = $2))
-			AND ($3 = '' OR (l.action = 'view') = ($3 = 'views')) AND ($4::bigint IS NULL OR l.id < $4)
+			AND ($3 = '' OR (l.action IN ('view', 'export')) = ($3 = 'views')) AND ($4::bigint IS NULL OR l.id < $4)
 		ORDER BY l.id DESC LIMIT $5`, about, by, kind, before, pageSize+1)
 	if err != nil {
 		return err
