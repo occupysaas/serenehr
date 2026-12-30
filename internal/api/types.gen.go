@@ -825,25 +825,25 @@ func (e GrantLevel) Valid() bool {
 
 // Defines values for GrantScope.
 const (
-	Below      GrantScope = "below"
-	Department GrantScope = "department"
-	Everyone   GrantScope = "everyone"
-	Reports    GrantScope = "reports"
-	Self       GrantScope = "self"
+	GrantScopeBelow      GrantScope = "below"
+	GrantScopeDepartment GrantScope = "department"
+	GrantScopeEveryone   GrantScope = "everyone"
+	GrantScopeReports    GrantScope = "reports"
+	GrantScopeSelf       GrantScope = "self"
 )
 
 // Valid indicates whether the value is a known member of the GrantScope enum.
 func (e GrantScope) Valid() bool {
 	switch e {
-	case Below:
+	case GrantScopeBelow:
 		return true
-	case Department:
+	case GrantScopeDepartment:
 		return true
-	case Everyone:
+	case GrantScopeEveryone:
 		return true
-	case Reports:
+	case GrantScopeReports:
 		return true
-	case Self:
+	case GrantScopeSelf:
 		return true
 	default:
 		return false
@@ -1630,6 +1630,24 @@ func (e RequestStatus) Valid() bool {
 	}
 }
 
+// Defines values for ShowAwayParamsWho.
+const (
+	ShowAwayParamsWhoAll     ShowAwayParamsWho = "all"
+	ShowAwayParamsWhoReports ShowAwayParamsWho = "reports"
+)
+
+// Valid indicates whether the value is a known member of the ShowAwayParamsWho enum.
+func (e ShowAwayParamsWho) Valid() bool {
+	switch e {
+	case ShowAwayParamsWhoAll:
+		return true
+	case ShowAwayParamsWhoReports:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListLogParamsKind.
 const (
 	Changes ListLogParamsKind = "changes"
@@ -2313,6 +2331,59 @@ type AvailableAction struct {
 
 // AvailableActionMethod defines model for AvailableAction.Method.
 type AvailableActionMethod string
+
+// Away defines model for Away.
+type Away struct {
+	Departments []AwayOption `json:"departments"`
+
+	// First The first day on which people see each other's absences.
+	First    openapi_types.Date `json:"first"`
+	HasMore  bool               `json:"hasMore"`
+	Holidays []struct {
+		End   openapi_types.Date `json:"end"`
+		Name  string             `json:"name"`
+		Start openapi_types.Date `json:"start"`
+	} `json:"holidays"`
+	Last      openapi_types.Date `json:"last"`
+	Locations []AwayOption       `json:"locations"`
+	People    []AwayPerson       `json:"people"`
+
+	// Reports Whether anyone reports to the person.
+	Reports bool `json:"reports"`
+
+	// Settings Only for administrators.
+	Settings *AwaySettings      `json:"settings"`
+	Today    openapi_types.Date `json:"today"`
+}
+
+// AwayOption defines model for AwayOption.
+type AwayOption struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// AwayPerson defines model for AwayPerson.
+type AwayPerson struct {
+	Absences []struct {
+		End openapi_types.Date `json:"end"`
+
+		// Parts The days of which only a part is taken.
+		Parts []openapi_types.Date `json:"parts"`
+		Start openapi_types.Date   `json:"start"`
+	} `json:"absences"`
+	Id    string  `json:"id"`
+	Name  string  `json:"name"`
+	Photo *string `json:"photo"`
+}
+
+// AwaySettings defines model for AwaySettings.
+type AwaySettings struct {
+	// Everyone Whether everyone who works here sees everyone, not only their team.
+	Everyone bool `json:"everyone"`
+
+	// Feeds Whether people can read it in their calendar app. Switching it off ends all addresses.
+	Feeds bool `json:"feeds"`
+}
 
 // ChangeCustomFieldListValueRequest defines model for ChangeCustomFieldListValueRequest.
 type ChangeCustomFieldListValueRequest struct {
@@ -4087,6 +4158,18 @@ type ChangeApprovalRuleJSONBody struct {
 	Steps []ApprovalStep `json:"steps"`
 }
 
+// ShowAwayParams defines parameters for ShowAway.
+type ShowAwayParams struct {
+	Month      *string            `form:"month,omitempty" json:"month,omitempty"`
+	Who        *ShowAwayParamsWho `form:"who,omitempty" json:"who,omitempty"`
+	Department *string            `form:"department,omitempty" json:"department,omitempty"`
+	Location   *string            `form:"location,omitempty" json:"location,omitempty"`
+	Page       *int               `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ShowAwayParamsWho defines parameters for ShowAway.
+type ShowAwayParamsWho string
+
 // GetTimeOffParams defines parameters for GetTimeOff.
 type GetTimeOffParams struct {
 	// On The day of the balances. Without it, today.
@@ -4671,6 +4754,9 @@ type GetGoalsAggregateV12Params struct {
 
 // ChangeApprovalRuleJSONRequestBody defines body for ChangeApprovalRule for application/json ContentType.
 type ChangeApprovalRuleJSONRequestBody ChangeApprovalRuleJSONBody
+
+// SetAwaySettingsJSONRequestBody defines body for SetAwaySettings for application/json ContentType.
+type SetAwaySettingsJSONRequestBody = AwaySettings
 
 // SetDirectoryFieldsJSONRequestBody defines body for SetDirectoryFields for application/json ContentType.
 type SetDirectoryFieldsJSONRequestBody = DirectoryFields

@@ -674,6 +674,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who is away in a month, without the reason. People see their team, or everyone if the company wants that. */
+        get: operations["show-away"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/away/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change who sees whom, and whether calendar apps can read it. */
+        put: operations["set-away-settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -2260,6 +2294,55 @@ export interface components {
             /** @description The last day that the hours are for. */
             day: string;
             hours: string;
+        };
+        AwaySettings: {
+            /** @description Whether everyone who works here sees everyone, not only their team. */
+            everyone: boolean;
+            /** @description Whether people can read it in their calendar app. Switching it off ends all addresses. */
+            feeds: boolean;
+        };
+        AwayPerson: {
+            id: string;
+            name: string;
+            photo: string | null;
+            absences: {
+                /** Format: date */
+                start: string;
+                /** Format: date */
+                end: string;
+                /** @description The days of which only a part is taken. */
+                parts: string[];
+            }[];
+        };
+        AwayOption: {
+            id: string;
+            name: string;
+        };
+        Away: {
+            /** Format: date */
+            today: string;
+            /**
+             * Format: date
+             * @description The first day on which people see each other's absences.
+             */
+            first: string;
+            /** Format: date */
+            last: string;
+            people: components["schemas"]["AwayPerson"][];
+            hasMore: boolean;
+            holidays: {
+                name: string;
+                /** Format: date */
+                start: string;
+                /** Format: date */
+                end: string;
+            }[];
+            /** @description Whether anyone reports to the person. */
+            reports: boolean;
+            departments: components["schemas"]["AwayOption"][];
+            locations: components["schemas"]["AwayOption"][];
+            /** @description Only for administrators. */
+            settings: components["schemas"]["AwaySettings"] | null;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -5381,6 +5464,108 @@ export interface operations {
             };
             /** @description It can't be done in the present state. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "show-away": {
+        parameters: {
+            query?: {
+                month?: string;
+                who?: "all" | "reports";
+                department?: string;
+                location?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Away"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "set-away-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AwaySettings"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
