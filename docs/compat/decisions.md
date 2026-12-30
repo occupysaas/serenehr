@@ -93,3 +93,4 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 87 | 2026-12-30 | R1 | `alignsWithOptionId` is null if the person can't see that goal. Sending null back then changes nothing. | A program that saves what it read must not cut a link that it wasn't told about. |
 | 88 | 2026-12-30 | R1 | A completed goal can be closed, and is completed again when it is opened. The description says in progress. | It still is at 100 percent. |
 | 89 | 2026-12-30 | R1 | `list-goal-share-options` also answers without `search`, with the first people. | Our own page shows them before someone types. |
+| 90 | 2026-12-30 | R1 | `update-goal-v1_1` leaves the share list alone if it isn't sent. The description requires it. | A page that was open for a while must not share a goal again with someone who was taken out. |

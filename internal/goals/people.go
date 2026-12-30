@@ -189,15 +189,28 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request, v *access.Viewer
 	})
 }
 
-// options are the goals that one of an employee can help with: those in progress of everyone
+// options are the first of the helpful goals. The list is cut only here, so that goals that the
+// viewer can't see take no place in it.
+func options(ctx context.Context, db querier, v *access.Viewer, employee int64, g *goal) ([]aligned, error) {
+	all, err := helpful(ctx, db, v, employee, g)
+	if len(all) > 500 {
+		all = all[:500]
+		if g != nil && g.aligned != nil && !slices.Contains(all, *g.aligned) {
+			all = append(all, *g.aligned)
+		}
+	}
+	return all, err
+}
+
+// helpful are the goals that one of an employee can help with: those in progress of everyone
 // above, as far as the viewer may see them. g is the goal that it is about, or nil for a new one;
 // what it is aligned with stays an option.
-func options(ctx context.Context, db querier, v *access.Viewer, employee int64, g *goal) ([]aligned, error) {
+func helpful(ctx context.Context, db querier, v *access.Viewer, employee int64, g *goal) ([]aligned, error) {
 	goals, err := load(ctx, db, v, `WHERE g.employee_id <> $2 AND g.employee_id IN (
 			WITH RECURSIVE job AS (SELECT DISTINCT ON (employee_id) employee_id, manager_id FROM job_rows WHERE starts <= $1::text::date ORDER BY employee_id, starts DESC, id DESC),
 				above AS (SELECT manager_id FROM job WHERE employee_id = $2 UNION SELECT j.manager_id FROM above a JOIN job j ON j.employee_id = a.manager_id)
 			SELECT manager_id FROM above WHERE manager_id IS NOT NULL)
-		AND `+stateSQL+` = 'in_progress' ORDER BY g.due, g.id LIMIT 500`, v.Today, employee)
+		AND `+stateSQL+` = 'in_progress' ORDER BY g.due, g.id`, v.Today, employee)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +234,7 @@ func align(ctx context.Context, tx pgx.Tx, v *access.Viewer, g *goal, to *int64)
 		return nil
 	}
 	if to != nil {
-		all, err := options(ctx, tx, v, g.employee, g)
+		all, err := helpful(ctx, tx, v, g.employee, g)
 		if err != nil {
 			return err
 		}

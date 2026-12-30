@@ -484,12 +484,20 @@ func TestGoalAligned(t *testing.T) {
 	for _, wrong := range []string{strange, closed, id, "99999"} {
 		o.rosa.want(400, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":`+wrong))
 	}
+	// Goals that Mei can't see take no place in the list.
+	if _, err := o.db.Exec(t.Context(), "INSERT INTO goals (employee_id, title, due) SELECT $1::text::bigint, 'Early', '2026-01-01' FROM generate_series(1, 500)", o.boss); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "what Mei may see of many", options(o.meiC, ""), "Repair e-bikes")
 	// Mei doesn't learn whether a goal exists that they can't see.
 	o.meiC.want(400, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":`+bosses))
 	o.meiC.want(200, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":`+meis))
 	equal(t, "Mei's", aligned(o.meiC), meis)
 	o.rosa.want(200, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":0`))
 	equal(t, "none", aligned(o.rosa), nil)
+	if _, err := o.db.Exec(t.Context(), "DELETE FROM goals WHERE title = 'Early'"); err != nil {
+		t.Fatal(err)
+	}
 	// The one it has is an option even when it is closed.
 	o.rosa.want(200, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":`+meis))
 	o.meiC.want(201, "POST", goalPath(o.mei, meis, "/close"), "")
@@ -651,4 +659,17 @@ Mei Tanaka change goal Mei Tanaka ["completed","progress"]`)
 		t.Fatal(err)
 	}
 	equal(t, "texts in the log", told, 0)
+}
+
+// Whoever only changes the title may not know that the list changed meanwhile.
+func TestGoalChangeLeavesShares(t *testing.T) {
+	o := newOffice(t)
+	id := fmt.Sprint(o.meiC.want(201, "POST", goalsPath(o.mei), goalBody("First aid", o.mei, "")).at("goal", "id"))
+	o.meiC.want(200, "PUT", goalPath(o.mei, id, "/sharedWith"), `{"sharedWithEmployeeIds":[`+o.mei+","+o.other+`]}`)
+	path := "/api/v1_1/performance/employees/" + o.mei + "/goals/" + id
+	got := o.rosa.want(200, "PUT", path, `{"title":"First aid course","dueDate":"2026-12-31"}`)
+	equal(t, "title", got.at("goal", "title"), "First aid course")
+	equal(t, "shared with", asJSON(got.at("goal", "sharedWithEmployeeIds")), "["+o.mei+","+o.other+"]")
+	o.rosa.want(400, "PUT", path, `{"title":"X","dueDate":"2026-12-31","sharedWithEmployeeIds":[]}`)
+	o.meiC.want(400, "POST", goalsPath(o.mei), `{"title":"X","dueDate":"2026-12-31"}`)
 }

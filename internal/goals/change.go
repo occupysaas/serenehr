@@ -314,6 +314,10 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	return s.change(w, r, v, http.StatusOK, func(may Rights) bool { return may.Edit }, func(ctx context.Context, tx pgx.Tx, g *goal) error {
 		wrong := problems{}
 		body.basics.Description = body.Description.value
+		if body.Shared == nil {
+			// Not sent. Our own page does so, because the list may have changed since it was read.
+			body.Shared = append([]int64{g.employee}, g.shared...)
+		}
 		body.check(wrong, g.employee)
 		steps := g.steps
 		if body.Enabled != nil {

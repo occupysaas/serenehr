@@ -90,8 +90,8 @@ compare() {
 					elif $a == $b then empty
 					else ": \($a | tojson | .[:300]) became \($b | tojson | .[:300])" end;
 				# The upgrade gives roles access to goals, and the log says so.
-				def without_goals: if type == "object" and (.roles? | type) == "array" then .roles[].access |= map(select(.field != "goals")) | .fields |= map(select(.name != "goals"))
-					elif type == "object" and (.results? | type) == "array" then .results |= map(select(.subject != "roleAccess" or (.fields | all(endswith(".goals")) | not)))
+				def without_goals: if ($where | endswith("/1/roles")) and .roles then .roles[].access |= map(select(.field != "goals")) | .fields |= map(select(.name != "goals"))
+					elif ($where | contains("/1/log?")) and .results then .results |= map(select(.subject != "roleAccess" or (.fields // [] | length > 0 and all(endswith(".goals")) | not)))
 					else . end;
 				($before[0] | tojson | contains("goals")) as $had |
 				$before[0] | changes($after[0] | if $had then . else without_goals end) | "\($where) \(.)"'
@@ -193,6 +193,9 @@ docker compose up -d --no-build
 healthy
 snapshot "$work/after"
 same "$work/before" "$work/after"
+# compare leaves out what an upgrade to the first version with goals adds.
+api ada GET /api/serenehr/1/roles | jq -e '[.roles[] | .kind as $kind | .access[] | select(.field == "goals") | "\($kind) \(.scope) \(.level)"] | sort == ["employees self edit", "managers below edit"]' >/dev/null ||
+	{ echo "The roles have other access to goals than expected"; exit 1; }
 curl -sS --fail -u "$token:x" -H 'Accept: application/json' "$site/api/v1/employees/$mei?fields=firstName" | jq -e '.firstName == "Mei"' >/dev/null
 echo "Everyone gets the same answers, with the sessions and tokens from before"
 

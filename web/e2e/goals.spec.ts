@@ -46,8 +46,9 @@ test('set a goal with milestones, and reach it', async ({ page }) => {
   await list.getByRole('button', { name: 'First aid' }).click()
   const goal = page.getByRole('dialog', { name: 'First aid' })
   await expect(goal.getByText('For the workshop')).toBeVisible()
-  await goal.getByLabel('Choose a course').check()
+  await goal.getByLabel('Choose a course').press('Space')
   await expect(goal.getByText('50%')).toBeVisible()
+  await expect(goal.getByLabel('Choose a course')).toBeFocused()
   await checkPage(page)
   await goal.getByLabel('Pass').check()
   await expect(goal.getByText('100%')).toBeVisible()
@@ -66,6 +67,23 @@ test('set a goal with milestones, and reach it', async ({ page }) => {
   await expect(goal.getByText('50%')).toBeVisible()
   await goal.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(list.getByText('1 of 2 milestones')).toBeVisible()
+})
+
+test('a change leaves whom it is shared with alone', async ({ page }) => {
+  const { rosa, mei, jonas } = await team(page)
+  await signInAs(page, rosa.email)
+  const goal = await setGoal(page, mei.id, 'First aid', { sharedWithEmployeeIds: [Number(mei.id), Number(jonas.id)] })
+  await open(page, `/people?employee=${mei.id}`)
+  await page.getByRole('tab', { name: 'Goals' }).click()
+  await page.getByRole('button', { name: 'First aid' }).click()
+  await page.getByRole('dialog', { name: 'First aid' }).getByRole('button', { name: 'Change', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Change the goal' })
+  await form.getByLabel('Goal', { exact: true }).fill('First aid course')
+  // Meanwhile someone else takes Jonas out.
+  await page.request.put(`/api/v1/performance/employees/${mei.id}/goals/${goal}/sharedWith`, { data: { sharedWithEmployeeIds: [Number(mei.id)] } })
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'First aid course' }).getByText('Nobody else')).toBeVisible()
 })
 
 test('a manager sets a goal, and both follow it', async ({ page }) => {

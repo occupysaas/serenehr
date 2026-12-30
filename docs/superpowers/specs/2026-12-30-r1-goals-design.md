@@ -1,6 +1,6 @@
 # R1: Goals
 
-Status: waiting for the maintainer's approval.
+Status: approved by the maintainer on 2026-12-30.
 
 ## Goal
 
@@ -52,7 +52,8 @@ progress, milestones, sharing, close, open again, comments, options, counts and 
 answers. The rules that the description states are kept, such as:
 
 - Progress by hand is refused for a goal with milestones.
-- The day of completion is needed at 100 percent, and refused below.
+- The day of completion is needed when progress is set to 100 percent on its own, and refused below.
+  Where the description doesn't ask for it, it is today.
 - The list of those it is shared with has to include the owner.
 - A list has at most 50 goals, without the closed ones unless they are asked for.
 

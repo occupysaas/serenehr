@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import { showDate } from '../people/fields'
@@ -59,6 +59,9 @@ async function tick(step: Schemas['GoalStep'], complete: boolean) {
   }).catch(() => undefined)
   await load()
   ticking.value = ''
+  // The box was replaced. Whoever uses the keyboard goes on from the same one.
+  await nextTick()
+  if (document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-milestone="${step.id}"] input`)?.focus()
   if (reply?.response.ok) emit('changed')
   else failed.value = true
 }
@@ -108,7 +111,7 @@ const removing = ref(false)
         </div>
         <ProgressBar :percent="goal.percentComplete" />
         <div v-if="goal.milestones" role="group" :aria-label="t('goals.milestones')" class="mt-2">
-          <CheckBox v-for="step in goal.steps" :key="`${step.id}-${step.done}-${ticking}`" :model-value="step.done" :label="step.title" :disabled="!goal.rights.canSetProgress || !!ticking" @update:model-value="tick(step, $event)"><bdi>{{ step.title }}</bdi></CheckBox>
+          <CheckBox v-for="step in goal.steps" :key="`${step.id}-${step.done}-${ticking}`" :data-milestone="step.id" :model-value="step.done" :label="step.title" :disabled="!goal.rights.canSetProgress || !!ticking" @update:model-value="tick(step, $event)"><bdi>{{ step.title }}</bdi></CheckBox>
         </div>
       </section>
 

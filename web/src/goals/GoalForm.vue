@@ -83,7 +83,8 @@ function save() {
   return api.PUT('/api/v1_1/performance/employees/{employeeId}/goals/{goalId}', {
     params,
     body: {
-      ...basics, sharedWithEmployeeIds: [owner, ...goal.sharedWith.map((p) => Number(p.id))],
+      // Without the list it stays as it is. BambooHR's description wants it, our server doesn't.
+      ...(basics as typeof basics & { sharedWithEmployeeIds: number[] }),
       ...(helps.value !== (goal.alignedWith?.id ?? '') && { alignsWithOptionId: Number(helps.value) || null }),
       ...(stepped.value && {
         milestonesEnabled: true,
