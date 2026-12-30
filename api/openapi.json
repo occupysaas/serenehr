@@ -9405,8 +9405,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       },
       "get": {
         "operationId": "list-goals",
@@ -9464,8 +9463,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/alignmentOptions": {
@@ -9603,8 +9601,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/shareOptions": {
@@ -12001,8 +11998,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     }
   },
