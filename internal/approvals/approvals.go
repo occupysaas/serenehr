@@ -14,7 +14,7 @@ import (
 )
 
 // Kinds are the kinds of requests. Each has a rule in the table approval_rules.
-var Kinds = []string{"timeOff"}
+var Kinds = []string{"timeOff", "details"}
 
 // Step is a part of a rule. The next one starts when this is approved.
 type Step struct {
@@ -202,9 +202,10 @@ func (p *People) Deciders(r *Request) []string {
 	return all
 }
 
-// Waiting lists the requests of a kind that wait for a person, oldest first.
+// Waiting lists the requests of a kind that wait for a person, oldest first. Without a kind it
+// is all of them.
 func Waiting(ctx context.Context, db DB, p *People, kind, user string) ([]*Request, error) {
-	rows, err := db.Query(ctx, request+"WHERE a.kind = $1 AND a.state = 'pending' ORDER BY a.id", kind)
+	rows, err := db.Query(ctx, request+"WHERE $1 IN (a.kind, '') AND a.state = 'pending' ORDER BY a.id", kind)
 	if err != nil {
 		return nil, err
 	}

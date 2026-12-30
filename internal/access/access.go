@@ -22,10 +22,12 @@ type Level int
 const (
 	None Level = iota
 	View
+	// Ask is for one's own record: to change it if someone approves.
+	Ask
 	Edit
 )
 
-var levels = map[string]Level{"view": View, "edit": Edit}
+var levels = map[string]Level{"view": View, "ask": Ask, "edit": Edit}
 
 // Permissions that aren't about a field.
 const (
@@ -208,7 +210,7 @@ func (v *Viewer) Field(employee int64, f *fields.Field) Level {
 			}
 		}
 	}
-	if !f.Writable() && !f.Separate {
+	if !f.Writable() && !f.Separate || level == Ask && !f.Askable() {
 		level = min(level, View)
 	}
 	return level

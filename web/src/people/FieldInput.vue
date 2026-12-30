@@ -7,7 +7,7 @@ import TextInput from '../ui/TextInput.vue'
 import { choiceName } from './fields'
 
 // The right input for a field of an employee, with its label and message.
-const props = defineProps<{ field: { name: string; type: string; required: boolean; options: string[] }; label?: string; error?: string }>()
+const props = defineProps<{ field: { name: string; type: string; required: boolean; options: string[] }; label?: string; hint?: string; error?: string }>()
 const model = defineModel<string>({ required: true })
 const { t } = useI18n()
 const options = computed(() => [
@@ -17,7 +17,7 @@ const options = computed(() => [
 </script>
 
 <template>
-  <FormField :label="label ?? t(`field.${field.name}`)" :error="error">
+  <FormField :label="label ?? t(`field.${field.name}`)" :hint="hint" :error="error">
     <SelectInput v-if="field.type === 'list'" v-model="model" :options="options" />
     <TextInput v-else v-model="model" :type="field.type === 'date' ? 'date' : field.type === 'email' ? 'email' : 'text'" :aria-required="field.required || undefined" autocomplete="off" />
   </FormField>

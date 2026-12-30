@@ -26,6 +26,8 @@ watch(open, (shown) => {
   steps.value = props.rule.steps.map((s) => ({ key: key++, needs: s.all ? 'all' : 'any', approvers: values(s.approvers).filter((v) => props.options.some((o) => o.value === v)), error: '' }))
   before.value = now()
 }, { immediate: true })
+// Managers don't see these details otherwise.
+const shows = computed(() => props.rule.kind === 'details' && steps.value.some((s) => s.approvers.some((a) => a.startsWith('manager'))))
 const dirty = computed(() => now() !== before.value)
 const list = ref<HTMLElement>()
 async function add() {
@@ -57,6 +59,7 @@ function save() {
         <AppButton v-if="steps.length > 1" @click="remove(i)">{{ t('approvals.removeStep', { n: i + 1 }) }}</AppButton>
       </fieldset>
     </div>
+    <div role="status"><p v-if="shows" class="mb-4 font-bold text-accent">{{ t('approvals.managersSee') }}</p></div>
     <AppButton v-if="steps.length < 5" @click="add">{{ t('approvals.addStep') }}</AppButton>
   </FormDialog>
 </template>

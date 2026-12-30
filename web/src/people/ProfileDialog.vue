@@ -10,6 +10,7 @@ import TabList from '../ui/TabList.vue'
 import TabPanel from '../ui/TabPanel.vue'
 import { useTabs } from '../ui/tabs'
 import TimeOffBalances from '../timeoff/TimeOffBalances.vue'
+import AskedChanges from './AskedChanges.vue'
 import AccountDialog from './AccountDialog.vue'
 import FieldsDialog from './FieldsDialog.vue'
 import FieldGroup from './FieldGroup.vue'
@@ -24,17 +25,26 @@ const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const profile = ref<Schemas['Profile']>()
+const request = ref<Schemas['ChangeRequest'] | null>(null)
+// What the last save did, if some of it needs approval.
+const result = ref('')
 const state = ref<'loading' | 'failed' | 'hidden' | 'done'>('loading')
 async function load() {
   const id = props.employee
-  const reply = await api.GET('/api/serenehr/1/employees/{id}/profile', { params: { path: { id } } }).catch(() => undefined)
+  const [reply, asked] = await Promise.all([
+    api.GET('/api/serenehr/1/employees/{id}/profile', { params: { path: { id } } }).catch(() => undefined),
+    api.GET('/api/serenehr/1/employees/{id}/details', { params: { path: { id } } }).catch(() => undefined),
+  ])
   if (id !== props.employee) return
   profile.value = reply?.data
-  state.value = reply?.data ? 'done' : reply && [403, 404].includes(reply.response.status) ? 'hidden' : 'failed'
+  request.value = asked?.data?.request ?? null
+  state.value = reply?.data && asked?.data ? 'done' : reply && [403, 404].includes(reply.response.status) ? 'hidden' : 'failed'
 }
 watch(() => props.employee, () => {
   state.value = 'loading'
   profile.value = undefined
+  request.value = null
+  result.value = ''
   void load()
 }, { immediate: true })
 
@@ -46,18 +56,28 @@ const inGroup = (group: string) => profile.value?.fields.filter((f) => f.group =
 const tab = ref('personal')
 useTabs(() => [{ key: 'personal', label: t('people.personal') }, { key: 'job', label: t('people.job') }, ...(profile.value?.canSeeTimeOff ? [{ key: 'timeOff', label: t('timeOff.title') }] : [])], tab)
 
+const asked = computed(() => (request.value?.state === 'pending' ? Object.fromEntries(request.value.fields.map((f) => [f.name, f.asked])) : {}))
+// That something was approved shows in the values, so it is only news with an answer.
+const told = computed(() => request.value && (request.value.state !== 'approved' || !!request.value.answer))
+
 const editing = ref(false)
 const group = ref('name')
 const editable = ref<ProfileField[]>([])
 function edit(name: string) {
   group.value = name
-  editable.value = inGroup(name).filter((f) => f.editable)
+  editable.value = inGroup(name).filter((f) => f.editable || f.asks)
   editing.value = true
 }
 const linking = ref(false)
 const photo = computed(() => profile.value?.fields.find((f) => f.name === 'photoUrl'))
 const changingPhoto = ref(false)
+function savedFields(_: string, done?: { changed: string[]; asked: string[] }) {
+  const names = (all: string[]) => all.map((name) => t(`field.${name}`)).join(', ')
+  saved()
+  result.value = [done?.changed.length && t('details.saved', { fields: names(done.changed) }), done?.asked.length && t('details.asks', { fields: names(done.asked) })].filter(Boolean).join(' ')
+}
 function saved() {
+  result.value = ''
   void load()
   emit('changed')
 }
@@ -75,10 +95,12 @@ function saved() {
     <EmptyState v-else-if="state === 'hidden'" :title="t('people.hidden')" :text="t('people.hiddenText')" />
     <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
     <template v-else-if="profile">
+      <p role="status" class="wrap-anywhere" :class="result && 'mb-3'">{{ result }}</p>
+      <AskedChanges v-if="request && told" :request="request" @changed="saved" />
       <TabList :label="title" />
       <TabPanel v-for="(names, key) in groups" :key="key" :tab="key" class="pt-4">
         <template v-for="name in names" :key="name">
-          <FieldGroup v-if="inGroup(name).length" :title="t(`group.${name}`)" :fields="inGroup(name)" @edit="edit(name)" />
+          <FieldGroup v-if="inGroup(name).length" :title="t(`group.${name}`)" :fields="inGroup(name)" :asked="asked" @edit="edit(name)" />
         </template>
         <HistoryTables v-if="key === 'job'" :employee="profile.id" @changed="saved" />
         <section v-if="key === 'job' && profile.canSetAccount" class="mb-6">
@@ -90,7 +112,7 @@ function saved() {
         </section>
       </TabPanel>
       <TabPanel v-if="profile.canSeeTimeOff" tab="timeOff" class="pt-4"><TimeOffBalances :employee="profile.id" /></TabPanel>
-      <FieldsDialog v-model:open="editing" :title="t(`group.${group}`)" :fields="editable" :employee="profile.id" @saved="saved" />
+      <FieldsDialog v-model:open="editing" :title="t(`group.${group}`)" :fields="editable" :employee="profile.id" :asked="asked" :note="request?.state === 'pending' ? request.note : ''" @saved="savedFields" />
       <PhotoDialog v-if="photo?.editable" v-model:open="changingPhoto" :employee="profile.id" :has="!!photo.value" @saved="saved" />
       <AccountDialog v-if="profile.canSetAccount" v-model:open="linking" :employee="profile.id" :email="profile.account?.email ?? ''" :suggested="value('workEmail')" @saved="saved" />
     </template>

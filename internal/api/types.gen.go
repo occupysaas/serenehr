@@ -15,12 +15,15 @@ import (
 
 // Defines values for ApprovalRuleKind.
 const (
+	ApprovalRuleKindDetails ApprovalRuleKind = "details"
 	ApprovalRuleKindTimeOff ApprovalRuleKind = "timeOff"
 )
 
 // Valid indicates whether the value is a known member of the ApprovalRuleKind enum.
 func (e ApprovalRuleKind) Valid() bool {
 	switch e {
+	case ApprovalRuleKindDetails:
+		return true
 	case ApprovalRuleKindTimeOff:
 		return true
 	default:
@@ -76,6 +79,30 @@ func (e AvailableActionMethod) Valid() bool {
 	case AvailableActionMethodPOST:
 		return true
 	case AvailableActionMethodPUT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangeRequestState.
+const (
+	ChangeRequestStateApproved  ChangeRequestState = "approved"
+	ChangeRequestStateCancelled ChangeRequestState = "cancelled"
+	ChangeRequestStatePending   ChangeRequestState = "pending"
+	ChangeRequestStateRefused   ChangeRequestState = "refused"
+)
+
+// Valid indicates whether the value is a known member of the ChangeRequestState enum.
+func (e ChangeRequestState) Valid() bool {
+	switch e {
+	case ChangeRequestStateApproved:
+		return true
+	case ChangeRequestStateCancelled:
+		return true
+	case ChangeRequestStatePending:
+		return true
+	case ChangeRequestStateRefused:
 		return true
 	default:
 		return false
@@ -807,6 +834,7 @@ func (e GoalFiltersV11FiltersId) Valid() bool {
 
 // Defines values for GrantLevel.
 const (
+	GrantLevelAsk  GrantLevel = "ask"
 	GrantLevelEdit GrantLevel = "edit"
 	GrantLevelView GrantLevel = "view"
 )
@@ -814,6 +842,8 @@ const (
 // Valid indicates whether the value is a known member of the GrantLevel enum.
 func (e GrantLevel) Valid() bool {
 	switch e {
+	case GrantLevelAsk:
+		return true
 	case GrantLevelEdit:
 		return true
 	case GrantLevelView:
@@ -1648,6 +1678,27 @@ func (e ShowAwayParamsWho) Valid() bool {
 	}
 }
 
+// Defines values for DecideOnChangeJSONBodyStatus.
+const (
+	DecideOnChangeJSONBodyStatusApproved  DecideOnChangeJSONBodyStatus = "approved"
+	DecideOnChangeJSONBodyStatusCancelled DecideOnChangeJSONBodyStatus = "cancelled"
+	DecideOnChangeJSONBodyStatusRefused   DecideOnChangeJSONBodyStatus = "refused"
+)
+
+// Valid indicates whether the value is a known member of the DecideOnChangeJSONBodyStatus enum.
+func (e DecideOnChangeJSONBodyStatus) Valid() bool {
+	switch e {
+	case DecideOnChangeJSONBodyStatusApproved:
+		return true
+	case DecideOnChangeJSONBodyStatusCancelled:
+		return true
+	case DecideOnChangeJSONBodyStatusRefused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListLogParamsKind.
 const (
 	Changes ListLogParamsKind = "changes"
@@ -2436,6 +2487,30 @@ type ChangeCustomFieldListValueRequest struct {
 	PreserveExistingOption *bool   `json:"preserveExistingOption,omitempty"`
 }
 
+// ChangeRequest defines model for ChangeRequest.
+type ChangeRequest struct {
+	Answer     string    `json:"answer"`
+	CanCancel  bool      `json:"canCancel"`
+	CreatedAt  time.Time `json:"createdAt"`
+	EmployeeId string    `json:"employeeId"`
+	Fields     []struct {
+		Asked *string `json:"asked"`
+		Name  string  `json:"name"`
+		Now   *string `json:"now"`
+		Type  string  `json:"type"`
+	} `json:"fields"`
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Note Only for the person and for whoever it waits for, as is the answer.
+	Note       string             `json:"note"`
+	State      ChangeRequestState `json:"state"`
+	WaitingFor []string           `json:"waitingFor"`
+}
+
+// ChangeRequestState defines model for ChangeRequest.State.
+type ChangeRequestState string
+
 // Credentials defines model for Credentials.
 type Credentials struct {
 	Email    string `json:"email"`
@@ -3119,12 +3194,14 @@ type GoalFiltersV11FiltersId string
 // Grant defines model for Grant.
 type Grant struct {
 	// Field The name of a field, or * for all.
-	Field string     `json:"field"`
+	Field string `json:"field"`
+
+	// Level ask is to change it if someone approves, and only for some fields of one's own record.
 	Level GrantLevel `json:"level"`
 	Scope GrantScope `json:"scope"`
 }
 
-// GrantLevel defines model for Grant.Level.
+// GrantLevel ask is to change it if someone approves, and only for some fields of one's own record.
 type GrantLevel string
 
 // GrantScope defines model for Grant.Scope.
@@ -3451,6 +3528,8 @@ type Profile struct {
 
 // ProfileField defines model for ProfileField.
 type ProfileField struct {
+	// Asks The person can ask to change it.
+	Asks     bool             `json:"asks"`
 	Editable bool             `json:"editable"`
 	Group    string           `json:"group"`
 	Name     string           `json:"name"`
@@ -3514,6 +3593,7 @@ type RoleChange struct {
 
 // RoleField defines model for RoleField.
 type RoleField struct {
+	Askable  bool   `json:"askable"`
 	Editable bool   `json:"editable"`
 	Group    string `json:"group"`
 	Name     string `json:"name"`
@@ -4227,6 +4307,28 @@ type CreateAwayFeedJSONBody struct {
 	Team     bool   `json:"team"`
 }
 
+// ListWaitingChangesParams defines parameters for ListWaitingChanges.
+type ListWaitingChangesParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// DecideOnChangeJSONBody defines body for DecideOnChange for application/json ContentType.
+type DecideOnChangeJSONBody struct {
+	Note   *string                      `json:"note,omitempty"`
+	Status DecideOnChangeJSONBodyStatus `json:"status"`
+}
+
+// DecideOnChangeJSONBodyStatus defines model for DecideOnChangeJSONBody.Status.
+type DecideOnChangeJSONBodyStatus string
+
+// ChangeDetailsJSONBody defines body for ChangeDetails for application/json ContentType.
+type ChangeDetailsJSONBody struct {
+	Fields map[string]*string `json:"fields"`
+
+	// Note Without one, the note of what already waits stays.
+	Note *string `json:"note,omitempty"`
+}
+
 // GetTimeOffParams defines parameters for GetTimeOff.
 type GetTimeOffParams struct {
 	// On The day of the balances. Without it, today.
@@ -4831,11 +4933,17 @@ type CreateAwayFeedJSONRequestBody CreateAwayFeedJSONBody
 // SetAwaySettingsJSONRequestBody defines body for SetAwaySettings for application/json ContentType.
 type SetAwaySettingsJSONRequestBody = AwaySettings
 
+// DecideOnChangeJSONRequestBody defines body for DecideOnChange for application/json ContentType.
+type DecideOnChangeJSONRequestBody DecideOnChangeJSONBody
+
 // SetDirectoryFieldsJSONRequestBody defines body for SetDirectoryFields for application/json ContentType.
 type SetDirectoryFieldsJSONRequestBody = DirectoryFields
 
 // SetEmployeeAccountJSONRequestBody defines body for SetEmployeeAccount for application/json ContentType.
 type SetEmployeeAccountJSONRequestBody = AccountChoice
+
+// ChangeDetailsJSONRequestBody defines body for ChangeDetails for application/json ContentType.
+type ChangeDetailsJSONRequestBody ChangeDetailsJSONBody
 
 // PreviewTimeOffJSONRequestBody defines body for PreviewTimeOff for application/json ContentType.
 type PreviewTimeOffJSONRequestBody = TimeOffPreviewRequest

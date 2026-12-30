@@ -31,7 +31,7 @@ var subjects = map[string]string{
 	"holidays": "holiday", "time_off_types": "timeOffType", "time_off_policies": "timeOffPolicy", "time_off_assignments": "timeOffAssignment",
 	"time_off_entries": "timeOffEntry", "roles": "role", "role_access": "roleAccess", "role_members": "roleMember", "users": "account",
 	"api_tokens": "token", "oidc_links": "signInLink", "approval_rules": "approvalRule", "approvals": "approval", "stand_ins": "standIn", "time_off_requests": "timeOffRequest",
-	"away_feeds": "awayFeed",
+	"away_feeds": "awayFeed", "change_requests": "changeRequest",
 }
 
 // other are columns that aren't fields of an employee and are worth telling.
@@ -48,7 +48,7 @@ func names(subject string, columns []string) []string {
 	for _, column := range columns {
 		name := other[column]
 		switch subject {
-		case "", "role_access":
+		case "", "role_access", "change_requests":
 			name = column
 		case "role_members", "api_tokens", "oidc_links", "away_feeds":
 			name = ""

@@ -24,6 +24,7 @@ type Service struct{ DB *pgxpool.Pool }
 func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.HandlerFunc) {
 	mux.HandleFunc("GET "+auth.Path+"/approval-rules", as(administrators(s.rules)))
 	mux.HandleFunc("PUT "+auth.Path+"/approval-rules/{kind}", as(administrators(s.changeRule)))
+	mux.HandleFunc("GET "+auth.Path+"/approvals/waiting/count", as(s.countWaiting))
 	mux.HandleFunc("GET "+auth.Path+"/stand-ins", as(s.standIns))
 	mux.HandleFunc("POST "+auth.Path+"/stand-ins", as(s.addStandIn))
 	mux.HandleFunc("DELETE "+auth.Path+"/stand-ins/{id}", as(s.removeStandIn))
@@ -37,6 +38,20 @@ func administrators(h access.Handler) access.Handler {
 		}
 		return h(w, r, v)
 	}
+}
+
+// countWaiting is for the menu. It opens nothing, so nothing goes into the log.
+func (s *Service) countWaiting(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	people, err := LoadPeople(r.Context(), s.DB, v.Today)
+	if err != nil {
+		return err
+	}
+	all, err := Waiting(r.Context(), s.DB, people, "", v.User.ID)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]int{"count": len(all)})
+	return nil
 }
 
 type choice struct {
