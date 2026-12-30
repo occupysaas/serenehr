@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -330,4 +331,215 @@ func TestGoalsSetByManagers(t *testing.T) {
 	o.exec("DELETE FROM role_access WHERE field = 'goals' AND scope = 'self'")
 	o.meiC.want(403, "GET", goalsPath(o.mei), "")
 	o.meiC.want(403, "PUT", goalPath(o.mei, own, "/progress"), `{"percentComplete":50}`)
+}
+
+func TestGoalShared(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	id := setGoal(o.meiC, o.mei, "Repair e-bikes", "")
+	setGoal(o.meiC, o.mei, "Private", "")
+	o.meiC.want(201, "POST", goalPath(o.mei, id, "/comments"), `{"text":"From before"}`)
+	share := func(c *client, status int, ids ...string) reply {
+		t.Helper()
+		return c.want(status, "PUT", goalPath(o.mei, id, "/sharedWith"), `{"sharedWithEmployeeIds":[`+strings.Join(ids, ",")+`]}`)
+	}
+	o.jonas.want(403, "GET", goalPath(o.mei, id, "/comments"), "")
+	share(o.jonas, 403, o.mei, o.other)
+	equal(t, "shared with", asJSON(share(o.meiC, 200, o.mei, o.other, o.other).at("goal", "sharedWithEmployeeIds")), "["+o.mei+","+o.other+"]")
+
+	// Only this goal, with its comments.
+	got := o.jonas.want(200, "GET", goalPath(o.mei, id, "/aggregate"), "")
+	equal(t, "title", got.at("goal", "title"), "Repair e-bikes")
+	equal(t, "comment", got.at("comments", 0, "text"), "From before")
+	equal(t, "no progress", got.at("goal", "actions", "canEditGoalProgressBar"), false)
+	equal(t, "no new goals", got.at("canCreateGoals"), false)
+	o.jonas.want(201, "POST", goalPath(o.mei, id, "/comments"), `{"text":"I can help"}`)
+	o.jonas.want(403, "GET", goalsPath(o.mei), "")
+	o.jonas.want(403, "PUT", goalPath(o.mei, id, "/progress"), `{"percentComplete":10}`)
+	o.jonas.want(403, "PUT", changePath(o.mei, id), goalBody("X", o.mei, ""))
+	o.jonas.want(403, "POST", goalPath(o.mei, id, "/close"), "")
+	o.jonas.want(403, "DELETE", goalPath(o.mei, id, ""), "")
+	share(o.jonas, 403, o.mei)
+
+	for _, ids := range [][]string{{}, {o.other}, {o.mei, "99999"}} {
+		share(o.meiC, 400, ids...)
+	}
+	// Whoever leaves loses it, and doesn't stop others from saving it.
+	o.ada.want(200, "POST", people+"/"+o.other+"/tables/employmentStatus", `{"date":"2026-06-01","employmentStatus":"Terminated"}`)
+	o.jonas.want(403, "GET", goalPath(o.mei, id, "/aggregate"), "")
+	o.meiC.want(200, "PUT", changePath(o.mei, id), goalBody("Repair", o.mei+","+o.other, ""))
+	share(o.meiC, 200, o.mei, o.hr)
+	share(o.meiC, 400, o.mei, o.other)
+	o.lena.want(200, "GET", goalPath(o.mei, id, "/aggregate"), "")
+	o.meiC.want(200, "PUT", changePath(o.mei, id), goalBody("Repair", o.mei, ""))
+	o.lena.want(403, "GET", goalPath(o.mei, id, "/aggregate"), "")
+	// From the start.
+	shared := o.meiC.want(201, "POST", goalsPath(o.mei), goalBody("Together", o.mei+","+o.hr, "")).at("goal", "id").(string)
+	o.lena.want(200, "GET", goalPath(o.mei, shared, "/aggregate"), "")
+	o.meiC.want(400, "POST", goalsPath(o.mei), goalBody("X", o.mei+","+o.other, ""))
+
+	// Whom to choose from.
+	options := func(c *client, query string) string {
+		t.Helper()
+		all := []string{}
+		for _, one := range c.want(200, "GET", goalsPath(o.mei)+"/shareOptions"+query, "").at("persons").([]any) {
+			all = append(all, one.(map[string]any)["displayFirstName"].(string)+" "+one.(map[string]any)["lastName"].(string))
+		}
+		return strings.Join(all, ";")
+	}
+	equal(t, "options", options(o.meiC, ""), "Lena Koch;Rosa Diaz")
+	equal(t, "found", options(o.rosa, "?search=koc&limit=5"), "Lena Koch")
+	equal(t, "one", options(o.meiC, "?limit=1"), "Lena Koch")
+	o.meiC.want(400, "GET", goalsPath(o.mei)+"/shareOptions?search=", "")
+	o.meiC.want(400, "GET", goalsPath(o.mei)+"/shareOptions?limit=101", "")
+	o.lena.want(403, "GET", goalsPath(o.mei)+"/shareOptions", "")
+}
+
+func TestGoalComments(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	id, other := setGoal(o.meiC, o.mei, "Repair e-bikes", ""), setGoal(o.meiC, o.mei, "Other", "")
+	path := goalPath(o.mei, id, "/comments")
+	first := o.rosa.want(201, "POST", path, `{"text":"  How is it going? "}`)
+	equal(t, "text", first.at("text"), "How is it going?")
+	equal(t, "own", fmt.Sprint(first.at("canEdit"), first.at("canDelete")), "true true")
+	mine := o.meiC.want(201, "POST", path, `{"text":"Well"}`).at("id").(string)
+	theirs := first.at("id").(string)
+	see := func(c *client) string {
+		t.Helper()
+		all := ""
+		for _, one := range c.want(200, "GET", path, "").at("comments").([]any) {
+			one := one.(map[string]any)
+			all += fmt.Sprint(one["text"], " ", one["canEdit"], " ", one["canDelete"], ";")
+		}
+		return all
+	}
+	equal(t, "Mei", see(o.meiC), "How is it going? false false;Well true true;")
+	equal(t, "Ada", see(o.ada), "How is it going? false true;Well false true;")
+	o.meiC.want(403, "PUT", path+"/"+theirs, `{"text":"X"}`)
+	o.meiC.want(403, "DELETE", path+"/"+theirs, "")
+	o.ada.want(403, "PUT", path+"/"+theirs, `{"text":"X"}`)
+	equal(t, "changed", o.meiC.want(200, "PUT", path+"/"+mine, `{"text":"Very well"}`).at("text"), "Very well")
+	for _, body := range []string{`{}`, `{"text":" "}`, `{"text":"` + strings.Repeat("x", 10001) + `"}`} {
+		o.meiC.want(400, "POST", path, body)
+		o.meiC.want(400, "PUT", path+"/"+mine, body)
+	}
+	o.meiC.want(404, "PUT", goalPath(o.mei, other, "/comments/"+mine), `{"text":"X"}`)
+	o.meiC.want(404, "DELETE", goalPath(o.mei, other, "/comments/"+mine), "")
+	o.meiC.want(404, "DELETE", path+"/abc", "")
+	for _, one := range [][3]string{{"GET", path, ""}, {"POST", path, `{"text":"X"}`}, {"PUT", path + "/" + mine, `{"text":"X"}`}, {"DELETE", path + "/" + mine, ""}} {
+		o.jonas.want(403, one[0], one[1], one[2])
+		o.ada.want(404, one[0], strings.Replace(one[1], "/"+o.mei+"/", "/"+o.other+"/", 1), one[2])
+	}
+	o.meiC.want(204, "DELETE", path+"/"+mine, "")
+	o.ada.want(204, "DELETE", path+"/"+theirs, "")
+	equal(t, "none", see(o.meiC), "")
+	o.meiC.want(201, "POST", path, `{"text":"Last"}`)
+	o.meiC.want(201, "POST", goalPath(o.mei, id, "/close"), "")
+	equal(t, "closed", see(o.meiC), "Last false false;")
+	o.meiC.want(403, "POST", path, `{"text":"X"}`)
+}
+
+func TestGoalAligned(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	bosses := setGoal(o.rosa, o.boss, "Best workshop in town", "")
+	closed := setGoal(o.rosa, o.boss, "Old", "")
+	o.rosa.want(201, "POST", goalPath(o.boss, closed, "/close"), "")
+	meis := setGoal(o.meiC, o.mei, "Repair e-bikes", "")
+	strange := setGoal(o.jonas, o.other, "Sell more", "")
+	id := setGoal(o.rosa, o.noa, "First aid", `,"alignsWithOptionId":`+bosses)
+	path := goalsPath(o.noa) + "/alignmentOptions"
+	options := func(c *client, query string) string {
+		t.Helper()
+		all := []string{}
+		for _, one := range c.want(200, "GET", path+query, "").at("alignsWithOptions").([]any) {
+			all = append(all, one.(map[string]any)["title"].(string))
+		}
+		return strings.Join(all, ";")
+	}
+	equal(t, "everyone above", options(o.rosa, ""), "Best workshop in town;Repair e-bikes")
+	equal(t, "what Mei may see", options(o.meiC, ""), "Repair e-bikes")
+	equal(t, "for a goal", options(o.rosa, "?goalId="+id), "Best workshop in town;Repair e-bikes")
+	o.rosa.want(404, "GET", path+"?goalId=0", "")
+	o.rosa.want(404, "GET", path+"?goalId="+meis, "")
+	o.noaC.want(403, "GET", path, "")
+	o.jonas.want(403, "GET", path, "")
+
+	// Mei may change the goal, but not see what it helps with.
+	aligned := func(c *client) any {
+		t.Helper()
+		return c.want(200, "GET", goalPath(o.noa, id, "/aggregate"), "").at("goal", "alignsWithOptionId")
+	}
+	equal(t, "Rosa", aligned(o.rosa), bosses)
+	equal(t, "Mei", aligned(o.meiC), nil)
+	equal(t, "Noa", aligned(o.noaC), nil)
+	for _, more := range []string{"", `,"alignsWithOptionId":null`} {
+		o.meiC.want(200, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, more))
+		equal(t, "still there", aligned(o.rosa), bosses)
+	}
+	o.noaC.want(200, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":`+meis))
+	equal(t, "not by the owner", aligned(o.rosa), bosses)
+	o.noaC.want(400, "POST", goalsPath(o.noa), goalBody("X", o.noa, `,"alignsWithOptionId":`+meis))
+	for _, wrong := range []string{strange, closed, id, "99999"} {
+		o.rosa.want(400, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":`+wrong))
+	}
+	// Mei doesn't learn whether a goal exists that they can't see.
+	o.meiC.want(400, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":`+bosses))
+	o.meiC.want(200, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":`+meis))
+	equal(t, "Mei's", aligned(o.meiC), meis)
+	o.rosa.want(200, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":0`))
+	equal(t, "none", aligned(o.rosa), nil)
+	// The one it has is an option even when it is closed.
+	o.rosa.want(200, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":`+meis))
+	o.meiC.want(201, "POST", goalPath(o.mei, meis, "/close"), "")
+	equal(t, "closed", options(o.rosa, "?goalId="+id), "Best workshop in town;Repair e-bikes")
+	o.rosa.want(200, "PUT", changePath(o.noa, id), goalBody("First aid", o.noa, `,"alignsWithOptionId":`+meis))
+	o.meiC.want(204, "DELETE", goalPath(o.mei, meis, ""), "")
+	equal(t, "deleted", aligned(o.rosa), nil)
+}
+
+func TestGoalAggregates(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	id := setGoal(o.meiC, o.mei, "Repair e-bikes", "")
+	o.meiC.want(200, "PUT", goalPath(o.mei, id, "/sharedWith"), `{"sharedWithEmployeeIds":[`+o.mei+","+o.other+`]}`)
+	done := setGoal(o.meiC, o.mei, "Done", `,"percentComplete":100`)
+	o.ada.want(201, "POST", goalPath(o.mei, id, "/comments"), `{"text":"Good"}`)
+	o.rosa.want(201, "POST", goalPath(o.mei, id, "/comments"), `{"text":"Yes"}`)
+	persons := func(r reply) string {
+		all := []string{}
+		for _, one := range r.at("persons").([]any) {
+			one := one.(map[string]any)
+			all = append(all, strings.TrimSpace(fmt.Sprint(one["displayFirstName"], " ", one["lastName"]))+fmt.Sprint(" ", one["employeeId"] != nil, " ", one["userId"] != nil))
+		}
+		return strings.Join(all, ";")
+	}
+	const everyone = "Mei Tanaka true true;Rosa Diaz true true;Jonas Weber true true;Ada Bello false true"
+	got := o.rosa.want(200, "GET", goalPath(o.mei, id, "/aggregate"), "")
+	equal(t, "persons", sorted(persons(got)), sorted(everyone))
+	equal(t, "may", fmt.Sprint(got.at("canAlign"), got.at("canCreateGoals")), "true true")
+	equal(t, "options", asJSON(got.at("alignsWithOptions")), "[]")
+	equal(t, "comments", len(got.at("comments").([]any)), 2)
+	equal(t, "Mei can't align", o.meiC.want(200, "GET", goalPath(o.mei, id, "/aggregate"), "").at("canAlign"), false)
+
+	all := "/api/v1_2/performance/employees/" + o.mei + "/goals/aggregate"
+	got = o.meiC.want(200, "GET", all, "")
+	equal(t, "goals", titles(got), "Repair e-bikes;Done")
+	equal(t, "all persons", sorted(persons(got)), sorted(everyone))
+	equal(t, "counts", asJSON(got.at("comments")), `[{"commentCount":2,"goalId":"`+id+`"},{"commentCount":0,"goalId":"`+done+`"}]`)
+	equal(t, "filters", got.at("filters", "filters", 1, "count"), 1.0)
+	got = o.meiC.want(200, "GET", all+"?filter=status-completed", "")
+	equal(t, "selected", got.at("selectedFilter"), "status-completed")
+	equal(t, "completed", titles(got), "Done")
+	equal(t, "only Mei", persons(got), "Mei Tanaka true true")
+	o.jonas.want(403, "GET", all, "")
+	o.jonas.want(200, "GET", goalPath(o.mei, id, "/aggregate"), "")
+	o.jonas.want(403, "GET", goalPath(o.mei, done, "/aggregate"), "")
+}
+
+func sorted(list string) string {
+	all := strings.Split(list, ";")
+	slices.Sort(all)
+	return strings.Join(all, ";")
 }

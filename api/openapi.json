@@ -9546,8 +9546,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/canCreateGoals": {
@@ -9676,8 +9675,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/{goalId}": {
@@ -9858,8 +9856,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/{goalId}/close": {
@@ -10058,8 +10055,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       },
       "get": {
         "operationId": "list-goal-comments",
@@ -10144,8 +10140,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/{goalId}/comments/{commentId}": {
@@ -10215,8 +10210,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       },
       "put": {
         "operationId": "update-goal-comment",
@@ -10329,8 +10323,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/performance/employees/{employeeId}/goals/{goalId}/milestones/{milestoneId}/progress": {
@@ -10695,8 +10688,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1/time_off/requests": {
@@ -11941,8 +11933,7 @@
               }
             }
           }
-        },
-        "x-planned": "R1"
+        }
       }
     },
     "/api/v1_2/performance/employees/{employeeId}/goals/filters": {

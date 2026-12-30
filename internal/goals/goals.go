@@ -29,6 +29,15 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("PUT /api/v1/performance/employees/{employeeId}/goals/{goalId}/milestones/{milestoneId}/progress", as(s.tick))
 	mux.HandleFunc("POST /api/v1/performance/employees/{employeeId}/goals/{goalId}/close", as(s.end))
 	mux.HandleFunc("POST /api/v1/performance/employees/{employeeId}/goals/{goalId}/reopen", as(s.reopen))
+	mux.HandleFunc("GET /api/v1/performance/employees/{employeeId}/goals/shareOptions", as(s.shareOptions))
+	mux.HandleFunc("GET /api/v1/performance/employees/{employeeId}/goals/alignmentOptions", as(s.alignmentOptions))
+	mux.HandleFunc("GET /api/v1/performance/employees/{employeeId}/goals/{goalId}/aggregate", as(s.one))
+	mux.HandleFunc("GET /api/v1_2/performance/employees/{employeeId}/goals/aggregate", as(s.dashboard))
+	mux.HandleFunc("PUT /api/v1/performance/employees/{employeeId}/goals/{goalId}/sharedWith", as(s.share))
+	mux.HandleFunc("GET /api/v1/performance/employees/{employeeId}/goals/{goalId}/comments", as(s.listComments))
+	mux.HandleFunc("POST /api/v1/performance/employees/{employeeId}/goals/{goalId}/comments", as(s.comment))
+	mux.HandleFunc("PUT /api/v1/performance/employees/{employeeId}/goals/{goalId}/comments/{commentId}", as(s.changeComment))
+	mux.HandleFunc("DELETE /api/v1/performance/employees/{employeeId}/goals/{goalId}/comments/{commentId}", as(s.removeComment))
 }
 
 // most is how many goals or comments BambooHR's lists have, and a page of ours.
@@ -55,8 +64,8 @@ type goal struct {
 }
 
 type aligned struct {
-	ID    int64
-	Title string
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
 }
 
 type milestone struct {
@@ -278,4 +287,85 @@ func (s *Service) filters(w http.ResponseWriter, r *http.Request, v *access.View
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"filters": all})
 	return nil
+}
+
+// one answers with everything about a goal.
+func (s *Service) one(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	ctx := r.Context()
+	g, may, err := find(r, s.DB, v, false)
+	if err != nil {
+		return err
+	}
+	written, err := newest(ctx, s.DB, v, g)
+	if err != nil {
+		return err
+	}
+	persons, err := around(ctx, s.DB, v, []*goal{g})
+	if err != nil {
+		return err
+	}
+	all := []aligned{}
+	if may.Align {
+		all, err = options(ctx, s.DB, v, g.employee, g)
+	} else if g.aligned != nil {
+		all = append(all, *g.aligned)
+	}
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"goal": asAnswer(v, g), "canAlign": may.Align, "canCreateGoals": maySet(v, g.employee),
+		"alignsWithOptions": all, "comments": written, "persons": persons})
+	return nil
+}
+
+// dashboard answers with the goals of an employee and what goes with them.
+func (s *Service) dashboard(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	ctx := r.Context()
+	employee, err := s.ofEmployee(r, v)
+	if err != nil {
+		return err
+	}
+	selected, all, err := s.chosen(r, v, employee)
+	if err != nil {
+		return err
+	}
+	filters, err := s.filtersOf(ctx, v, employee)
+	if err != nil {
+		return err
+	}
+	persons, err := around(ctx, s.DB, v, all)
+	if err != nil {
+		return err
+	}
+	counts, err := countComments(ctx, s.DB, all)
+	if err != nil {
+		return err
+	}
+	type written struct {
+		Goal  string `json:"goalId"`
+		Count int    `json:"commentCount"`
+	}
+	comments := []written{}
+	for _, g := range all {
+		comments = append(comments, written{text(g.id), counts[g.id]})
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"canAlign": may(v, &goal{employee: employee}).Align, "canCreateGoals": maySet(v, employee),
+		"filters": map[string]any{"filters": filters}, "selectedFilter": selected, "goals": asAnswers(v, all), "persons": persons, "comments": comments})
+	return nil
+}
+
+func countComments(ctx context.Context, db querier, goals []*goal) (map[int64]int, error) {
+	ids := []int64{}
+	for _, g := range goals {
+		ids = append(ids, g.id)
+	}
+	rows, err := db.Query(ctx, "SELECT goal_id, count(*) FROM goal_comments WHERE goal_id = ANY ($1) GROUP BY goal_id", ids)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[int64]int{}
+	var id int64
+	var n int
+	_, err = pgx.ForEachRow(rows, []any{&id, &n}, func() error { counts[id] = n; return nil })
+	return counts, err
 }

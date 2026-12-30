@@ -59,6 +59,8 @@ func (p problems) progress(percent int, on *string, today string) {
 	}
 }
 
+const ownerMissing = "It must have the id of the employee whose goal it is."
+
 // basics are what every goal has.
 type basics struct {
 	Title       string  `json:"title"`
@@ -76,7 +78,7 @@ func (b *basics) check(p problems, employee int64) {
 		p["dueDate"] = "It must be a day like 2026-12-31."
 	}
 	if !contains(b.Shared, employee) {
-		p["sharedWithEmployeeIds"] = "It must have the id of the employee whose goal it is."
+		p["sharedWithEmployeeIds"] = ownerMissing
 	}
 }
 
@@ -116,6 +118,9 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		body.Percent = 0
 	}
 	wrong.progress(body.Percent, body.On, v.Today)
+	if body.Aligned != nil && *body.Aligned != 0 && !may(v, &goal{employee: employee}).Align {
+		wrong["alignsWithOptionId"] = "Nobody aligns their own goals."
+	}
 	if err := wrong.err(); err != nil {
 		return err
 	}
@@ -137,6 +142,13 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewe
 					return err
 				}
 			}
+		}
+		made := &goal{id: id, employee: employee}
+		if err := setShares(ctx, tx, v, made, body.Shared); err != nil {
+			return err
+		}
+		if err := align(ctx, tx, v, made, body.Aligned); err != nil {
+			return err
 		}
 		g, err = again(ctx, tx, v, id)
 		return err
@@ -330,6 +342,15 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		if _, err := tx.Exec(ctx, `UPDATE goals SET title = $2, description = CASE WHEN $3 THEN coalesce($4, '') ELSE description END, due = $5::text::date, with_milestones = $6, changed_at = now()
 			WHERE id = $1`, g.id, body.Title, body.Description.is, body.Description.value, body.Due, steps); err != nil {
 			return err
+		}
+		if err := setShares(ctx, tx, v, g, body.Shared); err != nil {
+			return err
+		}
+		// The owner's own wish is left out, as the description says.
+		if body.Aligned.is && may(v, g).Align {
+			if err := align(ctx, tx, v, g, body.Aligned.value); err != nil {
+				return err
+			}
 		}
 		if body.Percent != nil {
 			if *body.Percent == 100 && body.On == nil {
