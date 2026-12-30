@@ -57,7 +57,7 @@ test('who joined and who left', async ({ page }) => {
 })
 
 test('make a list, export it, save it and share it', async ({ page }) => {
-  const { name, last, zoe } = await department(page)
+  const { name, last } = await department(page)
   await open(page, '/reports?tab=lists')
   await page.getByRole('button', { name: 'New list' }).click()
   const dialog = page.locator('dialog[open]')
@@ -101,11 +101,21 @@ test('make a list, export it, save it and share it', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   await expect(page).toHaveURL(/list=\d+/)
+})
 
+test('open a list that someone else shares', async ({ page }) => {
+  const { name, last, zoe } = await department(page)
+  const { fields } = await (await page.request.get('/api/serenehr/1/reports/fields')).json()
+  const option = fields.find((f: { name: string }) => f.name === 'department').options.find((o: { label: string }) => o.label === name).value
+  const title = `Birthdays ${unique()}`
+  const { id } = await (await page.request.post('/api/serenehr/1/reports/lists', { data: { name: title, shared: true, choices: {
+    fields: ['displayName', 'birthDate', 'department'], who: 'working', day: '', sort: 'displayName', down: true, filters: [{ field: 'department', any: [option] }],
+  } } })).json()
+  const dialog = page.locator('dialog[open]')
+  const table = page.getByRole('table')
   // Zoe gets those whom she may see, and not Ivo's birth date.
-  const address = page.url()
   await signInAs(page, zoe.email)
-  await page.goto(address)
+  await open(page, `/reports?tab=lists&list=${id}`)
   await expect(table.getByRole('row')).toHaveText(['Name shown to othersDate of birthDepartment', `Zoe ${last}Feb 3, 1990${name}`, `Ivo ${last}No access${name}`])
   await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(0)
   await checkPage(page)

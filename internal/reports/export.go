@@ -18,14 +18,26 @@ import (
 // mostExported is how many people a file can have.
 const mostExported = 10_000
 
+// formula finds what a spreadsheet could run: at the start of a value, and after a character
+// that separates cells for some spreadsheets, whichever one the file uses.
+var (
+	formula = regexp.MustCompile(`^(?:[\t\r\n]|[\s"]*[=+\-@＝＋－＠])`)
+	inside  = regexp.MustCompile(`([,;\t\r\n][\s"]*)([=+\-@＝＋－＠])`)
+)
+
 // harmless keeps a spreadsheet from running a value as a formula. Anyone can choose their own
 // preferred name, and HR opens the file.
 func harmless(text string) string {
-	if text != "" && strings.ContainsRune("=+-@\t\r\n＝＋－＠", []rune(text)[0]) {
-		return "'" + text
+	start := ""
+	if formula.MatchString(text) {
+		start = "'"
 	}
-	return text
+	return start + inside.ReplaceAllString(text, "$1'$2")
 }
+
+// separators are what Excel expects between cells where these languages are usual. It reads
+// a file with commas as a single column there.
+var separators = map[string]rune{"de": ';', "fr": ';', "pt-BR": ';'}
 
 var notInKeys = regexp.MustCompile(`\W`)
 
@@ -59,6 +71,10 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		return err
 	}
 	if len(found.people) > mostExported {
+		// The number of people can tell something too.
+		if err := found.opened.Save(r.Context(), s.DB, v); err != nil {
+			return err
+		}
 		return httpapi.Fail(http.StatusRequestEntityTooLarge, fmt.Sprintf("A file can have at most %d people.", mostExported))
 	}
 
@@ -66,6 +82,9 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	file := bytes.NewBufferString("\ufeff")
 	lines := csv.NewWriter(file)
 	lines.UseCRLF = true
+	if separator, ok := separators[body.Language]; ok {
+		lines.Comma = separator
+	}
 	var line []string
 	for _, f := range found.fields {
 		name := mail.Translate(body.Language, "field."+f.Name)
@@ -99,14 +118,17 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	}
 
 	// Without the entries there must be no file.
-	if err := s.note(r.Context(), v, found.people, found.opened); err != nil {
+	for _, p := range found.people {
+		found.shown(v, p, found.fields)
+	}
+	if err := found.opened.Save(r.Context(), s.DB, v); err != nil {
 		return err
 	}
 	ids, names := []int64{}, []string{}
 	for _, p := range found.people {
 		ids = append(ids, p.ID)
 	}
-	for _, f := range found.opened {
+	for _, f := range found.loaded {
 		names = append(names, f.Name)
 	}
 	slices.Sort(ids)

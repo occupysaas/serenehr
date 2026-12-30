@@ -25,13 +25,20 @@ func TestStays(t *testing.T) {
 		{"back twice", "2025-02-01", "", "2018-01-01 2019-01-01x 2020-01-01 2023-05-01x 2025-02-01", "2018-01-01>2019-01-01 2020-01-01>2023-05-01 2025-02-01>"},
 		{"back and left again", "2022-02-01", "", "2018-01-01 2019-01-01x 2022-02-01 2023-05-01x", "2018-01-01>2019-01-01 2022-02-01>2023-05-01"},
 		{"only a first day, which doesn't count", "2020-01-01", "2010-01-01", "2020-01-01", "2020-01-01>"},
-		{"never came", "2026-07-01", "", "2026-07-01 2026-06-20x", ""},
+		{"never came", "2026-07-01", "", "2026-06-20x", ""},
+		{"never came, but the first status is still there", "2026-07-01", "", "2026-06-20x 2026-07-01", "2026-07-01>"},
+		{"back on the day it ended", "2025-02-01", "", "2020-01-01 2025-02-01x 2025-02-01", "2020-01-01>2025-02-01 2025-02-01>"},
+		{"back on the day it ended, with the first day", "2025-02-01", "2019-07-01", "2020-01-01 2025-02-01x 2025-02-01", "2019-07-01>2025-02-01 2025-02-01>"},
+		{"back a day after it ended", "2025-02-01", "", "2020-01-01 2025-02-01x 2025-02-02", "2020-01-01>2025-02-01 2025-02-02>"},
 		{"corrected on the same day", "2020-01-01", "", "2020-01-01 2023-05-01x 2023-05-01", "2020-01-01>"},
 		{"left on the day of hire", "2020-01-01", "", "2020-01-01 2020-01-01x", ""},
 	} {
 		var rows []change
 		for i, day := range strings.Fields(one.rows) {
 			day, ends := strings.CutSuffix(day, "x")
+			if i > 0 && day < rows[i-1].day {
+				t.Fatalf("%s: rows are always in order", one.name)
+			}
 			rows = append(rows, change{day: day, ends: ends, row: i})
 		}
 		var got []string

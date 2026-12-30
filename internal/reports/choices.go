@@ -142,8 +142,11 @@ type list struct {
 	people []employees.Record
 	// leftOut is how many are missing because the reader may not see a value that decides.
 	leftOut int
-	// opened are the fields that whoever is in the list shows: those of the filters too.
-	opened []*fields.Field
+	// loaded are the fields that whoever is in the list shows: those of the filters too.
+	loaded []*fields.Field
+	// opened is what the log gets, whatever part is shown: everyone whose sensitive value
+	// decided. Otherwise someone could find out a birth date by searching, without an entry.
+	opened access.Opened
 }
 
 // run finds the people for checked choices.
@@ -172,13 +175,13 @@ func (s *Service) run(ctx context.Context, v *access.Viewer, c *Choices) (*list,
 	if sort != nil {
 		deciding = append(deciding, sort)
 	}
-	found.opened = slices.Clone(found.fields)
+	found.loaded = slices.Clone(found.fields)
 	for _, f := range deciding {
-		if !slices.Contains(found.opened, f) {
-			found.opened = append(found.opened, f)
+		if !slices.Contains(found.loaded, f) {
+			found.loaded = append(found.loaded, f)
 		}
 	}
-	people, err := employees.LoadOn(ctx, s.DB, v, day, found.opened, nil)
+	people, err := employees.LoadOn(ctx, s.DB, v, day, found.loaded, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -197,6 +200,7 @@ func (s *Service) run(ctx context.Context, v *access.Viewer, c *Choices) (*list,
 			found.leftOut++
 			continue
 		}
+		found.shown(v, *p, deciding)
 		if c.Who == "working" && !on(stays, day) || slices.ContainsFunc(c.Filters, func(f Filter) bool { return !f.matches(p.Values[f.field.Name]) }) {
 			continue
 		}
@@ -253,17 +257,13 @@ func compare(f *fields.Field, a, b *string, down bool) int {
 	return result
 }
 
-// note writes into the log which sensitive fields of these people the reader gets to see.
-func (s *Service) note(ctx context.Context, v *access.Viewer, people []employees.Record, shown []*fields.Field) error {
-	var opened access.Opened
-	for _, p := range people {
-		for _, f := range shown {
-			if p.Values[f.Name] != nil {
-				opened.Add(v, p.ID, f)
-			}
+// shown notes that the reader gets to know these fields of someone.
+func (l *list) shown(v *access.Viewer, p employees.Record, all []*fields.Field) {
+	for _, f := range all {
+		if p.Values[f.Name] != nil {
+			l.opened.Add(v, p.ID, f)
 		}
 	}
-	return opened.Save(ctx, s.DB, v)
 }
 
 type row struct {
@@ -293,7 +293,10 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		return err
 	}
 	people, more := cut(found.people, body.Page)
-	if err := s.note(r.Context(), v, people, found.opened); err != nil {
+	for _, p := range people {
+		found.shown(v, p, found.fields)
+	}
+	if err := found.opened.Save(r.Context(), s.DB, v); err != nil {
 		return err
 	}
 	rows := []row{}

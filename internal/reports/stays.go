@@ -23,33 +23,37 @@ func (s stay) on(day string) bool { return s.from <= day && (s.to == "" || day <
 //
 // The day of hire is the start, whenever the status was entered. If employment ended before it,
 // it belongs to the time after that, and the first time starts with the original day of hire
-// or the first status.
+// or the first status. Without either nobody was here before: they were to come and didn't.
 func stays(hired, original string, rows []change) []stay {
-	// Of two rows with the same day, the later one counts.
+	// left is the last time that employment ended before the day of hire, or on it for
+	// someone who worked here until then.
+	left, worked := "", original != "" && original < hired
+	for _, r := range rows {
+		if r.ends && r.day > original && (r.day < hired || r.day == hired && worked) {
+			left = r.day
+		}
+		worked = worked || !r.ends && r.day < hired
+	}
+	// Of two rows with the same day, the later one counts. Only who ended and was hired again
+	// on that day has both.
 	var all []change
 	for _, r := range rows {
-		if n := len(all); n > 0 && all[n-1].day == r.day {
+		if n := len(all); n > 0 && all[n-1].day == r.day && !(all[n-1].ends && !r.ends && r.day == left && left == hired) {
 			all[n-1] = r
 		} else {
 			all = append(all, r)
 		}
 	}
-	// left is the last time that employment ended before the day of hire.
-	left := ""
-	for _, r := range all {
-		if r.ends && r.day <= hired && r.day > original {
-			left = r.day
-		}
-	}
-	first := hired
-	if left != "" && left < hired || hired == "" {
+	first, here := hired, true
+	if left != "" || hired == "" {
 		first = original
 		if first == "" && len(all) > 0 && !all[0].ends {
 			first = all[0].day
 		}
+		here = left == "" || first != ""
 	}
 	var found []stay
-	now, here := stay{from: first}, true
+	now := stay{from: first}
 	for i, r := range all {
 		switch {
 		case r.ends && here:

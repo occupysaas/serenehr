@@ -330,6 +330,16 @@ func TestListHidesValues(t *testing.T) {
 	}
 	o.lena.want(200, "POST", reportsPath+"/run", `{"choices":{"fields":["firstName"],"filters":[{"field":"birthDate","given":true}],`+everyone+`},"page":1}`)
 	equal(t, "found by it", last(), "Lena Koch view 3 [birthDate]")
+	// Nobody finds out a value without an entry: not with a page after the last, and not if it fits nobody.
+	search := func(filters string, page int) {
+		t.Helper()
+		before := o.ada.want(200, "GET", logPath+"?kind=views", "").at("results", 0, "id")
+		o.lena.want(200, "POST", reportsPath+"/run", fmt.Sprintf(`{"choices":{"fields":["firstName"],"filters":[%s],%s},"page":%d}`, filters, everyone, page))
+		equal(t, "searched by it", last(), "Lena Koch view 3 [birthDate]")
+		equal(t, "a new entry", o.ada.want(200, "GET", logPath+"?kind=views", "").at("results", 0, "id") != before, true)
+	}
+	search(`{"field":"birthDate","from":"1990-02-01"}`, 2)
+	search(`{"field":"firstName","contains":"mei"},{"field":"birthDate","from":"2000-01-01"}`, 1)
 	o.lena.want(200, "POST", reportsPath+"/run", `{"choices":{"fields":["firstName","city"],`+noFilters+`,`+everyone+`},"page":1}`)
 	equal(t, "shown", last(), "Lena Koch view 3 [city]")
 }
@@ -368,9 +378,9 @@ func TestExport(t *testing.T) {
 	const some = `"filters":[{"field":"supervisor","given":true},{"field":"lastName","contains":"a"}],` + everyone + `,` + byName
 	const mei = `Mei,Tanaka,"'=HYPERLINK(""https://example.com"",""Mei"")",1990-02-03,`
 	equal(t, "German", export(o.lena, fields+some, "de"),
-		"Vorname,Nachname,Rufname,Geburtsdatum,Geschlecht,Vergütung,Vergütung: Währung,Mobiltelefon\r\n"+
-			"Ben,Adler,,,,,,\r\n"+mei+"Weiblich,100000.00,USD,'+1 555-0100\r\n"+"Omar,Adler,,,,,,\r\n"+
-			"נועה,\"Levi, \"\"Noa\"\"\",,1991-02-03,,,,\r\n")
+		"Vorname;Nachname;Rufname;Geburtsdatum;Geschlecht;Vergütung;Vergütung: Währung;Mobiltelefon\r\n"+
+			"Ben;Adler;;;;;;\r\n"+strings.NewReplacer("Mei,", "Mei;", "Tanaka,", "Tanaka;", ")\",", ")\";", "03,", "03;").Replace(mei)+"Weiblich;100000.00;USD;'+1 555-0100\r\n"+"Omar;Adler;;;;;;\r\n"+
+			"נועה;\"Levi, \"\"Noa\"\"\";;1991-02-03;;;;\r\n")
 	entries := o.ada.want(200, "GET", logPath+"?kind=views", "").at("results").([]any)
 	log := ""
 	for _, e := range entries[:2] {
@@ -392,6 +402,9 @@ func TestExport(t *testing.T) {
 	equal(t, "10,000 people", strings.Count(export(o.ada, `"fields":["firstName"],`+noFilters+`,`+everyone, "en"), "\r\n"), 10001)
 	o.exec("INSERT INTO employees (first_name, last_name) VALUES ('One', 'More')")
 	o.ada.want(413, "POST", reportsPath+"/export", body)
+	o.lena.want(413, "POST", reportsPath+"/export", `{"choices":{"fields":["firstName"],`+noFilters+`,`+everyone+`,"sort":"birthDate"},"language":"en"}`)
+	refused := o.ada.want(200, "GET", logPath+"?kind=views", "").at("results", 0).(map[string]any)
+	equal(t, "too many, and still in the log", fmt.Sprint(refused["by"], refused["action"], refused["fields"]), "Lena Kochview[birthDate]")
 }
 
 func TestSavedLists(t *testing.T) {

@@ -47,7 +47,7 @@ left and came back is in both lists.
 
 ## Export
 
-- CSV in UTF-8, with the names of the fields in the reader's language. Dates are written `2026-12-31` and
+- CSV in UTF-8, with semicolons where the language expects them, with the names of the fields in the reader's language. Dates are written `2026-12-31` and
   money as a number with its currency in a column of its own, so spreadsheets can sort them.
 - A cell that a spreadsheet would run as a formula gets an apostrophe before it. Anyone can type
   their own preferred name, and HR opens the file.
