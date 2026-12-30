@@ -82,6 +82,33 @@ $photos->uploadEmployeePhoto((int) $id, fopen('/site/photo.png', 'r'));
 // Without Async the library takes every answer for JSON: also a picture, and the empty one of a 204.
 $photos->getEmployeePhotoAsync((int) $id, 'small')->wait();
 
+// Employee files
+$empFiles = $client->employeeFiles();
+$empFiles->createEmployeeFileCategory(['Client Check H']);
+$listedFiles = $empFiles->listEmployeeFiles($id);
+$fileCatId = null;
+foreach ($listedFiles->getCategories() as $fc) {
+    if ($fc->getName() === 'Client Check H') {
+        $fileCatId = $fc->getId();
+    }
+}
+same('file category created', $fileCatId !== null, true);
+$empFiles->uploadEmployeeFile($id, 'Check H.png', $fileCatId, new SplFileObject('/site/photo.png'), 'no');
+$listedFiles = $empFiles->listEmployeeFiles($id);
+$uploadedFileId = null;
+$uploadedFileSize = null;
+foreach ($listedFiles->getCategories() as $fc) {
+    if ($fc->getId() === $fileCatId) {
+        $uploadedFileId = $fc->getFiles()[0]->getId();
+        $uploadedFileSize = $fc->getFiles()[0]->getSize();
+    }
+}
+same('file uploaded', $uploadedFileId !== null, true);
+same('file size', $uploadedFileSize, filesize('/site/photo.png'));
+$empFiles->updateEmployeeFile((int) $id, (int) $uploadedFileId, new Model\EmployeeFileUpdate(['name' => 'Renamed H.png', 'share_with_employee' => 'yes']));
+$empFiles->getEmployeeFileAsync((int) $id, (int) $uploadedFileId)->wait();
+$empFiles->deleteEmployeeFile((int) $id, (int) $uploadedFileId);
+
 // Holidays
 $holidays = $client->holidays();
 $day = $holidays->createCompanyHoliday(new Model\HolidayCreateCompanyHolidayRequestV1(['name' => "Founders' Day H", 'start_date' => new DateTime('2026-07-01'),

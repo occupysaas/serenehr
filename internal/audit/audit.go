@@ -3,9 +3,11 @@
 package audit
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -33,6 +35,7 @@ var subjects = map[string]string{
 	"api_tokens": "token", "oidc_links": "signInLink", "approval_rules": "approvalRule", "approvals": "approval", "stand_ins": "standIn", "time_off_requests": "timeOffRequest",
 	"away_feeds": "awayFeed", "change_requests": "changeRequest", "saved_lists": "savedList",
 	"goals": "goal", "goal_milestones": "goalMilestone", "goal_shares": "goalShare", "goal_comments": "goalComment",
+	"employee_files": "employeeFile", "employee_file_categories": "fileCategory",
 }
 
 // other are columns that aren't fields of an employee and are worth telling.
@@ -43,6 +46,7 @@ var other = map[string]string{
 	"work_week": "workWeek", "away_everyone": "awayEveryone", "away_feeds": "awayFeeds", "shared": "shared", "choices": "choices",
 	"title": "goalTitle", "description": "goalText", "text": "goalText", "due": "dueDate", "percent": "progress", "completed_on": "completed", "done_at": "completed", "closed_at": "closed",
 	"with_milestones": "milestones", "aligns_with": "alignedWith", "shared_with": "sharedWith",
+	"category_id": "category", "share_with_employee": "shared", "is_medical": "medical",
 }
 
 // names turns columns into the names that the interface knows. The others are left out.
@@ -55,6 +59,9 @@ func names(subject string, columns []string) []string {
 			name = column
 		case "role_members", "api_tokens", "oidc_links", "away_feeds":
 			name = ""
+		}
+		if strings.HasPrefix(column, access.FileCategoryPrefix) {
+			name = column
 		}
 		for _, f := range fields.All {
 			if f.Column == column && (f.Table == nil && subject == "employees" || f.Table != nil && f.Table.SQL == subject) {
@@ -117,12 +124,52 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	if cursor != nil {
 		before = &cursor.ID
 	}
+	// Exclude log entries of medical file categories that the reader has no access to,
+	// directly in SQL so pagination stays accurate.
+	hiddenMed := []string{}
+	type scopedMed struct {
+		Field   string  `json:"field"`
+		Allowed []int64 `json:"allowed"`
+	}
+	scoped := []scopedMed{}
+	if !v.User.Administrator {
+		medRows, err := s.DB.Query(r.Context(), "SELECT id FROM employee_file_categories WHERE is_medical")
+		if err != nil {
+			return err
+		}
+		var cid int64
+		if _, err := pgx.ForEachRow(medRows, []any{&cid}, func() error {
+			everyone, allowed := v.MedicalCategoryAccess(cid)
+			if everyone {
+				return nil
+			}
+			field := access.FileCategoryField(cid)
+			if len(allowed) == 0 {
+				hiddenMed = append(hiddenMed, field)
+			} else {
+				scoped = append(scoped, scopedMed{Field: field, Allowed: allowed})
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	scopedJSON, err := json.Marshal(scoped)
+	if err != nil {
+		return err
+	}
 	rows, err := s.DB.Query(r.Context(), `SELECT l.id, l.at, u.name, l.action, l.subject, l.employees, a.name, l.label, l.fields
 		FROM log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN users a ON a.id = l.account
 		WHERE ($1::bigint IS NULL OR l.employees @> ARRAY[$1::bigint] OR l.account = (SELECT user_id FROM employees WHERE id = $1))
 			AND ($2::bigint IS NULL OR l.user_id = (SELECT user_id FROM employees WHERE id = $2))
 			AND ($3 = '' OR (l.action IN ('view', 'export')) = ($3 = 'views')) AND ($4::bigint IS NULL OR l.id < $4)
-		ORDER BY l.id DESC LIMIT $5`, about, by, kind, before, pageSize+1)
+			AND NOT (l.fields && $6::text[])
+			AND NOT EXISTS (
+				SELECT 1 FROM jsonb_array_elements($7::jsonb) AS s
+				WHERE (s->>'field') = ANY(l.fields)
+					AND NOT (l.employees <@ ARRAY(SELECT (x)::bigint FROM jsonb_array_elements_text(s->'allowed') AS x))
+			)
+		ORDER BY l.id DESC LIMIT $5`, about, by, kind, before, pageSize+1, hiddenMed, scopedJSON)
 	if err != nil {
 		return err
 	}

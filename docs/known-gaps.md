@@ -10,7 +10,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F3 | Nothing sends email yet except `serenehr test-email`. | |
 | F3 | Pull requests aren't checked against GitHub's list of vulnerable packages. | `security.yml` checks each week and when packages change on `main`. |
 | F3 | If a proxy isn't named in `SERENEHR_PROXIES`, or someone on your own private network pretends to be one, wrong passwords are only counted for each account, not for each network. Counting them for the proxy would lock everyone out at once. | Name your proxies. The log warns when one isn't named. |
-| F3 | Files and S3 storage weren't copied. Photos are in the database. | E5 copies them. |
+| E5 | Files are kept in the database, up to 25 MiB each, rather than in S3. | Backups include all files automatically. |
 | F3 | Five languages, of Gidora's 31. | Later items add more once the pages have settled. |
 | F4 | BambooHR's API can also answer in XML, and does so for some operations when a program names no format. SereneHR always answers in JSON. | Ask for JSON, as BambooHR's own libraries do. |
 | F4 | Programs can't get access with OAuth yet, only with an API token. | C3 decides. |

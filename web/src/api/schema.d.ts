@@ -1002,6 +1002,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/file-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List file categories visible to the signed-in person */
+        get: operations["listFileCategories"];
+        put?: never;
+        /** Create a file category */
+        post: operations["createFileCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/file-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update a file category */
+        put: operations["updateFileCategory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List files of an employee in categories the viewer may see */
+        get: operations["getEmployeeFiles"];
+        put?: never;
+        /** Upload a file for an employee */
+        post: operations["uploadOwnEmployeeFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an employee file */
+        delete: operations["deleteOwnEmployeeFile"];
+        options?: never;
+        head?: never;
+        /** Rename, move, or change sharing of an employee file */
+        patch: operations["patchEmployeeFile"];
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -2146,6 +2217,7 @@ export interface components {
             account: components["schemas"]["LinkedAccount"] | null;
             canSeeTimeOff: boolean;
             canSeeGoals: boolean;
+            canSeeFiles: boolean;
         };
         AccountChoice: {
             /** @description The address of the account, or null for none. */
@@ -2203,7 +2275,7 @@ export interface components {
             reports: boolean;
         };
         /** @enum {string} */
-        Permission: "employees.add" | "lists.manage" | "holidays.manage" | "timeoff.manage" | "log.view";
+        Permission: "employees.add" | "lists.manage" | "holidays.manage" | "timeoff.manage" | "files.manage" | "log.view";
         Grant: {
             /** @enum {string} */
             scope: "self" | "reports" | "below" | "department" | "everyone";
@@ -2243,6 +2315,7 @@ export interface components {
             roles: components["schemas"]["Role"][];
             fields: components["schemas"]["RoleField"][];
             permissions: components["schemas"]["Permission"][];
+            fileCategories: components["schemas"]["RoleFileCategory"][];
         };
         RoleChange: {
             name: string;
@@ -2889,6 +2962,80 @@ export interface components {
         CommentPage: {
             comments: components["schemas"]["WrittenComment"][];
             hasMore: boolean;
+        };
+        RoleFileCategory: {
+            id: string;
+            name: string;
+            isMedical: boolean;
+            archived: boolean;
+        };
+        FileCategory: {
+            id: string;
+            slug: string;
+            name: string;
+            isMedical: boolean;
+            archived: boolean;
+            fileCount: number;
+        };
+        FileCategoryList: {
+            categories: components["schemas"]["FileCategory"][];
+            canManage: boolean;
+            canMedical: boolean;
+        };
+        FileCategoryCreate: {
+            name: string;
+            isMedical?: boolean;
+        };
+        FileCategoryCreated: {
+            id: string;
+            slug: string;
+            name: string;
+            isMedical: boolean;
+            archived: boolean;
+        };
+        FileCategoryUpdate: {
+            name: string;
+            isMedical?: boolean;
+            archived: boolean;
+        };
+        EmployeeFileItem: {
+            id: string;
+            categoryId: string;
+            name: string;
+            originalFileName: string;
+            size: number;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            shareWithEmployee: boolean;
+            canEdit: boolean;
+        };
+        EmployeeFileFolder: {
+            id: string;
+            slug: string;
+            name: string;
+            isMedical: boolean;
+            archived: boolean;
+            canUpload: boolean;
+            canEdit: boolean;
+            files: components["schemas"]["EmployeeFileItem"][];
+        };
+        EmployeeFilesResponse: {
+            employeeId: string;
+            categories: components["schemas"]["EmployeeFileFolder"][];
+        };
+        EmployeeFileUploaded: {
+            id: string;
+            categoryId: string;
+            name: string;
+            originalFileName: string;
+            size: number;
+            shareWithEmployee: boolean;
+        };
+        EmployeeFilePatch: {
+            name?: string;
+            categoryId?: string;
+            shareWithEmployee?: boolean;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -7226,6 +7373,390 @@ export interface operations {
                 };
             };
             /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFileCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileCategoryList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createFileCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileCategoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileCategoryCreated"];
+                };
+            };
+            /** @description Invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateFileCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileCategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getEmployeeFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeFilesResponse"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    uploadOwnEmployeeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    category: string;
+                    fileName?: string;
+                    share?: string;
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Uploaded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeFileUploaded"];
+                };
+            };
+            /** @description Invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Payload Too Large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteOwnEmployeeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchEmployeeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeeFilePatch"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -20,6 +20,7 @@ from bamboohr_sdk.models import (
     CreateGoalRequestMilestonesInner,
     Employee,
     EmployeeCursorPaginationQueryObject,
+    EmployeeFileUpdate,
     GetEmployeesFilterRequestObject,
     HolidayCompanyHolidayAudienceV1,
     HolidayCreateCompanyHolidayRequestV1,
@@ -104,6 +105,28 @@ photos = client.photos()
 photos.upload_employee_photo(int(new.id), "/site/photo.png", _content_type="multipart/form-data")
 picture = photos.get_employee_photo(int(new.id), "small")
 same("photo", base64.b64decode(json.loads(picture.raw_data)["fileBase64"])[:2], b"\xff\xd8")
+
+# Employee files
+emp_files = client.employee_files()
+emp_files.create_employee_file_category(["Client Check P"])
+listed_files = emp_files.list_employee_files(new.id)
+cat_id = next(c.id for c in listed_files.categories if c.name == "Client Check P")
+emp_files.upload_employee_file(
+    new.id,
+    file="/site/photo.png",
+    category=cat_id,
+    file_name="Check P.png",
+    share="no",
+    _content_type="multipart/form-data",
+)
+listed_files = emp_files.list_employee_files(new.id)
+uploaded_file = next(c.files[0] for c in listed_files.categories if c.id == cat_id)
+same("file name", uploaded_file.name, "Check P.png")
+same("file size", uploaded_file.size, os.path.getsize("/site/photo.png"))
+emp_files.update_employee_file(int(new.id), uploaded_file.id, EmployeeFileUpdate(name="Renamed P.png", share_with_employee="yes"))
+downloaded = emp_files.get_employee_file(int(new.id), uploaded_file.id)
+same("file bytes", len(downloaded), os.path.getsize("/site/photo.png"))
+emp_files.delete_employee_file(int(new.id), uploaded_file.id)
 
 # Holidays
 holidays = client.holidays()
