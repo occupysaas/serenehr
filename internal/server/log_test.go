@@ -205,7 +205,10 @@ func TestLogHasEveryTable(t *testing.T) {
 	without := map[string]string{
 		"log": "is the log", "time_off_schedules": "is told with its policy, whose schedule changes", "time_off_cuts": "is what a policy does by itself, and the entries tell it", "time_off_request_days": "belongs to a request that is in the log, and is never changed", "approval_decisions": "says itself who decided what and when, and is never changed", "schema_migrations": "is about the server", "history_changes": "comes with a change to a row that is in the log",
 		"sessions": "is signing in", "oidc_attempts": "is signing in", "sign_in_attempts": "is signing in", "known_browsers": "is signing in",
-		"employee_file_blobs": "holds raw file bytes; employee_files alone is in the log without turning 25 MiB into JSON",
+		"employee_file_blobs":     "holds raw file bytes; employee_files alone is in the log without turning 25 MiB into JSON",
+		"notifications":           "is derived from requests and decisions that are already in the log",
+		"notification_deliveries": "is the server's email outbox for requests and decisions already in the log",
+		"notification_sent":       "tracks per-recipient email message ids for the outbox",
 	}
 	rows, err := s.db.Query(t.Context(), `SELECT c.relname FROM pg_class c WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace
 		AND (SELECT coalesce(bit_or(g.tgtype), 0) & 28 FROM pg_trigger g WHERE g.tgrelid = c.oid AND g.tgname LIKE 'log\_%' AND NOT g.tgisinternal) <> 28`)

@@ -1156,6 +1156,33 @@ func (e LogEntryAction) Valid() bool {
 	}
 }
 
+// Defines values for NotificationKind.
+const (
+	ApprovalReminder NotificationKind = "approvalReminder"
+	ApprovalWaiting  NotificationKind = "approvalWaiting"
+	Deadline         NotificationKind = "deadline"
+	RequestApproved  NotificationKind = "requestApproved"
+	RequestRefused   NotificationKind = "requestRefused"
+)
+
+// Valid indicates whether the value is a known member of the NotificationKind enum.
+func (e NotificationKind) Valid() bool {
+	switch e {
+	case ApprovalReminder:
+		return true
+	case ApprovalWaiting:
+		return true
+	case Deadline:
+		return true
+	case RequestApproved:
+		return true
+	case RequestRefused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Permission.
 const (
 	EmployeesAdd   Permission = "employees.add"
@@ -4349,6 +4376,46 @@ type NewToken struct {
 	Token string `json:"token"`
 }
 
+// Notification defines model for Notification.
+type Notification struct {
+	CreatedAt  time.Time           `json:"createdAt"`
+	DueAt      *openapi_types.Date `json:"dueAt"`
+	EntityKind string              `json:"entityKind"`
+	Id         string              `json:"id"`
+	Kind       NotificationKind    `json:"kind"`
+	Link       string              `json:"link"`
+	Read       bool                `json:"read"`
+}
+
+// NotificationKind defines model for Notification.Kind.
+type NotificationKind string
+
+// NotificationList defines model for NotificationList.
+type NotificationList struct {
+	UnderscoreLinks struct {
+		Next *string `json:"next,omitempty"`
+	} `json:"_links"`
+	Results []Notification `json:"results"`
+	Unread  int            `json:"unread"`
+}
+
+// NotificationPreferences defines model for NotificationPreferences.
+type NotificationPreferences struct {
+	Email    bool    `json:"email"`
+	Language *string `json:"language"`
+}
+
+// NotificationPreferencesUpdate defines model for NotificationPreferencesUpdate.
+type NotificationPreferencesUpdate struct {
+	Email    *bool   `json:"email,omitempty"`
+	Language *string `json:"language,omitempty"`
+}
+
+// NotificationSettings defines model for NotificationSettings.
+type NotificationSettings struct {
+	Reminders bool `json:"reminders"`
+}
+
 // OwnAccess defines model for OwnAccess.
 type OwnAccess struct {
 	// EmployeeId The person's own employee record.
@@ -5396,6 +5463,12 @@ type ListLogParams struct {
 // ListLogParamsKind defines parameters for ListLog.
 type ListLogParamsKind string
 
+// ListNotificationsParams defines parameters for ListNotifications.
+type ListNotificationsParams struct {
+	// Cursor Where the next page starts.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // FinishSingleSignOnParams defines parameters for FinishSingleSignOn.
 type FinishSingleSignOnParams struct {
 	// State As sent to the provider.
@@ -6125,6 +6198,12 @@ type PreviewJobJSONRequestBody PreviewJobJSONBody
 
 // ChangeJobJSONRequestBody defines body for ChangeJob for application/json ContentType.
 type ChangeJobJSONRequestBody = JobChange
+
+// SetNotificationPreferencesJSONRequestBody defines body for SetNotificationPreferences for application/json ContentType.
+type SetNotificationPreferencesJSONRequestBody = NotificationPreferencesUpdate
+
+// SetNotificationSettingsJSONRequestBody defines body for SetNotificationSettings for application/json ContentType.
+type SetNotificationSettingsJSONRequestBody = NotificationSettings
 
 // ExportReportJSONRequestBody defines body for ExportReport for application/json ContentType.
 type ExportReportJSONRequestBody ExportReportJSONBody

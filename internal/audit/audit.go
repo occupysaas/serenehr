@@ -37,6 +37,7 @@ var subjects = map[string]string{
 	"goals": "goal", "goal_milestones": "goalMilestone", "goal_shares": "goalShare", "goal_comments": "goalComment",
 	"employee_files": "employeeFile", "employee_file_categories": "fileCategory",
 	"job_openings": "job", "job_teams": "jobTeam",
+	"notification_preferences": "notificationPreferences",
 }
 
 // other are columns that aren't fields of an employee and are worth telling.
@@ -51,6 +52,7 @@ var other = map[string]string{
 	"status": "state", "department_id": "department", "location_id": "location", "place": "place", "employment_type": "employmentType", "experience": "experience", "compensation": "pay",
 	"internal_code": "internalCode", "questions": "questions", "lead_id": "lead", "opening_id": "jobTeam", "active_on": "lastActive", "deleted_at": "deleted",
 	"careers": "careers", "company_name": "companyName", "careers_email": "careersEmail",
+	"reminders": "reminders", "language": "language",
 }
 
 // names turns columns into the names that the interface knows. The others are left out.

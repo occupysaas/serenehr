@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api, onRefused, type Schemas, type User } from '../api/client'
+import { useLocaleStore } from './locale'
 
 /** Who is signed in. The router loads it before the first page. It only decides
  * what to show: the server checks every request itself. */
@@ -10,6 +11,8 @@ export const useSessionStore = defineStore('session', () => {
   const access = ref<Schemas['OwnAccess']>()
   /** How many requests wait for the person. */
   const waiting = ref(0)
+  /** How many unread notifications the person has. */
+  const unread = ref(0)
 
   function set(who: User | null) {
     status.value = who ? 'signedIn' : 'signedOut'
@@ -17,17 +20,26 @@ export const useSessionStore = defineStore('session', () => {
     if (!who) {
       access.value = undefined
       waiting.value = 0
+      unread.value = 0
     }
   }
   async function enter(who: User | null) {
     if (who) access.value = (await api.GET('/api/serenehr/1/access').catch(() => undefined))?.data
     set(who)
     // No page has to wait for this.
-    if (who) void countWaiting()
+    if (who) {
+      void countWaiting()
+      void countUnread()
+      void useLocaleStore().syncOnSignIn()
+    }
   }
   async function countWaiting() {
     const reply = await api.GET('/api/serenehr/1/approvals/waiting/count').catch(() => undefined)
     if (reply?.data && status.value === 'signedIn') waiting.value = reply.data.count
+  }
+  async function countUnread() {
+    const reply = await api.GET('/api/serenehr/1/notifications').catch(() => undefined)
+    if (reply?.data && status.value === 'signedIn') unread.value = reply.data.unread
   }
   /** Whether to show what needs a permission. */
   const can = (permission: Schemas['Permission']) => !!access.value?.permissions.includes(permission)
@@ -58,5 +70,5 @@ export const useSessionStore = defineStore('session', () => {
     return { done: !!data, url: data?.url }
   }
 
-  return { status, user, access, waiting, countWaiting, can, load, signIn, signOut }
+  return { status, user, access, waiting, unread, countWaiting, countUnread, can, load, signIn, signOut }
 })

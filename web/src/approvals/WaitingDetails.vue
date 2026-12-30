@@ -41,6 +41,7 @@ const send = (note: string) => api.PUT('/api/serenehr/1/change-requests/{id}', {
 function saved() {
   void load()
   void session.countWaiting()
+  void session.countUnread()
 }
 </script>
 
