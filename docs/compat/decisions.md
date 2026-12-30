@@ -63,3 +63,4 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 57 | 2026-12-30 | T5 | Absences that follow each other without a day of work between them are one, with the id of the first request. | Two entries would tell that there were two reasons. |
 | 58 | 2026-12-30 | T5 | `timeOffTypeId` is missing for whoever may not see the category. | It would tell the reason. The description lets it be left out. |
 | 59 | 2026-12-30 | T5 | Calendar apps read a feed at a secret address, of which the database keeps only a hash. It has no more than colleagues see, even if its owner may see more. | Those apps can't sign in, and addresses get passed on. |
+| 60 | 2026-12-30 | T5 | For colleagues, a request that leaves out a day of work in its middle is two items with the same id. | One item would say that they are away on a day on which they work. Whoever may see the request gets it as one. |

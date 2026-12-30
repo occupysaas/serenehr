@@ -52,6 +52,7 @@ type Viewer struct {
 	Today string
 
 	active      bool
+	started     bool
 	permissions []string
 	// grants has the levels of fields by scope. * is every field.
 	grants map[string]map[string]Level
@@ -62,8 +63,8 @@ type Viewer struct {
 // Load finds out what u may do. Ask again for each request, so that a change counts at once.
 func Load(ctx context.Context, db *pgxpool.Pool, u auth.User, today string) (*Viewer, error) {
 	v := &Viewer{User: u, Today: today}
-	v.active = true
-	err := db.QueryRow(ctx, "SELECT e.id, "+fields.Find("status").Select()+" = 'Active' FROM "+fields.From+" WHERE e.user_id = $2", today, u.ID).Scan(&v.Employee, &v.active)
+	v.active, v.started = true, true
+	err := db.QueryRow(ctx, "SELECT e.id, "+fields.Find("status").Select()+" = 'Active', coalesce(e.hire_date <= $1::text::date, true) FROM "+fields.From+" WHERE e.user_id = $2", today, u.ID).Scan(&v.Employee, &v.active, &v.started)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -123,8 +124,8 @@ func (v *Viewer) InTeam(employee int64) bool {
 	return v.people["below"][employee] || v.people["department"][employee] || v.people["beside"][employee]
 }
 
-// Left says whether the viewer has a record and doesn't work here anymore.
-func (v *Viewer) Left() bool { return v.Employee != 0 && !v.active }
+// NotHere says whether the viewer has a record, but left or hasn't started yet.
+func (v *Viewer) NotHere() bool { return v.Employee != 0 && !(v.active && v.started) }
 
 // findPeople finds the people around the viewer today: below, in the same department, and
 // beside, which is their manager and who else has that manager.

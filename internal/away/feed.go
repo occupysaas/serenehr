@@ -18,8 +18,8 @@ import (
 )
 
 func (s *Service) feed(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	if v.Left() {
-		return errLeft
+	if v.NotHere() {
+		return errNotHere
 	}
 	type feed struct {
 		Team     bool       `json:"team"`
@@ -45,8 +45,8 @@ func (s *Service) feed(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 }
 
 func (s *Service) addFeed(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	if v.Left() {
-		return errLeft
+	if v.NotHere() {
+		return errNotHere
 	}
 	body, err := httpapi.ReadKnown[struct {
 		Team     *bool
@@ -134,7 +134,7 @@ func (s *Service) writeFeed(w http.ResponseWriter, r *http.Request, secret strin
 		return err
 	}
 	all, err := s.visible(r.Context(), v)
-	if errors.Is(err, errLeft) {
+	if errors.Is(err, errNotHere) {
 		return errNoFeed
 	}
 	if err != nil {
@@ -151,7 +151,7 @@ func (s *Service) writeFeed(w http.ResponseWriter, r *http.Request, secret strin
 	if all, err = s.absent(r.Context(), all, first, last); err != nil {
 		return err
 	}
-	events := []event{}
+	events, used := []event{}, map[string]bool{}
 	for _, p := range all {
 		for _, a := range p.Absences {
 			key := "away.event"
@@ -159,8 +159,14 @@ func (s *Service) writeFeed(w http.ResponseWriter, r *http.Request, secret strin
 				key = "away.eventPart"
 			}
 			title := strings.ReplaceAll(mail.Translate(language, key), "{name}", p.Name)
-			// The request stays the same while the window moves over the first days.
-			events = append(events, event{"away-" + strconv.FormatInt(a.Request, 10) + "@serenehr", title, a.Start, a.End})
+			// The id mostly stays the same while the window moves. A request that leaves out a day
+			// of work is in two absences, and apps show only one of two events with the same id.
+			uid := "away-" + strconv.FormatInt(a.Request, 10)
+			if used[uid] {
+				uid += "-" + a.Start
+			}
+			used[uid] = true
+			events = append(events, event{uid + "@serenehr", title, a.Start, a.End})
 		}
 	}
 	slices.SortStableFunc(events, func(a, b event) int { return cmp.Compare(a.Start, b.Start) })

@@ -40,7 +40,7 @@ func (s *Service) Routes(mux *http.ServeMux, as, browser func(access.Handler) ht
 	mux.HandleFunc("GET /api/v1/whos-out", as(s.whosOutV1))
 }
 
-var errLeft = httpapi.Fail(http.StatusForbidden, "Who is away is for people who work here.")
+var errNotHere = httpapi.Fail(http.StatusForbidden, "Who is away is for people who work here.")
 
 // Person is someone whom the viewer sees here.
 type Person struct {
@@ -80,8 +80,8 @@ func pick(all []Person, v *access.Viewer, f Filter) []Person {
 // visible has everyone whose absences v sees, by name. This is the rule: their own, those of
 // their team or of everyone if the company wants that, and those whose time off a role shows.
 func (s *Service) visible(ctx context.Context, v *access.Viewer) ([]Person, error) {
-	if v.Left() {
-		return nil, errLeft
+	if v.NotHere() {
+		return nil, errNotHere
 	}
 	if err := v.LoadTeam(ctx, s.DB); err != nil {
 		return nil, err
@@ -160,20 +160,24 @@ func (s *Service) Away(ctx context.Context, v *access.Viewer, f Filter, first, l
 }
 
 func (s *Service) absent(ctx context.Context, all []Person, first, last string) ([]Person, error) {
-	// Absences are joined with days around what was asked for.
-	low, high := addDays(first, -31), addDays(last, 31)
+	// Absences are joined with days around what was asked for. Whoever may see someone's time off
+	// isn't bound to the window, and needs only those. Others may not see beyond the window, and
+	// aren't looked at if nothing of it was asked for.
+	near, far := addDays(first, -31), addDays(last, 31)
+	low, high := near, far
 	ids := []int64{}
+	all = slices.DeleteFunc(all, func(p Person) bool { return !p.Private && (p.last < first || last < p.first) })
 	for i := range all {
 		p := &all[i]
 		if p.Private {
-			p.first, p.last = min(p.first, low), max(p.last, high)
+			p.first, p.last = near, far
 		}
+		low, high = min(low, p.first), max(high, p.last)
 		ids = append(ids, p.ID)
 	}
 	if len(all) == 0 {
 		return all, nil
 	}
-	low, high = slices.MinFunc(all, func(a, b Person) int { return cmp.Compare(a.first, b.first) }).first, slices.MaxFunc(all, func(a, b Person) int { return cmp.Compare(a.last, b.last) }).last
 	rows, err := s.DB.Query(ctx, `SELECT q.employee_id, d.day::text, min(q.id), coalesce(sum(d.amount) FILTER (WHERE t.units = 'days'), 0)::float8, coalesce(sum(d.amount) FILTER (WHERE t.units = 'hours'), 0)::float8
 		FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id JOIN time_off_types t ON t.id = q.type_id
 		WHERE q.state = 'approved' AND q.employee_id = ANY($1) AND d.day BETWEEN $2::text::date AND $3::text::date GROUP BY 1, 2 ORDER BY 1, 2`, ids, low, high)
@@ -198,20 +202,18 @@ func (s *Service) absent(ctx context.Context, all []Person, first, last string) 
 	for _, p := range all {
 		ids = append(ids, p.ID)
 	}
-	weeks, err := calendar.DaysOf(ctx, s.DB, ids, low, high, high)
+	plan, err := calendar.Load(ctx, s.DB, ids, low, high, high)
 	if err != nil {
 		return nil, err
 	}
 	out := []Person{}
 	for _, p := range all {
-		hours := map[string]float64{}
-		for _, day := range weeks[p.ID] {
-			hours[day.Date] = day.Hours
-		}
+		// Only the days that matter are worked out, because there can be thousands of people.
+		hours := func(day string) float64 { return plan.Day(p.ID, day).Hours }
 		var of []Day
 		for _, day := range days[p.ID] {
 			// A day that became free after someone took it is still theirs.
-			if h := hours[day.Date]; h > 0 {
+			if h := hours(day.Date); h > 0 {
 				day.Part += day.hours / h
 			} else {
 				day.Part = 1
@@ -220,7 +222,7 @@ func (s *Service) absent(ctx context.Context, all []Person, first, last string) 
 		}
 		// Nothing outside of what the viewer may know has a say in what is joined.
 		of = slices.DeleteFunc(of, func(day Day) bool { return day.Date < p.first || day.Date > p.last })
-		for _, a := range absences(of, func(day string) bool { return hours[day] > 0 }) {
+		for _, a := range absences(of, func(day string) bool { return hours(day) > 0 }) {
 			if a.End >= first && a.Start <= last {
 				p.Absences = append(p.Absences, a)
 			}

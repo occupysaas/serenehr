@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -542,4 +543,77 @@ func TestApproverSeesWhoElseIsAway(t *testing.T) {
 	o.exec("UPDATE time_off_requests SET starts = '2027-06-21', ends = '2027-06-21' WHERE state = 'requested' AND starts = '2026-07-06'")
 	o.exec("UPDATE time_off_request_days SET day = '2027-06-21' WHERE request_id = (SELECT id FROM time_off_requests WHERE starts = '2027-06-21')")
 	equal(t, "too far ahead", strings.SplitN(others(o.rosa, waiting), " ", 2)[0], "null")
+}
+
+// A request can leave out a day in the middle. Calendar apps show only one of two events with
+// the same UID.
+func TestFeedOfRequestWithGap(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	o.ada.want(201, "PUT", askPath(o.mei), asked("approved", o.vacation, "2026-07-06", "2026-07-08", `,"dates":[{"ymd":"2026-07-06","amount":1},{"ymd":"2026-07-07","amount":0},{"ymd":"2026-07-08","amount":1}]`))
+	uids := func() []string {
+		t.Helper()
+		_, _, text := o.read(subscribe(o.omarC, true, "en"))
+		var all []string
+		for line := range strings.SplitSeq(text, "\r\n") {
+			if uid, ok := strings.CutPrefix(line, "UID:"); ok {
+				all = append(all, uid)
+			}
+		}
+		return all
+	}
+	all := uids()
+	if len(all) != 2 || all[0] == all[1] {
+		t.Error(all)
+	}
+	equal(t, "again", fmt.Sprint(uids()), fmt.Sprint(all))
+}
+
+func TestAwayBeforeTheFirstDay(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	o.off(o.mei, o.vacation, "approved", "2026-07-06", "2026-07-06", "1")
+	id, zoe := o.member("Zoe", `"reportsTo":"`+o.boss+`"`)
+	path := subscribe(zoe, true, "en")
+	request := o.ask("2026-07-08", "2026-07-08", "")
+	o.ada.want(204, "PUT", awayPath+"/settings", `{"everyone":true,"feeds":true}`)
+	equal(t, "works here", absent(zoe, "month=2026-07"), "Mei 07-06..07-06")
+	// Zoe stands in for Rosa before the first day, and may decide without seeing who is away.
+	o.exec("UPDATE employees SET hire_date = '2026-06-16' WHERE id = $1::text::bigint", id)
+	o.exec("INSERT INTO stand_ins (employee_id, stand_in_id, starts, ends) VALUES ($1::text::bigint, $2::text::bigint, '2026-06-01', '2026-06-30')", o.boss, id)
+	zoe.want(403, "GET", awayPath, "")
+	zoe.want(403, "GET", whosOut, "")
+	zoe.want(403, "GET", feedPath, "")
+	zoe.want(403, "POST", feedPath, `{"team":true,"language":"en"}`)
+	status, _, _ := o.read(path)
+	equal(t, "feed", status, 404)
+	waiting := zoe.want(200, "GET", "/api/serenehr/1/time-off/waiting", "")
+	equal(t, "waiting", fmt.Sprint(waiting.at("requests", 0, "id"), waiting.at("requests", 0, "away")), fmt.Sprint(request, "<nil>"))
+	o.exec("UPDATE employees SET hire_date = '2026-06-15' WHERE id = $1::text::bigint", id)
+	equal(t, "first day", absent(zoe, "month=2026-07"), "Mei 07-06..07-06")
+}
+
+// A month long ago must not make the server work out all days since then for everyone. Not at
+// the same time as other tests, because the memory is everyone's.
+func TestAwayLongAgoTakesLittleMemory(t *testing.T) {
+	o := newCrew(t)
+	o.exec(`INSERT INTO employees (first_name, last_name, hire_date) SELECT 'Kai', n::text, '2020-01-01' FROM generate_series(1, 300) n`)
+	o.exec(`INSERT INTO time_off_requests (employee_id, type_id, state, starts, ends) SELECT id, $1::text::bigint, 'approved', '2026-07-06', '2026-07-06' FROM employees WHERE first_name = 'Kai'`, o.vacation)
+	o.exec(`INSERT INTO time_off_request_days SELECT id, starts, 1 FROM time_off_requests`)
+	o.off(o.omar, o.vacation, "approved", "2015-07-06", "2015-07-06", "1")
+	o.ada.want(204, "PUT", awayPath+"/settings", `{"everyone":true,"feeds":true}`)
+	used := func(month, want string) {
+		t.Helper()
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		got := absent(o.omarC, "month="+month)
+		runtime.ReadMemStats(&after)
+		equal(t, month, got[:min(len(got), len(want))], want)
+		if mb := (after.TotalAlloc - before.TotalAlloc) >> 20; mb > 20 {
+			t.Errorf("%s took %d MB", month, mb)
+		}
+	}
+	used("1900-01", "")
+	used("2015-07", "Omar 07-06..07-06")
+	used("2026-07", "Kai 07-06..07-06")
 }

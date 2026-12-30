@@ -165,8 +165,8 @@ func (s *Service) addAway(ctx context.Context, v *access.Viewer, shown []shownRe
 			last = max(last, day.Date)
 		}
 	}
-	// Whoever left may still have something to decide, but sees nobody.
-	if first == "" || v.Left() {
+	// Whoever left or hasn't started may still have something to decide, but sees nobody.
+	if first == "" || v.NotHere() {
 		return nil
 	}
 	people, err := (&away.Service{DB: s.DB}).Away(ctx, v, away.Filter{}, first, last)
