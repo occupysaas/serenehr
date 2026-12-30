@@ -57,6 +57,11 @@ type Person struct {
 	department, division, location int64
 }
 
+// On says whether they are away on a day, or on a part of it.
+func (p *Person) On(day string) bool {
+	return slices.ContainsFunc(p.Absences, func(a Absence) bool { return a.Start <= day && day <= a.End })
+}
+
 // Filter narrows who is shown. It never shows more people. Empty lists are for any.
 type Filter struct {
 	Reports                                      bool
@@ -123,7 +128,7 @@ func (s *Service) visible(ctx context.Context, v *access.Viewer) ([]Person, erro
 		if !p.Private && !everyone && e.ID != v.Employee && !v.InTeam(e.ID) {
 			continue
 		}
-		p.first, p.last = window(v.Today)
+		p.first, p.last = Window(v.Today)
 		if may(e.ID, "photoUrl") {
 			p.photo = e.Values["photoUrl"]
 		}
@@ -316,7 +321,7 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		Locations   []option  `json:"locations"`
 		Settings    *settings `json:"settings"`
 	}{Today: v.Today, People: []person{}, Holidays: []holiday{}, Reports: v.HasReports(), Departments: []option{}, Locations: []option{}}
-	answer.First, answer.Last = window(v.Today)
+	answer.First, answer.Last = Window(v.Today)
 	from := min((page-1)*pageSize, len(people))
 	to := min(from+pageSize, len(people))
 	answer.More = to < len(people)

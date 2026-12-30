@@ -73,9 +73,9 @@ func parse(day string) time.Time {
 
 func addDays(day string, n int) string { return parse(day).AddDate(0, 0, n).Format(time.DateOnly) }
 
-// window has the days on which people see each other's absences. Further back, one could
+// Window has the days on which people see each other's absences. Further back, one could
 // count how often someone is ill.
-func window(today string) (first, last string) {
+func Window(today string) (first, last string) {
 	at := parse(today)
 	end := at.AddDate(1, 0, 0)
 	if end.Day() != at.Day() {

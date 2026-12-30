@@ -3652,8 +3652,14 @@ type TimeOff struct {
 
 // TimeOffAsked defines model for TimeOffAsked.
 type TimeOffAsked struct {
-	After     *string   `json:"after"`
-	Answer    string    `json:"answer"`
+	After  *string `json:"after"`
+	Answer string  `json:"answer"`
+
+	// Away Who else is away on these days, of the people whom the approver may see. Only in the list of what waits, and missing if it can't be known for all days.
+	Away *struct {
+		More  int      `json:"more"`
+		Names []string `json:"names"`
+	} `json:"away"`
 	Before    *string   `json:"before"`
 	CanCancel bool      `json:"canCancel"`
 	CanChange bool      `json:"canChange"`

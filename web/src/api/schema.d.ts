@@ -2287,6 +2287,11 @@ export interface components {
             after: string | null;
             /** Format: date-time */
             createdAt: string;
+            /** @description Who else is away on these days, of the people whom the approver may see. Only in the list of what waits, and missing if it can't be known for all days. */
+            away: {
+                names: string[];
+                more: number;
+            } | null;
         };
         TimeOffLevel: {
             /** @description How long after service began the level starts. */

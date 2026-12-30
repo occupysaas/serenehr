@@ -61,7 +61,7 @@ func (s *Service) items(ctx context.Context, v *access.Viewer, f Filter, first, 
 	}
 	if len(others) > 0 {
 		// Nothing outside of these days is told, so nobody has to work it out.
-		low, high := window(v.Today)
+		low, high := Window(v.Today)
 		if low, high = max(low, first), min(high, last); low <= high {
 			if others, err = s.absent(ctx, others, low, high); err != nil {
 				return nil, err

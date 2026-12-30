@@ -147,7 +147,7 @@ func (s *Service) writeFeed(w http.ResponseWriter, r *http.Request, secret strin
 	for i := range all {
 		all[i].Private = false
 	}
-	first, last := window(v.Today)
+	first, last := Window(v.Today)
 	if all, err = s.absent(r.Context(), all, first, last); err != nil {
 		return err
 	}

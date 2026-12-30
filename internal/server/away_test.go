@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -491,4 +492,52 @@ func TestFeedSecretIsNotLogged(t *testing.T) {
 	if text := logs.String(); !strings.Contains(text, "request failed") || strings.Contains(text, secret) {
 		t.Errorf("the log has: %s", text)
 	}
+}
+
+func TestApproverSeesWhoElseIsAway(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	others := func(c *client, path string) string {
+		t.Helper()
+		var all []string
+		for _, one := range c.want(200, "GET", path, "").at("requests").([]any) {
+			all = append(all, asJSON(one.(map[string]any)["away"]))
+		}
+		return strings.Join(all, " ")
+	}
+	const waiting = "/api/serenehr/1/time-off/waiting"
+	// Mei works from Monday to Thursday.
+	first := o.ask("2026-07-06", "2026-07-13", "")
+	equal(t, "nobody", others(o.rosa, waiting), `{"more":0,"names":[]}`)
+	o.off(o.omar, o.vacation, "approved", "2026-07-08", "2026-07-08", "1")
+	o.off(o.noa, o.vacation, "approved", "2026-07-10", "2026-07-10", "1") // Mei is free on that Friday
+	o.off(o.noa, o.vacation, "approved", "2026-07-14", "2026-07-14", "1")
+	o.off(o.other, o.vacation, "approved", "2026-07-08", "2026-07-08", "1") // Rosa doesn't see Jonas
+	o.off(o.mei, o.sick, "approved", "2026-07-09", "2026-07-09", "1")
+	equal(t, "Omar", others(o.rosa, waiting), `{"more":0,"names":["Omar Adler"]}`)
+	equal(t, "Mei's own list", others(o.meiC, ownRequests(o.mei)), "null null")
+	equal(t, "Rosa's view of it", others(o.rosa, ownRequests(o.mei)), "null null")
+
+	// Two requests at once, each with its own.
+	o.meiC.want(200, "PUT", statusPath(first), `{"status":"canceled"}`)
+	o.ask("2026-07-06", "2026-07-06", "")
+	o.ask("2026-07-08", "2026-07-08", "")
+	equal(t, "two", others(o.rosa, waiting), `{"more":0,"names":[]} {"more":0,"names":["Omar Adler"]}`)
+
+	for i := range 11 {
+		id := o.hire(o.ada, fmt.Sprintf("Kai%02d", i), "Berg", `,"hireDate":"2020-01-01"`)
+		o.ada.want(200, "POST", people+"/"+id+"/tables/jobInfo", `{"date":"2020-01-01","reportsTo":"`+o.boss+`"}`)
+		o.off(id, o.vacation, "approved", "2026-07-08", "2026-07-08", "1")
+	}
+	var many struct {
+		Names []string
+		More  int
+	}
+	if err := json.Unmarshal([]byte(strings.SplitN(others(o.rosa, waiting), " ", 2)[1]), &many); err != nil || len(many.Names) != 10 || many.More != 2 || many.Names[0] != "Kai00 Berg" {
+		t.Error(many, err)
+	}
+	// What the approver can't know isn't told as nobody.
+	o.exec("UPDATE time_off_requests SET starts = '2027-06-21', ends = '2027-06-21' WHERE state = 'requested' AND starts = '2026-07-06'")
+	o.exec("UPDATE time_off_request_days SET day = '2027-06-21' WHERE request_id = (SELECT id FROM time_off_requests WHERE starts = '2027-06-21')")
+	equal(t, "too far ahead", strings.SplitN(others(o.rosa, waiting), " ", 2)[0], "null")
 }

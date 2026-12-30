@@ -68,7 +68,7 @@ func TestClip(t *testing.T) {
 func TestWindow(t *testing.T) {
 	t.Parallel()
 	for today, want := range map[string]string{"2026-06-15": "2026-05-15 2027-06-15", "2028-02-29": "2028-01-29 2029-02-28"} {
-		if first, last := window(today); first+" "+last != want {
+		if first, last := Window(today); first+" "+last != want {
 			t.Errorf("%s: %s %s, want %s", today, first, last, want)
 		}
 	}

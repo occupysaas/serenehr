@@ -5003,7 +5003,8 @@
           "canDecide",
           "before",
           "after",
-          "createdAt"
+          "createdAt",
+          "away"
         ],
         "properties": {
           "id": {
@@ -5104,6 +5105,32 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "away": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "names",
+                  "more"
+                ],
+                "properties": {
+                  "names": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "more": {
+                    "type": "integer"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who else is away on these days, of the people whom the approver may see. Only in the list of what waits, and missing if it can't be known for all days."
           }
         }
       },
