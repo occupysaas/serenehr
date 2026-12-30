@@ -847,6 +847,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/reports/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The fields that the reader may see for anyone. */
+        get: operations["list-report-fields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reports/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The people that fit some choices, 100 at a time. */
+        post: operations["run-report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -2573,6 +2607,60 @@ export interface components {
         Moves: {
             people: components["schemas"]["Move"][];
             count: number;
+            leftOut: number;
+            hasMore: boolean;
+        };
+        /** @description A field with one kind of test. */
+        ReportFilter: {
+            field: string;
+            /** @description One of several values of a list: ids for the company's own lists, names for others. */
+            any?: string[];
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            contains?: string;
+            given?: boolean;
+        };
+        /** @description What a list shows. */
+        ReportChoices: {
+            fields: string[];
+            /**
+             * @description Those who work here on the day, or all.
+             * @enum {string}
+             */
+            who: "working" | "all";
+            /** @description Whose values count, or empty for today. */
+            day?: string;
+            filters?: components["schemas"]["ReportFilter"][];
+            /** @description A field, or empty. */
+            sort?: string;
+            down?: boolean;
+        };
+        ReportField: {
+            name: string;
+            group: string;
+            type: string;
+            options: {
+                value: string;
+                label: string;
+            }[];
+        };
+        ReportFields: {
+            /** Format: date */
+            today: string;
+            fields: components["schemas"]["ReportField"][];
+        };
+        ReportRow: {
+            id: string;
+            values: (string | null)[];
+            /** @description The places of the values that the reader may not see. */
+            hidden: number[];
+        };
+        ReportRows: {
+            rows: components["schemas"]["ReportRow"][];
+            total: number;
+            /** @description People who are missing because the reader may not see a value that decides. */
             leftOut: number;
             hasMore: boolean;
         };
@@ -6343,6 +6431,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Moves"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-report-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportFields"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "run-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    choices: components["schemas"]["ReportChoices"];
+                    page: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRows"];
                 };
             };
             /** @description Something in the request is wrong. */

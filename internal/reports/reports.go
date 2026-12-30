@@ -29,6 +29,8 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("GET "+auth.Path+"/reports/headcount", as(readers(s.headcount)))
 	mux.HandleFunc("GET "+auth.Path+"/reports/joiners", as(readers(s.joiners)))
 	mux.HandleFunc("GET "+auth.Path+"/reports/leavers", as(readers(s.leavers)))
+	mux.HandleFunc("GET "+auth.Path+"/reports/fields", as(readers(s.choosable)))
+	mux.HandleFunc("POST "+auth.Path+"/reports/run", as(readers(s.show)))
 }
 
 // readers keeps out whoever sees nobody but themselves.

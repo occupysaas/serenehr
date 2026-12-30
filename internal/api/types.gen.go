@@ -1147,6 +1147,24 @@ func (e ProfileFieldType) Valid() bool {
 	}
 }
 
+// Defines values for ReportChoicesWho.
+const (
+	ReportChoicesWhoAll     ReportChoicesWho = "all"
+	ReportChoicesWhoWorking ReportChoicesWho = "working"
+)
+
+// Valid indicates whether the value is a known member of the ReportChoicesWho enum.
+func (e ReportChoicesWho) Valid() bool {
+	switch e {
+	case ReportChoicesWhoAll:
+		return true
+	case ReportChoicesWhoWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RoleKind.
 const (
 	Custom    RoleKind = "custom"
@@ -3633,6 +3651,70 @@ type ReorderCustomTableFieldsRequest struct {
 	Id      *int  `json:"id,omitempty"`
 }
 
+// ReportChoices What a list shows.
+type ReportChoices struct {
+	// Day Whose values count, or empty for today.
+	Day     *string         `json:"day,omitempty"`
+	Down    *bool           `json:"down,omitempty"`
+	Fields  []string        `json:"fields"`
+	Filters *[]ReportFilter `json:"filters,omitempty"`
+
+	// Sort A field, or empty.
+	Sort *string `json:"sort,omitempty"`
+
+	// Who Those who work here on the day, or all.
+	Who ReportChoicesWho `json:"who"`
+}
+
+// ReportChoicesWho Those who work here on the day, or all.
+type ReportChoicesWho string
+
+// ReportField defines model for ReportField.
+type ReportField struct {
+	Group   string `json:"group"`
+	Name    string `json:"name"`
+	Options []struct {
+		Label string `json:"label"`
+		Value string `json:"value"`
+	} `json:"options"`
+	Type string `json:"type"`
+}
+
+// ReportFields defines model for ReportFields.
+type ReportFields struct {
+	Fields []ReportField      `json:"fields"`
+	Today  openapi_types.Date `json:"today"`
+}
+
+// ReportFilter A field with one kind of test.
+type ReportFilter struct {
+	// Any One of several values of a list: ids for the company's own lists, names for others.
+	Any      *[]string           `json:"any,omitempty"`
+	Contains *string             `json:"contains,omitempty"`
+	Field    string              `json:"field"`
+	From     *openapi_types.Date `json:"from,omitempty"`
+	Given    *bool               `json:"given,omitempty"`
+	To       *openapi_types.Date `json:"to,omitempty"`
+}
+
+// ReportRow defines model for ReportRow.
+type ReportRow struct {
+	// Hidden The places of the values that the reader may not see.
+	Hidden []int     `json:"hidden"`
+	Id     string    `json:"id"`
+	Values []*string `json:"values"`
+}
+
+// ReportRows defines model for ReportRows.
+type ReportRows struct {
+	HasMore bool `json:"hasMore"`
+
+	// LeftOut People who are missing because the reader may not see a value that decides.
+	LeftOut int         `json:"leftOut"`
+	Rows    []ReportRow `json:"rows"`
+	Total   int         `json:"total"`
+}
+
 // Role defines model for Role.
 type Role struct {
 	Access []Grant `json:"access"`
@@ -4484,6 +4566,13 @@ type ListLeaversParams struct {
 	Page *int               `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// RunReportJSONBody defines body for RunReport for application/json ContentType.
+type RunReportJSONBody struct {
+	// Choices What a list shows.
+	Choices ReportChoices `json:"choices"`
+	Page    int           `json:"page"`
+}
+
 // ListStandInsParams defines parameters for ListStandIns.
 type ListStandInsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -5043,6 +5132,9 @@ type AddTimeOffHoursJSONRequestBody = TimeOffHours
 
 // PreviewTimeOffStartJSONRequestBody defines body for PreviewTimeOffStart for application/json ContentType.
 type PreviewTimeOffStartJSONRequestBody = TimeOffStart
+
+// RunReportJSONRequestBody defines body for RunReport for application/json ContentType.
+type RunReportJSONRequestBody RunReportJSONBody
 
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleChange
