@@ -131,16 +131,24 @@ func (s *Service) give(ctx context.Context, tx pgx.Tx, employee, policy int64, s
 		return kind, "", err
 	}
 	// What was earned stays, so the next policy goes on after the days that it was earned for.
+	// A cut and hours of work count too: from an earlier start, they would happen again.
 	var paid *string
-	if err := tx.QueryRow(ctx, "SELECT max(to_day)::text FROM time_off_entries WHERE employee_id = $1 AND type_id = $2", employee, kind).Scan(&paid); err != nil {
+	var began bool
+	if err := tx.QueryRow(ctx, "SELECT max(to_day)::text, count(*) > 0 FROM time_off_entries WHERE employee_id = $1 AND type_id = $2 AND kind IN ('accrued', 'expired', 'reset')", employee, kind).Scan(&paid, &began); err != nil {
 		return kind, "", err
 	}
-	if start != nil && paid != nil {
+	if start != nil && began {
 		if old.Policy == policy {
 			return kind, "", httpapi.Fail(http.StatusConflict, "Time was already earned with this policy, so its start can't change anymore. Adjust the balance instead.")
 		}
 		if *start != s.today() {
 			return kind, "Time was already earned in this category, so another policy can only start today.", nil
+		}
+	}
+	// Nothing was cut then, and what the policy does since its start is worked out from the beginning.
+	if start != nil && !began {
+		if _, err := tx.Exec(ctx, "DELETE FROM time_off_cuts WHERE employee_id = $1 AND type_id = $2 AND ($3 OR day > $4::text::date)", employee, kind, old.Policy == policy, *start); err != nil {
+			return kind, "", err
 		}
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO time_off_assignments (employee_id, type_id, policy_id, starts, paid) VALUES ($1, $2, $3, $4::text::date, CASE WHEN $4 IS NOT NULL THEN $5::text::date END)
@@ -169,13 +177,13 @@ func (s *Service) wrongStart(ctx context.Context, tx pgx.Tx, employee int64, sta
 }
 
 // finish writes the share of the running period, because the policy ends: yesterday was its
-// last day.
+// last day. If the balance is cut today, that still happens.
 func (s *Service) finish(ctx context.Context, tx pgx.Tx, employee, kind int64) error {
 	r, err := s.rules(ctx, tx, employee, kind)
 	if err != nil || r == nil {
 		return err
 	}
-	r.endOn(addDays(s.today(), -1))
+	r.Ends = addDays(s.today(), -1)
 	return s.write(ctx, tx, employee, kind, r)
 }
 

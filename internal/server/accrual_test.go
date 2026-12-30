@@ -337,6 +337,16 @@ func TestEndAndAgain(t *testing.T) {
 		give(200, o.full, "2026-06-15")
 		equal(t, name+", without", o.has(noa, o.vacation, "2026-12-31"), map[string]string{"last": "1.0000", "first": "1.0000"}[name])
 	}
+	// Also if the first period counts in full.
+	whole := o.accruing(o.vacation, "In full", strings.Replace(monthly, `"1.25"`, `"1"`, 1)[:len(monthly)-4]+`,"early":true,"fullFirst":true}`)
+	ends := o.accruing(o.vacation, "In full, later", strings.Replace(monthly, `"1.25"`, `"1"`, 1)[:len(monthly)-4]+`,"fullFirst":true}`)
+	for _, policy := range []string{whole, ends} {
+		noa := o.person("Noa", "2026-06-01")
+		o.ada.want(200, "PUT", assignPath(noa), from(policy, "2026-06-01"))
+		end(noa)
+		o.ada.want(200, "PUT", assignPath(noa), from(policy, "2026-06-15"))
+		equal(t, "in full, again", june(noa), "1.0000")
+	}
 	// The start can change until something is written.
 	omar := o.person("Omar", "2026-01-01")
 	o.ada.want(200, "PUT", assignPath(omar), from(last, "2026-08-01"))
@@ -385,8 +395,6 @@ func TestLeaves(t *testing.T) {
 	policy := o.accruing(o.vacation, "Grows", strings.Replace(monthly, "1.25", "1", 1))
 	leave := func(id, day string) {
 		t.Helper()
-		status := o.ada.want(200, "GET", "/api/v1/meta/lists", "")
-		_ = status
 		o.ada.want(200, "POST", people+"/"+id+"/tables/employmentStatus", `{"date":"`+day+`","employmentStatus":"Terminated"}`)
 	}
 	early, late := o.person("Noa", "2026-01-01"), o.person("Omar", "2026-01-01")
@@ -482,4 +490,92 @@ func TestHoursWorked(t *testing.T) {
 	o.ada.want(400, "POST", "/api/serenehr/1/employees/"+o.mei+"/time-off/"+o.vacation+"/hours", `{"day":"2026-06-10","hours":"8"}`)
 	o.jonas.want(403, "POST", path, `{"day":"2026-06-10","hours":"8"}`)
 	o.meiC.want(403, "POST", "/api/serenehr/1/employees/"+o.mei+"/time-off/"+o.vacation+"/hours", `{"day":"2026-06-10","hours":"8"}`)
+}
+
+// newYear is someone with 8 days on December 31, of which 5 carry over with the policy.
+func (o *office) newYear() (id, policy, other string) {
+	o.t.Helper()
+	o.now.set(o.t, "2026-12-31T12:00:00Z")
+	none := strings.Replace(monthly, "1.25", "0", 1)
+	policy, other = o.accruing(o.vacation, "Stays "+fmt.Sprint(time.Now().UnixNano()), none), o.accruing(o.vacation, "Other "+fmt.Sprint(time.Now().UnixNano()), none)
+	id = o.person("Noa", "2025-01-01")
+	o.ada.want(200, "PUT", assignPath(id), from(policy, "2025-06-01"))
+	o.adjust(id, o.vacation, "2026-12-01", "8")
+	return id, policy, other
+}
+
+func TestSwitchAtNewYear(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	for _, late := range []bool{true, false} {
+		noa, policy, other := o.newYear()
+		o.now.set(t, "2027-01-01T12:00:00Z")
+		if !late {
+			o.accrue()
+		}
+		o.ada.want(200, "PUT", assignPath(noa), from(other, "2027-01-01"))
+		equal(t, fmt.Sprint("switched, run is late: ", late), o.has(noa, o.vacation, "2027-01-01"), "5.0000")
+		// The cut of the policy before is still corrected.
+		o.now.set(t, "2027-01-06T12:00:00Z")
+		o.accrue()
+		o.ada.want(200, "PUT", assignPath(noa), from(policy, "2027-01-06"))
+		o.adjust(noa, o.vacation, "2026-12-28", "-1")
+		equal(t, "and late time off", o.has(noa, o.vacation, "2027-01-06"), "5.0000")
+	}
+}
+
+// What was cut already counts as something that the policy did.
+func TestStartAfterCut(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	noa, policy, other := o.newYear()
+	o.now.set(t, "2027-01-05T12:00:00Z")
+	o.accrue()
+	o.ada.want(409, "PUT", assignPath(noa), from(policy, "2025-03-01"))
+	o.ada.want(400, "PUT", assignPath(noa), from(other, "2025-03-01"))
+	equal(t, "balance", o.has(noa, o.vacation, "2027-01-05"), "5.0000")
+}
+
+func TestScheduleOnTheDayOfTheCut(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	noa, policy, _ := o.newYear()
+	o.now.set(t, "2027-01-01T12:00:00Z")
+	o.accrue()
+	change := func(day, carry string) {
+		t.Helper()
+		o.ada.want(204, "PUT", policyPath+policy, fmt.Sprintf(`{"name":"Changed","archived":false,"from":%q,"schedule":%s}`, day, strings.Replace(strings.Replace(monthly, "1.25", "0", 1), `"5"`, `"`+carry+`"`, 1)))
+	}
+	check := func(want string) {
+		t.Helper()
+		equal(t, "shown", o.has(noa, o.vacation, o.now.at.Load().Format(time.DateOnly)), want+".0000")
+		got := o.ada.want(200, "POST", previewPath(noa), fmt.Sprintf(`{"typeId":%q,"start":"2027-01-11","end":"2027-01-11"}`, o.vacation))
+		equal(t, "checked", got.at("before"), want)
+	}
+	check("5")
+	change("2027-01-01", "7")
+	check("7")
+	o.now.set(t, "2027-01-02T12:00:00Z")
+	o.accrue()
+	check("7")
+	// Later changes leave that cut alone.
+	change("2027-01-02", "3")
+	o.accrue()
+	check("7")
+	o.adjust(noa, o.vacation, "2027-01-02", "-1")
+	check("6")
+}
+
+func TestLeftBeforeTheCut(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	noa, _, _ := o.newYear()
+	o.now.set(t, "2027-01-05T12:00:00Z")
+	o.accrue()
+	equal(t, "cut", o.has(noa, o.vacation, "2027-01-05"), "5.0000")
+	o.ada.want(200, "POST", people+"/"+noa+"/tables/employmentStatus", `{"date":"2026-12-31","employmentStatus":"Terminated"}`)
+	equal(t, "comes back at once", o.has(noa, o.vacation, "2027-01-05"), "8.0000")
+	o.now.set(t, "2027-01-06T12:00:00Z")
+	o.accrue()
+	equal(t, "and is written", o.written(noa, o.vacation), "2026-12-01 adjustment 8, 2027-01-01 expired -3, 2027-01-01 expired 3")
 }

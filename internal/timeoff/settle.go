@@ -18,14 +18,21 @@ var snapshot = pgx.TxOptions{IsoLevel: pgx.RepeatableRead}
 func (s *Service) rules(ctx context.Context, tx pgx.Tx, employee, kind int64) (*Rules, error) {
 	var policy int64
 	r := &Rules{}
-	err := tx.QueryRow(ctx, `SELECT a.policy_id, a.starts::text, coalesce(e.hire_date, a.starts)::text, coalesce(a.paid::text, ''), coalesce(a.done::text, '')
-		FROM time_off_assignments a JOIN employees e ON e.id = a.employee_id WHERE a.employee_id = $1 AND a.type_id = $2 AND a.starts IS NOT NULL`,
-		employee, kind).Scan(&policy, &r.Start, &r.Service, &r.Paid, &r.Done)
+	var day *string
+	var last cut
+	err := tx.QueryRow(ctx, `SELECT a.policy_id, a.starts::text, coalesce(e.hire_date, a.starts)::text, coalesce(a.paid::text, ''), coalesce(a.done::text, ''),
+			c.day::text, (c.carry * 10000)::bigint, coalesce(c.reset, false)
+		FROM time_off_assignments a JOIN employees e ON e.id = a.employee_id LEFT JOIN time_off_cuts c ON c.employee_id = a.employee_id AND c.type_id = a.type_id WHERE a.employee_id = $1 AND a.type_id = $2 AND a.starts IS NOT NULL`,
+		employee, kind).Scan(&policy, &r.Start, &r.Service, &r.Paid, &r.Done, &day, &last.Carry, &last.Reset)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
+	}
+	if day != nil {
+		last.Day = *day
+		r.Cut = &last
 	}
 	if r.Versions, err = schedules(ctx, tx, policy); err != nil {
 		return nil, err
@@ -100,14 +107,13 @@ func (s *Service) settle(ctx context.Context, tx pgx.Tx, employee, kind int64) e
 
 func (s *Service) write(ctx context.Context, tx pgx.Tx, employee, kind int64, r *Rules) error {
 	today := s.today()
-	last := r.lastCarry(r.Done)
-	entries, cut, err := written(ctx, tx, employee, kind, last)
+	entries, cut, err := written(ctx, tx, employee, kind, r.cutDay())
 	if err != nil {
 		return err
 	}
 	var days, kinds, sums []string
 	var from, to []*string
-	add := func(e Entry) {
+	for _, e := range r.missing(entries, cut, today) {
 		days, kinds, sums = append(days, e.Day), append(kinds, e.Kind), append(sums, e.Amount.String())
 		if e.From == "" {
 			from, to = append(from, nil), append(to, nil)
@@ -115,28 +121,22 @@ func (s *Service) write(ctx context.Context, tx pgx.Tx, employee, kind int64, r 
 			from, to = append(from, &e.From), append(to, &e.To)
 		}
 	}
-	// The cut that is there is what the new one is compared with.
-	again := Entry{Day: last, Kind: "expired", Amount: -cut}
-	var rest []Entry
-	for _, e := range r.replay(entries, today) {
-		if e.Kind != "accrued" && e.Day == last {
-			again.Kind = e.Kind
-			again.Amount += e.Amount
-		} else {
-			rest = append(rest, e)
-		}
-	}
-	if again.Amount != 0 {
-		add(again)
-	}
-	for _, e := range rest {
-		add(e)
-	}
 	if len(days) > 0 {
 		if _, err := tx.Exec(ctx, `INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount, from_day, to_day)
 			SELECT $1, $2, day::date, kind, amount::numeric, from_day::date, to_day::date
 			FROM unnest($3::text[], $4::text[], $5::text[], $6::text[], $7::text[]) WITH ORDINALITY AS x (day, kind, amount, from_day, to_day, n) ORDER BY n`,
 			employee, kind, days, kinds, sums, from, to); err != nil {
+			return err
+		}
+	}
+	if last := r.lastCut(today); last != nil {
+		var carry *string
+		if last.Carry != nil {
+			text := last.Carry.String()
+			carry = &text
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO time_off_cuts (employee_id, type_id, day, carry, reset) VALUES ($1, $2, $3::text::date, $4::text::numeric, $5)
+			ON CONFLICT (employee_id, type_id) DO UPDATE SET day = excluded.day, carry = excluded.carry, reset = excluded.reset`, employee, kind, last.Day, carry, last.Reset); err != nil {
 			return err
 		}
 	}
@@ -151,18 +151,11 @@ func (s *Service) ahead(ctx context.Context, tx pgx.Tx, employee, kind int64, un
 	if err != nil || r == nil {
 		return nil, err
 	}
-	last := r.lastCarry(r.Done)
-	entries, _, err := written(ctx, tx, employee, kind, last)
+	entries, cut, err := written(ctx, tx, employee, kind, r.cutDay())
 	if err != nil {
 		return nil, err
 	}
-	var out []Entry
-	for _, e := range r.replay(entries, min(until, furthest(s.today()))) {
-		if e.Kind == "accrued" || e.Day != last {
-			out = append(out, e)
-		}
-	}
-	return out, nil
+	return r.missing(entries, cut, min(until, furthest(s.today()))), nil
 }
 
 // Settle writes what the policies of someone did until today.

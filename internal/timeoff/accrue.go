@@ -17,6 +17,16 @@ type Rules struct {
 	Employed []span     // in order
 	Paid     string     // the last day that something was earned for, or empty
 	Done     string     // the last day that is written, or empty
+	Ends     string     // the last day that something can be earned for, or empty
+	Cut      *cut       // the last cut that is written, or nil
+}
+
+// cut is a day on which a balance was cut, with what counted then. It is kept, so that another
+// policy, schedule or hire date doesn't change what was right on that day.
+type cut struct {
+	Day   string
+	Carry *Amount // nil is everything
+	Reset bool
 }
 
 // Entry is something that a policy does to a balance.
@@ -65,20 +75,6 @@ func (r *Rules) employed(day date) (date, date, bool) {
 	return 0, 0, false
 }
 
-// endOn lets nothing be earned after a day.
-func (r *Rules) endOn(day string) {
-	var all []span
-	for _, s := range r.Employed {
-		if s.From <= day {
-			if s.To == "" || s.To > day {
-				s.To = day
-			}
-			all = append(all, s)
-		}
-	}
-	r.Employed = all
-}
-
 // grant is time for the days from from to to, before the highest balance is looked at.
 type grant struct {
 	day, from, to date
@@ -93,7 +89,8 @@ func (r *Rules) grants(until date) []grant {
 	next := max(start, dayOr(r.Paid, never)+1)
 	for {
 		at, leaves, here := r.employed(next)
-		if !here || at > until {
+		leaves = min(leaves, dayOr(r.Ends, always))
+		if !here || at > until || at > leaves {
 			return all
 		}
 		s, last := r.version(at)
@@ -107,8 +104,16 @@ func (r *Rules) grants(until date) []grant {
 		}
 		first, end := s.period(at, service)
 		g := grant{from: at, to: min(end, leaves)}
-		if s.Early {
-			g.day = at
+		levels := s.reach(service)
+		// The first period counts in full only if nothing in it was earned before.
+		full := s.FullFirst && at == start && dayOr(r.Paid, never) < first
+		// Who waits for the first level gets nothing in advance before it.
+		begins := levels[0].from
+		if s.NextPeriod && !full && begins > at {
+			begins = always
+		}
+		if s.Early && begins <= min(g.to, last) {
+			g.day = max(at, begins)
 		} else {
 			g.to = min(g.to, last)
 			g.day = g.to
@@ -116,18 +121,32 @@ func (r *Rules) grants(until date) []grant {
 		if g.day > until {
 			return all
 		}
-		levels := s.reach(service)
 		g.level = levelOn(levels, g.day)
-		if s.FullFirst && at == start {
-			if g.level != nil {
-				g.amount = g.level.Amount
-			}
-		} else {
-			g.amount = s.share(levels, g, end-first+1)
+		earned := g
+		if full {
+			earned.from = first
+			levels = sinceFirst(levels, at, first, g.to)
 		}
+		g.amount = s.share(levels, earned, end-first+1)
 		all = append(all, g)
 		next = g.to + 1
 	}
+}
+
+// sinceFirst lets the level of the day at count from the first day of the period. If someone still
+// waits on that day, it is the first level that they reach until the day to.
+func sinceFirst(levels []reached, at, first, to date) []reached {
+	n := 0
+	for i, l := range levels {
+		if l.from <= at {
+			n = i
+		}
+	}
+	levels = slices.Clone(levels[n:])
+	if levels[0].from <= to {
+		levels[0].from = min(levels[0].from, first)
+	}
+	return levels
 }
 
 // share is what the days of g have of a period with so many days.
@@ -177,6 +196,9 @@ func (r *Rules) carries(day date) bool {
 func (r *Rules) cuts(after, until date) []date {
 	var days []date
 	after = max(after, dayOf(r.Start))
+	if r.Cut != nil {
+		after = max(after, dayOf(r.Cut.Day))
+	}
 	if until <= after {
 		return nil
 	}
@@ -194,15 +216,30 @@ func (r *Rules) cuts(after, until date) []date {
 	return days
 }
 
-// lastCarry is the last day until a day on which the balance was cut, or empty.
-func (r *Rules) lastCarry(until string) string {
-	if until == "" {
-		return ""
+// terms are what counts for a cut on a day, as things are now.
+func (r *Rules) terms(day date) *cut {
+	s, _ := r.version(day)
+	c := &cut{Day: day.String(), Reset: s.Reset}
+	if level := levelOn(s.reach(dayOf(r.Service)), day); level != nil {
+		c.Carry = level.Carry
 	}
-	if days := r.cuts(never, dayOf(until)); len(days) > 0 {
-		return days[len(days)-1].String()
+	return c
+}
+
+// written is the last cut that is written. What changed on its own day still counts for it.
+func (r *Rules) written() *cut {
+	if r.Cut != nil && r.Done == r.Cut.Day && r.carries(dayOf(r.Cut.Day)) {
+		return r.terms(dayOf(r.Cut.Day))
 	}
-	return ""
+	return r.Cut
+}
+
+// lastCut is the last cut, once everything until a day is written.
+func (r *Rules) lastCut(until string) *cut {
+	if days := r.cuts(dayOr(r.Done, never), dayOf(until)); len(days) > 0 {
+		return r.terms(days[len(days)-1])
+	}
+	return r.written()
 }
 
 // replay is what the policy does from the day after Done until a day. It also works out the
@@ -210,9 +247,15 @@ func (r *Rules) lastCarry(until string) string {
 // everything of the category but that cut.
 func (r *Rules) replay(entries []Cost, until string) []Entry {
 	end := dayOf(until)
-	cuts := r.cuts(dayOr(r.Done, never), end)
-	if last := r.lastCarry(r.Done); last != "" && last <= until {
-		cuts = append([]date{dayOf(last)}, cuts...)
+	var cuts []*cut
+	if c := r.written(); c != nil && c.Day <= until {
+		// If they had left by then, which was recorded late, there was nothing to cut.
+		if at, _, here := r.employed(dayOf(c.Day)); here && at == dayOf(c.Day) {
+			cuts = append(cuts, c)
+		}
+	}
+	for _, day := range r.cuts(dayOr(r.Done, never), end) {
+		cuts = append(cuts, r.terms(day))
 	}
 	grants := r.grants(end)
 
@@ -226,7 +269,6 @@ func (r *Rules) replay(entries []Cost, until string) []Entry {
 			entries = entries[1:]
 		}
 	}
-	service := dayOf(r.Service)
 	out := []Entry{}
 	add := func(e Entry) {
 		if e.Amount != 0 {
@@ -235,17 +277,15 @@ func (r *Rules) replay(entries []Cost, until string) []Entry {
 		}
 	}
 	for len(cuts) > 0 || len(grants) > 0 {
-		if len(cuts) > 0 && (len(grants) == 0 || cuts[0] <= grants[0].day) {
-			day := cuts[0]
+		if len(cuts) > 0 && (len(grants) == 0 || dayOf(cuts[0].Day) <= grants[0].day) {
+			c := cuts[0]
 			cuts = cuts[1:]
-			before(day.String())
-			s, _ := r.version(day)
-			level := levelOn(s.reach(service), day)
+			before(c.Day)
 			switch {
-			case balance < 0 && s.Reset:
-				add(Entry{Day: day.String(), Kind: "reset", Amount: -balance})
-			case level != nil && level.Carry != nil && balance > *level.Carry:
-				add(Entry{Day: day.String(), Kind: "expired", Amount: *level.Carry - balance})
+			case balance < 0 && c.Reset:
+				add(Entry{Day: c.Day, Kind: "reset", Amount: -balance})
+			case c.Carry != nil && balance > *c.Carry:
+				add(Entry{Day: c.Day, Kind: "expired", Amount: *c.Carry - balance})
 			}
 			continue
 		}
@@ -258,4 +298,33 @@ func (r *Rules) replay(entries []Cost, until string) []Entry {
 		add(Entry{g.day.String(), "accrued", g.amount, g.from.String(), g.to.String()})
 	}
 	return out
+}
+
+// missing is what isn't written yet until a day. cut is what is written of the last cut, which
+// isn't in the entries. If that is different now, the difference comes first.
+func (r *Rules) missing(entries []Cost, cut Amount, until string) []Entry {
+	last := r.cutDay()
+	again := Entry{Day: last, Kind: "expired", Amount: -cut}
+	var out []Entry
+	for _, e := range r.replay(entries, until) {
+		if e.Kind != "accrued" && e.Day == last {
+			again.Kind = e.Kind
+			again.Amount += e.Amount
+		} else {
+			out = append(out, e)
+		}
+	}
+	// The day can still come if the company's time zone moved.
+	if again.Amount != 0 && last <= until {
+		out = append([]Entry{again}, out...)
+	}
+	return out
+}
+
+// cutDay is the day of the last cut that is written, or empty.
+func (r *Rules) cutDay() string {
+	if r.Cut == nil {
+		return ""
+	}
+	return r.Cut.Day
 }

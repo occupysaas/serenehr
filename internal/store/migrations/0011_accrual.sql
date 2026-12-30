@@ -22,6 +22,18 @@ CREATE TABLE time_off_schedules (
 ALTER TABLE time_off_assignments ADD COLUMN starts date, ADD COLUMN paid date, ADD COLUMN done date;
 CREATE INDEX time_off_assignments_done ON time_off_assignments (done) WHERE starts IS NOT NULL;
 
+-- The last day on which each balance was cut, with what counted then, so that something that
+-- comes late can correct it after the policy changed or ended.
+CREATE TABLE time_off_cuts (
+    employee_id bigint NOT NULL REFERENCES employees ON DELETE CASCADE,
+    type_id     bigint NOT NULL REFERENCES time_off_types ON DELETE CASCADE,
+    day         date NOT NULL,
+    -- Empty if everything carried over.
+    carry       numeric(9, 4),
+    reset       boolean NOT NULL,
+    PRIMARY KEY (employee_id, type_id)
+);
+
 ALTER TABLE time_off_entries DROP CONSTRAINT time_off_entries_kind_check,
     -- accrued was earned, expired didn't carry over, and reset lifts a balance below zero to zero.
     ADD CONSTRAINT time_off_entries_kind_check CHECK (kind IN ('adjustment', 'used', 'accrued', 'expired', 'reset')),

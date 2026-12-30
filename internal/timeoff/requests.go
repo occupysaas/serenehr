@@ -222,7 +222,7 @@ func (s *Service) foresee(ctx context.Context, tx pgx.Tx, p *plan, entries []Cos
 	}
 	until = min(until, furthest(s.today()))
 	// The last cut is worked out again, so what is there of it doesn't count.
-	last := r.lastCarry(r.Done)
+	last := r.cutDay()
 	_, cut, err := written(ctx, tx, p.Employee, p.Type, last)
 	if err != nil {
 		return nil, nil, err

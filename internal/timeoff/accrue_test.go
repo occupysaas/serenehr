@@ -85,7 +85,14 @@ func TestReplay(t *testing.T) {
 		{"used on the day", Rules{Versions: []Schedule{with(each("year", "0"), carry)}, Start: "2026-04-01"}, left(Cost{"2026-04-01", 80000}, Cost{"2027-01-01", -10000}), "2027-01-01", "2027-01-01 -3 expired"},
 		{"cut before earned", Rules{Versions: []Schedule{with(each("year", "20"), func(s *Schedule) { carry(s); early(s) })}, Start: "2026-01-01"}, nil, "2027-01-01", "2026-01-01 20, 2027-01-01 -15 expired, 2027-01-01 20"},
 		{"goes on", Rules{Versions: []Schedule{each("month", "1")}, Start: "2026-01-01", Paid: "2026-02-28", Done: "2026-03-10"}, left(Cost{"2026-02-28", 20000}), "2026-03-31", "2026-03-31 1"},
-		{"the last cut again", Rules{Versions: []Schedule{with(each("month", "1"), carry)}, Start: "2026-01-01", Paid: "2026-12-31", Done: "2027-01-10"}, left(Cost{"2026-12-31", 70000}), "2027-01-10", "2027-01-01 -2 expired"},
+		{"the last cut again", Rules{Versions: []Schedule{with(each("month", "1"), carry)}, Start: "2026-01-01", Paid: "2026-12-31", Done: "2027-01-10", Cut: &cut{Day: "2027-01-01", Carry: amount("5")}}, left(Cost{"2026-12-31", 70000}), "2027-01-10", "2027-01-01 -2 expired"},
+		{"waiting ahead", Rules{Versions: []Schedule{with(each("year", "20"), func(s *Schedule) { early(s); s.Levels[0].After = 90; s.Levels[0].Most = amount("10") })}, Start: "2026-01-01"}, nil, "2026-12-31", "2026-04-01 10"},
+		{"waiting ahead, its share", Rules{Versions: []Schedule{with(each("year", "20"), func(s *Schedule) { early(s); s.Levels[0].After = 90 })}, Start: "2026-01-01"}, nil, "2027-01-01", "2026-04-01 15.0685, 2027-01-01 20"},
+		{"waiting ahead, in full", Rules{Versions: []Schedule{with(each("year", "20"), func(s *Schedule) { early(s); s.FullFirst = true; s.Levels[0].After = 90 })}, Start: "2026-01-01"}, nil, "2026-12-31", "2026-04-01 20"},
+		{"waiting ahead over a period", Rules{Versions: []Schedule{with(each("month", "1"), func(s *Schedule) { early(s); s.Levels[0].After = 45 })}, Start: "2026-01-01"}, nil, "2026-03-01", "2026-02-15 0.5, 2026-03-01 1"},
+		{"full, and a new version", Rules{Versions: []Schedule{with(each("month", "1"), func(s *Schedule) { s.FullFirst = true }), with(each("month", "1"), func(s *Schedule) { s.FullFirst = true; s.Starts = "2026-06-20" })}, Start: "2026-06-10"}, nil, "2026-06-30", "2026-06-19 0.6333, 2026-06-30 0.3667"},
+		{"full only once", Rules{Versions: []Schedule{with(each("month", "1"), func(s *Schedule) { s.FullFirst = true })}, Start: "2026-06-15", Paid: "2026-06-14"}, nil, "2026-06-30", "2026-06-30 0.5333"},
+		{"the cut of who had left", Rules{Versions: []Schedule{with(each("month", "1"), carry)}, Start: "2026-01-01", Paid: "2026-12-31", Done: "2027-01-10", Cut: &cut{Day: "2027-01-01", Carry: amount("5")}, Employed: []span{{"", "2026-12-31"}}}, left(Cost{"2026-12-31", 70000}), "2027-01-10", ""},
 	} {
 		if test.rules.Employed == nil {
 			test.rules.Employed = always
@@ -133,7 +140,10 @@ func TestAheadIsWhatIsWritten(t *testing.T) {
 		for _, step := range []int{1, 7, 40} {
 			r, entries, written := rules, slices.Clone(used), []Entry{}
 			for day := start; ; day = min(addDays(day, step), end) {
-				last := r.lastCarry(r.Done)
+				last := ""
+				if r.Cut != nil {
+					last = r.Cut.Day
+				}
 				known := []Cost{}
 				for _, e := range written {
 					if e.Kind == "accrued" || e.Day != last {
@@ -159,7 +169,7 @@ func TestAheadIsWhatIsWritten(t *testing.T) {
 					t.Fatalf("round %d, every %d days, %+v:\nthe cut of %s is now %s, and was %s", round, step, rules, last, tell(again), tell(before))
 				}
 				written = append(written, added...)
-				r.Paid, r.Done = r.paid(day), day
+				r.Paid, r.Cut, r.Done = r.paid(day), r.lastCut(day), day
 				if day == end {
 					break
 				}
