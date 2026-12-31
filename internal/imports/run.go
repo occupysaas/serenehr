@@ -87,6 +87,7 @@ type RowChange struct {
 	What     string    `json:"what"`
 	Changes  []Change  `json:"changes"`
 	Problems []Problem `json:"problems"`
+	id       int64     // our row, or 0
 }
 
 // Change is a value before and after.
@@ -545,6 +546,9 @@ func (r *running) all(ctx context.Context) error {
 		r.result.People = append(r.result.People, p)
 	}
 	if err := r.managers(ctx); err != nil {
+		return err
+	}
+	if err := r.reportsTo(ctx); err != nil {
 		return err
 	}
 	for i := range r.result.People {

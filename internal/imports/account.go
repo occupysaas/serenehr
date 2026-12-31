@@ -33,6 +33,16 @@ type account struct {
 	real, alias map[string]string
 	// byPerson has the rows by table and person.
 	byPerson map[string]map[string][]bamboohr.Row
+	// people are the fields that have another employee.
+	people []personField
+	// fresh are our rows that this import added, as in jobInfo/12.
+	fresh map[string]bool
+}
+
+// personField is a field with another employee, and the name of ours.
+type personField struct {
+	bamboohr.Field
+	to string
 }
 
 // copied is a table that is copied.
@@ -272,6 +282,7 @@ func (r *running) prepare(ctx context.Context) error {
 		}
 		if r.v.Catalog.Find(to).IsPerson() {
 			// They come when everyone is here.
+			a.people = append(a.people, personField{f, to})
 			continue
 		}
 		a.fields = append(a.fields, f)
@@ -305,6 +316,7 @@ func inOne(value any, mark string) string {
 // makeAll adds the new fields, tables and columns.
 func (r *running) makeAll(ctx context.Context) error {
 	a, makes := r.account, &customfields.Service{DB: r.DB}
+	a.fresh = map[string]bool{}
 	a.real, a.alias = map[string]string{}, map[string]string{}
 	made := func(kind, key, ours, label, table string) {
 		a.ids.note(kind, key, ours, 0)

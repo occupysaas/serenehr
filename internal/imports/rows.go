@@ -372,14 +372,14 @@ func (x *tableRun) read(ctx context.Context, one *theirRow, from map[string]any)
 		}
 	}
 	if len(problems) > 0 {
-		x.tell(one.day, leftOut, nil, problems)
+		x.tell(0, one.day, leftOut, nil, problems)
 		return false, nil
 	}
 	return true, nil
 }
 
-func (x *tableRun) tell(day, what string, changes []Change, problems []Problem) {
-	x.p.Rows = append(x.p.Rows, RowChange{Table: x.ours.Name, Date: day, What: what, Changes: append([]Change{}, changes...), Problems: append([]Problem{}, problems...)})
+func (x *tableRun) tell(id int64, day, what string, changes []Change, problems []Problem) {
+	x.p.Rows = append(x.p.Rows, RowChange{Table: x.ours.Name, Date: day, What: what, Changes: append([]Change{}, changes...), Problems: append([]Problem{}, problems...), id: id})
 }
 
 // fromList makes a row of what the list of people says about today, or nil if it says nothing.
@@ -480,7 +480,7 @@ func (x *tableRun) put(ctx context.Context, one *theirRow) error {
 			}
 		}
 		if len(missing) > 0 {
-			x.tell(one.day, leftOut, nil, missing)
+			x.tell(0, one.day, leftOut, nil, missing)
 		}
 		one.ours = 0
 		return nil
@@ -497,8 +497,9 @@ func (x *tableRun) put(ctx context.Context, one *theirRow) error {
 	what := changed
 	if before == nil {
 		what = added
+		x.account.fresh[x.ours.Name+"/"+itoa(id)] = true
 	}
-	x.tell(one.day, what, x.differences(before, x.row(id)), nil)
+	x.tell(id, one.day, what, x.differences(before, x.row(id)), nil)
 	return nil
 }
 
@@ -536,7 +537,7 @@ func (x *tableRun) take(ctx context.Context, source string, id int64) error {
 	}
 	x.account.ids.drop("row", source)
 	x.wrote = true
-	x.tell(row.Date, removed, x.differences(&row, nil), nil)
+	x.tell(0, row.Date, removed, x.differences(&row, nil), nil)
 	return x.load(ctx)
 }
 
@@ -558,14 +559,14 @@ func (x *tableRun) others(before map[string]int64, came map[string]bool) {
 			last = i
 		}
 		if gone[row.ID] {
-			x.tell(row.Date, notReturned, nil, nil)
+			x.tell(row.ID, row.Date, notReturned, nil, nil)
 		}
 	}
 	if x.ours.IsGrid() || last < 0 {
 		return
 	}
 	for _, row := range x.here[last+1:] {
-		x.tell(row.Date, onlyHere, nil, nil)
+		x.tell(row.ID, row.Date, onlyHere, nil, nil)
 	}
 }
 
@@ -585,7 +586,7 @@ func (x *tableRun) order(ctx context.Context) error {
 		row := x.row(id)
 		days[row.Date] = append(days[row.Date], pair{source, idNumber(strings.TrimPrefix(source, x.t.from.Name+"/")), *row})
 	}
-	moved := false
+	now := map[int64]int64{} // where the rows that moved are
 	for _, some := range days {
 		slices.SortFunc(some, func(a, b pair) int { return cmp.Compare(a.number, b.number) })
 		var ids []int64
@@ -597,15 +598,20 @@ func (x *tableRun) order(ctx context.Context) error {
 			if one.row.ID == ids[i] {
 				continue
 			}
-			if err := x.Employees.History.Become(ctx, x.tx, x.v, x.employee, x.ours, ids[i], one.row); err != nil {
+			if err := x.Employees.History.Become(ctx, x.tx, x.v, x.employee, x.ours, ids[i], one.row, true); err != nil {
 				return err
 			}
 			x.link(one.source, ids[i])
-			moved = true
+			now[one.row.ID] = ids[i]
 		}
 	}
-	if !moved {
+	if len(now) == 0 {
 		return nil
+	}
+	for i, told := range x.p.Rows {
+		if id := now[told.id]; id != 0 && told.Table == x.ours.Name {
+			x.p.Rows[i].id = id
+		}
 	}
 	x.wrote = true
 	return x.load(ctx)

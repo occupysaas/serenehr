@@ -157,13 +157,16 @@ func (s *Service) Same(t *fields.Table, here Stored, date string, values map[str
 	return len(wrong) == 0 && here.Date == after.Date && maps.Equal(here.Values, after.Values)
 }
 
-// Become makes a row say exactly what another one says, also in columns that are archived.
-func (s *Service) Become(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64, to Stored) error {
+// Become makes a row say exactly this, also in columns that are archived. What it said is kept,
+// unless the row was only just added.
+func (s *Service) Become(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64, to Stored, keep bool) error {
 	if err := lock(ctx, tx, employee); err != nil {
 		return err
 	}
-	if err := s.keep(ctx, tx, v, employee, t, row, false); err != nil {
-		return err
+	if keep {
+		if err := s.keep(ctx, tx, v, employee, t, row, false); err != nil {
+			return err
+		}
 	}
 	_, err := write(ctx, tx, t, employee, row, to)
 	return err

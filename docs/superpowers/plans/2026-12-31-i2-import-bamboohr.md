@@ -234,11 +234,11 @@ ALTER TABLE imports ADD source text NOT NULL DEFAULT 'file' CHECK (source IN ('f
 - A row that has no value for the manager gets none. A row whose key for it is missing keeps ours, and a new one has none.
 - Circles only matter for who reports to whom today or later: `circular` looks at no earlier day either. All managers are written, then for today and each later day on which an imported job starts, circles among everyone are looked for with one query. Each imported row in a circle gets back what it had, or nobody, with `managerCircle`. This is done again until there is none, at most twice for each row.
 
-- [ ] **Step 1: Failing test** `TestAccountManagers` (by id, where BambooHR's id is also the id of somebody else here; an earlier one by name; a name that two have; a name while another is held back; someone who left; someone left out; two who swapped over the years, which is fine; a circle today; one that starts in the future; no manager in a row after one with a manager gives none; hidden managers on a second run keep ours; an employee in a custom field and in a table; the second run changes nothing).
-- [ ] **Step 2:** `go test ./internal/server -run TestAccountManagers`. Expected: FAIL.
-- [ ] **Step 3:** `reports_to.go`.
-- [ ] **Step 4:** `go test ./internal/server -run 'TestAccount|TestImportManagers'`. Expected: PASS.
-- [ ] **Step 5:** Commit `I2: Managers from a BambooHR account`.
+- [x] **Step 1: Failing test** `TestAccountManagers` (by id, where BambooHR's id is also the id of somebody else here; an earlier one by name; a name that two have; a name while another is held back; someone who left; someone left out; two who swapped over the years, which is fine; a circle today; one that starts in the future; no manager in a row after one with a manager gives none; hidden managers on a second run keep ours; an employee in a custom field and in a table; the second run changes nothing).
+- [x] **Step 2:** `go test ./internal/server -run TestAccountManagers`. Expected: FAIL.
+- [x] **Step 3:** `reports_to.go`.
+- [x] **Step 4:** `go test ./internal/server -run 'TestAccount|TestImportManagers'`. Expected: PASS.
+- [x] **Step 5:** Commit `I2: Managers from a BambooHR account`.
 
 ### Task 7: In the browser
 

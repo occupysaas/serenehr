@@ -227,7 +227,7 @@ func TestAccountPeople(t *testing.T) {
 	const wrong = "3+ 0~ 0= 0-; 1 Noor Haddad added; 2 Ivo Marin added; 3 Pia Holm added"
 	r := account(ada, 200, "/preview", read, with)
 	equal(t, "unclear", unclear(r), "choice new:4342 Arabic 1; choice new:4342 Dutch, old 1")
-	equal(t, "until it is clear", told(r), "2+ 0~ 0= 1-; 1 Noor Haddad leftOut !new:4342:unclear:Arabic, Dutch, old; 2 Ivo Marin added; 3 Pia Holm added")
+	equal(t, "until it is clear", told(r), "2+ 0~ 0= 1-; 1 Noor Haddad leftOut !new:4342:unclear:Arabic, Dutch, old; 2 Ivo Marin added !new:4344:managerLeftOut:11; 3 Pia Holm added")
 	add(with, "new:4342", "Arabic", "Dutch, old")
 	before := s.tables()
 	r = foresee(ada, read, with, wrong)
@@ -244,7 +244,7 @@ func TestAccountPeople(t *testing.T) {
 	noor := s.idOf("1")
 	equal(t, "values", spaced(s.value(ada, noor, "address1"), s.value(ada, noor, "hireDate"), s.value(ada, noor, "birthDate")), "1 Quay St 2020-01-06 1990-02-03")
 	equal(t, "her own fields", s.text(customOf, "Noor"), "custom_favorite_tea=Oolong (archived); custom_languages=Arabic+Dutch, old; custom_moving_budget=1200.50 EUR; custom_remote=true; custom_since=2021-02-03")
-	equal(t, "his own fields", s.text(customOf, "Ivo"), "custom_desk=42")
+	equal(t, "his own fields", s.text(customOf, "Ivo"), "custom_buddy="+noor+"; custom_desk=42")
 	equal(t, "sensitive", s.text("SELECT string_agg(DISTINCT sensitive::text, ' ') FROM custom_fields"), "true")
 	list := ada.want(200, "GET", importsPath, "").at("imports", 0).(map[string]any)
 	equal(t, "the list", spaced(list["source"], list["added"]), "bamboohr 3")
