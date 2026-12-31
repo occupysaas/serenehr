@@ -36,6 +36,7 @@ var subjects = map[string]string{
 	"away_feeds": "awayFeed", "change_requests": "changeRequest", "saved_lists": "savedList",
 	"goals": "goal", "goal_milestones": "goalMilestone", "goal_shares": "goalShare", "goal_comments": "goalComment",
 	"employee_files": "employeeFile", "employee_file_categories": "fileCategory",
+	"job_openings": "job", "job_teams": "jobTeam",
 }
 
 // other are columns that aren't fields of an employee and are worth telling.
@@ -47,6 +48,9 @@ var other = map[string]string{
 	"title": "goalTitle", "description": "goalText", "text": "goalText", "due": "dueDate", "percent": "progress", "completed_on": "completed", "done_at": "completed", "closed_at": "closed",
 	"with_milestones": "milestones", "aligns_with": "alignedWith", "shared_with": "sharedWith",
 	"category_id": "category", "share_with_employee": "shared", "is_medical": "medical",
+	"status": "state", "department_id": "department", "location_id": "location", "place": "place", "employment_type": "employmentType", "experience": "experience", "compensation": "pay",
+	"internal_code": "internalCode", "questions": "questions", "lead_id": "lead", "opening_id": "jobTeam", "active_on": "lastActive", "deleted_at": "deleted",
+	"careers": "careers", "company_name": "companyName", "careers_email": "careersEmail",
 }
 
 // names turns columns into the names that the interface knows. The others are left out.

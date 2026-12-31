@@ -330,3 +330,59 @@ func TestJobsCompatible(t *testing.T) {
 		c.form(403, create, true, base...)
 	}
 }
+
+func TestJobsLog(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	var last int64
+	if err := o.db.QueryRow(t.Context(), "SELECT max(id) FROM log").Scan(&last); err != nil {
+		t.Fatal(err)
+	}
+	// since are the entries that something made.
+	since := func(do func()) string {
+		t.Helper()
+		do()
+		all := []string{}
+		for _, one := range o.ada.want(200, "GET", "/api/serenehr/1/log", "").at("results").([]any) {
+			one := one.(map[string]any)
+			id := int64(one["id"].(float64))
+			if id <= last {
+				break
+			}
+			line := fmt.Sprint(one["by"], " ", one["action"], " ", one["subject"], " ", asJSON(one["label"]), " ", asJSON(one["fields"]))
+			if people := one["people"].([]any); len(people) > 0 {
+				line += " " + people[0].(map[string]any)["name"].(string)
+			}
+			all = append(all, line)
+		}
+		if err := o.db.QueryRow(t.Context(), "SELECT max(id) FROM log").Scan(&last); err != nil {
+			t.Fatal(err)
+		}
+		slices.Reverse(all)
+		return strings.Join(all, "\n")
+	}
+	var job string
+	equal(t, "made", since(func() {
+		job = addJob(o.ada, "Mechanic", o.mei, `,"compensation":"Hush pay","team":["`+o.omar+`"]`)
+		o.ada.want(204, "PATCH", job, `{"description":"Hush words"}`)
+	}), `Ada Bello add job "Mechanic" ["lastActive","pay","goalText","employmentType","lead","location","place","state","goalTitle"]
+Ada Bello add jobTeam "" ["jobTeam"] Omar Adler
+Ada Bello change job "Mechanic" ["goalText"]`)
+	equal(t, "published", since(func() { o.ada.want(204, "PATCH", job, `{"status":"Open"}`) }), `Ada Bello change job "Mechanic" ["state"]`)
+	o.now.set(t, "2026-06-20T12:00:00Z")
+	equal(t, "still hiring", since(func() { o.omarC.want(204, "POST", job+"/still-hiring", "") }), `Omar change job "Mechanic" ["lastActive"]`)
+	equal(t, "team", since(func() { o.ada.want(204, "PATCH", job, `{"team":["`+o.ben+`","`+o.omar+`"]}`) }), `Ada Bello add jobTeam "" ["jobTeam"] Ben Adler`)
+	equal(t, "deleted", since(func() { o.ada.want(204, "DELETE", job, "") }), `Ada Bello change job "Mechanic" ["deleted"]`)
+	equal(t, "settings", since(func() { o.ada.want(204, "PUT", careersSettings, careersOn) }), `Ada Bello change settings "" ["careers","careersEmail","companyName"]`)
+	o.now.set(t, "2026-12-20T12:00:00Z")
+	equal(t, "nobody did anything", since(func() {
+		o.ada.want(204, "POST", job+"/restore", "")
+		o.meiC.want(200, "GET", job, "")
+		o.visit("/careers", "")
+	}), `Ada Bello change job "Mechanic" ["deleted"]`)
+	var told int
+	if err := o.db.QueryRow(t.Context(), "SELECT count(*) FROM log l WHERE l::text ILIKE '%hush%'").Scan(&told); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "texts in the log", told, 0)
+}
