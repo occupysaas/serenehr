@@ -83,11 +83,11 @@
 - `/people` asks for `page[limit]=250` and passes `meta.page.nextCursor` on as text. It never uses an address from the answer.
 - `bamboohrtest.Fake` has exported maps for people, tables, fields and lists, `Hide(person, name string)`, and `Next(func(http.ResponseWriter, *http.Request) bool)` to spoil the next answers. `fake.Transport()` refuses any host but `*.bamboohr.com`. It answers as the description says, in no order for rows.
 
-- [ ] **Step 1: Failing tests** `TestBambooHRSite` (the four forms above; refused: empty, `evil.example/`, `localhost#`, `a.b`, `acme.bamboohr.com.evil.example`, `acme:8080`, `-a`, `ä`), `TestBambooHRRead` (all four routes against the fake: an alias that is missing, an amount with its currency, several choices, `0000-00-00`, a hidden field that is in `held`, one that is missing without a word, a second page by its cursor, `fields` with several names, one person and one table that are refused, more in the answer than was asked), `TestBambooHRRefuses` (each reason above, with `Retry-After` as number, date and missing; an error page with a script; a redirect to `http://127.0.0.1`, which must not be called; an answer over 16 MiB; one that breaks off), `TestBambooHRNever` (each name that is never asked for, on each route), `TestBambooHRKey` (after all of these, the key is in none of: answers, the captured `slog` output, any table of the database), `TestBambooHRAccess` (an employee and a manager get 403, nobody signed in 401).
-- [ ] **Step 2:** `go test ./internal/server -run TestBambooHR`. Expected: FAIL, 404 for the routes.
-- [ ] **Step 3:** The client, the reading, the routes and their description in `api/own.json`; `npm run generate` in `api`.
-- [ ] **Step 4:** `go test ./internal/server -run 'TestBambooHR|TestContract'`. Expected: PASS.
-- [ ] **Step 5:** Commit `I2: Read from a BambooHR account`.
+- [x] **Step 1: Failing tests** `TestBambooHRSite` (the four forms above; refused: empty, `evil.example/`, `localhost#`, `a.b`, `acme.bamboohr.com.evil.example`, `acme:8080`, `-a`, `ä`), `TestBambooHRRead` (all four routes against the fake: an alias that is missing, an amount with its currency, several choices, `0000-00-00`, a hidden field that is in `held`, one that is missing without a word, a second page by its cursor, `fields` with several names, one person and one table that are refused, more in the answer than was asked), `TestBambooHRRefuses` (each reason above, with `Retry-After` as number, date and missing; an error page with a script; a redirect to `http://127.0.0.1`, which must not be called; an answer over 16 MiB; one that breaks off), `TestBambooHRNever` (each name that is never asked for, on each route), `TestBambooHRKey` (after all of these, the key is in none of: answers, the captured `slog` output, any table of the database), `TestBambooHRAccess` (an employee and a manager get 403, nobody signed in 401).
+- [x] **Step 2:** `go test ./internal/server -run TestBambooHR`. Expected: FAIL, 404 for the routes.
+- [x] **Step 3:** The client, the reading, the routes and their description in `api/own.json`; `npm run generate` in `api`.
+- [x] **Step 4:** `go test ./internal/server -run 'TestBambooHR|TestContract'`. Expected: PASS.
+- [x] **Step 5:** Commit `I2: Read from a BambooHR account`.
 
 ### Task 2: Rows and definitions as they are
 

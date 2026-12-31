@@ -1559,6 +1559,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/imports/bamboohr/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which fields and tables an account of BambooHR has. */
+        post: operations["read-bamboohr-layout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/imports/bamboohr/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A page of the people of an account of BambooHR. */
+        post: operations["read-bamboohr-people"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/imports/bamboohr/table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A table of an account of BambooHR, for everyone. */
+        post: operations["read-bamboohr-table"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/imports/bamboohr/person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fields of one person of an account of BambooHR. */
+        post: operations["read-bamboohr-person"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applicant_tracking/hiring_leads": {
         parameters: {
             query?: never;
@@ -3980,6 +4048,49 @@ export interface components {
             people: number;
             /** @description Whether the person may add to the company's lists. */
             canAdd: boolean;
+        };
+        BambooHRField: {
+            /** @description BambooHR's id. */
+            key: string;
+            /** @description What BambooHR's API calls it. */
+            name: string;
+            label: string;
+            type: string;
+            /** @description Whether it comes with the list of people. */
+            listed: boolean;
+            /** @description Null if they aren't known. */
+            options: {
+                id: string;
+                name: string;
+                archived: boolean;
+            }[] | null;
+            /** @description Whether SereneHR doesn't take it. */
+            never: boolean;
+        };
+        BambooHRTable: {
+            name: string;
+            label: string;
+            columns: components["schemas"]["BambooHRField"][];
+            /** @description Whether its rows have a day from which they count. */
+            dated: boolean;
+            never: boolean;
+        };
+        BambooHRPerson: {
+            id: string;
+            /** @description By BambooHR's names. One that is missing wasn't in BambooHR's answer, and null is empty. */
+            values: {
+                [key: string]: string | string[] | null;
+            };
+            /** @description What BambooHR says it kept back from this key. */
+            held: string[];
+        };
+        BambooHRRow: {
+            id: string;
+            person: string;
+            /** @description By BambooHR's names. One that is missing wasn't in BambooHR's answer, and null is empty. */
+            values: {
+                [key: string]: string | string[] | null;
+            };
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -10763,6 +10874,368 @@ export interface operations {
             };
             /** @description It takes too long. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "read-bamboohr-layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The name of the account, or its address. */
+                    site: string;
+                    /** @description An API key of the account. It is used for this request and not kept. */
+                    key: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The fields and tables. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        site: string;
+                        fields: components["schemas"]["BambooHRField"][];
+                        tables: components["schemas"]["BambooHRTable"][];
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR refused it. fields.reason is key, forbidden, missing, moved or cursor. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR asks to wait. fields.wait has the seconds, if it said. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "read-bamboohr-people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The name of the account, or its address. */
+                    site: string;
+                    /** @description An API key of the account. It is used for this request and not kept. */
+                    key: string;
+                    fields: string[];
+                    /** @description The tables that will be read. What counts today in them comes along. */
+                    tables?: string[];
+                    cursor?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The people. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        people: components["schemas"]["BambooHRPerson"][];
+                        next: string | null;
+                        /** @description How many there are on all pages. */
+                        total: number;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR refused it. fields.reason is key, forbidden, missing, moved or cursor. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR asks to wait. fields.wait has the seconds, if it said. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "read-bamboohr-table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The name of the account, or its address. */
+                    site: string;
+                    /** @description An API key of the account. It is used for this request and not kept. */
+                    key: string;
+                    table: string;
+                    columns: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        rows: components["schemas"]["BambooHRRow"][];
+                        /** @description Columns that came and weren't asked for. */
+                        more: string[];
+                        /** @description Whether the key may not see it. */
+                        hidden: boolean;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR refused it. fields.reason is key, forbidden, missing, moved or cursor. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR asks to wait. fields.wait has the seconds, if it said. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "read-bamboohr-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The name of the account, or its address. */
+                    site: string;
+                    /** @description An API key of the account. It is used for this request and not kept. */
+                    key: string;
+                    person: string;
+                    fields: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The fields. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description By BambooHR's names. One that is missing wasn't in BambooHR's answer, and null is empty. */
+                        values: {
+                            [key: string]: string | string[] | null;
+                        };
+                        /** @description Whether the key may not see the person. */
+                        hidden: boolean;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR refused it. fields.reason is key, forbidden, missing, moved or cursor. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR asks to wait. fields.wait has the seconds, if it said. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

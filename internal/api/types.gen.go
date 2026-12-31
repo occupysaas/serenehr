@@ -3222,6 +3222,82 @@ type AwaySettings struct {
 	Feeds bool `json:"feeds"`
 }
 
+// BambooHRField defines model for BambooHRField.
+type BambooHRField struct {
+	// Key BambooHR's id.
+	Key   string `json:"key"`
+	Label string `json:"label"`
+
+	// Listed Whether it comes with the list of people.
+	Listed bool `json:"listed"`
+
+	// Name What BambooHR's API calls it.
+	Name string `json:"name"`
+
+	// Never Whether SereneHR doesn't take it.
+	Never bool `json:"never"`
+
+	// Options Null if they aren't known.
+	Options *[]struct {
+		Archived bool   `json:"archived"`
+		Id       string `json:"id"`
+		Name     string `json:"name"`
+	} `json:"options"`
+	Type string `json:"type"`
+}
+
+// BambooHRPerson defines model for BambooHRPerson.
+type BambooHRPerson struct {
+	// Held What BambooHR says it kept back from this key.
+	Held []string `json:"held"`
+	Id   string   `json:"id"`
+
+	// Values By BambooHR's names. One that is missing wasn't in BambooHR's answer, and null is empty.
+	Values map[string]*BambooHRPerson_Values_AdditionalProperties `json:"values"`
+}
+
+// BambooHRPersonValues0 defines model for BambooHRPerson.Values.0.
+type BambooHRPersonValues0 = string
+
+// BambooHRPersonValues1 defines model for BambooHRPerson.Values.1.
+type BambooHRPersonValues1 = []string
+
+// BambooHRPerson_Values_AdditionalProperties defines model for BambooHRPerson.values.AdditionalProperties.
+type BambooHRPerson_Values_AdditionalProperties struct {
+	union json.RawMessage
+}
+
+// BambooHRRow defines model for BambooHRRow.
+type BambooHRRow struct {
+	Id     string `json:"id"`
+	Person string `json:"person"`
+
+	// Values By BambooHR's names. One that is missing wasn't in BambooHR's answer, and null is empty.
+	Values map[string]*BambooHRRow_Values_AdditionalProperties `json:"values"`
+}
+
+// BambooHRRowValues0 defines model for BambooHRRow.Values.0.
+type BambooHRRowValues0 = string
+
+// BambooHRRowValues1 defines model for BambooHRRow.Values.1.
+type BambooHRRowValues1 = []string
+
+// BambooHRRow_Values_AdditionalProperties defines model for BambooHRRow.values.AdditionalProperties.
+type BambooHRRow_Values_AdditionalProperties struct {
+	union json.RawMessage
+}
+
+// BambooHRTable defines model for BambooHRTable.
+type BambooHRTable struct {
+	Columns []BambooHRField `json:"columns"`
+
+	// Dated Whether its rows have a day from which they count.
+	Dated bool   `json:"dated"`
+	Label string `json:"label"`
+	Name  string `json:"name"`
+	Never bool   `json:"never"`
+}
+
 // CareersSettings defines model for CareersSettings.
 type CareersSettings struct {
 	// Email Where people send applications.
@@ -5961,6 +6037,65 @@ type ImportPeopleMultipartBody struct {
 	File openapi_types.File `json:"file"`
 }
 
+// ReadBamboohrLayoutJSONBody defines body for ReadBamboohrLayout for application/json ContentType.
+type ReadBamboohrLayoutJSONBody struct {
+	// Key An API key of the account. It is used for this request and not kept.
+	Key string `json:"key"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// ReadBamboohrPeopleJSONBody defines body for ReadBamboohrPeople for application/json ContentType.
+type ReadBamboohrPeopleJSONBody struct {
+	Cursor *string  `json:"cursor,omitempty"`
+	Fields []string `json:"fields"`
+
+	// Key An API key of the account. It is used for this request and not kept.
+	Key string `json:"key"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+
+	// Tables The tables that will be read. What counts today in them comes along.
+	Tables *[]string `json:"tables,omitempty"`
+}
+
+// ReadBamboohrPersonJSONBody defines body for ReadBamboohrPerson for application/json ContentType.
+type ReadBamboohrPersonJSONBody struct {
+	Fields []string `json:"fields"`
+
+	// Key An API key of the account. It is used for this request and not kept.
+	Key    string `json:"key"`
+	Person string `json:"person"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// ReadBamboohrPerson200JSONResponseBodyValues0 defines model for ReadBamboohrPerson200JSONResponseBody.Values.0.
+type ReadBamboohrPerson200JSONResponseBodyValues0 = string
+
+// ReadBamboohrPerson200JSONResponseBodyValues1 defines model for ReadBamboohrPerson200JSONResponseBody.Values.1.
+type ReadBamboohrPerson200JSONResponseBodyValues1 = []string
+
+// ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties defines model for ReadBamboohrPerson200JSONResponseBody.values.AdditionalProperties.
+type ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties struct {
+	union json.RawMessage
+}
+
+// ReadBamboohrTableJSONBody defines body for ReadBamboohrTable for application/json ContentType.
+type ReadBamboohrTableJSONBody struct {
+	Columns []string `json:"columns"`
+
+	// Key An API key of the account. It is used for this request and not kept.
+	Key string `json:"key"`
+
+	// Site The name of the account, or its address.
+	Site  string `json:"site"`
+	Table string `json:"table"`
+}
+
 // ReadImportColumnsMultipartBody defines body for ReadImportColumns for multipart/form-data ContentType.
 type ReadImportColumnsMultipartBody struct {
 	// File A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people.
@@ -6753,6 +6888,18 @@ type UpdateFileCategoryJSONRequestBody = FileCategoryUpdate
 
 // ImportPeopleMultipartRequestBody defines body for ImportPeople for multipart/form-data ContentType.
 type ImportPeopleMultipartRequestBody ImportPeopleMultipartBody
+
+// ReadBamboohrLayoutJSONRequestBody defines body for ReadBamboohrLayout for application/json ContentType.
+type ReadBamboohrLayoutJSONRequestBody ReadBamboohrLayoutJSONBody
+
+// ReadBamboohrPeopleJSONRequestBody defines body for ReadBamboohrPeople for application/json ContentType.
+type ReadBamboohrPeopleJSONRequestBody ReadBamboohrPeopleJSONBody
+
+// ReadBamboohrPersonJSONRequestBody defines body for ReadBamboohrPerson for application/json ContentType.
+type ReadBamboohrPersonJSONRequestBody ReadBamboohrPersonJSONBody
+
+// ReadBamboohrTableJSONRequestBody defines body for ReadBamboohrTable for application/json ContentType.
+type ReadBamboohrTableJSONRequestBody ReadBamboohrTableJSONBody
 
 // ReadImportColumnsMultipartRequestBody defines body for ReadImportColumns for multipart/form-data ContentType.
 type ReadImportColumnsMultipartRequestBody ReadImportColumnsMultipartBody
@@ -8537,6 +8684,130 @@ func (a GetEmployeeTableData200JSONResponseBody_Item) MarshalJSON() ([]byte, err
 	return runtime.JSONMarshal(object)
 }
 
+// AsBambooHRPersonValues0 returns the union data inside the BambooHRPerson_Values_AdditionalProperties as a BambooHRPersonValues0
+func (t BambooHRPerson_Values_AdditionalProperties) AsBambooHRPersonValues0() (BambooHRPersonValues0, error) {
+	var body BambooHRPersonValues0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBambooHRPersonValues0 overwrites any union data inside the BambooHRPerson_Values_AdditionalProperties as the provided BambooHRPersonValues0
+func (t *BambooHRPerson_Values_AdditionalProperties) FromBambooHRPersonValues0(v BambooHRPersonValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBambooHRPersonValues0 performs a merge with any union data inside the BambooHRPerson_Values_AdditionalProperties, using the provided BambooHRPersonValues0
+func (t *BambooHRPerson_Values_AdditionalProperties) MergeBambooHRPersonValues0(v BambooHRPersonValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBambooHRPersonValues1 returns the union data inside the BambooHRPerson_Values_AdditionalProperties as a BambooHRPersonValues1
+func (t BambooHRPerson_Values_AdditionalProperties) AsBambooHRPersonValues1() (BambooHRPersonValues1, error) {
+	var body BambooHRPersonValues1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBambooHRPersonValues1 overwrites any union data inside the BambooHRPerson_Values_AdditionalProperties as the provided BambooHRPersonValues1
+func (t *BambooHRPerson_Values_AdditionalProperties) FromBambooHRPersonValues1(v BambooHRPersonValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBambooHRPersonValues1 performs a merge with any union data inside the BambooHRPerson_Values_AdditionalProperties, using the provided BambooHRPersonValues1
+func (t *BambooHRPerson_Values_AdditionalProperties) MergeBambooHRPersonValues1(v BambooHRPersonValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t BambooHRPerson_Values_AdditionalProperties) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *BambooHRPerson_Values_AdditionalProperties) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsBambooHRRowValues0 returns the union data inside the BambooHRRow_Values_AdditionalProperties as a BambooHRRowValues0
+func (t BambooHRRow_Values_AdditionalProperties) AsBambooHRRowValues0() (BambooHRRowValues0, error) {
+	var body BambooHRRowValues0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBambooHRRowValues0 overwrites any union data inside the BambooHRRow_Values_AdditionalProperties as the provided BambooHRRowValues0
+func (t *BambooHRRow_Values_AdditionalProperties) FromBambooHRRowValues0(v BambooHRRowValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBambooHRRowValues0 performs a merge with any union data inside the BambooHRRow_Values_AdditionalProperties, using the provided BambooHRRowValues0
+func (t *BambooHRRow_Values_AdditionalProperties) MergeBambooHRRowValues0(v BambooHRRowValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBambooHRRowValues1 returns the union data inside the BambooHRRow_Values_AdditionalProperties as a BambooHRRowValues1
+func (t BambooHRRow_Values_AdditionalProperties) AsBambooHRRowValues1() (BambooHRRowValues1, error) {
+	var body BambooHRRowValues1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBambooHRRowValues1 overwrites any union data inside the BambooHRRow_Values_AdditionalProperties as the provided BambooHRRowValues1
+func (t *BambooHRRow_Values_AdditionalProperties) FromBambooHRRowValues1(v BambooHRRowValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBambooHRRowValues1 performs a merge with any union data inside the BambooHRRow_Values_AdditionalProperties, using the provided BambooHRRowValues1
+func (t *BambooHRRow_Values_AdditionalProperties) MergeBambooHRRowValues1(v BambooHRRowValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t BambooHRRow_Values_AdditionalProperties) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *BambooHRRow_Values_AdditionalProperties) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsCustomTableRequestTab0 returns the union data inside the CustomTableRequest_Tab as a CustomTableRequestTab0
 func (t CustomTableRequest_Tab) AsCustomTableRequestTab0() (CustomTableRequestTab0, error) {
 	var body CustomTableRequestTab0
@@ -9603,6 +9874,68 @@ func (t ChangeDetailsJSONBody_Fields_AdditionalProperties) MarshalJSON() ([]byte
 }
 
 func (t *ChangeDetailsJSONBody_Fields_AdditionalProperties) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsReadBamboohrPerson200JSONResponseBodyValues0 returns the union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties as a ReadBamboohrPerson200JSONResponseBodyValues0
+func (t ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) AsReadBamboohrPerson200JSONResponseBodyValues0() (ReadBamboohrPerson200JSONResponseBodyValues0, error) {
+	var body ReadBamboohrPerson200JSONResponseBodyValues0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromReadBamboohrPerson200JSONResponseBodyValues0 overwrites any union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties as the provided ReadBamboohrPerson200JSONResponseBodyValues0
+func (t *ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) FromReadBamboohrPerson200JSONResponseBodyValues0(v ReadBamboohrPerson200JSONResponseBodyValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeReadBamboohrPerson200JSONResponseBodyValues0 performs a merge with any union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties, using the provided ReadBamboohrPerson200JSONResponseBodyValues0
+func (t *ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) MergeReadBamboohrPerson200JSONResponseBodyValues0(v ReadBamboohrPerson200JSONResponseBodyValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsReadBamboohrPerson200JSONResponseBodyValues1 returns the union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties as a ReadBamboohrPerson200JSONResponseBodyValues1
+func (t ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) AsReadBamboohrPerson200JSONResponseBodyValues1() (ReadBamboohrPerson200JSONResponseBodyValues1, error) {
+	var body ReadBamboohrPerson200JSONResponseBodyValues1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromReadBamboohrPerson200JSONResponseBodyValues1 overwrites any union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties as the provided ReadBamboohrPerson200JSONResponseBodyValues1
+func (t *ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) FromReadBamboohrPerson200JSONResponseBodyValues1(v ReadBamboohrPerson200JSONResponseBodyValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeReadBamboohrPerson200JSONResponseBodyValues1 performs a merge with any union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties, using the provided ReadBamboohrPerson200JSONResponseBodyValues1
+func (t *ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) MergeReadBamboohrPerson200JSONResponseBodyValues1(v ReadBamboohrPerson200JSONResponseBodyValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

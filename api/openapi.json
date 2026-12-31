@@ -7272,6 +7272,552 @@
         }
       }
     },
+    "/api/serenehr/1/imports/bamboohr/layout": {
+      "post": {
+        "operationId": "read-bamboohr-layout",
+        "summary": "Which fields and tables an account of BambooHR has.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site",
+                  "key"
+                ],
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "description": "The name of the account, or its address."
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "An API key of the account. It is used for this request and not kept."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The fields and tables.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "site",
+                    "fields",
+                    "tables"
+                  ],
+                  "properties": {
+                    "site": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BambooHRField"
+                      }
+                    },
+                    "tables": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BambooHRTable"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BambooHR refused it. fields.reason is key, forbidden, missing, moved or cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "BambooHR asks to wait. fields.wait has the seconds, if it said.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/people": {
+      "post": {
+        "operationId": "read-bamboohr-people",
+        "summary": "A page of the people of an account of BambooHR.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site",
+                  "key",
+                  "fields"
+                ],
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "description": "The name of the account, or its address."
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "An API key of the account. It is used for this request and not kept."
+                  },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "tables": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The tables that will be read. What counts today in them comes along."
+                  },
+                  "cursor": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The people.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "people",
+                    "next",
+                    "total"
+                  ],
+                  "properties": {
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BambooHRPerson"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "How many there are on all pages."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BambooHR refused it. fields.reason is key, forbidden, missing, moved or cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "BambooHR asks to wait. fields.wait has the seconds, if it said.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/table": {
+      "post": {
+        "operationId": "read-bamboohr-table",
+        "summary": "A table of an account of BambooHR, for everyone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site",
+                  "key",
+                  "table",
+                  "columns"
+                ],
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "description": "The name of the account, or its address."
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "An API key of the account. It is used for this request and not kept."
+                  },
+                  "table": {
+                    "type": "string"
+                  },
+                  "columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "rows",
+                    "more",
+                    "hidden"
+                  ],
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BambooHRRow"
+                      }
+                    },
+                    "more": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Columns that came and weren't asked for."
+                    },
+                    "hidden": {
+                      "type": "boolean",
+                      "description": "Whether the key may not see it."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BambooHR refused it. fields.reason is key, forbidden, missing, moved or cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "BambooHR asks to wait. fields.wait has the seconds, if it said.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/person": {
+      "post": {
+        "operationId": "read-bamboohr-person",
+        "summary": "Fields of one person of an account of BambooHR.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site",
+                  "key",
+                  "person",
+                  "fields"
+                ],
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "description": "The name of the account, or its address."
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "An API key of the account. It is used for this request and not kept."
+                  },
+                  "person": {
+                    "type": "string"
+                  },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "values",
+                    "hidden"
+                  ],
+                  "properties": {
+                    "values": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "description": "By BambooHR's names. One that is missing wasn't in BambooHR's answer, and null is empty."
+                    },
+                    "hidden": {
+                      "type": "boolean",
+                      "description": "Whether the key may not see the person."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BambooHR refused it. fields.reason is key, forbidden, missing, moved or cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "BambooHR asks to wait. fields.wait has the seconds, if it said.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/applicant_tracking/hiring_leads": {
       "get": {
         "operationId": "get-hiring-leads",
@@ -20659,6 +21205,175 @@
           "canAdd": {
             "type": "boolean",
             "description": "Whether the person may add to the company's lists."
+          }
+        }
+      },
+      "BambooHRField": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "label",
+          "type",
+          "listed",
+          "options",
+          "never"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "BambooHR's id."
+          },
+          "name": {
+            "type": "string",
+            "description": "What BambooHR's API calls it."
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "listed": {
+            "type": "boolean",
+            "description": "Whether it comes with the list of people."
+          },
+          "options": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "archived"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "archived": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "description": "Null if they aren't known."
+          },
+          "never": {
+            "type": "boolean",
+            "description": "Whether SereneHR doesn't take it."
+          }
+        }
+      },
+      "BambooHRTable": {
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "columns",
+          "dated",
+          "never"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BambooHRField"
+            }
+          },
+          "dated": {
+            "type": "boolean",
+            "description": "Whether its rows have a day from which they count."
+          },
+          "never": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BambooHRPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "values",
+          "held"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "By BambooHR's names. One that is missing wasn't in BambooHR's answer, and null is empty."
+          },
+          "held": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What BambooHR says it kept back from this key."
+          }
+        }
+      },
+      "BambooHRRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "person",
+          "values"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "By BambooHR's names. One that is missing wasn't in BambooHR's answer, and null is empty."
           }
         }
       },
