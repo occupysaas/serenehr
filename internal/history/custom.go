@@ -242,9 +242,10 @@ func (s *Service) readCustomRow(ctx context.Context, tx pgx.Tx, v *access.Viewer
 	return starts, next, wrong, nil
 }
 
+// formatCustomBefore says what a row held, also in archived columns: deleting it removes those too.
 func formatCustomBefore(ctx context.Context, tx pgx.Tx, t *fields.Table, starts *string, storedVals map[string]string) (json.RawMessage, error) {
 	needOptions, needEmployees := false, false
-	for _, c := range t.Columns {
+	for _, c := range t.AllColumns {
 		if c.Field.IsList() {
 			needOptions = true
 		}
@@ -260,10 +261,10 @@ func formatCustomBefore(ctx context.Context, tx pgx.Tx, t *fields.Table, starts 
 	if !t.IsGrid() && starts != nil {
 		out["date"] = starts
 	}
-	for _, c := range t.Columns {
+	for _, c := range t.AllColumns {
 		if raw, ok := storedVals[c.Name]; ok && raw != "" {
 			out[c.Name] = lookup.FormatStored(c.Field, raw)
-		} else {
+		} else if t.Find(c.Name) != nil {
 			out[c.Name] = nil
 		}
 	}

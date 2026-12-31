@@ -353,7 +353,7 @@ func readChange(ctx context.Context, db querier, v *access.Viewer, defaultCurren
 		}
 		if f.Custom {
 			var existing *string
-			if employeeID > 0 && f.IsList() {
+			if employeeID > 0 && (f.IsList() || f.IsPerson()) {
 				var raw string
 				err := db.QueryRow(ctx, "SELECT value FROM custom_field_values WHERE employee_id = $1 AND field_id = $2", employeeID, f.ID).Scan(&raw)
 				if err == nil {

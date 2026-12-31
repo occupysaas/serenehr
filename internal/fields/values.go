@@ -137,7 +137,7 @@ type EmployeeChecker func(id int64, inDirectory bool) bool
 
 // CleanCustomWrite validates raw (from JSON) for custom field f and returns the canonical
 // stored text (nil if empty) or a user-facing validation problem. existing is the currently
-// stored canonical value (so archived list options already held on the record remain valid).
+// stored canonical value, so an archived list option or a colleague who has left since can stay.
 func CleanCustomWrite(ctx context.Context, db DBReader, f *Field, raw any, existing *string, defaultCurrency, today string, canRef EmployeeChecker) (*string, string, error) {
 	if raw == nil {
 		if f.Required {
@@ -232,7 +232,7 @@ func CleanCustomWrite(ctx context.Context, db DBReader, f *Field, raw any, exist
 			}
 			return nil, "", nil
 		}
-		id, problem, err := resolveEmployee(ctx, db, today, strings.TrimSpace(*text), canRef)
+		id, problem, err := resolveEmployee(ctx, db, today, strings.TrimSpace(*text), existing, canRef)
 		return id, problem, err
 
 	default:
@@ -294,7 +294,7 @@ func resolveOptionFromSet(ctx context.Context, db DBReader, listName, token stri
 	return &id, "", nil
 }
 
-func resolveEmployee(ctx context.Context, db DBReader, today, token string, canRef EmployeeChecker) (*string, string, error) {
+func resolveEmployee(ctx context.Context, db DBReader, today, token string, existing *string, canRef EmployeeChecker) (*string, string, error) {
 	rows, err := db.Query(ctx, `SELECT e.id,
 			(`+Find("status").Select()+` = 'Active' AND coalesce(e.hire_date <= $1::text::date, true)) AS in_directory
 		FROM `+From+`
@@ -312,7 +312,8 @@ func resolveEmployee(ctx context.Context, db DBReader, today, token string, canR
 		if err := rows.Scan(&id, &inDir); err != nil {
 			return nil, "", err
 		}
-		if canRef == nil || canRef(id, inDir) {
+		stays := existing != nil && *existing == strconv.FormatInt(id, 10)
+		if canRef == nil || stays || canRef(id, inDir) {
 			ids = append(ids, id)
 			if len(ids) > 1 {
 				break

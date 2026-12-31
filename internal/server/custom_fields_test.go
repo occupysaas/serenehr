@@ -1100,3 +1100,83 @@ func TestCustomFieldsReviewFixes(t *testing.T) {
 		seenConc[aliases[i]] = true
 	}
 }
+
+// Someone can keep a colleague who was already chosen and has left since, but can't choose them.
+func TestCustomEmployeeWhoLeftStays(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	const hired = `,"hireDate":"2024-01-01"`
+	mei := s.hire(ada, "Mei", "Tanaka", hired)
+	left := s.hire(ada, "Former", "Trainer", hired)
+	other := s.hire(ada, "Other", "Leaver", hired)
+	s.link(ada, mei, "mei@example.com")
+
+	table := ada.want(201, "POST", "/api/serenehr/1/custom-tables", `{"label":"Trainings","kind":"grid","allowEdits":true,"columns":[
+		{"name":"Topic","type":"text"},{"name":"Trainer","type":"employee"}]}`)
+	rows := people + "/" + mei + "/tables/" + table.at("name").(string)
+	direct := ada.want(200, "POST", "/api/v1/hris/custom-fields", `{"name":"Buddy","type":"employee","tab":1,"section":1}`).at("alias").(string)
+	asked := ada.want(200, "POST", "/api/v1/hris/custom-fields", `{"name":"Mentor","type":"employee","tab":1,"section":1}`).at("alias").(string)
+	s.role(ada, "Own training", s.number(ada, "mei@example.com"), "", fmt.Sprintf(
+		`{"scope":"self","field":%q,"level":"edit"},{"scope":"self","field":%q,"level":"edit"},{"scope":"self","field":%q,"level":"edit"},{"scope":"self","field":%q,"level":"ask"}`,
+		table.at("columns", 0, "name"), table.at("columns", 1, "name"), direct, asked))
+
+	ada.want(200, "POST", rows, fmt.Sprintf(`{"topic":"Frist aid","trainer":%q}`, left))
+	ada.want(200, "POST", people+"/"+mei, fmt.Sprintf(`{%q:%q,%q:%q}`, direct, left, asked, left))
+	for _, id := range []string{left, other} {
+		ada.want(200, "POST", people+"/"+id+"/tables/employmentStatus", `{"date":"2024-06-01","employmentStatus":"Terminated"}`)
+	}
+
+	me := s.signIn("mei@example.com")
+	row := rows + "/" + ada.want(200, "GET", rows, "").at(0, "id").(string)
+	details := "/api/serenehr/1/employees/" + mei + "/details"
+
+	me.want(200, "POST", row, fmt.Sprintf(`{"topic":"First aid","trainer":%q}`, left))
+	got := ada.want(200, "GET", rows, "")
+	equal(t, "corrected topic", got.at(0, "topic"), "First aid")
+	equal(t, "trainer", got.at(0, "trainer"), "Former Trainer")
+	me.want(200, "POST", row, `{"trainer":"Former Trainer"}`)
+	me.want(200, "POST", people+"/"+mei, fmt.Sprintf(`{%q:%q}`, direct, left))
+	me.want(200, "POST", details, fmt.Sprintf(`{"fields":{%q:%q}}`, asked, left))
+
+	// Another one who left is as unknown as someone who never was.
+	unknown := me.want(406, "POST", row, `{"trainer":"999999"}`).at("error", "fields", "trainer")
+	equal(t, "another who left", me.want(406, "POST", row, fmt.Sprintf(`{"trainer":%q}`, other)).at("error", "fields", "trainer"), unknown)
+	me.want(406, "POST", rows, fmt.Sprintf(`{"topic":"New","trainer":%q}`, left))
+	me.want(409, "POST", people+"/"+mei, fmt.Sprintf(`{%q:%q}`, direct, other))
+	if status := me.status("POST", details, fmt.Sprintf(`{"fields":{%q:%q}}`, asked, other)); status == 200 {
+		t.Error("asked for someone who left")
+	}
+
+	// Once somebody else is chosen, there is no way back.
+	me.want(200, "POST", row, fmt.Sprintf(`{"trainer":%q}`, mei))
+	me.want(406, "POST", row, fmt.Sprintf(`{"trainer":%q}`, left))
+}
+
+func TestCustomRowHistoryKeepsArchivedColumns(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	mei := s.hire(ada, "Mei", "Tanaka", "")
+	table := ada.want(201, "POST", "/api/serenehr/1/custom-tables", `{"label":"Reviews","kind":"grid","allowEdits":true,"columns":[
+		{"name":"Summary","type":"text"},{"name":"Grade","type":"list","values":["Good","Poor"]},{"name":"Reviewer","type":"employee"}]}`)
+	name := table.at("name").(string)
+	rows := people + "/" + mei + "/tables/" + name
+	ada.want(200, "POST", rows, fmt.Sprintf(`{"summary":"Fine","grade":"Good","reviewer":%q}`, mei))
+	for _, column := range []int{1, 2} {
+		ada.want(204, "DELETE", fmt.Sprintf("/api/serenehr/1/custom-tables/%s/fields/%s", table.at("id"), table.at("columns", column, "id")), "")
+	}
+	ada.want(200, "DELETE", rows+"/"+ada.want(200, "GET", rows, "").at(0, "id").(string), "")
+
+	for _, raw := range ada.want(200, "GET", "/api/serenehr/1/employees/"+mei+"/history", "").at("tables").([]any) {
+		if raw.(map[string]any)["name"] != name {
+			continue
+		}
+		before := reply{t: t, body: raw}.at("changes", 0, "before").(map[string]any)
+		equal(t, "summary", before["summary"], "Fine")
+		equal(t, "archived grade", before["grade"], "Good")
+		equal(t, "archived reviewer", before["reviewer"], "Mei Tanaka")
+		return
+	}
+	t.Fatal("the table isn't in the history")
+}
