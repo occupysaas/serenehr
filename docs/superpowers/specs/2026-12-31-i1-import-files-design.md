@@ -1,6 +1,6 @@
 # I1: Import people from files
 
-Status: waiting for the maintainer's approval.
+Status: approved by the maintainer on 2026-12-31.
 
 ## Goal
 
@@ -22,7 +22,7 @@ A page **Import people**, opened from "People", with four steps.
    does it, and the same page then says what was done.
 
 The people who were left out can be saved as a file with the reason in a last column, to correct and
-import again. The browser makes that file from the one it already has.
+import again. The browser makes that file, and the server doesn't keep it.
 
 ## The preview is the import
 
