@@ -3327,6 +3327,11 @@ export interface components {
             blocks: components["schemas"]["JobBlock"][];
             /** @description Where everyone reads it, if it is public. */
             publicPath: string | null;
+            /**
+             * Format: date-time
+             * @description Send it back with a change to learn if someone else was faster.
+             */
+            changedAt: string;
         };
         JobChange: {
             title?: string;
@@ -3341,6 +3346,11 @@ export interface components {
             internalCode?: string;
             lead?: string;
             team?: string[];
+            /**
+             * Format: date-time
+             * @description As it was read. If the opening changed since then, the answer is 409.
+             */
+            changedAt?: string;
         };
         NewJob: {
             title: string;

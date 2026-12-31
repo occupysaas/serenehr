@@ -4061,6 +4061,8 @@ type JobBlock struct {
 
 // JobChange defines model for JobChange.
 type JobChange struct {
+	// ChangedAt As it was read. If the opening changed since then, the answer is 409.
+	ChangedAt      *time.Time `json:"changedAt,omitempty"`
 	Compensation   *string    `json:"compensation,omitempty"`
 	Department     *string    `json:"department,omitempty"`
 	Description    *string    `json:"description,omitempty"`
@@ -4080,12 +4082,15 @@ type JobDetails struct {
 	ActiveOn openapi_types.Date `json:"activeOn"`
 
 	// Blocks The description as the public page shows it.
-	Blocks         []JobBlock `json:"blocks"`
-	Compensation   string     `json:"compensation"`
-	Department     *string    `json:"department"`
-	Description    string     `json:"description"`
-	EmploymentType string     `json:"employmentType"`
-	Experience     string     `json:"experience"`
+	Blocks []JobBlock `json:"blocks"`
+
+	// ChangedAt Send it back with a change to learn if someone else was faster.
+	ChangedAt      time.Time `json:"changedAt"`
+	Compensation   string    `json:"compensation"`
+	Department     *string   `json:"department"`
+	Description    string    `json:"description"`
+	EmploymentType string    `json:"employmentType"`
+	Experience     string    `json:"experience"`
 
 	// Expired It is on hold because nobody looked after it.
 	Expired      bool       `json:"expired"`

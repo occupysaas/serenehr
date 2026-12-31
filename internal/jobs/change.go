@@ -8,6 +8,7 @@ import (
 	"net/mail"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -39,6 +40,9 @@ type input struct {
 	Code         *string   `json:"internalCode"`
 	Lead         *string   `json:"lead"`
 	Team         *[]string `json:"team"`
+	// ChangedAt is the opening's changedAt as it was read. With it, nobody overwrites what
+	// someone else changed since.
+	ChangedAt *time.Time `json:"changedAt"`
 }
 
 // problems are what is wrong with a request, by field.
@@ -127,6 +131,7 @@ func (in *input) apply(ctx context.Context, tx pgx.Tx, o *opening, today string)
 
 // applyPeople sets the lead and the team. Whoever is new there must work here.
 func (in *input) applyPeople(ctx context.Context, tx pgx.Tx, o *opening, today string, wrong problems) error {
+	led := o.lead
 	before := slices.Clone(o.team)
 	if o.lead != nil {
 		before = append(before, *o.lead)
@@ -155,7 +160,7 @@ func (in *input) applyPeople(ctx context.Context, tx pgx.Tx, o *opening, today s
 		}
 	}
 	added := slices.DeleteFunc(slices.Clone(o.team), func(id int64) bool { return slices.Contains(before, id) })
-	if in.Lead != nil && !slices.Contains(before, *o.lead) {
+	if in.Lead != nil && (led == nil || *led != *o.lead) {
 		added = append(added, *o.lead)
 	}
 	known, err := people(ctx, tx, today, added)
@@ -166,7 +171,7 @@ func (in *input) applyPeople(ctx context.Context, tx pgx.Tx, o *opening, today s
 		if known[id].here {
 			continue
 		}
-		if o.lead != nil && *o.lead == id {
+		if in.Lead != nil && *o.lead == id {
 			wrong["lead"] = "Nobody with this id works here."
 		} else {
 			wrong["team"] = "Nobody with this id works here."
@@ -263,8 +268,13 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	}
 	ctx := r.Context()
 	return s.changing(w, r, v, func(tx pgx.Tx, o *opening, rights Rights) error {
-		// The status that counts today, sent back unchanged, is no change.
-		if body.Status != nil && *body.Status == o.status {
+		if body.ChangedAt != nil && !body.ChangedAt.Equal(o.changedAt) {
+			return httpapi.Fail(http.StatusConflict, "Someone else changed this opening meanwhile.")
+		}
+		body.ChangedAt = nil
+		// The status that counts today, sent back unchanged, is no change. But one that went on
+		// hold by itself can be put on hold on purpose.
+		if body.Status != nil && *body.Status == o.status && !o.expired() {
 			body.Status = nil
 		}
 		pausing := body.Status != nil && (*body.Status == onHold || *body.Status == filled)
@@ -307,7 +317,7 @@ func (s *Service) confirm(w http.ResponseWriter, r *http.Request, v *access.View
 		if o.chosen != open {
 			return httpapi.Fail(http.StatusConflict, "This opening isn't open.")
 		}
-		_, err := tx.Exec(r.Context(), "UPDATE job_openings SET active_on = $2::text::date, changed_at = now() WHERE id = $1", o.id, v.Today)
+		_, err := tx.Exec(r.Context(), "UPDATE job_openings SET active_on = $2::text::date WHERE id = $1", o.id, v.Today)
 		return err
 	})
 }

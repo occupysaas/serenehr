@@ -29,7 +29,7 @@ const before = ref({ ...empty, team: '' })
 const options = ref<Schemas['JobOptions']>({ departments: [], locations: [] })
 const missing = ref(false)
 const tried = ref(false)
-const refused = ref(false)
+const refused = ref('')
 const ids = (all: Schemas['JobPerson'][]) => all.map((p) => p.id).sort().join()
 async function loadOptions() {
   missing.value = false
@@ -46,7 +46,8 @@ watch(open, (shown) => {
   team.value = [...(job?.team ?? [])]
   before.value = { ...form.value, team: ids(team.value) }
   adding.value = ''
-  tried.value = refused.value = showing.value = false
+  tried.value = showing.value = false
+  refused.value = ''
   blocks.value = undefined
   void loadOptions()
 })
@@ -99,7 +100,7 @@ const wrong = computed(() => ({
 const made = ref('')
 function save() {
   tried.value = true
-  refused.value = false
+  refused.value = ''
   if (Object.values(wrong.value).some(Boolean)) return
   const now = { ...form.value, place: form.value.place as Schemas['JobPlace'], location: form.value.place === 'remote' ? '' : form.value.location }
   const people = team.value.map((p) => p.id)
@@ -112,9 +113,9 @@ function save() {
   const { team: was, ...old } = before.value
   const changed = Object.fromEntries(Object.entries(now).filter(([name, value]) => old[name as keyof typeof old] !== value))
   made.value = props.job.id
-  return api.PATCH('/api/serenehr/1/jobs/{id}', { params: { path: { id: props.job.id } }, body: { ...changed, ...(ids(team.value) !== was && { team: people }) } })
+  return api.PATCH('/api/serenehr/1/jobs/{id}', { params: { path: { id: props.job.id } }, body: { ...changed, ...(ids(team.value) !== was && { team: people }), changedAt: props.job.changedAt } })
 }
-const refuse = (status: number) => (refused.value = status === 422)
+const refuse = (status: number) => !!(refused.value = status === 400 ? t('hiring.refused') : status === 409 ? t('hiring.meanwhile') : '')
 </script>
 
 <template>
@@ -164,6 +165,6 @@ const refuse = (status: number) => (refused.value = status === 422)
       <p v-if="previewFailed" role="alert" class="font-bold text-accent">{{ t('error.connection') }}</p>
       <TextBlocks v-else-if="blocks" :blocks="blocks" />
     </section>
-    <div role="alert"><p v-if="refused" class="mt-4 font-bold text-accent">{{ t('hiring.refused') }}</p></div>
+    <div role="alert"><p v-if="refused" class="mt-4 font-bold text-accent">{{ refused }}</p></div>
   </FormDialog>
 </template>

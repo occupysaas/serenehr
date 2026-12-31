@@ -74,6 +74,7 @@ function added(id: string) {
           <bdi v-if="job.location">{{ job.location }}</bdi>
           <bdi v-if="job.department">{{ job.department }}</bdi>
           <span v-if="job.lead">{{ t('hiring.lead') }}: <bdi>{{ job.lead.name }}</bdi></span>
+          <span>{{ t('hiring.lastActive') }}: {{ showDate(job.activeOn) }}</span>
         </p>
         <p v-if="job.onHoldOn" class="font-bold text-accent">{{ t('hiring.holdSoon', { day: showDate(job.onHoldOn) }) }}</p>
         <p v-if="job.expired" class="font-bold text-accent">{{ t('hiring.expired') }}</p>

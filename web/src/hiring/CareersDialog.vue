@@ -43,7 +43,7 @@ function save() {
   if (!before.value || wrong.value.name || wrong.value.email) return
   return api.PUT('/api/serenehr/1/careers-settings', { body: { on: on.value, name: name.value, email: email.value } })
 }
-const refuse = (status: number) => (refused.value = status === 422)
+const refuse = (status: number) => (refused.value = status === 400)
 </script>
 
 <template>

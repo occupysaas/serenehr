@@ -25,6 +25,16 @@ func TestPlain(t *testing.T) {
 		"<!-- secret --><p>x</p>":                      "x",
 		"<table><tr><td>a</td><td>b</td></tr></table>": "a b",
 		"<p>שלום</p>":                                  "שלום",
+		// Words in angle brackets aren't HTML.
+		"Contact <name> at once\n\nThen\n- a": "Contact <name> at once\n\nThen\n- a",
+		"Use the <title> field\n\nAfter":      "Use the <title> field\n\nAfter",
+		// Only scripts and styles hide the rest if they never end.
+		"<p>a</p><svg>never closed<p>kept</p>":             "a\n\nnever closed\n\nkept",
+		"<p>a</p><iframe>never closed<p>kept</p>":          "a\n\nnever closed\n\nkept",
+		"<p>a</p><SVG><text>no</text></SVG><p>b</p>":       "a\n\nb",
+		"<html><title>no</title><body>yes</body></html>":   "yes",
+		"<dl><dt>Pay</dt><dd>5</dd></dl>":                  "Pay\n5",
+		"<main>One</main><header>Two</header><pre>3</pre>": "One\nTwo\n\n3",
 	} {
 		if got := plain(from); got != want {
 			t.Errorf("plain(%q) = %q, want %q", from, got, want)
@@ -32,6 +42,14 @@ func TestPlain(t *testing.T) {
 	}
 	if got := plain(strings.Repeat("<div>", 10000) + "x"); got != "x" {
 		t.Errorf("many tags = %q", got)
+	}
+}
+
+// Each tag that never ends must not read the rest again.
+func TestPlainManyUnclosed(t *testing.T) {
+	t.Parallel()
+	if got := plain(strings.Repeat("<svg>", 200000) + "x"); got != "x" {
+		t.Errorf("many unclosed tags give %d characters", len(got))
 	}
 }
 

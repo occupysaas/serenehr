@@ -99,6 +99,10 @@ func (s *Service) locations(w http.ResponseWriter, r *http.Request, v *access.Vi
 // theirs are the names of our fields in BambooHR's form.
 var theirs = map[string]string{"title": "postingTitle", "status": "jobStatus", "lead": "hiringLead", "experience": "minimumExperience", "location": "jobLocation", "place": "locationType", "description": "jobDescription"}
 
+func unprocessable(wrong problems) error {
+	return &httpapi.Error{Status: http.StatusUnprocessableEntity, Message: "Some fields need another value.", Fields: wrong}
+}
+
 // readForm reads the form of create-job-opening.
 func readForm(w http.ResponseWriter, r *http.Request) (map[string]string, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
@@ -113,8 +117,18 @@ func readForm(w http.ResponseWriter, r *http.Request) (map[string]string, error)
 		return nil, httpapi.Fail(http.StatusBadRequest, "The form can't be read.")
 	}
 	sent := map[string]string{}
+	wrong := problems{}
 	for name, values := range r.MultipartForm.Value {
 		sent[name] = values[0]
+		if len(values) > 1 {
+			wrong[name] = "It is there more than once."
+		}
+	}
+	for name := range r.MultipartForm.File {
+		wrong[name] = "Files aren't supported here."
+	}
+	if len(wrong) > 0 {
+		return nil, unprocessable(wrong)
 	}
 	return sent, nil
 }
@@ -209,7 +223,7 @@ func (s *Service) createFromForm(w http.ResponseWriter, r *http.Request, v *acce
 			}
 		}
 		if len(wrong) > 0 {
-			return &httpapi.Error{Status: http.StatusUnprocessableEntity, Message: "Some fields need another value.", Fields: wrong}
+			return unprocessable(wrong)
 		}
 		return add(ctx, tx, v, o, asked)
 	}); err != nil {
@@ -307,7 +321,7 @@ func (s *Service) summaries(w http.ResponseWriter, r *http.Request, v *access.Vi
 	} else if direction != "" {
 		order = "j.id " + direction
 	}
-	all, err := load(ctx, s.DB, "WHERE "+statusNow+" = ANY ($2) ORDER BY "+order, v.Today, wanted)
+	all, err := loadList(ctx, s.DB, "WHERE "+statusNow+" = ANY ($2) ORDER BY "+order, v.Today, wanted)
 	if err != nil {
 		return err
 	}

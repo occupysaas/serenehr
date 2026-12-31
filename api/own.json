@@ -9249,7 +9249,8 @@
           "internalCode",
           "team",
           "blocks",
-          "publicPath"
+          "publicPath",
+          "changedAt"
         ],
         "properties": {
           "id": {
@@ -9343,6 +9344,11 @@
               "null"
             ],
             "description": "Where everyone reads it, if it is public."
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Send it back with a change to learn if someone else was faster."
           }
         }
       },
@@ -9388,6 +9394,11 @@
             "items": {
               "type": "string"
             }
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "As it was read. If the opening changed since then, the answer is 409."
           }
         }
       },

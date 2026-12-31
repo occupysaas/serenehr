@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import RemoveDialog from '../people/RemoveDialog.vue'
@@ -37,11 +37,15 @@ watch([() => props.job, open], ([, shown]) => {
   thanks.value = false
   void load()
 }, { immediate: true })
+const status = useTemplateRef<HTMLElement>('status')
 async function changed() {
   problem.value = ''
   thanks.value = false
   await load()
   emit('changed')
+  // The button that was used can be gone. The new status is read out, and the keyboard goes on from there.
+  await nextTick()
+  if (document.activeElement === document.body) status.value?.focus()
 }
 
 const params = computed(() => ({ path: { id: props.job } }))
@@ -56,7 +60,12 @@ async function run(what: string, send: () => Promise<{ response: Response }>) {
   if (reply?.response.ok) {
     await changed()
     thanks.value = what === 'confirm'
-  } else problem.value = t(reply?.response.status === 422 ? 'hiring.refused' : 'error.connection')
+  } else {
+    const code = reply?.response.status ?? 0
+    // Someone else changed it, so show how it is now.
+    if ([403, 404, 409].includes(code)) await changed()
+    problem.value = t([403, 409].includes(code) ? 'hiring.changedSince' : code === 400 ? 'hiring.refused' : 'error.connection')
+  }
   busy.value = ''
 }
 const asking = ref(false)
@@ -92,7 +101,7 @@ const facts = computed(() => {
     <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
     <template v-else-if="job">
       <p class="mb-3 flex flex-wrap items-center gap-3">
-        <span class="rounded bg-tag px-2 py-0.5 text-sm font-bold">{{ t(`jobStatus.${statusKey[job.status]}`) }}</span>
+        <span ref="status" tabindex="-1" class="rounded bg-tag px-2 py-0.5 text-sm font-bold">{{ t(`jobStatus.${statusKey[job.status]}`) }}</span>
         <a v-if="job.publicPath" :href="job.publicPath" class="font-bold underline underline-offset-4">{{ t('hiring.publicPage') }}</a>
       </p>
       <p v-if="job.onHoldOn" class="mb-3 font-bold text-accent">{{ t('hiring.holdSoon', { day: showDate(job.onHoldOn) }) }}</p>
@@ -106,7 +115,7 @@ const facts = computed(() => {
           <AppButton v-if="job.rights.confirm && (job.status === 'Open' || job.expired)" :aria-busy="busy === 'confirm'" @click="confirm">{{ t('hiring.stillHiring') }}</AppButton>
           <AppButton v-if="job.rights.manage && job.status !== 'Open'" variant="primary" :aria-busy="busy === 'publish'" @click="publish">{{ t('hiring.publish') }}</AppButton>
           <AppButton v-if="job.rights.edit" @click="editing = true">{{ t('goals.changeShort') }}</AppButton>
-          <AppButton v-if="job.rights.pause && job.status === 'Open'" :aria-busy="busy === 'hold'" @click="run('hold', patch('On Hold'))">{{ t('hiring.hold') }}</AppButton>
+          <AppButton v-if="job.rights.pause && (job.status === 'Open' || job.expired)" :aria-busy="busy === 'hold'" @click="run('hold', patch('On Hold'))">{{ t('hiring.hold') }}</AppButton>
           <AppButton v-if="job.rights.pause && ['Open', 'On Hold'].includes(job.status)" :aria-busy="busy === 'fill'" @click="run('fill', patch('Filled'))">{{ t('hiring.fill') }}</AppButton>
           <AppButton v-if="job.rights.manage && ['Open', 'On Hold'].includes(job.status)" :aria-busy="busy === 'cancel'" @click="run('cancel', patch('Canceled'))">{{ t('hiring.cancel') }}</AppButton>
           <AppButton v-if="job.rights.manage" variant="danger" @click="removing = true">{{ t('goals.deleteShort') }}</AppButton>

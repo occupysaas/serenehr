@@ -61,3 +61,4 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | H1 | Locations of openings have no address, and the careers page has no data for search engines. | |
 | H1 | Nobody gets a message when an opening is about to go on hold. | The page about hiring shows it, until N1 adds messages. |
 | H1 | The kind of employment is a text that isn't translated on the careers page. | Write it in the language of the opening. |
+| H1 | When someone joins or leaves a hiring team, the log names them, but not the opening. | The opening shows who is on its team now. |

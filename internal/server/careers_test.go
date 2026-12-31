@@ -91,6 +91,8 @@ func TestCareers(t *testing.T) {
 	status, _, _ := o.visit("/careers?page=x", "")
 	equal(t, "no such page", status, 404)
 
+	o.ada.want(204, "PUT", careersSettings, `{"on":true,"name":"Fjord Bikes","email":"a?bcc=x@example.com"}`)
+	has(t, "nobody else gets the email", o.page(careersPath(job), ""), `href="mailto:a%3Fbcc=x@example.com?subject=Mechanic"`)
 	o.ada.want(204, "PUT", careersSettings, `{"on":true,"name":"Fjord Bikes","email":""}`)
 	lacks(t, "without an address", o.page(careersPath(job), ""), "mailto:")
 	o.exec("INSERT INTO job_openings (title, status, employment_type, place, active_on, description, posted_at) SELECT 'More', 'Open', 'x', 1, '2026-06-15', 'x', now() FROM generate_series(1, 100)")

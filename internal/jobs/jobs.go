@@ -104,7 +104,7 @@ type opening struct {
 	code                 string
 	lead                 *int64
 	team                 []int64
-	createdAt            time.Time
+	createdAt, changedAt time.Time
 	postedAt             *time.Time
 	activeOn             string
 	// holdOn is the day on which it goes on hold if nobody looks after it.
@@ -118,11 +118,20 @@ type opening struct {
 func (o *opening) expired() bool { return !o.deleted && o.chosen == open && o.status == onHold }
 
 const columns = `j.id, j.title, j.status, d.name, l.name, j.department_id, j.location_id, j.place, j.employment_type, j.experience, j.compensation, j.description,
-	j.internal_code, j.lead_id, ARRAY(SELECT t.employee_id FROM job_teams t WHERE t.opening_id = j.id ORDER BY t.employee_id), j.created_at, j.posted_at,
+	j.internal_code, j.lead_id, ARRAY(SELECT t.employee_id FROM job_teams t WHERE t.opening_id = j.id ORDER BY t.employee_id), j.created_at, j.changed_at, j.posted_at,
 	j.active_on::text, j.deleted_at IS NOT NULL`
 
 // load reads openings. The day is $1 in where.
 func load(ctx context.Context, db querier, where, today string, args ...any) ([]*opening, error) {
+	return read(ctx, db, columns, where, today, args...)
+}
+
+// loadList leaves the descriptions out. Together they can be large.
+func loadList(ctx context.Context, db querier, where, today string, args ...any) ([]*opening, error) {
+	return read(ctx, db, strings.Replace(columns, "j.description", "''", 1), where, today, args...)
+}
+
+func read(ctx context.Context, db querier, columns, where, today string, args ...any) ([]*opening, error) {
 	rows, err := db.Query(ctx, "SELECT "+columns+", "+statusNow+", (j.active_on + "+strconv.Itoa(days+1)+")::text, j.active_on + "+strconv.Itoa(days+1)+` - $1::text::date
 		FROM job_openings j LEFT JOIN list_options d ON d.id = j.department_id LEFT JOIN list_options l ON l.id = j.location_id `+where, append([]any{today}, args...)...)
 	if err != nil {
@@ -131,7 +140,7 @@ func load(ctx context.Context, db querier, where, today string, args ...any) ([]
 	return pgx.AppendRows([]*opening{}, rows, func(row pgx.CollectableRow) (*opening, error) {
 		o := &opening{}
 		return o, row.Scan(&o.id, &o.title, &o.chosen, &o.department, &o.location, &o.departmentID, &o.locationID, &o.place, &o.employment, &o.experience, &o.compensation, &o.description,
-			&o.code, &o.lead, &o.team, &o.createdAt, &o.postedAt, &o.activeOn, &o.deleted, &o.status, &o.holdOn, &o.left)
+			&o.code, &o.lead, &o.team, &o.createdAt, &o.changedAt, &o.postedAt, &o.activeOn, &o.deleted, &o.status, &o.holdOn, &o.left)
 	})
 }
 
@@ -224,7 +233,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	if err := q.Err(); err != nil {
 		return err
 	}
-	all, err := load(ctx, s.DB, "WHERE "+visible+" AND CASE WHEN $4 = '' THEN j.deleted_at IS NULL ELSE "+statusNow+" = $4 END ORDER BY j.id DESC LIMIT $5 OFFSET $6",
+	all, err := loadList(ctx, s.DB, "WHERE "+visible+" AND CASE WHEN $4 = '' THEN j.deleted_at IS NULL ELSE "+statusNow+" = $4 END ORDER BY j.id DESC LIMIT $5 OFFSET $6",
 		v.Today, manages(v), member(v), status, pageSize+1, (page-1)*pageSize)
 	if err != nil {
 		return err
@@ -285,7 +294,9 @@ func (s *Service) details(w http.ResponseWriter, r *http.Request, v *access.View
 		// Blocks is the description as the public page shows it.
 		Blocks []block `json:"blocks"`
 		Public *string `json:"publicPath"`
-	}{asLine(v, o, names), o.employment, o.experience, o.compensation, o.description, o.code, []person{}, blocks(o.description), nil}
+		// Changed tells whether someone else changed it meanwhile.
+		Changed time.Time `json:"changedAt"`
+	}{asLine(v, o, names), o.employment, o.experience, o.compensation, o.description, o.code, []person{}, blocks(o.description), nil, o.changedAt}
 	set, err := readSettings(r.Context(), s.DB)
 	if err != nil {
 		return err

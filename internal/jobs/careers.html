@@ -22,7 +22,7 @@
 {{else}}<p class="text" dir="auto">{{.Text}}</p>
 {{end}}{{end}}
 {{- if .Email}}<h2>{{index .T "apply"}}</h2>
-<p>{{index .T "applyMore"}} <a href="mailto:{{.Email}}?subject={{.Job.Title}}" dir="ltr">{{.Email}}</a></p>
+<p>{{index .T "applyMore"}} <a href="mailto:{{.Mailto}}?subject={{.Job.Title}}" dir="ltr">{{.Email}}</a></p>
 {{end}}<p><a href="{{.Home}}">{{index .T "all"}}</a></p>
 {{- else}}
 <h1>{{index .T "jobs"}}</h1>

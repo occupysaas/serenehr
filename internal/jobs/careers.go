@@ -59,13 +59,13 @@ type tongue struct {
 }
 
 type page struct {
-	Lang, Dir, Title, Company, Email, Home, Previous, Next string
-	T                                                      map[string]string
-	Missing                                                bool
-	Job                                                    *shown
-	Jobs                                                   []shown
-	Languages                                              []tongue
-	chosen                                                 string
+	Lang, Dir, Title, Company, Email, Mailto, Home, Previous, Next string
+	T                                                              map[string]string
+	Missing                                                        bool
+	Job                                                            *shown
+	Jobs                                                           []shown
+	Languages                                                      []tongue
+	chosen                                                         string
 }
 
 // link is an address on the page. It keeps a language that the visitor chose.
@@ -98,7 +98,8 @@ func newPage(r *http.Request, set settings) *page {
 	}
 	p.Home = link("/careers", p.chosen, 1)
 	if set.On {
-		p.Company, p.Email = set.Name, set.Email
+		// The address alone: a question mark in it would add more to the email.
+		p.Company, p.Email, p.Mailto = set.Name, set.Email, url.PathEscape(set.Email)
 	}
 	return p
 }
@@ -174,7 +175,7 @@ func (s *Service) careersList(w http.ResponseWriter, r *http.Request) error {
 	if !set.On {
 		return p.missing(w)
 	}
-	all, err := load(r.Context(), s.DB, "WHERE "+statusNow+" = 'Open' ORDER BY j.posted_at DESC, j.id DESC LIMIT $2 OFFSET $3", s.Company.Today(), careersSize+1, (number-1)*careersSize)
+	all, err := loadList(r.Context(), s.DB, "WHERE "+statusNow+" = 'Open' ORDER BY j.posted_at DESC, j.id DESC LIMIT $2 OFFSET $3", s.Company.Today(), careersSize+1, (number-1)*careersSize)
 	if err != nil {
 		return err
 	}

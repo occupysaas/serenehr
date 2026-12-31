@@ -17,7 +17,7 @@ async function addJob(page: Page, title: string, lead: string, more: object = {}
 test('add an opening, publish it, and everyone can read it', async ({ page, browser, baseURL }) => {
   const last = `Lund${unique()}`
   const title = `Mechanic ${last}`
-  const rosa = await hire(page, 'Rosa', last)
+  await hire(page, 'Rosa', last)
   await hire(page, 'Omar', last)
   await open(page, '/')
   if (await page.getByRole('button', { name: 'Menu' }).isVisible()) await page.getByRole('button', { name: 'Menu' }).click()
@@ -86,15 +86,15 @@ test('add an opening, publish it, and everyone can read it', async ({ page, brow
   await expect(site.getByText(last, { exact: false })).toHaveCount(await site.getByText(title).count())
 
   await job.getByRole('button', { name: 'Put on hold' }).click()
-  await expect(job.getByText('On hold', { exact: true })).toBeVisible()
+  await expect(job.getByText('On hold', { exact: true })).toBeFocused()
   expect((await site.goto(path))!.status()).toBe(404)
   await visitor.close()
   await job.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByLabel('Show', { exact: true }).selectOption({ label: 'On hold' })
   await expect(page.getByRole('list', { name: 'Hiring' }).getByRole('button', { name: title })).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: title })).toContainText('Last active: ')
   await page.getByLabel('Show', { exact: true }).selectOption({ label: 'Filled' })
   await expect(page.getByRole('button', { name: title })).toHaveCount(0)
-  expect(rosa.id).toBeTruthy()
 })
 
 test('change, delete and bring back an opening', async ({ page }) => {
@@ -169,6 +169,35 @@ test('a lead changes the text, the team only looks, and nobody else has the page
   await expect(page.getByRole('link', { name: 'Hiring' })).toHaveCount(0)
   await open(page, '/hiring')
   await expect(page.getByText('No openings here')).toBeVisible()
+})
+
+test('says why something could not be saved', async ({ page }) => {
+  const last = `Lund${unique()}`
+  const rosa = await hire(page, 'Rosa', last)
+  const omar = await hire(page, 'Omar', last)
+  const title = `Painter ${last}`
+  const id = await addJob(page, title, rosa.id, { status: 'Open' })
+  await open(page, '/hiring')
+  await page.getByRole('button', { name: title }).click()
+  const job = page.getByRole('dialog', { name: title })
+  await job.getByRole('button', { name: 'Change', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Change the opening' })
+  await form.getByLabel('Hiring lead').fill(`omar ${last}`)
+  await form.getByRole('option', { name: `Omar ${last}` }).click()
+  // Omar leaves before it is saved.
+  expect((await page.request.post(`/api/v1/employees/${omar.id}/tables/employmentStatus`, { data: { date: '2020-01-01', employmentStatus: 'Terminated' } })).ok()).toBe(true)
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form.getByText('Someone may have left')).toBeVisible()
+  // Then someone else changes the opening.
+  expect((await page.request.patch(`/api/serenehr/1/jobs/${id}`, { data: { status: 'On Hold' } })).ok()).toBe(true)
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form.getByText('Someone else changed this opening meanwhile')).toBeVisible()
+  await form.getByRole('button', { name: 'Cancel' }).click()
+  await form.getByRole('button', { name: 'Discard' }).click()
+  // The dialog behind still has it open.
+  await job.getByRole('button', { name: 'Still hiring' }).click()
+  await expect(job.getByText('The opening changed meanwhile')).toBeVisible()
+  await expect(job.getByText('On hold', { exact: true })).toBeVisible()
 })
 
 for (const [locale, theme, add, change] of [['de', 'dark', 'Stelle hinzufügen', 'Ändern'], ['he', 'light', 'הוספת משרה', 'שינוי']] as const) {

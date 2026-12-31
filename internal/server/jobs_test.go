@@ -269,6 +269,19 @@ func TestJobsCompatible(t *testing.T) {
 		t.Fatal(err)
 	}
 	equal(t, "questions", questions, `{"resume": "Required"}`)
+	o.lena.form(422, create, true, with("postingTitle", "Twice")...)
+	var upload bytes.Buffer
+	parts := multipart.NewWriter(&upload)
+	for i := 0; i < len(base); i += 2 {
+		_ = parts.WriteField(base[i], base[i+1])
+	}
+	_, _ = parts.CreateFormFile("logo", "logo.png")
+	_ = parts.Close()
+	was := o.lena.header
+	o.lena.header = was.Clone()
+	o.lena.header.Set("Content-Type", parts.FormDataContentType())
+	o.lena.want(422, "POST", create, upload.String())
+	o.lena.header = was
 	remote := o.lena.form(200, create, false, base...).at("jobOpeningId").(string)
 	equal(t, "remote without a place", o.lena.want(200, "GET", jobsPath+"/"+remote, "").at("place"), "remote")
 	hybrid := o.lena.form(200, create, true, with("jobLocation", bergen, "locationType", "2")...).at("jobOpeningId").(string)
@@ -437,4 +450,54 @@ func TestJobsForThePage(t *testing.T) {
 	o.ada.want(200, "POST", people+"/"+o.mei+"/tables/employmentStatus", `{"date":"2026-06-01","employmentStatus":"Terminated"}`)
 	equal(t, "who left", menu(o.meiC), false)
 	o.meiC.want(403, "GET", options, "")
+}
+
+// An opening that went on hold by itself can be put on hold on purpose. Then nobody on the
+// team opens it again.
+func TestJobsHoldExpired(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	job := addJob(o.ada, "Mechanic", o.mei, `,"status":"Open","team":["`+o.omar+`"]`)
+	o.now.set(t, "2026-12-01T12:00:00Z")
+	equal(t, "by itself", o.meiC.want(200, "GET", job, "").at("expired"), true)
+	o.meiC.want(204, "PATCH", job, `{"status":"On Hold"}`)
+	equal(t, "on purpose", o.meiC.want(200, "GET", job, "").at("expired"), false)
+	o.omarC.want(409, "POST", job+"/still-hiring", "")
+}
+
+func TestJobsChangedMeanwhile(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	job := addJob(o.ada, "Mechanic", o.mei, `,"status":"Open","description":"x"`)
+	read := func() string { return asJSON(o.ada.want(200, "GET", job, "").at("changedAt")) }
+	first := read()
+	o.meiC.want(204, "POST", job+"/still-hiring", "")
+	o.ada.want(204, "PATCH", job, `{"team":["`+o.omar+`"],"changedAt":`+first+`}`)
+	o.ada.want(409, "PATCH", job, `{"team":["`+o.ben+`"],"changedAt":`+first+`}`)
+	equal(t, "team", o.ada.want(200, "GET", job, "").at("team", 0, "id"), o.omar)
+	o.meiC.want(204, "PATCH", job, `{"title":"Bike mechanic","changedAt":`+read()+`}`)
+	o.ada.want(204, "PATCH", job, `{"title":"Mechanic"}`)
+	o.ada.want(400, "PATCH", job, `{"title":"Mechanic","changedAt":"yesterday"}`)
+}
+
+func TestJobsLeadWhoLeft(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	job := addJob(o.ada, "Mechanic", o.mei, `,"team":["`+o.omar+`"]`)
+	o.ada.want(200, "POST", people+"/"+o.omar+"/tables/employmentStatus", `{"date":"2026-06-01","employmentStatus":"Terminated"}`)
+	o.ada.want(400, "PATCH", job, `{"lead":"`+o.omar+`"}`)
+	o.ada.want(204, "PATCH", job, `{"team":["`+o.omar+`","`+o.ben+`"]}`)
+}
+
+func TestJobsNotStarted(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	job := addJob(o.ada, "Mechanic", o.mei, `,"status":"Open","team":["`+o.omar+`"]`)
+	o.omarC.want(200, "GET", job, "")
+	o.ada.want(200, "POST", people+"/"+o.omar, `{"hireDate":"2027-01-01"}`)
+	o.omarC.want(404, "GET", job, "")
+	o.omarC.want(404, "POST", job+"/still-hiring", "")
+	o.omarC.want(403, "GET", jobsPath+"/options", "")
+	equal(t, "list", jobTitles(o.omarC, ""), "")
+	equal(t, "menu", o.omarC.want(200, "GET", "/api/serenehr/1/access", "").at("jobs"), false)
 }
