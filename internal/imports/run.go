@@ -117,6 +117,8 @@ type column struct {
 type option struct {
 	name     string
 	archived bool
+	// ends is for an employment status: whoever has it doesn't work here anymore.
+	ends bool
 }
 
 // running is one import at work.
@@ -134,7 +136,9 @@ type running struct {
 	options        map[string][]option // by list, for those that the company makes itself
 	lookup         *fields.ValueLookup
 	opened         access.Opened
-	unclear        map[Unclear]int // with People 0, to its place in result.Unclear
+	unclear        map[Unclear]int  // with People 0, to its place in result.Unclear
+	asked          map[Unclear]bool // what is unclear about the person at hand
+	done           []done           // for each line
 	result         Result
 }
 
@@ -296,14 +300,14 @@ func (r *running) check() error {
 }
 
 func (r *running) load(ctx context.Context) error {
-	rows, err := r.tx.Query(ctx, "SELECT list, name, archived FROM list_options ORDER BY id")
+	rows, err := r.tx.Query(ctx, "SELECT list, name, archived, ends FROM list_options ORDER BY id")
 	if err != nil {
 		return err
 	}
 	r.options = map[string][]option{}
 	var list string
 	var one option
-	if _, err := pgx.ForEachRow(rows, []any{&list, &one.name, &one.archived}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&list, &one.name, &one.archived, &one.ends}, func() error {
 		r.options[list] = append(r.options[list], one)
 		return nil
 	}); err != nil {
@@ -404,13 +408,14 @@ func (r *running) chosen(f *fields.Field, text string) (Value, bool) {
 // addOption adds a choice to a list. One that was archived can be chosen again.
 func (r *running) addOption(ctx context.Context, f *fields.Field, name string, ends bool) error {
 	var id string
+	var one option
 	if err := r.tx.QueryRow(ctx, `INSERT INTO list_options (list, name, ends) VALUES ($1, $2, $3)
-		ON CONFLICT (list, lower(name)) DO UPDATE SET archived = false RETURNING id::text, name`,
-		f.Name, name, ends && f.Name == "employmentHistoryStatus").Scan(&id, &name); err != nil {
+		ON CONFLICT (list, lower(name)) DO UPDATE SET archived = false RETURNING id::text, name, ends`,
+		f.Name, name, ends && f.Name == "employmentHistoryStatus").Scan(&id, &one.name, &one.ends); err != nil {
 		return err
 	}
-	r.options[f.Name] = append(r.options[f.Name], option{name: name})
-	r.lookup.Options[id] = name
+	r.options[f.Name] = append(r.options[f.Name], one)
+	r.lookup.Options[id] = one.name
 	return nil
 }
 
@@ -418,11 +423,16 @@ func (r *running) all(ctx context.Context) error {
 	r.result.People, r.result.Unclear = make([]Person, 0, len(r.t.Lines)), []Unclear{}
 	found := r.who()
 	for i, line := range r.t.Lines {
-		p, err := r.one(ctx, line, found[i])
+		r.asked = map[Unclear]bool{}
+		r.done = append(r.done, done{id: found[i].id})
+		p, err := r.one(ctx, line, found[i], &r.done[i])
 		if err != nil {
 			return err
 		}
 		r.result.People = append(r.result.People, p)
+	}
+	if err := r.managers(ctx); err != nil {
+		return err
 	}
 	for i := range r.result.People {
 		p := &r.result.People[i]
@@ -463,7 +473,7 @@ func (r *running) cell(line Line, target string) string {
 }
 
 // one imports the person of a line.
-func (r *running) one(ctx context.Context, line Line, w who) (Person, error) {
+func (r *running) one(ctx context.Context, line Line, w who, d *done) (Person, error) {
 	p := Person{Line: line.Number, What: leftOut, Changes: []Change{}, Problems: []Problem{}}
 	first, last := r.cell(line, "firstName"), r.cell(line, "lastName")
 	p.Name = strings.TrimSpace(first + " " + last)
@@ -478,18 +488,21 @@ func (r *running) one(ctx context.Context, line Line, w who) (Person, error) {
 		p.Problems = append(p.Problems, Problem{"lastName", "sameName", first + " " + last})
 	}
 
-	days := r.days(line, w.id)
+	pl := &plan{id: w.id, body: map[string]any{}, days: map[string]string{}, look: map[string]string{}}
+	problems, err := r.when(ctx, line, pl)
+	if err != nil {
+		return p, err
+	}
+	d.day = pl.days["jobInfo"]
 	before := values{}
 	if w.id != 0 {
-		var err error
-		if before, err = r.values(ctx, w.id, days); err != nil {
+		if before, err = r.values(ctx, w.id, pl.look); err != nil {
 			return p, err
 		}
 	}
-	body := map[string]any{}
 	for _, c := range r.columns {
 		text := r.cell(line, c.target)
-		if text == "" || c.field == nil {
+		if text == "" || c.field == nil || slices.Contains(byWhen, c.target) {
 			continue
 		}
 		value, problem, err := r.read(ctx, c, text, before[c.target].shown)
@@ -497,33 +510,48 @@ func (r *running) one(ctx context.Context, line Line, w who) (Person, error) {
 			return p, err
 		}
 		if problem != "" {
-			p.Problems = append(p.Problems, Problem{c.target, problem, text})
+			problems = append(problems, Problem{c.target, problem, text})
 		} else if value != nil {
-			body[c.target] = value
+			pl.body[c.target] = value
 		}
 	}
+	slices.SortStableFunc(problems, func(a, b Problem) int { return r.at[a.Field] - r.at[b.Field] })
+	p.Problems = append(p.Problems, problems...)
 	if len(p.Problems) > 0 {
 		return p, nil
 	}
-	if w.id != 0 && len(body) == 0 {
+	if w.id != 0 && len(pl.body) == 0 {
 		p.What = same
 		return p, nil
 	}
-	return p, r.write(ctx, &p, line, w, body, before, days)
+	return p, r.write(ctx, &p, line, pl, before, d)
 }
 
 // write adds or changes a person, or does neither if that makes no difference.
-func (r *running) write(ctx context.Context, p *Person, line Line, w who, body map[string]any, before values, days map[string]string) error {
+func (r *running) write(ctx context.Context, p *Person, line Line, pl *plan, before values, d *done) error {
 	tx, err := r.tx.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	id := w.id
+	jobs, end := int64(0), pl.end()
+	id := pl.id
 	if id == 0 {
-		id, err = r.Employees.Add(ctx, tx, r.v, body, days)
+		id, err = r.Employees.Add(ctx, tx, r.v, pl.body, pl.days)
 	} else {
-		err = r.Employees.Change(ctx, tx, r.v, id, body, days)
+		// Nobody else changes the person until the import is over.
+		if _, err := tx.Exec(ctx, "SELECT FROM employees WHERE id = $1 FOR UPDATE", id); err != nil {
+			return err
+		}
+		if jobs, err = lastJob(ctx, tx, id, d.day); err != nil {
+			return err
+		}
+		if len(pl.body) > 0 {
+			err = r.Employees.Change(ctx, tx, r.v, id, pl.body, pl.days)
+		}
+	}
+	if err == nil && len(end) > 0 {
+		err = r.Employees.Change(ctx, tx, r.v, id, end, map[string]string{"employmentStatus": pl.ends})
 	}
 	var known *httpapi.Error
 	if errors.As(err, &known) && len(known.Fields) > 0 {
@@ -533,29 +561,68 @@ func (r *running) write(ctx context.Context, p *Person, line Line, w who, body m
 	if err != nil {
 		return err
 	}
-	after, err := r.values(ctx, id, days)
+	if pl.ends != "" {
+		if ok, err := r.endedOn(ctx, tx, id, pl.ends); err != nil {
+			return err
+		} else if !ok {
+			field := "terminationDate"
+			if r.cell(line, field) == "" {
+				field = statusDate
+			}
+			p.Problems = append(p.Problems, Problem{field, "leftBefore", r.cell(line, field)})
+			return nil
+		}
+	}
+	after, err := r.values(ctx, id, pl.look)
 	if err != nil {
 		return err
 	}
+	changes := map[string]Change{}
+	tables := map[string]bool{}
 	for _, c := range r.columns {
+		if c.field == nil {
+			continue
+		}
 		if was, is := before[c.target], after[c.target]; !was.equal(is) {
-			p.Changes = append(p.Changes, Change{c.target, was.shown, is.shown})
+			changes[c.target] = Change{c.target, was.shown, is.shown}
+			if c.field.Table != nil {
+				tables[c.field.Table.Name] = true
+			}
 			if was.shown != nil {
 				r.opened.Add(r.v, id, c.field)
 			}
 		}
 	}
-	if w.id != 0 && len(p.Changes) == 0 {
+	for to, table := range dayOf {
+		// The day belongs to what changes on it.
+		if day := pl.look[table]; tables[table] && r.cell(line, to) != "" {
+			changes[to] = Change{to, nil, &day}
+		}
+	}
+	if pl.id != 0 && len(changes) == 0 {
 		p.What = same
 		return nil
+	}
+	job, err := lastJob(ctx, tx, id, d.day)
+	if err != nil {
+		return err
+	}
+	if job != jobs {
+		d.job = job
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
+	for _, c := range r.columns {
+		if change, ok := changes[c.target]; ok {
+			p.Changes = append(p.Changes, change)
+		}
+	}
 	p.What = changed
-	if w.id == 0 {
+	if pl.id == 0 {
 		p.What = added
 	}
+	d.id = id
 	return r.people.reload(ctx, r.tx, id, r.lookup)
 }
 
@@ -594,6 +661,10 @@ func (r *running) ask(u Unclear) string {
 	if u.What == "choice" {
 		key.Value = strings.ToLower(u.Value)
 	}
+	if r.asked[key] {
+		return "unclear"
+	}
+	r.asked[key] = true
 	at, ok := r.unclear[key]
 	if !ok {
 		at = len(r.result.Unclear)
@@ -774,19 +845,6 @@ func (r *running) several(ctx context.Context, f *fields.Field, text string) (na
 	return names, problem, nil
 }
 
-// days are when the tables' rows of a person start.
-func (r *running) days(_ Line, id int64) map[string]string {
-	days := map[string]string{}
-	if id == 0 {
-		// The rules for adding someone by hand.
-		return days
-	}
-	for _, t := range fields.Tables {
-		days[t.Name] = max(r.c.Day, r.people.byID[id].hired)
-	}
-	return days
-}
-
 type known struct {
 	// raw tells two values apart, and shown is what people see.
 	raw, shown *string
@@ -812,9 +870,15 @@ func (r *running) values(ctx context.Context, id int64, days map[string]string) 
 			custom[f.ID] = f
 			ids = append(ids, f.ID)
 		default:
-			day := r.v.Today
-			if f.Table != nil && days[f.Table.Name] != "" {
-				day = days[f.Table.Name]
+			day, table := "", ""
+			switch {
+			case f.Table != nil:
+				table = f.Table.Name
+			case f.Name == "status", f.Name == "terminationDate":
+				table = "employmentStatus"
+			}
+			if day = days[table]; day == "" {
+				day = r.v.Today
 			}
 			onDay[day] = append(onDay[day], f)
 		}

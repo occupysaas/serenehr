@@ -558,3 +558,19 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request, v *access.View
 	httpapi.JSON(w, http.StatusOK, map[string]any{"tables": all})
 	return nil
 }
+
+// SetManager says who an employee reports to from a day on. row is a row of that day that the
+// same transaction added, or 0: it gets the manager, so that there aren't two rows for one day.
+// It does nothing and returns false if the manager reports to the employee.
+func (s *Service) SetManager(ctx context.Context, tx pgx.Tx, employee int64, date string, row, manager int64) (bool, error) {
+	id := strconv.FormatInt(manager, 10)
+	if row == 0 {
+		wrong, err := s.Append(ctx, tx, employee, fields.FindTable("jobInfo"), date, map[string]any{"reportsTo": id})
+		return len(wrong) == 0, err
+	}
+	if circular, err := s.circular(ctx, tx, employee, rawRow{"starts": &date, "manager_id": &id}); err != nil || circular {
+		return false, err
+	}
+	_, err := tx.Exec(ctx, "UPDATE job_rows SET manager_id = $1 WHERE id = $2 AND employee_id = $3", manager, row, employee)
+	return err == nil, err
+}

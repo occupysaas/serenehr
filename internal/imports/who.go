@@ -2,6 +2,7 @@ package imports
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -17,11 +18,21 @@ type someone struct {
 
 func (p *someone) name() string { return p.first + " " + p.last }
 
+// names are those that a person can be found by, in lower case.
+func (p *someone) names() []string {
+	all := []string{strings.ToLower(p.name())}
+	if nickname := strings.ToLower(shownName(p)); nickname != all[0] {
+		all = append(all, nickname)
+	}
+	return all
+}
+
 // index finds people. It has everyone who is here, and who was added by this import.
 type index struct {
 	byID     map[int64]*someone
 	byNumber map[string]int64
 	byEmail  map[string]int64
+	byName   map[string][]int64
 	// taken are the names of who was here before the import, in lower case.
 	taken map[string]bool
 }
@@ -37,7 +48,7 @@ func readPeople(rows pgx.Rows) ([]*someone, error) {
 }
 
 func loadIndex(ctx context.Context, tx pgx.Tx) (index, error) {
-	x := index{map[int64]*someone{}, map[string]int64{}, map[string]int64{}, map[string]bool{}}
+	x := index{map[int64]*someone{}, map[string]int64{}, map[string]int64{}, map[string][]int64{}, map[string]bool{}}
 	rows, err := tx.Query(ctx, readSomeone)
 	if err != nil {
 		return x, err
@@ -45,9 +56,8 @@ func loadIndex(ctx context.Context, tx pgx.Tx) (index, error) {
 	all, err := readPeople(rows)
 	for _, p := range all {
 		x.add(p)
-		x.taken[strings.ToLower(p.name())] = true
-		if p.nickname != "" {
-			x.taken[strings.ToLower(p.nickname+" "+p.last)] = true
+		for _, name := range p.names() {
+			x.taken[name] = true
 		}
 	}
 	return x, err
@@ -60,6 +70,9 @@ func (x *index) add(p *someone) {
 	}
 	if p.email != "" {
 		x.byEmail[strings.ToLower(p.email)] = p.id
+	}
+	for _, name := range p.names() {
+		x.byName[name] = append(x.byName[name], p.id)
 	}
 }
 
@@ -80,6 +93,9 @@ func (x *index) reload(ctx context.Context, tx pgx.Tx, id int64, lookup *fields.
 		if email := strings.ToLower(old.email); x.byEmail[email] == id {
 			delete(x.byEmail, email)
 		}
+		for _, name := range old.names() {
+			x.byName[name] = slices.DeleteFunc(x.byName[name], func(other int64) bool { return other == id })
+		}
 	}
 	for _, p := range all {
 		x.add(p)
@@ -97,21 +113,21 @@ func (x *index) find(text string) (id int64, problem string) {
 	if id := x.byEmail[strings.ToLower(text)]; id != 0 {
 		return id, ""
 	}
-	if last, first, ok := strings.Cut(text, ","); ok {
-		text = strings.TrimSpace(first) + " " + strings.TrimSpace(last)
-	}
-	for _, p := range x.byID {
-		if strings.EqualFold(text, p.name()) || p.nickname != "" && strings.EqualFold(text, p.nickname+" "+p.last) {
-			if id != 0 {
-				return 0, "several"
-			}
-			id = p.id
-		}
-	}
-	if id == 0 {
+	switch those := x.byName[inOrder(text)]; len(those) {
+	case 0:
 		return 0, "nobody"
+	case 1:
+		return those[0], ""
 	}
-	return id, ""
+	return 0, "several"
+}
+
+// inOrder is a name in lower case with the first name first, also if it was "Weber, Jonas".
+func inOrder(name string) string {
+	if last, first, ok := strings.Cut(name, ","); ok {
+		name = strings.TrimSpace(first) + " " + strings.TrimSpace(last)
+	}
+	return strings.ToLower(name)
 }
 
 // who is the person of a line: an employee, someone new if id is 0, or a problem.

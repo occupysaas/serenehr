@@ -472,3 +472,182 @@ func TestImportAccess(t *testing.T) {
 	upload(ada, 413, "/columns", "A\n"+strings.Repeat(strings.Repeat("x", 1023)+"\n", 10*1024), nil)
 	ada.want(400, "POST", importsPath+"/columns", `{}`)
 }
+
+// rowsOf are the days and values of a table's rows, oldest first.
+func (s *site) rowsOf(ada *client, id, table string, names ...string) string {
+	s.t.Helper()
+	var all []string
+	for _, row := range ada.want(200, "GET", people+"/"+id+"/tables/"+table, "").body.([]any) {
+		row := row.(map[string]any)
+		text := fmt.Sprint(row["date"])
+		for _, name := range names {
+			text += fmt.Sprint(" ", row[name])
+		}
+		all = append(all, text)
+	}
+	return strings.Join(all, "; ")
+}
+
+// idOf is the id of the employee with a number.
+func (s *site) idOf(number string) (id string) {
+	s.t.Helper()
+	if err := s.db.QueryRow(s.t.Context(), "SELECT id::text FROM employees WHERE employee_number = $1", number).Scan(&id); err != nil {
+		s.t.Fatal(err)
+	}
+	return id
+}
+
+func TestImportDays(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	s.options(ada, "department", "Workshop", "Shop", "Office")
+	jonas := s.hire(ada, "Jonas", "Weber", `,"employeeNumber":"2","hireDate":"2020-01-01","department":"Shop","payRate":"100","payType":"Hourly","paidPer":"Hour"`)
+	const file = "Employee #,First name,Last name,Hire date,Department,Job since,Pay,Kind of pay,Paid per,Pay since,Employment status,Employment status since\n" +
+		"1,Mei,Tanaka,2021-02-01,Workshop,2024-03-01,52000,Salary,Year,2025-01-01,Full-Time,2021-03-01\n" +
+		"2,Jonas,Weber,,Office,,120,Hourly,Hour,2026-01-01,,\n" +
+		"3,Noa,Levi,2027-01-04,Shop,,,,,,Part-Time,\n" +
+		"4,Rosa,Diaz,2022-05-01,Shop,2020-01-01,,,,,,\n" +
+		"5,Lena,Koch,,Shop,,,,,,,\n"
+	const want = "4+ 1~ 0= 0-; 2 Mei Tanaka added; 3 Jonas Weber changed department:Shop>Office payRate:100.00 USD>120.00 USD payDate:<nil>>2026-01-01; 4 Noa Levi added; 5 Rosa Diaz added; 6 Lena Koch added"
+	imported(ada, file, choices{"day": "2026-05-01"}, want)
+	equal(t, "job from the file", s.rowsOf(ada, s.idOf("1"), "jobInfo", "department"), "2024-03-01 Workshop")
+	equal(t, "pay from the file", s.rowsOf(ada, s.idOf("1"), "compensation", "rate"), "2025-01-01 52000.00 USD")
+	equal(t, "status from the file", s.rowsOf(ada, s.idOf("1"), "employmentStatus", "employmentStatus"), "2021-03-01 Full-Time")
+	equal(t, "the day that was chosen", s.rowsOf(ada, jonas, "jobInfo", "department"), "2020-01-01 Shop; 2026-05-01 Office")
+	equal(t, "pay", s.rowsOf(ada, jonas, "compensation", "rate"), "2020-01-01 100.00 USD; 2026-01-01 120.00 USD")
+	equal(t, "a hire date to come", s.rowsOf(ada, s.idOf("3"), "jobInfo", "department"), "2027-01-04 Shop")
+	equal(t, "before the hire date", s.rowsOf(ada, s.idOf("4"), "jobInfo", "department"), "2020-01-01 Shop")
+	equal(t, "without a hire date", s.rowsOf(ada, s.idOf("5"), "jobInfo", "department"), "2026-06-15 Shop")
+
+	const same = "0+ 0~ 5= 0-; 2 Mei Tanaka same; 3 Jonas Weber same; 4 Noa Levi same; 5 Rosa Diaz same; 6 Lena Koch same"
+	imported(ada, file, nil, same)
+	imported(ada, file, choices{"day": "2026-07-01"}, same)
+
+	// One before the newest goes in between, and what counts now stays.
+	imported(ada, "Employee #,Department,Job since\n2,Workshop,2023-01-01\n", nil, "0+ 1~ 0= 0-; 2 Jonas Weber changed department:Shop>Workshop jobDate:<nil>>2023-01-01")
+	equal(t, "in between", s.rowsOf(ada, jonas, "jobInfo", "department"), "2020-01-01 Shop; 2023-01-01 Workshop; 2026-05-01 Office")
+	equal(t, "now", s.value(ada, jonas, "department"), "Office")
+	preview(ada, "Employee #,Department,Job since\n2,Shop,2023-02-30\n", nil, "0+ 0~ 0= 1-; 2 Jonas Weber leftOut !jobDate:date:2023-02-30")
+	r := preview(ada, "Employee #,Department,Job since\n2,Shop,02/03/2023\n", nil, "0+ 0~ 0= 1-; 2 Jonas Weber leftOut !jobDate:unclear:02/03/2023")
+	equal(t, "unclear", unclear(r), "dates  02/03/2023 1")
+}
+
+func TestImportLeft(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	s.addUser("rosa@example.com", "Rosa Diaz", true)
+	jonas := s.hire(ada, "Jonas", "Weber", `,"employeeNumber":"2","hireDate":"2020-01-01","employmentHistoryStatus":"Full-Time"`)
+	own := s.hire(ada, "Rosa", "Diaz", `,"employeeNumber":"9","hireDate":"2020-01-01","employmentHistoryStatus":"Full-Time"`)
+	s.link(ada, own, "rosa@example.com")
+	const head = "Employee #,First name,Last name,Hire date,Status,Employment status,Employment status since,Employment ended on,How it ended\n"
+	const file = head +
+		"1,Mei,Tanaka,2021-02-01,Inactive,,,2024-05-31,Voluntary\n" + // a day alone
+		"2,Jonas,Weber,,Inactiv,,,,\n" + // no word that we know
+		"3,Noa,Levi,2021-02-01,Inactive,,,,\n" + // since when?
+		"4,Lena,Koch,2021-02-01,,Terminated,2025-01-31,,\n" +
+		"5,Ada,Bello,2021-02-01,,Terminated,,,\n" + // since when?
+		"6,Ben,Okoro,2021-02-01,Inaktiv,Retired,2025-03-31,,\n" +
+		"7,Cleo,Marin,2021-02-01,Active,Full-Time,,2026-12-31,\n" // leaves in the future
+	retired := choices{"values": map[string]any{"employmentHistoryStatus": map[string]any{"Retired": map[string]any{"add": true, "ends": true}}}}
+	imported(ada, file, retired, "4+ 0~ 0= 3-; 2 Mei Tanaka added; 3 Jonas Weber leftOut !status:wrong:Inactiv; 4 Noa Levi leftOut !status:leftSince:Inactive; 5 Lena Koch added; 6 Ada Bello leftOut !employmentHistoryStatus:leftSince:Terminated; 7 Ben Okoro added; 8 Cleo Marin added")
+	equal(t, "a day alone", s.rowsOf(ada, s.idOf("1"), "employmentStatus", "employmentStatus", "terminationType"), "2024-05-31 Terminated Voluntary")
+	equal(t, "an ended status", s.rowsOf(ada, s.idOf("4"), "employmentStatus", "employmentStatus"), "2025-01-31 Terminated")
+	equal(t, "a new one that ends", s.value(ada, s.idOf("6"), "status"), "Inactive")
+	equal(t, "still here", s.value(ada, s.idOf("7"), "status"), "Active")
+	equal(t, "leaves later", s.rowsOf(ada, s.idOf("7"), "employmentStatus", "employmentStatus"), "2021-02-01 Full-Time; 2026-12-31 Terminated")
+	equal(t, "still there", s.value(ada, jonas, "status"), "Active")
+	preview(ada, file, nil, "0+ 0~ 4= 3-; 2 Mei Tanaka same; 3 Jonas Weber leftOut !status:wrong:Inactiv; 4 Noa Levi leftOut !status:leftSince:Inactive; 5 Lena Koch same; 6 Ada Bello leftOut !employmentHistoryStatus:leftSince:Terminated; 7 Ben Okoro same; 8 Cleo Marin same")
+
+	for line, want := range map[string]string{
+		// What is already so needs no day.
+		"4,,,,Inactive,Terminated,,,":        "0+ 0~ 1= 0-; 2 Lena Koch same",
+		"4,,,,Active,,,,":                    "0+ 0~ 0= 1-; 2 Lena Koch leftOut !status:backSince:Active",
+		"4,,,,Active,Part-Time,2026-06-01,,": "0+ 1~ 0= 0-; 2 Lena Koch changed status:Inactive>Active employmentHistoryStatus:Terminated>Part-Time statusDate:<nil>>2026-06-01 terminationDate:2025-01-31><nil>",
+		// The row that is there would have to be corrected.
+		"4,,,,,,,2025-02-28,": "0+ 0~ 0= 1-; 2 Lena Koch leftOut !terminationDate:leftBefore:2025-02-28",
+		"2,,,,,,,2026-06-30,": "0+ 1~ 0= 0-; 2 Jonas Weber changed status:Active>Inactive employmentHistoryStatus:Full-Time>Terminated terminationDate:<nil>>2026-06-30",
+	} {
+		preview(ada, head+line+"\n", nil, want)
+	}
+
+	// The importer's own last day.
+	rosa := s.signIn("rosa@example.com")
+	imported(rosa, "Employee #,Employment ended on,City\n9,2026-01-31,\n2,,Bonn\n", nil, "0+ 2~ 0= 0-; 2 Rosa Diaz changed terminationDate:<nil>>2026-01-31; 3 Jonas Weber changed city:<nil>>Bonn")
+	equal(t, "gone", s.value(ada, own, "status"), "Inactive")
+	equal(t, "the others too", s.value(ada, jonas, "city"), "Bonn")
+}
+
+func TestImportManagers(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	s.options(ada, "department", "Shop")
+	const head = "Employee #,First name,Last name,Work email,Manager,Department,Hire date\n"
+	const file = head +
+		"1,Mei,Tanaka,mei@example.com,9,Shop,2021-02-01\n" +
+		"2,Jonas,Weber,jonas@example.com,rosa@example.com,,2021-02-01\n" +
+		"3,Noa,Levi,,Jonas Weber,,2021-02-01\n" +
+		"4,Lena,Koch,,\"Weber, Jonas\",,2021-02-01\n" +
+		"5,Ben,Okoro,,Nobody Here,,2021-02-01\n" +
+		"6,Sam,Twin,,,,2021-02-01\n" +
+		"7,Sam,Twin,,sam twin,,2021-02-01\n" +
+		"8,Bad,Line,not an address,,,2021-02-01\n" +
+		"10,Cleo,Marin,,Bad Line,,2021-02-01\n" +
+		"11,Dana,Cole,,11,,2021-02-01\n" +
+		"9,Rosa,Diaz,rosa@example.com,,,2021-02-01\n"
+	imported(ada, file, nil, "10+ 0~ 0= 1-; 2 Mei Tanaka added; 3 Jonas Weber added; 4 Noa Levi added; 5 Lena Koch added; 6 Ben Okoro added !manager:managerUnknown:Nobody Here; 7 Sam Twin added; 8 Sam Twin added !manager:managerSeveral:sam twin; 9 Bad Line leftOut !workEmail:wrong:not an address; 10 Cleo Marin added !manager:managerLeftOut:Bad Line; 11 Dana Cole added !manager:managerCircle:11; 12 Rosa Diaz added")
+	leads := func(numbers ...string) string {
+		t.Helper()
+		var all []string
+		for _, number := range numbers {
+			all = append(all, fmt.Sprint(s.value(ada, s.idOf(number), "supervisor")))
+		}
+		return strings.Join(all, ", ")
+	}
+	equal(t, "managers", leads("1", "2", "3", "4", "5", "9"), "Rosa Diaz, Rosa Diaz, Jonas Weber, Jonas Weber, <nil>, <nil>")
+	equal(t, "one row for job and manager", s.rowsOf(ada, s.idOf("1"), "jobInfo", "department", "reportsTo"), "2021-02-01 Shop Rosa Diaz")
+
+	// Running again fills in who was missing. Others are the same.
+	fixed := strings.Replace(file, "not an address", "", 1)
+	imported(ada, fixed, nil, "1+ 1~ 9= 0-; 2 Mei Tanaka same; 3 Jonas Weber same; 4 Noa Levi same; 5 Lena Koch same; 6 Ben Okoro same !manager:managerUnknown:Nobody Here; 7 Sam Twin same; 8 Sam Twin same !manager:managerSeveral:sam twin; 9 Bad Line added; 10 Cleo Marin changed manager:<nil>>Bad Line; 11 Dana Cole same !manager:managerCircle:11; 12 Rosa Diaz same")
+
+	// Also by the preferred name, and somebody who isn't in the file.
+	ada.want(200, "POST", people+"/"+s.idOf("9"), `{"preferredName":"Rosie"}`)
+	imported(ada, "Employee #,Manager\n5,Rosie Diaz\n10,rosa diaz\n", nil, "0+ 2~ 0= 0-; 2 Ben Okoro changed manager:<nil>>Rosie Diaz; 3 Cleo Marin changed manager:Bad Line>Rosie Diaz")
+
+	// Two swap places: Jonas leads Noa, and now Noa leads Jonas. Someone between them stays.
+	imported(ada, "Employee #,Manager\n2,3\n3,9\n", nil, "0+ 2~ 0= 0-; 2 Jonas Weber changed manager:Rosie Diaz>Noa Levi; 3 Noa Levi changed manager:Jonas Weber>Rosie Diaz")
+	// Now Rosa, Noa, Jonas, Lena. Rosa goes below Lena, and only Jonas moves, to nobody they know.
+	imported(ada, "Employee #,Manager\n9,4\n2,6\n", nil, "0+ 2~ 0= 0-; 2 Rosa Diaz changed manager:<nil>>Lena Koch; 3 Jonas Weber changed manager:Noa Levi>Sam Twin")
+
+	// Three in a circle, and one below them.
+	circle := head + "21,A,One,,22,,\n22,B,Two,,23,,\n23,C,Three,,21,,\n24,D,Four,,21,,\n"
+	imported(ada, circle, nil, "4+ 0~ 0= 0-; 2 A One added !manager:managerCircle:22; 3 B Two added !manager:managerCircle:23; 4 C Three added !manager:managerCircle:21; 5 D Four added")
+	equal(t, "none of the circle", leads("21", "22", "23", "24"), "<nil>, <nil>, <nil>, A One")
+	// With someone who has no line: Sam leads Jonas, so Sam can't be below Jonas.
+	preview(ada, "Employee #,Manager\n6,2\n", nil, "0+ 0~ 1= 0-; 2 Sam Twin same !manager:managerCircle:2")
+
+	// Fifty in a row, turned round.
+	down, up := "Employee #,First name,Last name,Manager\n", "Employee #,Manager\n"
+	for i := range 50 {
+		below, above := "", ""
+		if i > 0 {
+			below = fmt.Sprint(99 + i)
+		}
+		if i < 49 {
+			above = fmt.Sprint(101 + i)
+		}
+		down += fmt.Sprintf("%d,P%d,Row,%s\n", 100+i, i, below)
+		up += fmt.Sprintf("%d,%s\n", 100+i, above)
+	}
+	with := matched(ada, down, nil)
+	with["seen"] = upload(ada, 200, "/preview", down, with).at("digest")
+	equal(t, "a row", upload(ada, 200, "", down, with).at("added"), 50.0)
+	with = matched(ada, up, nil)
+	r := upload(ada, 200, "/preview", up, with)
+	// The last one has an empty cell and keeps its manager, so the row is a circle.
+	equal(t, "a circle through who isn't changed", r.at("people", 0, "problems", 0, "code"), "managerCircle")
+	up = strings.Replace(up, "149,\n", "149,9\n", 1)
+	r = upload(ada, 200, "/preview", up, with)
+	equal(t, "turned round", r.at("changed"), 50.0)
+	equal(t, "without a problem", len(r.at("people", 0, "problems").([]any)), 0)
+}
