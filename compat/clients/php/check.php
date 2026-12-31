@@ -200,11 +200,30 @@ same('closed without a comment', $goals->closeGoal($id, $goal)->getGoal()->getSt
 $goals->deleteGoalAsync($id, $goal)->wait();
 same('left', array_map(fn($g) => $g->getId(), $goals->listGoals($id, 'status-all')->getGoals()), [$simple->getId()]);
 
+// Hiring
+$hiring = $client->applicantTracking();
+$town = null;
+foreach ($fields->listListFields() as $list) {
+    if ($list->getAlias() === 'location') {
+        $town = (string) $list->getFieldId();
+    }
+}
+$towns = $fields->updateListFieldValues($town, new Model\ListFieldValues(['options' => [new Model\ListFieldValuesOptionsInner(['value' => 'Porto H'])]]))->getOptions();
+$porto = (int) array_values(array_filter($towns, fn($o) => $o->getName() === 'Porto H'))[0]->getId();
+same('may lead', in_array($owner, array_map(fn($one) => $one->getEmployeeId(), $hiring->getHiringLeads()), true), true);
+same('locations', in_array(['Porto H', null], array_map(fn($one) => [$one->getName(), $one->getCity()], $hiring->listCompanyLocations()), true), true);
+$made = $hiring->createJobOpening('Bike mechanic H', 'Open', $owner, 'Full-time', '<p>You will</p><ul><li>repair bikes</li></ul>', 'Workshop H', 'Mid-level', '20 EUR an hour', $porto, 'required');
+same('made', $made->getResult(), 'success');
+$opening = array_values(array_filter($hiring->getJobSummaries('Open', null, 'title', 'ASC'), fn($one) => $one->getId() === (int) $made->getJobOpeningId()))[0];
+same('the opening', [$opening->getTitle()->getLabel(), $opening->getStatus()->getLabel(), $opening->getLocation()['id'], $opening->getHiringLead()['employeeId'], $opening->getTotalApplicantsCount()],
+    ['Bike mechanic H', 'Open', $porto, $owner, 0]);
+
 // What goes wrong
 foreach ([
     'nobody' => [404, fn() => $people->getEmployee('999999', 'firstName')],
     'a goal without its owner' => [400, fn() => $goals->updateGoalV11($id, $simple->getId(), new Model\UpdateEmployeeGoalV11(['title' => 'X', 'due_date' => $due, 'shared_with_employee_ids' => [$kim->getEmployeeId()]]))],
     'a goal of someone else' => [403, fn() => $theirs->listGoals($id)],
+    'hiring as a colleague' => [403, fn() => connect(getenv('COLLEAGUE_KEY'))->applicantTracking()->getHiringLeads()],
     'a wrong key' => [401, fn() => connect('serenehr_wrong')->fieldMetadata()->listFields()],
 ] as $what => [$status, $call]) {
     try {

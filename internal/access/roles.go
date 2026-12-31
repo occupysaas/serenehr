@@ -40,16 +40,28 @@ func administrators(h Handler) Handler {
 	}
 }
 
+// OnHiringTeam finds the openings that the employee $2 leads or is on the team of. It says
+// whether the menu has hiring; package jobs decides about each opening.
+const OnHiringTeam = "SELECT FROM job_openings j WHERE j.deleted_at IS NULL AND (j.lead_id = $2::bigint OR EXISTS (SELECT FROM job_teams t WHERE t.opening_id = j.id AND t.employee_id = $2::bigint))"
+
 // own is for the interface, which shows what the person can use.
-func (s *Service) own(w http.ResponseWriter, _ *http.Request, v *Viewer) error {
+func (s *Service) own(w http.ResponseWriter, r *http.Request, v *Viewer) error {
 	answer := struct {
 		Employee    *string  `json:"employeeId"`
 		Permissions []string `json:"permissions"`
 		Reports     bool     `json:"reports"`
+		Jobs        bool     `json:"jobs"`
 	}{Permissions: []string{}, Reports: v.SeesOthers()}
 	if v.Employee != 0 {
 		id := strconv.FormatInt(v.Employee, 10)
 		answer.Employee = &id
+	}
+	if v.May(ManageJobs) && !v.Away() {
+		answer.Jobs = true
+	} else if v.Employee != 0 && !v.NotHere() {
+		if err := s.DB.QueryRow(r.Context(), "SELECT $1::boolean OR EXISTS ("+OnHiringTeam+")", false, v.Employee).Scan(&answer.Jobs); err != nil {
+			return err
+		}
 	}
 	for _, p := range Permissions {
 		if v.May(p) {

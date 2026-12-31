@@ -219,11 +219,28 @@ same("closed without a comment", goals.close_goal(new.id, steps.id).goal.status,
 goals.delete_goal(new.id, steps.id)
 same("left", [g.id for g in goals.list_goals(new.id, filter="status-all").goals], [simple.id])
 
+# Hiring
+hiring = client.applicant_tracking()
+towns = fields.update_list_field_values(str(lists["location"].field_id), ListFieldValues(options=[ListFieldValuesOptionsInner(value="Porto P")]))
+porto = next(int(o.id) for o in towns.options if o.name == "Porto P")
+same("may lead", next(one.preferred_full_name for one in hiring.get_hiring_leads() if one.employee_id == owner), "May Tanaka")
+same("locations", [(one.name, one.city, one.country.name) for one in hiring.list_company_locations() if one.id == str(porto)], [("Porto P", None, None)])
+made = hiring.create_job_opening(
+    posting_title="Bike mechanic P", job_status="Open", hiring_lead=owner, employment_type="Full-time", job_description="<p>You will</p><ul><li>repair bikes</li></ul>",
+    department="Workshop P", minimum_experience="Mid-level", compensation="20 EUR an hour", job_location=porto, application_question_resume="required",
+)
+same("made", made.result, "success")
+opening = next(one for one in hiring.get_job_summaries(status_groups="Open", sort_by="title", sort_order="ASC") if one.id == int(made.job_opening_id))
+same("the opening", (opening.title.label, opening.status.label, opening.department.label, opening.location.id, opening.hiring_lead.employee_id, opening.total_applicants_count),
+     ("Bike mechanic P", "Open", "Workshop P", porto, owner, 0))
+same("no draft", [one.id for one in hiring.get_job_summaries(status_groups="Draft") if one.id == opening.id], [])
+
 # What goes wrong
 for what, status, call in (
     ("nobody", 404, lambda: people.get_employee("999999", fields="firstName")),
     ("a goal without its owner", 400, lambda: goals.update_goal_v11(new.id, simple.id, UpdateEmployeeGoalV11(title="X", dueDate=due, sharedWithEmployeeIds=[kim.employee_id]))),
     ("a goal of someone else", 403, lambda: theirs.list_goals(new.id)),
+    ("hiring as a colleague", 403, lambda: connect(os.environ["COLLEAGUE_KEY"]).applicant_tracking().get_hiring_leads()),
     ("a wrong key", 401, lambda: connect("serenehr_wrong").field_metadata().list_fields()),
 ):
     try:

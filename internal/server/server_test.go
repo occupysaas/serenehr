@@ -165,6 +165,9 @@ func declared(t *testing.T) []string {
 				if m[3] != "" && names[m[3]] == "" {
 					t.Errorf("%s: unknown name %s in a route", file, m[3])
 				}
+				if strings.HasPrefix(m[2], "/careers") {
+					continue // A page for people, not an operation.
+				}
 				all = append(all, m[1]+" "+m[2]+names[m[3]]+m[4])
 			}
 		}

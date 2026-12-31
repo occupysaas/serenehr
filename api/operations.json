@@ -15,6 +15,7 @@
     "T3": ["list-time-off-requests", "create-time-off-request", "update-time-off-request-status", "create-time-off-history"],
     "T5": ["list-whos-out", "list-whos-out-v1"],
     "R1": ["list-goals", "create-goal", "get-goals-filters-v1_2", "get-goal-creation-permission", "update-goal-v1_1", "delete-goal", "update-goal-progress", "update-goal-milestone-progress", "close-goal", "reopen-goal", "update-goal-sharing", "get-goal-aggregate", "get-goals-aggregate-v1_2", "list-goal-share-options", "get-alignable-goal-options", "list-goal-comments", "create-goal-comment", "update-goal-comment", "delete-goal-comment"],
-    "E5": ["list-employee-files", "get-employee-file", "upload-employee-file", "update-employee-file", "delete-employee-file", "create-employee-file-category"]
+    "E5": ["list-employee-files", "get-employee-file", "upload-employee-file", "update-employee-file", "delete-employee-file", "create-employee-file-category"],
+    "H1": ["get-job-summaries", "create-job-opening", "get-hiring-leads", "list-company-locations"]
   }
 }

@@ -1,5 +1,669 @@
 {
  "paths": {
+  "/api/v1/applicant_tracking/hiring_leads": {
+   "get": {
+    "operationId": "get-hiring-leads",
+    "summary": "Get Hiring Leads",
+    "x-source": "BambooHR/bhr-api-python fc42f13 specs/public.yaml",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "properties": {
+           "employeeId": {
+            "type": "integer"
+           },
+           "preferredFullName": {
+            "type": "string"
+           }
+          },
+          "type": "object"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/applicant_tracking/job_opening": {
+   "post": {
+    "operationId": "create-job-opening",
+    "summary": "Create Job Opening",
+    "x-source": "BambooHR/bhr-api-python fc42f13 specs/public.yaml",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "required": [
+         "employmentType",
+         "hiringLead",
+         "jobDescription",
+         "jobStatus",
+         "postingTitle"
+        ],
+        "properties": {
+         "postingTitle": {
+          "type": "string"
+         },
+         "jobStatus": {
+          "type": "string",
+          "enum": [
+           "Draft",
+           "Open",
+           "On Hold",
+           "Filled",
+           "Canceled"
+          ]
+         },
+         "hiringLead": {
+          "type": "integer"
+         },
+         "department": {
+          "type": "string"
+         },
+         "employmentType": {
+          "type": "string"
+         },
+         "minimumExperience": {
+          "type": "string",
+          "enum": [
+           "Entry-level",
+           "Mid-level",
+           "Experienced",
+           "Manager/Supervisor",
+           "Senior Manager/Supervisor'",
+           "Executive",
+           "Senior Executive"
+          ]
+         },
+         "compensation": {
+          "type": "string"
+         },
+         "jobLocation": {
+          "type": "integer"
+         },
+         "jobDescription": {
+          "type": "string"
+         },
+         "applicationQuestionResume": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false",
+           "Required"
+          ]
+         },
+         "applicationQuestionAddress": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false",
+           "Required"
+          ]
+         },
+         "applicationQuestionLinkedinUrl": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false",
+           "Required"
+          ]
+         },
+         "applicationQuestionDateAvailable": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false",
+           "Required"
+          ]
+         },
+         "applicationQuestionDesiredSalary": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false",
+           "Required"
+          ]
+         },
+         "applicationQuestionCoverLetter": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false",
+           "Required"
+          ]
+         },
+         "applicationQuestionReferredBy": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false",
+           "Required"
+          ]
+         },
+         "applicationQuestionWebsiteUrl": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false",
+           "Required"
+          ]
+         },
+         "applicationQuestionHighestEducation": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false",
+           "Required"
+          ]
+         },
+         "applicationQuestionCollege": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false",
+           "Required"
+          ]
+         },
+         "applicationQuestionReferences": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false",
+           "Required"
+          ]
+         },
+         "internalJobCode": {
+          "type": "string"
+         },
+         "locationType": {
+          "type": "integer",
+          "enum": [
+           0,
+           1,
+           2
+          ]
+         }
+        },
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "result": {
+           "type": "string"
+          },
+          "jobOpeningId": {
+           "type": "string"
+          }
+         },
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Entity",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/applicant_tracking/jobs": {
+   "get": {
+    "operationId": "get-job-summaries",
+    "summary": "Get Job Summaries",
+    "x-source": "BambooHR/bhr-api-python fc42f13 specs/public.yaml",
+    "parameters": [
+     {
+      "name": "statusGroups",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "status_ids",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "sortBy",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "count",
+        "title",
+        "lead",
+        "created",
+        "status"
+       ]
+      }
+     },
+     {
+      "name": "sortOrder",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "ASC",
+        "DESC"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "properties": {
+           "id": {
+            "type": "integer"
+           },
+           "title": {
+            "properties": {
+             "id": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "label": {
+              "type": "string"
+             }
+            },
+            "type": "object"
+           },
+           "postedDate": {
+            "type": "string",
+            "format": "date-time"
+           },
+           "location": {
+            "properties": {
+             "id": {
+              "type": "integer"
+             },
+             "label": {
+              "type": "string"
+             },
+             "address": {
+              "type": "object"
+             }
+            },
+            "type": [
+             "object",
+             "null"
+            ]
+           },
+           "department": {
+            "properties": {
+             "id": {
+              "type": "integer"
+             },
+             "label": {
+              "type": "string"
+             }
+            },
+            "type": [
+             "object",
+             "null"
+            ]
+           },
+           "status": {
+            "properties": {
+             "id": {
+              "type": "integer"
+             },
+             "label": {
+              "type": "string"
+             }
+            },
+            "type": "object"
+           },
+           "hiringLead": {
+            "properties": {
+             "employeeId": {
+              "type": "integer"
+             },
+             "firstName": {
+              "type": "string"
+             },
+             "lastName": {
+              "type": "string"
+             },
+             "avatar": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "jobTitle": {
+              "type": [
+               "object",
+               "null"
+              ]
+             }
+            },
+            "type": [
+             "object",
+             "null"
+            ]
+           },
+           "newApplicantsCount": {
+            "type": "integer"
+           },
+           "activeApplicantsCount": {
+            "type": "integer"
+           },
+           "totalApplicantsCount": {
+            "type": "integer"
+           },
+           "postingUrl": {
+            "type": [
+             "string",
+             "null"
+            ]
+           }
+          },
+          "type": "object"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/applicant_tracking/locations": {
+   "get": {
+    "operationId": "list-company-locations",
+    "summary": "List Company Locations",
+    "x-source": "BambooHR/bhr-api-python fc42f13 specs/public.yaml",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "required": [
+           "id",
+           "name",
+           "description",
+           "city",
+           "state",
+           "country",
+           "zipcode",
+           "addressLine1",
+           "addressLine2",
+           "phone"
+          ],
+          "properties": {
+           "id": {
+            "type": "string"
+           },
+           "name": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "description": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "city": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "state": {
+            "required": [
+             "id",
+             "name",
+             "abbrev",
+             "iso_code"
+            ],
+            "properties": {
+             "id": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "name": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "abbrev": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "iso_code": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            },
+            "type": "object"
+           },
+           "country": {
+            "required": [
+             "id",
+             "name",
+             "iso_code"
+            ],
+            "properties": {
+             "id": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "name": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "iso_code": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            },
+            "type": "object"
+           },
+           "zipcode": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "addressLine1": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "addressLine2": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "phone": {
+            "type": [
+             "string",
+             "null"
+            ]
+           }
+          },
+          "type": "object"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "500": {
+      "description": "Internal Server Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/employees": {
    "post": {
     "operationId": "create-employee",

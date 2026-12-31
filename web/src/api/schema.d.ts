@@ -1073,6 +1073,214 @@ export interface paths {
         patch: operations["patchEmployeeFile"];
         trace?: never;
     };
+    "/api/serenehr/1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job openings that the person manages or is on the team of, newest first, 50 a page. */
+        get: operations["list-jobs"];
+        put?: never;
+        /** Writes down a job opening. */
+        post: operations["create-job"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One job opening. */
+        get: operations["get-job"];
+        put?: never;
+        post?: never;
+        /** Hides an opening. It can be brought back. */
+        delete: operations["delete-job"];
+        options?: never;
+        head?: never;
+        /** Changes what is sent. An empty text takes a value away. */
+        patch: operations["change-job"];
+        trace?: never;
+    };
+    "/api/serenehr/1/jobs/{id}/still-hiring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Says that the company is still hiring for it. */
+        post: operations["confirm-job"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/jobs/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Brings back a deleted opening. */
+        post: operations["restore-job"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/careers-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the careers page is set. */
+        get: operations["get-careers-settings"];
+        /** Sets the careers page. */
+        put: operations["set-careers-settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/jobs/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Departments and locations that an opening can have. */
+        get: operations["get-job-options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/jobs/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People who can lead an opening or join its team, at most 20. */
+        get: operations["find-job-people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/jobs/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A description as the public page would show it. */
+        post: operations["preview-job"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applicant_tracking/hiring_leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Hiring Leads */
+        get: operations["get-hiring-leads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applicant_tracking/job_opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Job Opening */
+        post: operations["create-job-opening"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applicant_tracking/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job Summaries */
+        get: operations["get-job-summaries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applicant_tracking/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Company Locations */
+        get: operations["list-company-locations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -2273,9 +2481,11 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
             /** @description Whether the person sees anyone else, whom reports are for. */
             reports: boolean;
+            /** @description Manages job openings, or is on a hiring team. */
+            jobs: boolean;
         };
         /** @enum {string} */
-        Permission: "employees.add" | "lists.manage" | "holidays.manage" | "timeoff.manage" | "files.manage" | "log.view";
+        Permission: "employees.add" | "lists.manage" | "holidays.manage" | "timeoff.manage" | "files.manage" | "jobs.manage" | "log.view";
         Grant: {
             /** @enum {string} */
             scope: "self" | "reports" | "below" | "department" | "everyone";
@@ -3036,6 +3246,151 @@ export interface components {
             name?: string;
             categoryId?: string;
             shareWithEmployee?: boolean;
+        };
+        /** @enum {string} */
+        JobStatus: "Draft" | "Open" | "On Hold" | "Filled" | "Canceled" | "Deleted";
+        /** @enum {string} */
+        JobPlace: "onSite" | "remote" | "hybrid";
+        JobPerson: {
+            id: string;
+            name: string;
+        };
+        JobRights: {
+            /** @description May say that the company is still hiring. */
+            confirm: boolean;
+            edit: boolean;
+            /** @description May put it on hold or mark it filled. */
+            pause: boolean;
+            manage: boolean;
+        };
+        JobLine: {
+            id: string;
+            title: string;
+            status: components["schemas"]["JobStatus"];
+            department: string | null;
+            place: components["schemas"]["JobPlace"];
+            location: string | null;
+            lead: components["schemas"]["JobPerson"] | null;
+            /** @description There is no lead, or they don't work here anymore. */
+            leadMissing: boolean;
+            /** Format: date */
+            activeOn: string;
+            /**
+             * Format: date
+             * @description When it goes on hold if nobody looks after it. Only in the last 14 days before.
+             */
+            onHoldOn: string | null;
+            /** @description It is on hold because nobody looked after it. */
+            expired: boolean;
+            rights: components["schemas"]["JobRights"];
+        };
+        JobPage: {
+            jobs: components["schemas"]["JobLine"][];
+            hasMore: boolean;
+            counts: {
+                Draft: number;
+                Open: number;
+                "On Hold": number;
+                Filled: number;
+                Canceled: number;
+                Deleted: number;
+            };
+            canCreate: boolean;
+        };
+        JobDetails: {
+            id: string;
+            title: string;
+            status: components["schemas"]["JobStatus"];
+            department: string | null;
+            place: components["schemas"]["JobPlace"];
+            location: string | null;
+            lead: components["schemas"]["JobPerson"] | null;
+            /** @description There is no lead, or they don't work here anymore. */
+            leadMissing: boolean;
+            /** Format: date */
+            activeOn: string;
+            /**
+             * Format: date
+             * @description When it goes on hold if nobody looks after it. Only in the last 14 days before.
+             */
+            onHoldOn: string | null;
+            /** @description It is on hold because nobody looked after it. */
+            expired: boolean;
+            rights: components["schemas"]["JobRights"];
+            employmentType: string;
+            experience: string;
+            compensation: string;
+            description: string;
+            internalCode: string;
+            team: components["schemas"]["JobPerson"][];
+            /** @description The description as the public page shows it. */
+            blocks: components["schemas"]["JobBlock"][];
+            /** @description Where everyone reads it, if it is public. */
+            publicPath: string | null;
+            /**
+             * Format: date-time
+             * @description Send it back with a change to learn if someone else was faster.
+             */
+            changedAt: string;
+        };
+        JobChange: {
+            title?: string;
+            status?: components["schemas"]["JobStatus"];
+            department?: string;
+            place?: components["schemas"]["JobPlace"];
+            location?: string;
+            employmentType?: string;
+            experience?: string;
+            compensation?: string;
+            description?: string;
+            internalCode?: string;
+            lead?: string;
+            team?: string[];
+            /**
+             * Format: date-time
+             * @description As it was read. If the opening changed since then, the answer is 409.
+             */
+            changedAt?: string;
+        };
+        NewJob: {
+            title: string;
+            status?: components["schemas"]["JobStatus"];
+            department?: string;
+            place: components["schemas"]["JobPlace"];
+            location?: string;
+            employmentType: string;
+            experience?: string;
+            compensation?: string;
+            description?: string;
+            internalCode?: string;
+            lead: string;
+            team?: string[];
+        };
+        CareersSettings: {
+            on: boolean;
+            /** @description The company's name. */
+            name: string;
+            /** @description Where people send applications. */
+            email: string;
+        };
+        JobId: {
+            id: string;
+        };
+        /** @description A paragraph or a list. */
+        JobBlock: {
+            text?: string;
+            list?: string[];
+        };
+        JobOptions: {
+            departments: string[];
+            locations: string[];
+        };
+        JobPeople: {
+            people: components["schemas"]["JobPerson"][];
+            more: boolean;
+        };
+        JobPreview: {
+            blocks: components["schemas"]["JobBlock"][];
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -7758,6 +8113,877 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-jobs": {
+        parameters: {
+            query?: {
+                /** @description Without it, all but deleted ones. */
+                status?: components["schemas"]["JobStatus"];
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPage"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewJob"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobId"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetails"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "change-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobChange"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The opening isn't in a state that allows this. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "confirm-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The opening isn't in a state that allows this. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "restore-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-careers-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareersSettings"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "set-careers-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CareersSettings"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-job-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOptions"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "find-job-people": {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPeople"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "preview-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    description: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPreview"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-hiring-leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        employeeId?: number;
+                        preferredFullName?: string;
+                    }[];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-job-opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    postingTitle: string;
+                    /** @enum {string} */
+                    jobStatus: "Draft" | "Open" | "On Hold" | "Filled" | "Canceled";
+                    hiringLead: number;
+                    department?: string;
+                    employmentType: string;
+                    /** @enum {string} */
+                    minimumExperience?: "Entry-level" | "Mid-level" | "Experienced" | "Manager/Supervisor" | "Senior Manager/Supervisor'" | "Executive" | "Senior Executive";
+                    compensation?: string;
+                    jobLocation?: number;
+                    jobDescription: string;
+                    /** @enum {string} */
+                    applicationQuestionResume?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionAddress?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionLinkedinUrl?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionDateAvailable?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionDesiredSalary?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionCoverLetter?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionReferredBy?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionWebsiteUrl?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionHighestEducation?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionCollege?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionReferences?: "true" | "false" | "Required";
+                    internalJobCode?: string;
+                    /** @enum {integer} */
+                    locationType?: 0 | 1 | 2;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        result?: string;
+                        jobOpeningId?: string;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-job-summaries": {
+        parameters: {
+            query?: {
+                statusGroups?: string;
+                status_ids?: string;
+                sortBy?: "count" | "title" | "lead" | "created" | "status";
+                sortOrder?: "ASC" | "DESC";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id?: number;
+                        title?: {
+                            id?: number | null;
+                            label?: string;
+                        };
+                        /** Format: date-time */
+                        postedDate?: string;
+                        location?: {
+                            id?: number;
+                            label?: string;
+                            address?: Record<string, never>;
+                        } | null;
+                        department?: {
+                            id?: number;
+                            label?: string;
+                        } | null;
+                        status?: {
+                            id?: number;
+                            label?: string;
+                        };
+                        hiringLead?: {
+                            employeeId?: number;
+                            firstName?: string;
+                            lastName?: string;
+                            avatar?: string | null;
+                            jobTitle?: Record<string, never> | null;
+                        } | null;
+                        newApplicantsCount?: number;
+                        activeApplicantsCount?: number;
+                        totalApplicantsCount?: number;
+                        postingUrl?: string | null;
+                    }[];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-company-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string | null;
+                        description: string | null;
+                        city: string | null;
+                        state: {
+                            id: string | null;
+                            name: string | null;
+                            abbrev: string | null;
+                            iso_code: string | null;
+                        };
+                        country: {
+                            id: string | null;
+                            name: string | null;
+                            iso_code: string | null;
+                        };
+                        zipcode: string | null;
+                        addressLine1: string | null;
+                        addressLine2: string | null;
+                        phone: string | null;
+                    }[];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

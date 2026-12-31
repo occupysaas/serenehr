@@ -37,11 +37,12 @@ const (
 	ManageHolidays = "holidays.manage"
 	ManageTimeOff  = "timeoff.manage"
 	ManageFiles    = "files.manage"
+	ManageJobs     = "jobs.manage"
 	ViewLog        = "log.view"
 )
 
 // Permissions lists them, for the page about roles.
-var Permissions = []string{AddEmployees, ManageLists, ManageHolidays, ManageTimeOff, ManageFiles, ViewLog}
+var Permissions = []string{AddEmployees, ManageLists, ManageHolidays, ManageTimeOff, ManageFiles, ManageJobs, ViewLog}
 
 // FileCategoryPrefix marks a role_access field name that grants access to one file category.
 const FileCategoryPrefix = "fileCategory:"

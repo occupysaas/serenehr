@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="{{.Lang}}" dir="{{.Dir}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}{{if .Company}} – {{.Company}}{{end}}</title>
+<link rel="stylesheet" href="/careers/style.css">
+</head>
+<body>
+{{if .Company}}<header><a href="{{.Home}}" dir="auto">{{.Company}}</a></header>
+{{end}}<main>
+{{- if .Missing}}
+<h1>{{index .T "closed"}}</h1>
+<p>{{index .T "closedMore"}}</p>
+{{if .Company}}<p><a href="{{.Home}}">{{index .T "all"}}</a></p>{{end}}
+{{- else if .Job}}
+<h1 dir="auto">{{.Job.Title}}</h1>
+<dl>
+{{range .Job.Facts}}<div><dt>{{.Name}}</dt><dd dir="auto">{{.Value}}</dd></div>
+{{end}}</dl>
+{{range .Job.Blocks}}{{if .List}}<ul>{{range .List}}<li dir="auto">{{.}}</li>{{end}}</ul>
+{{else}}<p class="text" dir="auto">{{.Text}}</p>
+{{end}}{{end}}
+{{- if .Email}}<h2>{{index .T "apply"}}</h2>
+<p>{{index .T "applyMore"}} <a href="mailto:{{.Mailto}}?subject={{.Job.Title}}" dir="ltr">{{.Email}}</a></p>
+{{end}}<p><a href="{{.Home}}">{{index .T "all"}}</a></p>
+{{- else}}
+<h1>{{index .T "jobs"}}</h1>
+{{if .Jobs}}<ul class="jobs">
+{{range .Jobs}}<li><a href="{{.Link}}" dir="auto">{{.Title}}</a>
+<p>{{range $i, $fact := .Facts}}{{if $i}} · {{end}}<bdi>{{$fact.Value}}</bdi>{{end}}</p>
+<p class="quiet">{{index $.T "active"}}: {{.Active}}</p></li>
+{{end}}</ul>
+{{else}}<p>{{index .T "none"}}</p>
+{{end}}{{if or .Previous .Next}}<nav>{{if .Previous}}<a href="{{.Previous}}">{{index .T "previous"}}</a>{{end}} {{if .Next}}<a href="{{.Next}}">{{index .T "next"}}</a>{{end}}</nav>
+{{end}}{{end}}
+</main>
+<footer><nav aria-label="{{index .T "languages"}}">{{range .Languages}}{{if .Now}}<span lang="{{.Tag}}" aria-current="true">{{.Name}}</span>{{else}}<a href="{{.Link}}" lang="{{.Tag}}" hreflang="{{.Tag}}">{{.Name}}</a>{{end}} {{end}}</nav></footer>
+</body>
+</html>

@@ -4882,6 +4882,644 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/jobs": {
+      "get": {
+        "operationId": "list-jobs",
+        "summary": "Job openings that the person manages or is on the team of, newest first, 50 a page.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Without it, all but deleted ones.",
+            "schema": {
+              "$ref": "#/components/schemas/JobStatus"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create-job",
+        "summary": "Writes down a job opening.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewJob"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobId"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/jobs/{id}": {
+      "get": {
+        "operationId": "get-job",
+        "summary": "One job opening.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "change-job",
+        "summary": "Changes what is sent. An empty text takes a value away.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The opening isn't in a state that allows this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete-job",
+        "summary": "Hides an opening. It can be brought back.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/jobs/{id}/still-hiring": {
+      "post": {
+        "operationId": "confirm-job",
+        "summary": "Says that the company is still hiring for it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The opening isn't in a state that allows this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/jobs/{id}/restore": {
+      "post": {
+        "operationId": "restore-job",
+        "summary": "Brings back a deleted opening.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/careers-settings": {
+      "get": {
+        "operationId": "get-careers-settings",
+        "summary": "How the careers page is set.",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareersSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "set-careers-settings",
+        "summary": "Sets the careers page.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareersSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/jobs/options": {
+      "get": {
+        "operationId": "get-job-options",
+        "summary": "Departments and locations that an opening can have.",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/jobs/people": {
+      "get": {
+        "operationId": "find-job-people",
+        "summary": "People who can lead an opening or join its team, at most 20.",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPeople"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/jobs/preview": {
+      "post": {
+        "operationId": "preview-job",
+        "summary": "A description as the public page would show it.",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "description"
+                ],
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5423,7 +6061,8 @@
         "required": [
           "employeeId",
           "permissions",
-          "reports"
+          "reports",
+          "jobs"
         ],
         "properties": {
           "employeeId": {
@@ -5442,6 +6081,10 @@
           "reports": {
             "type": "boolean",
             "description": "Whether the person sees anyone else, whom reports are for."
+          },
+          "jobs": {
+            "type": "boolean",
+            "description": "Manages job openings, or is on a hiring team."
           }
         }
       },
@@ -5453,6 +6096,7 @@
           "holidays.manage",
           "timeoff.manage",
           "files.manage",
+          "jobs.manage",
           "log.view"
         ]
       },
@@ -8391,6 +9035,521 @@
           },
           "shareWithEmployee": {
             "type": "boolean"
+          }
+        }
+      },
+      "JobStatus": {
+        "type": "string",
+        "enum": [
+          "Draft",
+          "Open",
+          "On Hold",
+          "Filled",
+          "Canceled",
+          "Deleted"
+        ]
+      },
+      "JobPlace": {
+        "type": "string",
+        "enum": [
+          "onSite",
+          "remote",
+          "hybrid"
+        ]
+      },
+      "JobPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "JobRights": {
+        "type": "object",
+        "required": [
+          "confirm",
+          "edit",
+          "pause",
+          "manage"
+        ],
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "May say that the company is still hiring."
+          },
+          "edit": {
+            "type": "boolean"
+          },
+          "pause": {
+            "type": "boolean",
+            "description": "May put it on hold or mark it filled."
+          },
+          "manage": {
+            "type": "boolean"
+          }
+        }
+      },
+      "JobLine": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "status",
+          "department",
+          "place",
+          "location",
+          "lead",
+          "leadMissing",
+          "activeOn",
+          "onHoldOn",
+          "expired",
+          "rights"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "department": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place": {
+            "$ref": "#/components/schemas/JobPlace"
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lead": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JobPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leadMissing": {
+            "type": "boolean",
+            "description": "There is no lead, or they don't work here anymore."
+          },
+          "activeOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "onHoldOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "When it goes on hold if nobody looks after it. Only in the last 14 days before."
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "It is on hold because nobody looked after it."
+          },
+          "rights": {
+            "$ref": "#/components/schemas/JobRights"
+          }
+        }
+      },
+      "JobPage": {
+        "type": "object",
+        "required": [
+          "jobs",
+          "hasMore",
+          "counts",
+          "canCreate"
+        ],
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobLine"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "counts": {
+            "type": "object",
+            "required": [
+              "Draft",
+              "Open",
+              "On Hold",
+              "Filled",
+              "Canceled",
+              "Deleted"
+            ],
+            "properties": {
+              "Draft": {
+                "type": "integer"
+              },
+              "Open": {
+                "type": "integer"
+              },
+              "On Hold": {
+                "type": "integer"
+              },
+              "Filled": {
+                "type": "integer"
+              },
+              "Canceled": {
+                "type": "integer"
+              },
+              "Deleted": {
+                "type": "integer"
+              }
+            }
+          },
+          "canCreate": {
+            "type": "boolean"
+          }
+        }
+      },
+      "JobDetails": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "status",
+          "department",
+          "place",
+          "location",
+          "lead",
+          "leadMissing",
+          "activeOn",
+          "onHoldOn",
+          "expired",
+          "rights",
+          "employmentType",
+          "experience",
+          "compensation",
+          "description",
+          "internalCode",
+          "team",
+          "blocks",
+          "publicPath",
+          "changedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "department": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place": {
+            "$ref": "#/components/schemas/JobPlace"
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lead": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JobPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leadMissing": {
+            "type": "boolean",
+            "description": "There is no lead, or they don't work here anymore."
+          },
+          "activeOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "onHoldOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "When it goes on hold if nobody looks after it. Only in the last 14 days before."
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "It is on hold because nobody looked after it."
+          },
+          "rights": {
+            "$ref": "#/components/schemas/JobRights"
+          },
+          "employmentType": {
+            "type": "string"
+          },
+          "experience": {
+            "type": "string"
+          },
+          "compensation": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "internalCode": {
+            "type": "string"
+          },
+          "team": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobPerson"
+            }
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobBlock"
+            },
+            "description": "The description as the public page shows it."
+          },
+          "publicPath": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where everyone reads it, if it is public."
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Send it back with a change to learn if someone else was faster."
+          }
+        }
+      },
+      "JobChange": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "department": {
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/JobPlace"
+          },
+          "location": {
+            "type": "string"
+          },
+          "employmentType": {
+            "type": "string"
+          },
+          "experience": {
+            "type": "string"
+          },
+          "compensation": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "internalCode": {
+            "type": "string"
+          },
+          "lead": {
+            "type": "string"
+          },
+          "team": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "As it was read. If the opening changed since then, the answer is 409."
+          }
+        }
+      },
+      "NewJob": {
+        "type": "object",
+        "required": [
+          "title",
+          "place",
+          "employmentType",
+          "lead"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "department": {
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/JobPlace"
+          },
+          "location": {
+            "type": "string"
+          },
+          "employmentType": {
+            "type": "string"
+          },
+          "experience": {
+            "type": "string"
+          },
+          "compensation": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "internalCode": {
+            "type": "string"
+          },
+          "lead": {
+            "type": "string"
+          },
+          "team": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CareersSettings": {
+        "type": "object",
+        "required": [
+          "on",
+          "name",
+          "email"
+        ],
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "description": "The company's name."
+          },
+          "email": {
+            "type": "string",
+            "description": "Where people send applications."
+          }
+        }
+      },
+      "JobId": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "JobBlock": {
+        "type": "object",
+        "description": "A paragraph or a list.",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "JobOptions": {
+        "type": "object",
+        "required": [
+          "departments",
+          "locations"
+        ],
+        "properties": {
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "JobPeople": {
+        "type": "object",
+        "required": [
+          "people",
+          "more"
+        ],
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobPerson"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "JobPreview": {
+        "type": "object",
+        "required": [
+          "blocks"
+        ],
+        "properties": {
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobBlock"
+            }
           }
         }
       }
