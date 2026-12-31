@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -1282,6 +1283,182 @@ func TestRetryUpTo24HoursLogPrivacyAndRandomMessageIDs(t *testing.T) {
 	if tok2 == tok1 || len(tok2) != 32 {
 		t.Fatalf("expected distinct 32-char random message_token, got tok1=%q tok2=%q", tok1, tok2)
 	}
+}
+
+// waitingRequest sets up a worker with a manager and asks for time off.
+// ask sends the request again as an edit of the one before it.
+func (e *env) waitingRequest() (mgrTok string, ask func()) {
+	e.t.Helper()
+	_, adminTok := e.addUser("admin@example.com", "Admin", true)
+	_, mgrTok = e.addUser("mgr@example.com", "Manager", false)
+	_, empTok := e.addUser("emp@example.com", "Worker", false)
+	mgrID := e.addEmployee(adminTok, "Manager", "One", "mgr@example.com", "")
+	empID := e.addEmployee(adminTok, "Worker", "One", "emp@example.com", mgrID)
+	typeID := e.setupTimeOff(adminTok, empID)
+
+	var last int64
+	ask = func() {
+		e.t.Helper()
+		body := `{"status":"requested","start":"2027-03-22","end":"2027-03-23","timeOffTypeId":"` + typeID + `"`
+		if last != 0 {
+			body += `,"previousRequest":"` + formatInt(last) + `"`
+		}
+		r := e.call("PUT", "/api/v1/employees/"+empID+"/time_off/request", empTok, body+"}")
+		if r.Code != 201 {
+			e.t.Fatalf("ask for time off: %d %s", r.Code, r.Body.String())
+		}
+		var made struct {
+			ID int64 `json:"id"`
+		}
+		if err := json.Unmarshal(r.Body.Bytes(), &made); err != nil {
+			e.t.Fatal(err)
+		}
+		last = made.ID
+	}
+	ask()
+	return mgrTok, ask
+}
+
+func (e *env) process() {
+	e.t.Helper()
+	if _, err := e.svc.ProcessOnce(context.Background()); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *env) exec(sql string, args ...any) {
+	e.t.Helper()
+	tag, err := e.db.Exec(context.Background(), sql, args...)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if tag.RowsAffected() != 1 {
+		e.t.Fatalf("%s changed %d rows, want 1", sql, tag.RowsAffected())
+	}
+}
+
+func (e *env) wantEmails(want int, when string) {
+	e.t.Helper()
+	if got := len(e.smtp.Messages()); got != want {
+		e.t.Fatalf("%s: %d emails, want %d", when, got, want)
+	}
+}
+
+func TestEditAfterFailedEmailStillSends(t *testing.T) {
+	e := newEnv(t)
+	_, ask := e.waitingRequest()
+	e.smtp.Answer("RCPT", "451 try later")
+	e.process()
+	ask()
+	e.smtp.Answer("RCPT", "ok")
+	e.process()
+	e.wantEmails(1, "edit after a failed try")
+	ask()
+	e.process()
+	e.wantEmails(1, "another edit after the email went out")
+}
+
+// An edit can come while a worker is sending. Nobody knows yet whether that email goes out.
+func TestEditWhileSending(t *testing.T) {
+	for _, edits := range []int{1, 2} {
+		for _, arrived := range []bool{true, false} {
+			name := "Fails"
+			want := 1
+			if arrived {
+				name, want = "Arrives", 0
+			}
+			t.Run(name+strconv.Itoa(edits), func(t *testing.T) {
+				e := newEnv(t)
+				_, ask := e.waitingRequest()
+				claimedUntil := e.now.Add(2 * time.Minute)
+				e.exec(`UPDATE notification_deliveries SET claimed_until = $1, claim_token = 'sending'`, claimedUntil)
+				e.exec(`INSERT INTO notification_sent (delivery_id, user_id, message_id)
+				        SELECT d.id, u.id, 'n1-sending' FROM notification_deliveries d, users u WHERE u.email = 'mgr@example.com'`)
+				for range edits {
+					ask()
+				}
+				e.process()
+				e.wantEmails(0, "while the first worker is sending")
+				if arrived {
+					e.exec(`UPDATE notification_sent SET sent_at = $1
+					        WHERE delivery_id = (SELECT min(id) FROM notification_deliveries)`, e.now)
+				}
+				e.now = claimedUntil.Add(time.Second)
+				e.process()
+				e.wantEmails(want, "after the first worker's claim ran out")
+			})
+		}
+	}
+}
+
+func (e *env) wantNotifications(userEmail string, total, unread int) {
+	e.t.Helper()
+	var gotTotal, gotUnread int
+	if err := e.db.QueryRow(context.Background(),
+		`SELECT count(*), count(*) FILTER (WHERE n.read_at IS NULL)
+		 FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.email = $1`,
+		userEmail).Scan(&gotTotal, &gotUnread); err != nil {
+		e.t.Fatal(err)
+	}
+	if gotTotal != total || gotUnread != unread {
+		e.t.Fatalf("%s has %d notifications, %d unread; want %d and %d", userEmail, gotTotal, gotUnread, total, unread)
+	}
+}
+
+func TestReadNotificationStaysReadWhenEmailRetries(t *testing.T) {
+	e := newEnv(t)
+	mgrTok, _ := e.waitingRequest()
+	e.smtp.Answer("RCPT", "451 try later")
+	readAll := func() {
+		t.Helper()
+		if r := e.call("POST", "/api/serenehr/1/notifications/read-all", mgrTok, ""); r.Code != 200 {
+			t.Fatalf("read all: %d %s", r.Code, r.Body.String())
+		}
+	}
+	// Read before the worker's first try, and then between tries.
+	readAll()
+	for range 3 {
+		e.process()
+		e.now = e.now.Add(65 * time.Minute)
+	}
+	e.wantNotifications("mgr@example.com", 1, 0)
+
+	// A reminder is new, but its own retries aren't.
+	e.smtp.Answer("RCPT", "ok")
+	e.process()
+	var at time.Time
+	if err := e.db.QueryRow(context.Background(),
+		`SELECT scheduled_for FROM notification_deliveries WHERE kind = $1 AND status = 'pending'`,
+		notifications.KindApprovalReminder).Scan(&at); err != nil {
+		t.Fatal(err)
+	}
+	e.smtp.Answer("RCPT", "451 try later")
+	e.now = at.Add(time.Minute)
+	e.process()
+	e.wantNotifications("mgr@example.com", 2, 1)
+	readAll()
+	e.now = e.now.Add(65 * time.Minute)
+	e.process()
+	e.wantNotifications("mgr@example.com", 2, 0)
+}
+
+func TestDeadlineNotifiesOnceWhenEmailRetries(t *testing.T) {
+	e := newEnv(t)
+	userID, _ := e.addUser("worker@example.com", "Worker", false)
+	due := e.now.AddDate(0, 0, 1)
+	if err := pgx.BeginFunc(context.Background(), e.db, func(tx pgx.Tx) error {
+		return notifications.ScheduleDeadline(context.Background(), tx, userID, "checklist", 1,
+			due.Format(time.DateOnly), "/", time.UTC, e.now)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.smtp.Answer("RCPT", "451 try later")
+	e.now = time.Date(due.Year(), due.Month(), due.Day(), 9, 1, 0, 0, time.UTC)
+	for range 3 {
+		e.process()
+		e.now = e.now.Add(65 * time.Minute)
+	}
+	e.wantNotifications("worker@example.com", 1, 1)
 }
 
 func formatInt(n int64) string {

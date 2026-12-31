@@ -12,26 +12,6 @@ CREATE TABLE notification_preferences (
 CREATE TRIGGER log_change AFTER INSERT OR UPDATE OR DELETE ON notification_preferences
     FOR EACH ROW EXECUTE FUNCTION log_change('', '', 'user_id');
 
--- In-app notifications for one account.
-CREATE TABLE notifications (
-    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id     uuid NOT NULL REFERENCES users ON DELETE CASCADE,
-    kind        text NOT NULL CHECK (kind IN (
-                    'approvalWaiting', 'requestApproved', 'requestRefused',
-                    'approvalReminder', 'deadline'
-                )),
-    entity_kind text NOT NULL DEFAULT '',
-    entity_id   bigint NOT NULL DEFAULT 0,
-    approval_id bigint REFERENCES approvals ON DELETE CASCADE,
-    link        text NOT NULL DEFAULT '',
-    due_at      date,
-    read_at     timestamptz,
-    created_at  timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX notifications_user ON notifications (user_id, id DESC);
-CREATE INDEX notifications_unread ON notifications (user_id) WHERE read_at IS NULL;
-CREATE INDEX notifications_approval ON notifications (approval_id) WHERE approval_id IS NOT NULL;
-
 -- Email delivery outbox. Written in the same transaction as the request or decision.
 -- For approvalWaiting and approvalReminder, user_id is NULL and recipients are resolved
 -- dynamically via approvals.People.Deciders at send time.
@@ -72,6 +52,29 @@ CREATE INDEX notification_deliveries_entity
     ON notification_deliveries (entity_kind, entity_id)
     WHERE status = 'pending' AND entity_id <> 0;
 
+-- In-app notifications for one account. A delivery shows its message once to each account,
+-- however often its email is tried.
+CREATE TABLE notifications (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    delivery_id bigint REFERENCES notification_deliveries ON DELETE SET NULL,
+    user_id     uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    kind        text NOT NULL CHECK (kind IN (
+                    'approvalWaiting', 'requestApproved', 'requestRefused',
+                    'approvalReminder', 'deadline'
+                )),
+    entity_kind text NOT NULL DEFAULT '',
+    entity_id   bigint NOT NULL DEFAULT 0,
+    approval_id bigint REFERENCES approvals ON DELETE CASCADE,
+    link        text NOT NULL DEFAULT '',
+    due_at      date,
+    read_at     timestamptz,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (delivery_id, user_id)
+);
+CREATE INDEX notifications_user ON notifications (user_id, id DESC);
+CREATE INDEX notifications_unread ON notifications (user_id) WHERE read_at IS NULL;
+CREATE INDEX notifications_approval ON notifications (approval_id) WHERE approval_id IS NOT NULL;
+
 -- Per-recipient delivery record with a random Message-ID persisted before SMTP send
 -- so retries after a crash reuse the exact same mail.Message.ID and backup restores
 -- never collide with earlier emails.
@@ -83,6 +86,7 @@ CREATE TABLE notification_sent (
     refused     boolean NOT NULL DEFAULT false,
     PRIMARY KEY (delivery_id, user_id)
 );
+CREATE INDEX notification_sent_message ON notification_sent (message_id);
 
 -- Enqueue approvalWaiting deliveries for requests already waiting when upgrading.
 INSERT INTO notification_deliveries (

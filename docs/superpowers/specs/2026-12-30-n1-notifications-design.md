@@ -20,7 +20,9 @@ decided and link to SereneHR — never user-supplied text, pay, medical details,
 - **Edit-recreate deduplication:** When someone edits a waiting time-off or change request (which
   cancels the old approval and starts a new one), supersede the old pending deliveries in the same
   transaction. If an initial waiting email already went out for the replaced request, do not send a
-  second immediate waiting email.
+  second immediate waiting email. If it failed, the new request sends it. If it is being sent
+  during the edit, the new delivery waits for that claim to end and then sends only what did not
+  go out.
 - **Deadlines:** General `ScheduleDeadline` helper ready for R2 and O1 (`7 days`, `2 days`, and
   `0 days` before `due_at` at 09:00 in the company time zone).
 - **Out of scope:** Chat programs.
@@ -43,6 +45,8 @@ decided and link to SereneHR — never user-supplied text, pay, medical details,
 - Before calling `mail.Sender.Send`, the worker persists a deterministic `message_id` per
   `(delivery_id, user_id)` in `notification_sent`. If a server stops between sending and marking
   the row sent, the retry reuses the exact same `mail.Message.ID`.
+- A delivery shows its in-app message once to each account (unique `(delivery_id, user_id)` in
+  `notifications`), so an email that is tried again never brings back a message that was read.
 - Without `SERENEHR_SMTP_ADDR`, in-app notifications still work and email delivery is skipped
   without errors.
 
@@ -73,7 +77,9 @@ decided and link to SereneHR — never user-supplied text, pay, medical details,
 - Terminated employee whose account can still sign in gets zero emails.
 - Whole raw MIME email (including decoded `Subject:`) contains zero user-supplied words.
 - Dynamic decider resolution via `approvals.People.Deciders` (stand-in takeover and step advance).
-- Edit-recreate on both T3 time-off and E6 change requests sends at most one email.
+- Edit-recreate on both T3 time-off and E6 change requests sends at most one email, and
+  still sends it when the first try failed, also when that try was under way during the edit.
+- A read message stays read while its email is tried again.
 - Same-transaction rollback leaves zero notifications/deliveries; crash retry reuses identical
   `Message-ID`; `FOR UPDATE SKIP LOCKED` claims each row once.
 - Business-day calculation respects recipient's custom work week and holidays via `internal/calendar`.

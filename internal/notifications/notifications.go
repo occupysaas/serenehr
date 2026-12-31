@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/approvals"
@@ -132,13 +133,15 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 
 // OnApprovalStarted enqueues an approvalWaiting notification and email delivery in tx.
 func OnApprovalStarted(ctx context.Context, tx pgx.Tx, approvalID int64, entityKind string, entityID int64, link, today string) error {
-	if _, err := tx.Exec(ctx,
+	var deliveryID int64
+	if err := tx.QueryRow(ctx,
 		`INSERT INTO notification_deliveries (kind, entity_kind, entity_id, approval_id, approval_step, link, message_token)
-		 VALUES ($1, $2, $3, $4, 0, $5, $6)`,
-		KindApprovalWaiting, entityKind, entityID, approvalID, link, randomHex(16)); err != nil {
+		 VALUES ($1, $2, $3, $4, 0, $5, $6)
+		 RETURNING id`,
+		KindApprovalWaiting, entityKind, entityID, approvalID, link, randomHex(16)).Scan(&deliveryID); err != nil {
 		return err
 	}
-	return notifyCurrentDeciders(ctx, tx, approvalID, KindApprovalWaiting, entityKind, entityID, link, today)
+	return notifyCurrentDeciders(ctx, tx, deliveryID, approvalID, KindApprovalWaiting, entityKind, entityID, link, today)
 }
 
 // OnReplaced handles edit-recreate strictly inside tx (never taking a second connection).
@@ -147,7 +150,10 @@ func OnApprovalStarted(ctx context.Context, tx pgx.Tx, approvalID int64, entityK
 //   - A decider who already decided on oldApprovalID (or was not yet notified) receives an email
 //     for newApprovalID.
 //   - While oldApprovalID's delivery is still pending or mid-flight, cancelling it clears its
-//     claim_token and copies any already-sent recipients to newApprovalID, preventing duplicates.
+//     claim_token and copies its recipients to newApprovalID, preventing duplicates.
+//   - A recipient without sent_at is copied as unsent: the last try failed, or a worker is sending
+//     right now. The new delivery waits for that worker's claim to run out. By then
+//     sendEmailToUser can tell from the shared message_id whether the email went out.
 //   - Reminder count is carried forward on step 0 without copying sent/past reminders, so edits
 //     after the third reminder never send a fourth.
 func OnReplaced(ctx context.Context, tx pgx.Tx, oldApprovalID, newApprovalID int64, entityKind string, newEntityID int64, link, today string) error {
@@ -160,7 +166,19 @@ func OnReplaced(ctx context.Context, tx pgx.Tx, oldApprovalID, newApprovalID int
 	var pendingReminderNum int
 	var pendingReminderAt time.Time
 	hasPendingReminder := false
+	var sendingUntil *time.Time
 	if oldStep == 0 {
+		// A delivery that was never tried may itself be waiting for a worker (two edits in a row),
+		// so its own time counts too. FOR UPDATE keeps a worker from claiming it meanwhile.
+		err := tx.QueryRow(ctx,
+			`SELECT greatest(claimed_until, CASE WHEN attempts = 0 THEN scheduled_for END)
+			 FROM notification_deliveries
+			 WHERE approval_id = $1 AND approval_step = 0 AND kind = $2 AND status = 'pending'
+			 ORDER BY id DESC LIMIT 1
+			 FOR UPDATE`, oldApprovalID, KindApprovalWaiting).Scan(&sendingUntil)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
 		if err := tx.QueryRow(ctx,
 			`SELECT greatest(
 				coalesce((SELECT max(reminder_num) FROM notification_deliveries
@@ -171,7 +189,7 @@ func OnReplaced(ctx context.Context, tx pgx.Tx, oldApprovalID, newApprovalID int
 			)`, oldApprovalID, KindApprovalReminder, KindApprovalWaiting).Scan(&carriedReminders); err != nil {
 			return err
 		}
-		err := tx.QueryRow(ctx,
+		err = tx.QueryRow(ctx,
 			`SELECT reminder_num, scheduled_for FROM notification_deliveries
 			 WHERE approval_id = $1 AND approval_step = 0 AND kind = $2 AND status = 'pending'
 			   AND reminder_num > $3 AND reminder_num <= $4
@@ -197,20 +215,19 @@ func OnReplaced(ctx context.Context, tx pgx.Tx, oldApprovalID, newApprovalID int
 
 	var newDeliveryID int64
 	if err := tx.QueryRow(ctx,
-		`INSERT INTO notification_deliveries (kind, entity_kind, entity_id, approval_id, reminder_num, approval_step, link, message_token)
-		 VALUES ($1, $2, $3, $4, $5, 0, $6, $7)
+		`INSERT INTO notification_deliveries (kind, entity_kind, entity_id, approval_id, reminder_num, approval_step, link, message_token, scheduled_for)
+		 VALUES ($1, $2, $3, $4, $5, 0, $6, $7, greatest(now(), $8))
 		 RETURNING id`,
-		KindApprovalWaiting, entityKind, newEntityID, newApprovalID, carriedReminders, link, randomHex(16)).Scan(&newDeliveryID); err != nil {
+		KindApprovalWaiting, entityKind, newEntityID, newApprovalID, carriedReminders, link, randomHex(16), sendingUntil).Scan(&newDeliveryID); err != nil {
 		return err
 	}
 
 	if oldStep == 0 {
-		// Copy already-notified (and mid-flight, sent_at IS NULL) recipients who have not yet
-		// decided on oldApprovalID so they do not get a duplicate email, while new deciders and
-		// anyone who already decided do.
+		// Copy recipients who have not yet decided on oldApprovalID so they do not get a duplicate
+		// email, while new deciders and anyone who already decided do.
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO notification_sent (delivery_id, user_id, message_id, sent_at)
-			 SELECT DISTINCT ON (ns.user_id) $1, ns.user_id, ns.message_id, coalesce(ns.sent_at, now())
+			 SELECT DISTINCT ON (ns.user_id) $1, ns.user_id, ns.message_id, ns.sent_at
 			 FROM notification_sent ns
 			 JOIN notification_deliveries nd ON nd.id = ns.delivery_id
 			 WHERE nd.approval_id = $2
@@ -236,7 +253,7 @@ func OnReplaced(ctx context.Context, tx pgx.Tx, oldApprovalID, newApprovalID int
 		}
 	}
 
-	return notifyCurrentDeciders(ctx, tx, newApprovalID, KindApprovalWaiting, entityKind, newEntityID, link, today)
+	return notifyCurrentDeciders(ctx, tx, newDeliveryID, newApprovalID, KindApprovalWaiting, entityKind, newEntityID, link, today)
 }
 
 // OnApprovalCancelled supersedes pending deliveries and marks waiting in-app items read.
@@ -284,13 +301,15 @@ func OnDecisionStep(ctx context.Context, tx pgx.Tx, approvalID int64, entityKind
 			 WHERE approval_id = $1 AND read_at IS NULL`, approvalID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx,
+		var deliveryID int64
+		if err := tx.QueryRow(ctx,
 			`INSERT INTO notification_deliveries (kind, entity_kind, entity_id, approval_id, approval_step, link, message_token)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			KindApprovalWaiting, entityKind, entityID, approvalID, step, approverLink, randomHex(16)); err != nil {
+			 VALUES ($1, $2, $3, $4, $5, $6, $7)
+			 RETURNING id`,
+			KindApprovalWaiting, entityKind, entityID, approvalID, step, approverLink, randomHex(16)).Scan(&deliveryID); err != nil {
 			return err
 		}
-		return notifyCurrentDeciders(ctx, tx, approvalID, KindApprovalWaiting, entityKind, entityID, approverLink, today)
+		return notifyCurrentDeciders(ctx, tx, deliveryID, approvalID, KindApprovalWaiting, entityKind, entityID, approverLink, today)
 	}
 
 	// Final decision: Approved or Refused.
@@ -377,51 +396,48 @@ func requesterAccounts(ctx context.Context, db approvals.DB, approvalID, employe
 	return all, nil
 }
 
-func notifyCurrentDeciders(ctx context.Context, db approvals.DB, approvalID int64, kind, entityKind string, entityID int64, link, today string) error {
-	reqs, err := approvals.Load(ctx, db, []int64{approvalID})
+func notifyCurrentDeciders(ctx context.Context, tx pgx.Tx, deliveryID, approvalID int64, kind, entityKind string, entityID int64, link, today string) error {
+	reqs, err := approvals.Load(ctx, tx, []int64{approvalID})
 	if err != nil || len(reqs) == 0 || reqs[0].State != approvals.Pending {
 		return err
 	}
-	people, err := approvals.LoadPeople(ctx, db, today)
+	people, err := approvals.LoadPeople(ctx, tx, today)
 	if err != nil {
 		return err
 	}
 	for _, uid := range people.Deciders(reqs[0]) {
-		if err := insertUnreadInApp(ctx, db, uid, kind, entityKind, entityID, &approvalID, link, nil); err != nil {
+		if err := insertInApp(ctx, tx, deliveryID, uid, kind, entityKind, entityID, &approvalID, link, nil); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func insertUnreadInApp(ctx context.Context, db approvals.DB, userID, kind, entityKind string, entityID int64, approvalID *int64, link string, dueAt *string) error {
-	// Deduplicate unread approval waiting notifications for the same user and approval.
+// database is a transaction or the pool.
+type database interface {
+	approvals.DB
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
+// insertInApp shows userID the message of one delivery. It does nothing when that delivery has
+// already shown it, also if it was read since, so an email that is tried again never brings it back.
+func insertInApp(ctx context.Context, db database, deliveryID int64, userID, kind, entityKind string, entityID int64, approvalID *int64, link string, dueAt *string) error {
+	// An unread message about the same approval is enough. It now belongs to this delivery.
 	if approvalID != nil && (kind == KindApprovalWaiting || kind == KindApprovalReminder) {
-		var exists bool
-		if err := db.QueryRow(ctx,
-			`SELECT EXISTS (
-				SELECT FROM notifications
-				WHERE user_id = $1 AND approval_id = $2 AND kind = $3 AND read_at IS NULL
-			)`, userID, *approvalID, kind).Scan(&exists); err != nil || exists {
+		tag, err := db.Exec(ctx,
+			`UPDATE notifications SET delivery_id = $4
+			 WHERE user_id = $1 AND approval_id = $2 AND kind = $3 AND read_at IS NULL`,
+			userID, *approvalID, kind, deliveryID)
+		if err != nil || tag.RowsAffected() > 0 {
 			return err
 		}
 	}
-	switch q := db.(type) {
-	case pgx.Tx:
-		_, err := q.Exec(ctx,
-			`INSERT INTO notifications (user_id, kind, entity_kind, entity_id, approval_id, link, due_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7::text::date)`,
-			userID, kind, entityKind, entityID, approvalID, link, dueAt)
-		return err
-	case *pgxpool.Pool:
-		_, err := q.Exec(ctx,
-			`INSERT INTO notifications (user_id, kind, entity_kind, entity_id, approval_id, link, due_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7::text::date)`,
-			userID, kind, entityKind, entityID, approvalID, link, dueAt)
-		return err
-	default:
-		return fmt.Errorf("unsupported db type %T", db)
-	}
+	_, err := db.Exec(ctx,
+		`INSERT INTO notifications (delivery_id, user_id, kind, entity_kind, entity_id, approval_id, link, due_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::text::date)
+		 ON CONFLICT (delivery_id, user_id) DO NOTHING`,
+		deliveryID, userID, kind, entityKind, entityID, approvalID, link, dueAt)
+	return err
 }
 
 // Run processes due notifications and email deliveries until ctx is cancelled.
@@ -615,14 +631,14 @@ func (s *Service) handleDelivery(ctx context.Context, d delivery, now time.Time)
 		}
 		recipients = people.Deciders(activeApproval)
 		for _, uid := range recipients {
-			_ = insertUnreadInApp(ctx, s.DB, uid, d.kind, d.entityKind, d.entityID, d.approvalID, d.link, d.dueAt)
+			_ = insertInApp(ctx, s.DB, d.id, uid, d.kind, d.entityKind, d.entityID, d.approvalID, d.link, d.dueAt)
 		}
 	} else {
 		if d.userID != "" {
 			recipients = []string{d.userID}
 		}
 		if d.kind == KindDeadline && d.userID != "" {
-			_ = insertUnreadInApp(ctx, s.DB, d.userID, d.kind, d.entityKind, d.entityID, nil, d.link, d.dueAt)
+			_ = insertInApp(ctx, s.DB, d.id, d.userID, d.kind, d.entityKind, d.entityID, nil, d.link, d.dueAt)
 		}
 	}
 
@@ -749,7 +765,8 @@ func (s *Service) sendEmailToUser(ctx context.Context, d delivery, uid, today st
 	}
 
 	// Persist random per-delivery Message-ID BEFORE SMTP send so crash retries reuse
-	// mail.Message.ID and backup restores never collide with earlier emails.
+	// mail.Message.ID and backup restores never collide with earlier emails. After an edit the
+	// replaced delivery has a row with the same Message-ID, and its worker may have sent it.
 	msgID := fmt.Sprintf("n1-%s-%s", d.messageToken, uid)
 	var alreadySent *time.Time
 	var alreadyRefused bool
@@ -757,7 +774,10 @@ func (s *Service) sendEmailToUser(ctx context.Context, d delivery, uid, today st
 		`INSERT INTO notification_sent (delivery_id, user_id, message_id)
 		 VALUES ($1, $2, $3)
 		 ON CONFLICT (delivery_id, user_id) DO UPDATE SET message_id = notification_sent.message_id
-		 RETURNING message_id, sent_at, refused`,
+		 RETURNING message_id,
+		           coalesce(sent_at, (SELECT max(s.sent_at) FROM notification_sent s
+		                              WHERE s.message_id = notification_sent.message_id)),
+		           refused`,
 		d.id, uid, msgID).Scan(&msgID, &alreadySent, &alreadyRefused); err != nil {
 		return false, err
 	}
