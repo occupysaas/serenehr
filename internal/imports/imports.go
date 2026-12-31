@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -8,7 +9,6 @@ import (
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -41,6 +41,7 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/imports/preview", as(s.preview))
 	mux.HandleFunc("POST "+auth.Path+"/imports", as(s.create))
 	mux.HandleFunc("GET "+auth.Path+"/imports", as(s.list))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/report", as(s.report))
 }
 
 func itoa(id int64) string { return strconv.FormatInt(id, 10) }
@@ -73,14 +74,21 @@ func may(v *access.Viewer) error {
 
 var errTooLarge = httpapi.Fail(http.StatusRequestEntityTooLarge, "The file is too large. It can have at most 10 MB.")
 
-// upload reads the file and the choices, which can be missing.
-func upload(w http.ResponseWriter, r *http.Request) (*Table, *Choices, error) {
-	const overhead = 64 << 10
+// part is a part of a form that is sent.
+type part struct {
+	name string
+	most int64
+	// tooLarge is the error if it has more than most.
+	tooLarge *httpapi.Error
+}
+
+// readParts reads a form with these parts. One that is missing is nil.
+func readParts(w http.ResponseWriter, r *http.Request, parts ...part) (map[string][]byte, error) {
 	broken := func(err error) error {
 		var tooLarge *http.MaxBytesError
 		switch {
 		case errors.As(err, &tooLarge):
-			return errTooLarge
+			return parts[0].tooLarge
 		case errors.Is(err, os.ErrDeadlineExceeded):
 			return httpapi.Fail(http.StatusRequestTimeout, "The file arrived too slowly.")
 		case r.Context().Err() != nil:
@@ -88,58 +96,77 @@ func upload(w http.ResponseWriter, r *http.Request) (*Table, *Choices, error) {
 		}
 		return httpapi.Fail(http.StatusBadRequest, "The file didn't arrive in full.")
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, mostBytes+mostChoices+overhead)
+	most := int64(64 << 10)
+	for _, p := range parts {
+		most += p.most
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, most)
 	form, err := httpapi.IsForm(r)
 	if err != nil {
-		return nil, nil, broken(err)
+		return nil, broken(err)
 	}
 	if !form {
-		return nil, nil, httpapi.Fail(http.StatusBadRequest, "The request must be a form with a file.")
+		return nil, httpapi.Fail(http.StatusBadRequest, "The request must be a form with a file.")
 	}
-	parts, err := r.MultipartReader()
+	reader, err := r.MultipartReader()
 	if err != nil {
-		return nil, nil, broken(err)
+		return nil, broken(err)
 	}
-	var file, choices []byte
+	found := map[string][]byte{}
 	for {
-		part, err := parts.NextPart()
+		one, err := reader.NextPart()
 		if err == io.EOF {
-			break
+			return found, nil
 		}
 		if err != nil {
-			return nil, nil, broken(err)
+			return nil, broken(err)
 		}
-		switch part.FormName() {
-		case "file":
-			if file, err = io.ReadAll(io.LimitReader(part, mostBytes+1)); err != nil {
-				return nil, nil, broken(err)
-			}
-			if len(file) > mostBytes {
-				return nil, nil, errTooLarge
-			}
-		case "choices":
-			if choices, err = io.ReadAll(io.LimitReader(part, mostChoices+1)); err != nil {
-				return nil, nil, broken(err)
-			}
-			if len(choices) > mostChoices {
-				return nil, nil, httpapi.Fail(http.StatusRequestEntityTooLarge, "There are too many choices.")
-			}
+		at := slices.IndexFunc(parts, func(p part) bool { return p.name == one.FormName() })
+		if at < 0 {
+			continue
 		}
+		data, err := io.ReadAll(io.LimitReader(one, parts[at].most+1))
+		if err != nil {
+			return nil, broken(err)
+		}
+		if int64(len(data)) > parts[at].most {
+			return nil, parts[at].tooLarge
+		}
+		found[parts[at].name] = data
 	}
-	if file == nil {
+}
+
+var choicesPart = part{"choices", mostChoices, httpapi.Fail(http.StatusRequestEntityTooLarge, "There are too many choices.")}
+
+// readChoices reads the part with the choices.
+func readChoices[T any](data []byte) (*T, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	var c T
+	if err := decoder.Decode(&c); err != nil {
+		return nil, httpapi.Invalid(map[string]string{"choices": "It isn't valid JSON for this operation."})
+	}
+	return &c, nil
+}
+
+// upload reads the file and the choices, which can be missing.
+func upload(w http.ResponseWriter, r *http.Request) (*Table, *Choices, error) {
+	found, err := readParts(w, r, part{"file", mostBytes, errTooLarge}, choicesPart)
+	if err != nil {
+		return nil, nil, err
+	}
+	if found["file"] == nil {
 		return nil, nil, httpapi.Invalid(map[string]string{"file": "It is missing."})
 	}
-	table, err := ReadTable(file)
-	if err != nil || choices == nil {
+	table, err := ReadTable(found["file"])
+	if err != nil || found["choices"] == nil {
 		return table, nil, err
 	}
-	decoder := json.NewDecoder(strings.NewReader(string(choices)))
-	decoder.DisallowUnknownFields()
-	var c Choices
-	if err := decoder.Decode(&c); err != nil {
-		return nil, nil, httpapi.Invalid(map[string]string{"choices": "It isn't valid JSON for this operation."})
+	c, err := readChoices[Choices](found["choices"])
+	if err != nil {
+		return nil, nil, err
 	}
-	return table, &c, nil
+	return table, c, nil
 }
 
 // earlier is what columns were matched with before, by their names.

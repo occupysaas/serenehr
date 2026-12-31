@@ -1627,6 +1627,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/imports/bamboohr/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What was read from an account of BambooHR and what is missing, with suggestions. It stores nothing. */
+        post: operations["report-bamboohr-account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applicant_tracking/hiring_leads": {
         parameters: {
             query?: never;
@@ -4091,6 +4108,102 @@ export interface components {
             values: {
                 [key: string]: string | string[] | null;
             };
+        };
+        AccountSnapshot: {
+            site: string;
+            /** @description How many people BambooHR says there are. */
+            total: number;
+            fields: components["schemas"]["BambooHRField"][];
+            tables: components["schemas"]["BambooHRTable"][];
+            people: components["schemas"]["BambooHRPerson"][];
+            /** @description By the names of tables. */
+            rows: {
+                [key: string]: components["schemas"]["BambooHRRow"][];
+            };
+            /** @description Columns that came for a table and weren't asked for. */
+            more: {
+                [key: string]: string[];
+            };
+        };
+        AccountTableChoice: {
+            /** @description A table of SereneHR, new, or nothing to leave it out. */
+            to: string;
+            label: string;
+            /** @description history or grid, for a new one. */
+            kind: string;
+            /** @description What each column becomes, by BambooHR's id: a column of SereneHR, date, new, or nothing. */
+            columns: {
+                [key: string]: string;
+            };
+        };
+        AccountChoices: {
+            /** @description What each field becomes, by BambooHR's id: a field of SereneHR, new, or nothing. */
+            fields: {
+                [key: string]: string;
+            };
+            tables: {
+                [key: string]: components["schemas"]["AccountTableChoice"];
+            };
+            /** @description What to do with choices that the company doesn't have, by field and value. */
+            values: {
+                [key: string]: {
+                    [key: string]: {
+                        /** @description The choice to use instead. */
+                        use?: string;
+                        /** @description Adds it to the list. */
+                        add?: boolean;
+                        /** @description Whoever has this new employment status doesn't work here anymore. */
+                        ends?: boolean;
+                    };
+                };
+            };
+            sameName: boolean;
+            /** @description Import although something is missing. */
+            gaps: boolean;
+            /** @description The former name of this account, or - if the ids that are here are of another one. */
+            sameSite: string;
+            /** @description What the preview said in seen. */
+            seen: string;
+        };
+        AccountFieldReport: {
+            key: string;
+            name: string;
+            label: string;
+            /** @description How many people, or rows, have a value. */
+            people: number;
+            /** @description For how many it wasn't in the answer. */
+            missing: number;
+            /**
+             * @description Why it isn't copied, if it isn't.
+             * @enum {string}
+             */
+            out: "" | "never" | "derived" | "table" | "type" | "place" | "admin" | "access";
+        };
+        AccountTableReport: {
+            name: string;
+            label: string;
+            rows: number;
+            /** @enum {string} */
+            out: "" | "never" | "admin" | "access";
+            columns: components["schemas"]["AccountFieldReport"][];
+            more: string[];
+        };
+        AccountReport: {
+            people: number;
+            left: number;
+            fields: components["schemas"]["AccountFieldReport"][];
+            tables: components["schemas"]["AccountTableReport"][];
+            /** @description People whose name was held back. */
+            noName: number;
+            /** @description People of whom BambooHR didn't say whether they left. */
+            noStatus: number;
+            /** @description How many more people there are. */
+            notCame: number;
+            notHere: string[];
+            gaps: boolean;
+            suggested: components["schemas"]["AccountChoices"];
+            /** @description Another account whose people are here, or nothing. */
+            otherSite: string;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -11236,6 +11349,68 @@ export interface operations {
             };
             /** @description BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "report-bamboohr-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    snapshot: components["schemas"]["AccountSnapshot"];
+                };
+            };
+        };
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountReport"];
+                };
+            };
+            /** @description What was read can't be used. fields.reason is snapshot or people. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description What was read is larger than 32 MB. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -157,11 +157,11 @@ func gaps(s *Snapshot) int
 - Suggestions: BambooHR's name is one of `Name` or `Also` of a field of ours. `state` in a table and names of columns are looked up in that table first. `reportsTo` in `jobInfo` and `supervisor` are the manager. These are guesses that only count inside their table. `compensation`: `rate` is `payRate`, `type` is `payType`, `reason` is `compensationChangeReason`, `comment` is `compensationComment`. `employmentStatus`: `status` is `employmentHistoryStatus`, `terminationTypeId` is `terminationType`, `terminationReasonId` is `terminationReason`, `comment` is `employmentStatusComment`. `date` or `effectiveDate` in a built-in table is the day, and the page asks for the day's column if neither is there. Everything else is `"new"` if we have its type, or `""`. Nobody but an administrator gets `"new"`.
 - What follows from other values is `""`: `age`, `tenure`, `isManager`, `displayName`, `firstNameLastName`, `bestEmail`, `status`, and names that end in `Id` beside one without it. These can't be `"new"` either: that is 422. `status`, `terminationDate`, the three effective dates and `reportsToId` are used by Tasks 5 and 6 and aren't offered. `Kind` is `history` with a column `date`, else `grid`.
 
-- [ ] **Step 1: Failing tests** `TestSnapshot` (each refusal above, and one that is fine) and `TestReport` (one hidden cell in pay is `Missing` 1; a hidden field for one person; an empty table; a name held back; 3 of 4 people came; an empty value is no gap; the suggestions for the fields of the fake, for an administrator and for HR), `TestAccountReport` through HTTP (a snapshot read from the fake with the four routes; 403 for an employee; it writes nothing: `s.tables()` before and after).
-- [ ] **Step 2:** `go test ./internal/imports -run 'TestSnapshot|TestReport'` and `go test ./internal/server -run TestAccountReport`. Expected: FAIL.
-- [ ] **Step 3:** Both files, the route and its description.
-- [ ] **Step 4:** The same with `TestContract`. Expected: PASS.
-- [ ] **Step 5:** Commit `I2: Say what was found and what is missing`.
+- [x] **Step 1: Failing tests** `TestSnapshot` (each refusal above, and one that is fine) and `TestReport` (one hidden cell in pay is `Missing` 1; a hidden field for one person; an empty table; a name held back; 3 of 4 people came; an empty value is no gap; the suggestions for the fields of the fake, for an administrator and for HR), `TestAccountReport` through HTTP (a snapshot read from the fake with the four routes; 403 for an employee; it writes nothing: `s.tables()` before and after).
+- [x] **Step 2:** `go test ./internal/imports -run 'TestSnapshot|TestReport'` and `go test ./internal/server -run TestAccountReport`. Expected: FAIL.
+- [x] **Step 3:** Both files, the route and its description.
+- [x] **Step 4:** The same with `TestContract`. Expected: PASS.
+- [x] **Step 5:** Commit `I2: Say what was found and what is missing`.
 
 ### Task 4: People and their fields
 

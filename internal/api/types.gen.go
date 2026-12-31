@@ -13,6 +13,66 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccountFieldReportOut.
+const (
+	AccountFieldReportOutAccess  AccountFieldReportOut = "access"
+	AccountFieldReportOutAdmin   AccountFieldReportOut = "admin"
+	AccountFieldReportOutDerived AccountFieldReportOut = "derived"
+	AccountFieldReportOutEmpty   AccountFieldReportOut = ""
+	AccountFieldReportOutNever   AccountFieldReportOut = "never"
+	AccountFieldReportOutPlace   AccountFieldReportOut = "place"
+	AccountFieldReportOutTable   AccountFieldReportOut = "table"
+	AccountFieldReportOutType    AccountFieldReportOut = "type"
+)
+
+// Valid indicates whether the value is a known member of the AccountFieldReportOut enum.
+func (e AccountFieldReportOut) Valid() bool {
+	switch e {
+	case AccountFieldReportOutAccess:
+		return true
+	case AccountFieldReportOutAdmin:
+		return true
+	case AccountFieldReportOutDerived:
+		return true
+	case AccountFieldReportOutEmpty:
+		return true
+	case AccountFieldReportOutNever:
+		return true
+	case AccountFieldReportOutPlace:
+		return true
+	case AccountFieldReportOutTable:
+		return true
+	case AccountFieldReportOutType:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountTableReportOut.
+const (
+	AccountTableReportOutAccess AccountTableReportOut = "access"
+	AccountTableReportOutAdmin  AccountTableReportOut = "admin"
+	AccountTableReportOutEmpty  AccountTableReportOut = ""
+	AccountTableReportOutNever  AccountTableReportOut = "never"
+)
+
+// Valid indicates whether the value is a known member of the AccountTableReportOut enum.
+func (e AccountTableReportOut) Valid() bool {
+	switch e {
+	case AccountTableReportOutAccess:
+		return true
+	case AccountTableReportOutAdmin:
+		return true
+	case AccountTableReportOutEmpty:
+		return true
+	case AccountTableReportOutNever:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApprovalRuleKind.
 const (
 	ApprovalRuleKindDetails ApprovalRuleKind = "details"
@@ -3100,6 +3160,120 @@ type AccountChoice struct {
 	Email *string `json:"email"`
 }
 
+// AccountChoices defines model for AccountChoices.
+type AccountChoices struct {
+	// Fields What each field becomes, by BambooHR's id: a field of SereneHR, new, or nothing.
+	Fields map[string]string `json:"fields"`
+
+	// Gaps Import although something is missing.
+	Gaps     bool `json:"gaps"`
+	SameName bool `json:"sameName"`
+
+	// SameSite The former name of this account, or - if the ids that are here are of another one.
+	SameSite string `json:"sameSite"`
+
+	// Seen What the preview said in seen.
+	Seen   string                        `json:"seen"`
+	Tables map[string]AccountTableChoice `json:"tables"`
+
+	// Values What to do with choices that the company doesn't have, by field and value.
+	Values map[string]map[string]struct {
+		// Add Adds it to the list.
+		Add *bool `json:"add,omitempty"`
+
+		// Ends Whoever has this new employment status doesn't work here anymore.
+		Ends *bool `json:"ends,omitempty"`
+
+		// Use The choice to use instead.
+		Use *string `json:"use,omitempty"`
+	} `json:"values"`
+}
+
+// AccountFieldReport defines model for AccountFieldReport.
+type AccountFieldReport struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+
+	// Missing For how many it wasn't in the answer.
+	Missing int    `json:"missing"`
+	Name    string `json:"name"`
+
+	// Out Why it isn't copied, if it isn't.
+	Out AccountFieldReportOut `json:"out"`
+
+	// People How many people, or rows, have a value.
+	People int `json:"people"`
+}
+
+// AccountFieldReportOut Why it isn't copied, if it isn't.
+type AccountFieldReportOut string
+
+// AccountReport defines model for AccountReport.
+type AccountReport struct {
+	Fields []AccountFieldReport `json:"fields"`
+	Gaps   bool                 `json:"gaps"`
+	Left   int                  `json:"left"`
+
+	// NoName People whose name was held back.
+	NoName int `json:"noName"`
+
+	// NoStatus People of whom BambooHR didn't say whether they left.
+	NoStatus int `json:"noStatus"`
+
+	// NotCame How many more people there are.
+	NotCame int      `json:"notCame"`
+	NotHere []string `json:"notHere"`
+
+	// OtherSite Another account whose people are here, or nothing.
+	OtherSite string               `json:"otherSite"`
+	People    int                  `json:"people"`
+	Suggested AccountChoices       `json:"suggested"`
+	Tables    []AccountTableReport `json:"tables"`
+}
+
+// AccountSnapshot defines model for AccountSnapshot.
+type AccountSnapshot struct {
+	Fields []BambooHRField `json:"fields"`
+
+	// More Columns that came for a table and weren't asked for.
+	More   map[string][]string `json:"more"`
+	People []BambooHRPerson    `json:"people"`
+
+	// Rows By the names of tables.
+	Rows   map[string][]BambooHRRow `json:"rows"`
+	Site   string                   `json:"site"`
+	Tables []BambooHRTable          `json:"tables"`
+
+	// Total How many people BambooHR says there are.
+	Total int `json:"total"`
+}
+
+// AccountTableChoice defines model for AccountTableChoice.
+type AccountTableChoice struct {
+	// Columns What each column becomes, by BambooHR's id: a column of SereneHR, date, new, or nothing.
+	Columns map[string]string `json:"columns"`
+
+	// Kind history or grid, for a new one.
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+
+	// To A table of SereneHR, new, or nothing to leave it out.
+	To string `json:"to"`
+}
+
+// AccountTableReport defines model for AccountTableReport.
+type AccountTableReport struct {
+	Columns []AccountFieldReport  `json:"columns"`
+	Label   string                `json:"label"`
+	More    []string              `json:"more"`
+	Name    string                `json:"name"`
+	Out     AccountTableReportOut `json:"out"`
+	Rows    int                   `json:"rows"`
+}
+
+// AccountTableReportOut defines model for AccountTableReport.Out.
+type AccountTableReportOut string
+
 // AdjustTimeOffBalance defines model for AdjustTimeOffBalance.
 type AdjustTimeOffBalance struct {
 	Amount        float32            `json:"amount"`
@@ -6084,6 +6258,11 @@ type ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties struct {
 	union json.RawMessage
 }
 
+// ReportBamboohrAccountMultipartBody defines body for ReportBamboohrAccount for multipart/form-data ContentType.
+type ReportBamboohrAccountMultipartBody struct {
+	Snapshot AccountSnapshot `json:"snapshot"`
+}
+
 // ReadBamboohrTableJSONBody defines body for ReadBamboohrTable for application/json ContentType.
 type ReadBamboohrTableJSONBody struct {
 	Columns []string `json:"columns"`
@@ -6897,6 +7076,9 @@ type ReadBamboohrPeopleJSONRequestBody ReadBamboohrPeopleJSONBody
 
 // ReadBamboohrPersonJSONRequestBody defines body for ReadBamboohrPerson for application/json ContentType.
 type ReadBamboohrPersonJSONRequestBody ReadBamboohrPersonJSONBody
+
+// ReportBamboohrAccountMultipartRequestBody defines body for ReportBamboohrAccount for multipart/form-data ContentType.
+type ReportBamboohrAccountMultipartRequestBody ReportBamboohrAccountMultipartBody
 
 // ReadBamboohrTableJSONRequestBody defines body for ReadBamboohrTable for application/json ContentType.
 type ReadBamboohrTableJSONRequestBody ReadBamboohrTableJSONBody

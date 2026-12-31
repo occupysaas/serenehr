@@ -67,6 +67,9 @@ var (
 	neverTables = []string{"employeecreditcards", "employeepassports"}
 )
 
+// ManagerIDs are columns that can have BambooHR's id of a manager. They always come along.
+var ManagerIDs = []string{"reportsToId", "supervisorId", "supervisorEid"}
+
 // NeverField says whether SereneHR doesn't take a field or column by BambooHR's name.
 func NeverField(name string) bool { return slices.Contains(neverFields, strings.ToLower(name)) }
 
@@ -360,7 +363,8 @@ func (c *Client) rows(ctx context.Context, site, key, table string, columns []st
 	if err != nil {
 		return nil, nil, false, err
 	}
-	columns = append(slices.Clone(columns), "date")
+	columns = append(slices.Clone(columns), ManagerIDs...)
+	columns = append(columns, "date")
 	for _, one := range answer {
 		row := Row{ID: text(one["id"]), Person: text(one["employeeId"])}
 		if row.ID == "" || row.Person == "" {

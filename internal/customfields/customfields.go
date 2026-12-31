@@ -101,6 +101,9 @@ var fieldTypes = []typeInfo{
 	{Name: "url", Type: "url", Label: "URL"},
 }
 
+// NormalizeType is the type that we have for a name of a type, for a field or for a column.
+func NormalizeType(raw string, forTable bool) (string, bool) { return normalizeType(raw, forTable) }
+
 func normalizeType(raw string, forTable bool) (string, bool) {
 	t := strings.ToLower(strings.TrimSpace(raw))
 	switch t {

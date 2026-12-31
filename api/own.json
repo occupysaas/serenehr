@@ -7817,6 +7817,82 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/imports/bamboohr/report": {
+      "post": {
+        "operationId": "report-bamboohr-account",
+        "summary": "What was read from an account of BambooHR and what is missing, with suggestions. It stores nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "snapshot"
+                ],
+                "properties": {
+                  "snapshot": {
+                    "$ref": "#/components/schemas/AccountSnapshot"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "What was read can't be used. fields.reason is snapshot or people.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "What was read is larger than 32 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12916,6 +12992,311 @@
               ]
             },
             "description": "By BambooHR's names. One that is missing wasn't in BambooHR's answer, and null is empty."
+          }
+        }
+      },
+      "AccountSnapshot": {
+        "type": "object",
+        "required": [
+          "site",
+          "total",
+          "fields",
+          "tables",
+          "people",
+          "rows",
+          "more"
+        ],
+        "properties": {
+          "site": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many people BambooHR says there are."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BambooHRField"
+            }
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BambooHRTable"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BambooHRPerson"
+            }
+          },
+          "rows": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/BambooHRRow"
+              }
+            },
+            "description": "By the names of tables."
+          },
+          "more": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Columns that came for a table and weren't asked for."
+          }
+        }
+      },
+      "AccountTableChoice": {
+        "type": "object",
+        "required": [
+          "to",
+          "label",
+          "kind",
+          "columns"
+        ],
+        "properties": {
+          "to": {
+            "type": "string",
+            "description": "A table of SereneHR, new, or nothing to leave it out."
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "history or grid, for a new one."
+          },
+          "columns": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What each column becomes, by BambooHR's id: a column of SereneHR, date, new, or nothing."
+          }
+        }
+      },
+      "AccountChoices": {
+        "type": "object",
+        "required": [
+          "fields",
+          "tables",
+          "values",
+          "sameName",
+          "gaps",
+          "sameSite",
+          "seen"
+        ],
+        "properties": {
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What each field becomes, by BambooHR's id: a field of SereneHR, new, or nothing."
+          },
+          "tables": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AccountTableChoice"
+            }
+          },
+          "values": {
+            "type": "object",
+            "description": "What to do with choices that the company doesn't have, by field and value.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "use": {
+                    "type": "string",
+                    "description": "The choice to use instead."
+                  },
+                  "add": {
+                    "type": "boolean",
+                    "description": "Adds it to the list."
+                  },
+                  "ends": {
+                    "type": "boolean",
+                    "description": "Whoever has this new employment status doesn't work here anymore."
+                  }
+                }
+              }
+            }
+          },
+          "sameName": {
+            "type": "boolean"
+          },
+          "gaps": {
+            "type": "boolean",
+            "description": "Import although something is missing."
+          },
+          "sameSite": {
+            "type": "string",
+            "description": "The former name of this account, or - if the ids that are here are of another one."
+          },
+          "seen": {
+            "type": "string",
+            "description": "What the preview said in seen."
+          }
+        }
+      },
+      "AccountFieldReport": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "label",
+          "people",
+          "missing",
+          "out"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "people": {
+            "type": "integer",
+            "description": "How many people, or rows, have a value."
+          },
+          "missing": {
+            "type": "integer",
+            "description": "For how many it wasn't in the answer."
+          },
+          "out": {
+            "type": "string",
+            "enum": [
+              "",
+              "never",
+              "derived",
+              "table",
+              "type",
+              "place",
+              "admin",
+              "access"
+            ],
+            "description": "Why it isn't copied, if it isn't."
+          }
+        }
+      },
+      "AccountTableReport": {
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "rows",
+          "out",
+          "columns",
+          "more"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "out": {
+            "type": "string",
+            "enum": [
+              "",
+              "never",
+              "admin",
+              "access"
+            ]
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountFieldReport"
+            }
+          },
+          "more": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AccountReport": {
+        "type": "object",
+        "required": [
+          "people",
+          "left",
+          "fields",
+          "tables",
+          "noName",
+          "noStatus",
+          "notCame",
+          "notHere",
+          "gaps",
+          "suggested",
+          "otherSite"
+        ],
+        "properties": {
+          "people": {
+            "type": "integer"
+          },
+          "left": {
+            "type": "integer"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountFieldReport"
+            }
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountTableReport"
+            }
+          },
+          "noName": {
+            "type": "integer",
+            "description": "People whose name was held back."
+          },
+          "noStatus": {
+            "type": "integer",
+            "description": "People of whom BambooHR didn't say whether they left."
+          },
+          "notCame": {
+            "type": "integer",
+            "description": "How many more people there are."
+          },
+          "notHere": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "gaps": {
+            "type": "boolean"
+          },
+          "suggested": {
+            "$ref": "#/components/schemas/AccountChoices"
+          },
+          "otherSite": {
+            "type": "string",
+            "description": "Another account whose people are here, or nothing."
           }
         }
       }
