@@ -395,6 +395,7 @@ func (r *running) load(ctx context.Context) error {
 
 	// How dates and amounts are written follows from the whole column. What was chosen is for
 	// the columns that can be read in two ways.
+	r.knowRowOptions()
 	for at, c := range r.columns {
 		if r.account != nil {
 			r.dates[c.target], r.decimal[c.target] = ymd, "."
@@ -451,10 +452,16 @@ func (r *running) find(f *fields.Field, text string) (string, bool) {
 
 // checkValues looks at what was chosen for choices that we don't have.
 func (r *running) checkValues() error {
+	var lists []column
 	for _, c := range r.columns {
-		if c.field == nil || !c.field.IsList() {
-			continue
+		if c.field != nil && c.field.IsList() {
+			lists = append(lists, c)
 		}
+	}
+	for _, f := range r.listsOfTables() {
+		lists = append(lists, column{target: f.Name, field: f})
+	}
+	for _, c := range lists {
 		for _, value := range r.c.Values[c.target] {
 			if value.Add && !c.field.List || value.Add && value.Use != "" {
 				return httpapi.Invalid(map[string]string{"values": "Nothing can be added to " + c.target + " in this way."})
@@ -702,12 +709,22 @@ func (r *running) try(ctx context.Context, line Line, w who, d *done) (Person, e
 	slices.SortStableFunc(problems, func(a, b Problem) int { return r.at[a.Field] - r.at[b.Field] })
 	p.Problems = append(p.Problems, problems...)
 	if len(p.Problems) > 0 {
-		return p, nil
+		// All that is unclear is asked at once.
+		return p, r.askRows(ctx, line.Number-1)
 	}
 	if w.id != 0 && len(pl.body) == 0 && len(pl.kept) == 0 {
 		p.What = same
 	} else if err := r.write(ctx, &p, line, pl, before, d); err != nil {
 		return p, err
+	}
+	if p.What == leftOut {
+		return p, r.askRows(ctx, line.Number-1)
+	}
+	if r.account != nil {
+		id := d.id
+		if err := r.rows(ctx, &p, line.Number-1, id); err != nil {
+			return p, err
+		}
 	}
 	if p.What != leftOut {
 		p.Problems = append(p.Problems, notes...)

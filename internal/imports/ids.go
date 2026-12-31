@@ -19,6 +19,8 @@ type noted struct {
 type ids struct {
 	site string
 	all  map[thing]noted
+	// rows are the sources of kind row that an employee has or had.
+	rows map[int64]map[string]bool
 	// undo has what was there before each change.
 	undo []before
 }
@@ -36,7 +38,7 @@ type querier interface {
 
 // loadIDs reads what is noted for an account.
 func loadIDs(ctx context.Context, db querier, site string) (*ids, error) {
-	x := &ids{site: site, all: map[thing]noted{}}
+	x := &ids{site: site, all: map[thing]noted{}, rows: map[int64]map[string]bool{}}
 	rows, err := db.Query(ctx, "SELECT kind, source, ours, coalesce(employee_id, 0) FROM imported_ids WHERE site = $1", site)
 	if err != nil {
 		return nil, err
@@ -45,6 +47,7 @@ func loadIDs(ctx context.Context, db querier, site string) (*ids, error) {
 	var n noted
 	_, err = pgx.ForEachRow(rows, []any{&one.kind, &one.source, &n.ours, &n.employee}, func() error {
 		x.all[one] = n
+		x.row(one, n)
 		return nil
 	})
 	return x, err
@@ -72,6 +75,17 @@ func (x *ids) note(kind, source, ours string, employee int64) {
 	}
 	x.undo = append(x.undo, before{what, was, had})
 	x.all[what] = now
+	x.row(what, now)
+}
+
+func (x *ids) row(what thing, n noted) {
+	if what.kind != "row" {
+		return
+	}
+	if x.rows[n.employee] == nil {
+		x.rows[n.employee] = map[string]bool{}
+	}
+	x.rows[n.employee][what.source] = true
 }
 
 // drop forgets something.

@@ -68,7 +68,7 @@ func stores(ctx context.Context, tx pgx.Tx, t *fields.Table, where string, args 
 //
 // Values are as in Stored, and choices and people aren't looked up: the caller has our ids, and
 // has asked whether v may. Nobody looks at circles of managers here.
-func (s *Service) Put(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64, date string, values map[string]*string) (id int64, changed bool, wrong map[string]string, err error) {
+func (s *Service) Put(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64, date string, values map[string]*string) (id int64, changed bool, problems map[string]string, err error) {
 	before := Stored{}
 	if row != 0 {
 		found, err := stores(ctx, tx, t, "r.id = $1 AND r.employee_id = $2", row, employee)
@@ -80,11 +80,32 @@ func (s *Service) Put(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee
 		}
 		before = found[0]
 	}
+	after, wrong := s.apply(t, before, date, values)
+	if len(wrong) > 0 {
+		return 0, false, wrong, nil
+	}
+	if row != 0 && before.Date == after.Date && maps.Equal(before.Values, after.Values) {
+		return row, false, nil, nil
+	}
+	if err := lock(ctx, tx, employee); err != nil {
+		return 0, false, nil, err
+	}
+	if row != 0 {
+		if err := s.keep(ctx, tx, v, employee, t, row, false); err != nil {
+			return 0, false, nil, err
+		}
+	}
+	id, err = write(ctx, tx, t, employee, row, after)
+	return id, err == nil, nil, err
+}
+
+// apply is a row after a change, or what is wrong with it.
+func (s *Service) apply(t *fields.Table, before Stored, date string, values map[string]*string) (Stored, map[string]string) {
 	after := Stored{Date: date, Values: maps.Clone(before.Values)}
 	if after.Values == nil {
 		after.Values = map[string]string{}
 	}
-	wrong = map[string]string{}
+	wrong := map[string]string{}
 	switch {
 	case t.IsGrid():
 		after.Date = ""
@@ -127,22 +148,25 @@ func (s *Service) Put(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee
 			wrong[c.Name] = "It is missing."
 		}
 	}
-	if len(wrong) > 0 {
-		return 0, false, wrong, nil
-	}
-	if row != 0 && before.Date == after.Date && maps.Equal(before.Values, after.Values) {
-		return row, false, nil, nil
-	}
+	return after, wrong
+}
+
+// Same says whether Put would change nothing in a row that is there.
+func (s *Service) Same(t *fields.Table, here Stored, date string, values map[string]*string) bool {
+	after, wrong := s.apply(t, here, date, values)
+	return len(wrong) == 0 && here.Date == after.Date && maps.Equal(here.Values, after.Values)
+}
+
+// Become makes a row say exactly what another one says, also in columns that are archived.
+func (s *Service) Become(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64, to Stored) error {
 	if err := lock(ctx, tx, employee); err != nil {
-		return 0, false, nil, err
+		return err
 	}
-	if row != 0 {
-		if err := s.keep(ctx, tx, v, employee, t, row, false); err != nil {
-			return 0, false, nil, err
-		}
+	if err := s.keep(ctx, tx, v, employee, t, row, false); err != nil {
+		return err
 	}
-	id, err = write(ctx, tx, t, employee, row, after)
-	return id, err == nil, nil, err
+	_, err := write(ctx, tx, t, employee, row, to)
+	return err
 }
 
 // Take removes a row and keeps what it said.

@@ -31,6 +31,8 @@ type Snapshot struct {
 	Rows map[string][]bamboohr.Row `json:"rows"`
 	// More are columns that came for a table and weren't in the list of its columns.
 	More map[string][]string `json:"more"`
+	// strangers is how many rows were about somebody who didn't come. They are taken out.
+	strangers int
 }
 
 func wrongSnapshot(message string) error {
@@ -118,17 +120,21 @@ func readSnapshot(data []byte) (*Snapshot, error) {
 		if bamboohr.NeverTable(table) || !slices.ContainsFunc(s.Tables, func(t bamboohr.Table) bool { return t.Name == table }) {
 			return nil, wrongSnapshot("SereneHR doesn't take " + table + ".")
 		}
+		known := []bamboohr.Row{}
 		for _, row := range rows {
 			if !digits(row.ID) || !once("row "+table+" "+row.ID) {
 				return nil, wrongSnapshot("A row has no id, or is there twice.")
 			}
 			if !keys["person "+row.Person] {
-				return nil, wrongSnapshot("A row is about somebody who isn't there.")
+				s.strangers++
+				continue
 			}
 			if err := clean(row.Values); err != nil {
 				return nil, err
 			}
+			known = append(known, row)
 		}
+		s.Rows[table] = known
 	}
 	return &s, nil
 }

@@ -40,7 +40,6 @@ func TestSnapshot(t *testing.T) {
 		"unknown":             {`"total": 2,`, `"total": 2, "x": 1,`},
 		"a person's id":       {`"id": "12", "values"`, `"id": "x", "values"`},
 		"a person twice":      {`"id": "12", "values"`, `"id": "11", "values"`},
-		"a row of nobody":     {`"person": "11"`, `"person": "99"`},
 		"a row's id":          {`"id": "5"`, `"id": ""`},
 		"a value":             {`"none": null`, `"none": 5`},
 		"a list in a list":    {`["a", "b"]`, `[["a"]]`},
@@ -59,6 +58,9 @@ func TestSnapshot(t *testing.T) {
 		if _, err := readSnapshot([]byte(text)); !errors.As(err, &known) || known.Status != 400 || known.Fields["reason"] != "snapshot" {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	if s, err := readSnapshot([]byte(strings.Replace(small, `"person": "11"`, `"person": "99"`, 1))); err != nil || s.strangers != 1 || len(s.Rows["jobInfo"]) != 0 {
+		t.Errorf("a row of somebody who didn't come: %v", err)
 	}
 	row := `{"id": "5", "person": "11", "values": {"date": "2020-01-01"}}`
 	if _, err := readSnapshot([]byte(strings.Replace(small, row, row+","+row, 1))); err == nil {

@@ -21977,7 +21977,8 @@
           "notHere",
           "gaps",
           "suggested",
-          "otherSite"
+          "otherSite",
+          "strangers"
         ],
         "properties": {
           "people": {
@@ -22025,6 +22026,10 @@
           "otherSite": {
             "type": "string",
             "description": "Another account whose people are here, or nothing."
+          },
+          "strangers": {
+            "type": "integer",
+            "description": "Rows about somebody who didn't come. They are left out."
           }
         }
       },
@@ -22050,9 +22055,11 @@
             "enum": [
               "added",
               "changed",
+              "same",
               "leftOut",
               "notReturned",
-              "onlyHere"
+              "onlyHere",
+              "removed"
             ]
           },
           "changes": {

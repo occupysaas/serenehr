@@ -55,6 +55,8 @@ type Report struct {
 	NoStatus int `json:"noStatus"`
 	// NotCame is how many more people BambooHR says there are.
 	NotCame int `json:"notCame"`
+	// Strangers are rows about somebody who didn't come.
+	Strangers int `json:"strangers"`
 	// NotHere is what an import never has.
 	NotHere []string `json:"notHere"`
 	// Gaps says whether anything that should have come is missing.
@@ -165,7 +167,7 @@ func report(v *access.Viewer, s *Snapshot, noted func(kind, source string) strin
 	if noted == nil {
 		noted = func(string, string) string { return "" }
 	}
-	r := Report{People: len(s.People), NotCame: max(0, s.Total-len(s.People)), NotHere: []string{"timeOff", "files"}, Fields: []FieldReport{}, Tables: []TableReport{},
+	r := Report{People: len(s.People), NotCame: max(0, s.Total-len(s.People)), Strangers: s.strangers, NotHere: []string{"timeOff", "files"}, Fields: []FieldReport{}, Tables: []TableReport{},
 		Suggested: AccountChoices{Fields: map[string]string{}, Tables: map[string]TableChoice{}, Values: map[string]map[string]Value{}}}
 	for _, p := range s.People {
 		if state, came := p.Values["status"]; !came {
@@ -232,7 +234,7 @@ func report(v *access.Viewer, s *Snapshot, noted func(kind, source string) strin
 		r.Tables = append(r.Tables, one)
 		r.Suggested.Tables[t.Name] = choice
 	}
-	r.Gaps = r.Gaps || r.NoName+r.NoStatus+r.NotCame > 0
+	r.Gaps = r.Gaps || r.NoName+r.NoStatus+r.NotCame+r.Strangers > 0
 	return r
 }
 

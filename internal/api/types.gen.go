@@ -1262,6 +1262,8 @@ const (
 	ImportRowWhatLeftOut     ImportRowWhat = "leftOut"
 	ImportRowWhatNotReturned ImportRowWhat = "notReturned"
 	ImportRowWhatOnlyHere    ImportRowWhat = "onlyHere"
+	ImportRowWhatRemoved     ImportRowWhat = "removed"
+	ImportRowWhatSame        ImportRowWhat = "same"
 )
 
 // Valid indicates whether the value is a known member of the ImportRowWhat enum.
@@ -1276,6 +1278,10 @@ func (e ImportRowWhat) Valid() bool {
 	case ImportRowWhatNotReturned:
 		return true
 	case ImportRowWhatOnlyHere:
+		return true
+	case ImportRowWhatRemoved:
+		return true
+	case ImportRowWhatSame:
 		return true
 	default:
 		return false
@@ -3270,8 +3276,11 @@ type AccountReport struct {
 	NotHere []string `json:"notHere"`
 
 	// OtherSite Another account whose people are here, or nothing.
-	OtherSite string               `json:"otherSite"`
-	People    int                  `json:"people"`
+	OtherSite string `json:"otherSite"`
+	People    int    `json:"people"`
+
+	// Strangers Rows about somebody who didn't come. They are left out.
+	Strangers int                  `json:"strangers"`
 	Suggested AccountChoices       `json:"suggested"`
 	Tables    []AccountTableReport `json:"tables"`
 }

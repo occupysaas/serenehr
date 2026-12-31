@@ -4250,13 +4250,15 @@ export interface components {
             suggested: components["schemas"]["AccountChoices"];
             /** @description Another account whose people are here, or nothing. */
             otherSite: string;
+            /** @description Rows about somebody who didn't come. They are left out. */
+            strangers: number;
         };
         ImportRow: {
             table: string;
             /** @description Empty in a table without days. */
             date: string;
             /** @enum {string} */
-            what: "added" | "changed" | "leftOut" | "notReturned" | "onlyHere";
+            what: "added" | "changed" | "same" | "leftOut" | "notReturned" | "onlyHere" | "removed";
             changes: {
                 field: string;
                 from: string | null;

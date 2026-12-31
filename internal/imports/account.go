@@ -31,6 +31,8 @@ type account struct {
 	// real are the names here of what is new, by new:<BambooHR's id>, and alias is the way back.
 	// Results have the latter, because names and ids here differ from run to run.
 	real, alias map[string]string
+	// byPerson has the rows by table and person.
+	byPerson map[string]map[string][]bamboohr.Row
 }
 
 // copied is a table that is copied.
