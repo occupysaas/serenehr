@@ -31,6 +31,7 @@ const list = useCursorList<StandIn>(async (cursor) => {
 void list.restart()
 // The number in the menu can be old by now.
 void session.countWaiting()
+void session.countUnread()
 const own = session.access?.employeeId ?? ''
 const mayRemove = (s: StandIn) => session.user?.administrator || s.employee.id === own
 const when = (s: StandIn) => (s.starts === s.ends ? showDate(s.starts) : t('holidays.range', { from: showDate(s.starts), to: showDate(s.ends) }))

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { checkPage, open } from './helpers'
+import { checkPage, hire, open, signInAs, unique } from './helpers'
 import { password } from './setup'
 
 const signedOut = { cookies: [], origins: [] }
@@ -47,6 +47,8 @@ test.describe('someone who is signed out', () => {
 })
 
 test('the language and theme stay chosen', async ({ page }) => {
+  const person = await hire(page, 'Lang', unique())
+  await signInAs(page, person.email)
   await page.goto('/')
   await page.getByRole('button', { name: 'Theme' }).click()
   await page.getByRole('menuitemradio', { name: 'Dark' }).click()

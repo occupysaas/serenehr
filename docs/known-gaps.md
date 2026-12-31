@@ -7,7 +7,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F3 | People can't change or reset their own password. | Whoever runs the server uses `serenehr set-password`. |
 | F3 | There are no pages for accounts or API tokens. | `serenehr add-user`, and the API for tokens. |
 | F3 | One sign-in provider, without groups from it. Someone needs an account before their first single sign-on. | `serenehr add-user -no-password` |
-| F3 | Nothing sends email yet except `serenehr test-email`. | |
 | F3 | Pull requests aren't checked against GitHub's list of vulnerable packages. | `security.yml` checks each week and when packages change on `main`. |
 | F3 | If a proxy isn't named in `SERENEHR_PROXIES`, or someone on your own private network pretends to be one, wrong passwords are only counted for each account, not for each network. Counting them for the proxy would lock everyone out at once. | Name your proxies. The log warns when one isn't named. |
 | E5 | Files are kept in the database, up to 25 MiB each, rather than in S3. | Backups include all files automatically. |
@@ -31,7 +30,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | A3 | Whoever runs the database can still remove the log's protection. | Give that access to few people, and keep backups elsewhere. |
 | A3 | A connection pooler such as PgBouncer must keep a connection for a whole session (`pool_mode = session`). Otherwise the log can name the wrong person. | |
 | A3 | The log grows forever. | A4 decides how long it is kept. |
-| T3 | Nobody gets a message when a request waits or was decided. | The menu shows how many wait, until N1. |
 | T4 | Time can't carry over on the work anniversary, only on one day of the year for everyone with the policy. | Give each group its own policy with its own day. |
 | T4 | Someone who already earned time gets another accruing policy only from today, not from a later day. | Change it on that day, or plan a new schedule for the policy. |
 | T4 | If someone's leaving is recorded late, what they earned since then stays. | Adjust the balance. |
@@ -51,7 +49,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | R1 | Milestones with numbers don't exist. BambooHR's description calls them outdated, and their fields are always null. | A milestone for each step. |
 | R1 | The older forms of three operations (`update-goal-v1`, and `v1` and `v1_1` of the filters and the combined answer) don't exist. | The newest form of each. |
 | R1 | There are no goals of the company or a team, and progress doesn't add up from one goal to another. | A manager sets a goal, and other goals say that they help with it. |
-| R1 | Nobody gets a message about a goal that was set, shared or commented on. | N1 adds messages. |
+| R1 | Nobody gets a message about a goal that was set, shared or commented on. | |
 | R1 | Whoever can't see the goal that another one helps with isn't told that there is one. | |
 | L1 | Nothing starts backups by itself or says that one failed. | Use the computer's timetable, which can send an email: see [Backups](backup.md). |
 | L1 | A backup doesn't have the settings in `.env`, nor the private key. | Keep both in a password manager. |

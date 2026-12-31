@@ -27,6 +27,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/backup"
 	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/mail"
+	"github.com/occupysaas/serenehr/internal/notifications"
 	"github.com/occupysaas/serenehr/internal/server"
 	"github.com/occupysaas/serenehr/internal/store"
 	"github.com/occupysaas/serenehr/internal/timeoff"
@@ -219,8 +220,8 @@ func run(ctx context.Context, ready func(address string)) error {
 	if unencrypted(site) {
 		slog.Warn("SERENEHR_URL has no HTTPS, so others on the way can read passwords")
 	}
-	// Nothing sends email yet. Wrong settings should still show at the start.
-	if _, err = sender(site); err != nil {
+	mailSender, err := sender(site)
+	if err != nil {
 		return err
 	}
 	oidc, err := provider()
@@ -249,7 +250,7 @@ func run(ctx context.Context, ready func(address string)) error {
 		return err
 	}
 	defer db.Close()
-	handler, err := server.New(server.Config{App: web.Dist(), DB: db, URL: site, OIDC: oidc, Proxies: networks, Company: ours})
+	handler, err := server.New(server.Config{App: web.Dist(), DB: db, URL: site, OIDC: oidc, Proxies: networks, Company: ours, Mail: mailSender})
 	if err != nil {
 		return err
 	}
@@ -258,10 +259,11 @@ func run(ctx context.Context, ready func(address string)) error {
 	slog.Info("serenehr is ready", "address", address, "version", version)
 	ready(address)
 
-	// Balances grow while the server runs. It ends before the database closes.
+	// Balances grow and notifications send while the server runs. Both end before the database closes.
 	working, stop := context.WithCancel(ctx)
 	var work sync.WaitGroup
 	work.Go(func() { (&timeoff.Service{DB: db, Company: ours}).Run(working) })
+	work.Go(func() { (&notifications.Service{DB: db, Company: ours, Mail: mailSender, Site: site}).Run(working) })
 	defer work.Wait()
 	defer stop()
 

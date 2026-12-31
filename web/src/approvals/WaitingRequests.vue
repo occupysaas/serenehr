@@ -42,6 +42,7 @@ const send = (note: string) => api.PUT('/api/v1/time_off/requests/{requestId}/st
 function saved() {
   void load()
   void session.countWaiting()
+  void session.countUnread()
 }
 const nameOf = (one: Request) => ({ name: one.name, type: one.typeName, when: showRange(t, one.start, one.end) })
 // Days that aren't taken in full, or not at all, are easy to miss in "from Monday to Friday".

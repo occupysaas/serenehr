@@ -17,6 +17,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/calendar"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/notifications"
 )
 
 // The states of a request, in the words and the spelling of BambooHR's API.
@@ -645,6 +646,7 @@ func (s *Service) ask(w http.ResponseWriter, r *http.Request, v *access.Viewer) 
 			return err
 		}
 		var replaces *int64
+		var replacedApproval *int64
 		if previous != 0 {
 			old, err := s.replaced(ctx, tx, v, p, previous)
 			if err != nil {
@@ -655,6 +657,7 @@ func (s *Service) ask(w http.ResponseWriter, r *http.Request, v *access.Viewer) 
 				if old.Replaces != nil {
 					replaces = old.Replaces
 				}
+				replacedApproval = old.Approval
 				if err := s.end(ctx, tx, old, superceded, v.User.ID); err != nil {
 					return err
 				}
@@ -690,6 +693,19 @@ func (s *Service) ask(w http.ResponseWriter, r *http.Request, v *access.Viewer) 
 		if _, err := tx.Exec(ctx, "INSERT INTO time_off_request_days SELECT $1, d::date, a::numeric FROM unnest($2::text[], $3::text[]) x(d, a)", made, days, costs); err != nil {
 			return err
 		}
+		if approval != nil {
+			if replacedApproval != nil {
+				if err := notifications.OnReplaced(ctx, tx, *replacedApproval, *approval, "timeOff", made, "/approvals", v.Today); err != nil {
+					return err
+				}
+			} else if err := notifications.OnApprovalStarted(ctx, tx, *approval, "timeOff", made, "/approvals", v.Today); err != nil {
+				return err
+			}
+		} else if replacedApproval != nil {
+			if err := notifications.OnApprovalCancelled(ctx, tx, *replacedApproval); err != nil {
+				return err
+			}
+		}
 		if state == approved {
 			return s.becomeApproved(ctx, tx, made, replaces, v.User.ID)
 		}
@@ -706,6 +722,11 @@ func (s *Service) end(ctx context.Context, tx pgx.Tx, q *Request, state, user st
 	if q.Approval != nil {
 		if err := approvals.Cancel(ctx, tx, *q.Approval); err != nil {
 			return err
+		}
+		if state != superceded {
+			if err := notifications.OnApprovalCancelled(ctx, tx, *q.Approval); err != nil {
+				return err
+			}
 		}
 	}
 	return setState(ctx, tx, q.ID, state, user)

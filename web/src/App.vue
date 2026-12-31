@@ -10,6 +10,7 @@ import { useSessionStore } from './stores/session'
 import { themes, useThemeStore } from './stores/theme'
 import AppButton from './ui/AppButton.vue'
 import AppDialog from './ui/AppDialog.vue'
+import AppIcon from './ui/AppIcon.vue'
 import ChoiceMenu from './ui/ChoiceMenu.vue'
 import EmptyState from './ui/EmptyState.vue'
 import IconButton from './ui/IconButton.vue'
@@ -22,7 +23,7 @@ const theme = useThemeStore()
 const session = useSessionStore()
 const signedIn = computed(() => session.status === 'signedIn')
 const reload = () => location.reload()
-const language = computed<Locale>({ get: () => locale.locale, set: locale.choose })
+const language = computed<Locale>({ get: () => locale.locale, set: (code) => void locale.choose(code, signedIn.value) })
 const languageOptions = computed(() => languages.map((l) => ({ value: l.code, label: l.name, lang: l.code }))
   .sort((a, b) => collator.value.compare(a.label, b.label)))
 const themeNames = { system: 'theme.system', light: 'theme.light', dark: 'theme.dark' }
@@ -76,6 +77,19 @@ router.afterEach(async (to, from, failure) => {
       <div class="ms-auto flex items-center gap-1">
         <ChoiceMenu v-model="theme.theme" icon="theme" :label="t('theme.label')" :options="themeOptions" />
         <ChoiceMenu v-model="language" icon="globe" :label="t('language.label')" :options="languageOptions" />
+        <RouterLink
+          v-if="signedIn"
+          to="/notifications"
+          class="relative inline-flex size-11 items-center justify-center rounded hover:bg-white/15 focus-visible:-outline-offset-2"
+        >
+          <span class="sr-only">{{ session.unread ? t('notifications.bellUnread', { n: session.unread }) : t('notifications.title') }}</span>
+          <AppIcon name="bell" />
+          <span
+            v-if="session.unread"
+            aria-hidden="true"
+            class="absolute top-1 end-1 min-w-4 rounded-full bg-brand px-1 text-center text-xs leading-4 font-bold text-white"
+          >{{ session.unread }}</span>
+        </RouterLink>
         <IconButton v-if="signedIn" to="/account" icon="account" :label="t('account.title')" />
       </div>
     </header>
