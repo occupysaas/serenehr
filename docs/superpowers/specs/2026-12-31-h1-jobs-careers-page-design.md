@@ -1,6 +1,6 @@
 # H1: Job openings and careers page
 
-Status: waiting for the maintainer's approval.
+Status: approved by the maintainer on 2026-12-31.
 
 ## Goal
 
