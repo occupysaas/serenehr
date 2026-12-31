@@ -6,7 +6,7 @@ import FormField from '../ui/FormField.vue'
 import FormRow from '../ui/FormRow.vue'
 import TextArea from '../ui/TextArea.vue'
 import TextInput from '../ui/TextInput.vue'
-import FormDialog from './FormDialog.vue'
+import FormDialog from '../ui/FormDialog.vue'
 import { readAmount } from './amounts'
 
 // Adds to a balance or takes from it.

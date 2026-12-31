@@ -7,15 +7,20 @@ checks that every operation that SereneHR has was used.
 import base64
 import json
 import os
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from bamboohr_sdk.client import BambooHRClient
 from bamboohr_sdk.exceptions import ApiException
 from bamboohr_sdk.models import (
     AdjustTimeOffBalance,
     AssignTimeOffPoliciesV11RequestInner,
+    CloseGoalRequest,
+    CreateGoalCommentRequest,
+    CreateGoalRequest,
+    CreateGoalRequestMilestonesInner,
     Employee,
     EmployeeCursorPaginationQueryObject,
+    EmployeeFileUpdate,
     GetEmployeesFilterRequestObject,
     HolidayCompanyHolidayAudienceV1,
     HolidayCreateCompanyHolidayRequestV1,
@@ -23,7 +28,18 @@ from bamboohr_sdk.models import (
     ListFieldValues,
     ListFieldValuesOptionsInner,
     PostNewEmployee,
+    Request,
     TableRowUpdate,
+    TimeOffHistory,
+    TimeOffRequest,
+    TimeOffRequestDatesInner,
+    UpdateEmployeeGoalV11,
+    UpdateEmployeeGoalV11MilestonesInner,
+    UpdateGoalCommentRequest,
+    UpdateGoalMilestoneProgressRequest,
+    UpdateGoalProgressRequest,
+    UpdateGoalSharingRequest,
+    TimeOffRequestNotesInner,
 )
 
 
@@ -37,7 +53,7 @@ def connect(key):
 
 
 client = connect(os.environ["API_KEY"])
-policy, category = int(os.environ["POLICY"]), int(os.environ["CATEGORY"])
+policy, category, growing = int(os.environ["POLICY"]), int(os.environ["CATEGORY"]), int(os.environ["GROWING"])
 start = datetime(2020, 1, 1, tzinfo=timezone.utc)
 
 # What there is
@@ -50,7 +66,7 @@ changed = fields.update_list_field_values(
 )
 same("a new department", changed.options[-1].name, "Workshop P")
 same("tables", "jobInfo" in [t.alias for t in fields.list_tabular_fields()], True)
-same("accounts", [u.email for u in client.account_information().list_users().values()], ["ada@example.com"])
+same("accounts", sorted(u.email for u in client.account_information().list_users().values()), ["ada@example.com", "kim@example.com", "omar@example.com"])
 
 # People
 people = client.employees()
@@ -90,6 +106,28 @@ photos.upload_employee_photo(int(new.id), "/site/photo.png", _content_type="mult
 picture = photos.get_employee_photo(int(new.id), "small")
 same("photo", base64.b64decode(json.loads(picture.raw_data)["fileBase64"])[:2], b"\xff\xd8")
 
+# Employee files
+emp_files = client.employee_files()
+emp_files.create_employee_file_category(["Client Check P"])
+listed_files = emp_files.list_employee_files(new.id)
+cat_id = next(c.id for c in listed_files.categories if c.name == "Client Check P")
+emp_files.upload_employee_file(
+    new.id,
+    file="/site/photo.png",
+    category=cat_id,
+    file_name="Check P.png",
+    share="no",
+    _content_type="multipart/form-data",
+)
+listed_files = emp_files.list_employee_files(new.id)
+uploaded_file = next(c.files[0] for c in listed_files.categories if c.id == cat_id)
+same("file name", uploaded_file.name, "Check P.png")
+same("file size", uploaded_file.size, os.path.getsize("/site/photo.png"))
+emp_files.update_employee_file(int(new.id), uploaded_file.id, EmployeeFileUpdate(name="Renamed P.png", share_with_employee="yes"))
+downloaded = emp_files.get_employee_file(int(new.id), uploaded_file.id)
+same("file bytes", len(downloaded), os.path.getsize("/site/photo.png"))
+emp_files.delete_employee_file(int(new.id), uploaded_file.id)
+
 # Holidays
 holidays = client.holidays()
 day = holidays.create_company_holiday(
@@ -104,16 +142,88 @@ holidays.delete_company_holiday(day.id)
 # Time off
 time_off = client.time_off()
 same("types", [t.id for t in time_off.list_time_off_types().time_off_types], [str(category)])
-same("policies", [p.id for p in time_off.list_time_off_policies()], [policy])
+same("policies", [p.id for p in time_off.list_time_off_policies()], [policy, growing])
 time_off.assign_time_off_policies_v11(int(new.id), [AssignTimeOffPoliciesV11RequestInner(timeOffPolicyId=policy, accrualStartDate=None)])
 same("assigned", time_off.list_employee_time_off_policies_v11(new.id)[0].time_off_policy_id, str(policy))
 time_off.adjust_time_off_balance(int(new.id), AdjustTimeOffBalance(date=date(2026, 1, 1), timeOffTypeId=category, amount=12.5, note="Agreed"))
 balance = time_off.get_time_off_balance(new.id, end=date(2026, 12, 31))[0]
 same("balance", (balance.balance, balance.units), ("12.50", "days"))
+monday, tuesday = date(2026, 7, 6), date(2026, 7, 7)
+asked = time_off.create_time_off_request(new.id, TimeOffRequest(
+    status="requested", start=monday, end=tuesday, timeOffTypeId=str(category),
+    dates=[TimeOffRequestDatesInner(ymd=monday, amount=1), TimeOffRequestDatesInner(ymd=tuesday, amount=0.5)],
+    notes=[TimeOffRequestNotesInner(**{"from": "employee", "note": "By the sea"})],
+))
+same("asked", (asked.status.status, asked.amount.amount, asked.dates, asked.notes.employee), ("requested", 1.5, {"2026-07-06": 1, "2026-07-07": 0.5}, "By the sea"))
+same("waits for", [p.display_name for p in asked.approvers[0]], ["Omar Haddad"])
+approver = connect(os.environ["APPROVER_KEY"]).time_off()
+waiting = approver.list_time_off_requests(action="approve", start=monday, end=monday)
+same("waiting", [(r.id, r.employee_id, r.actions.approve) for r in waiting], [(str(asked.id), new.id, True)])
+approver.update_time_off_request_status(str(asked.id), Request(status="approved", note="Enjoy"))
+listed = time_off.list_time_off_requests(updated_since=start, status="approved", employee_id=new.id)
+same("approved", [(r.id, r.status.status, r.notes.manager) for r in listed], [(str(asked.id), "approved", "Enjoy")])
+time_off.create_time_off_history(int(new.id), TimeOffHistory(date=date(2026, 1, 2), eventType="override", timeOffTypeId=category, amount=1))
+same("taken", time_off.get_time_off_balance(new.id, end=date(2026, 12, 31))[0].balance, "12.00")
+following = date.today().year + 1
+time_off.assign_time_off_policies_v11(int(new.id), [AssignTimeOffPoliciesV11RequestInner(timeOffPolicyId=growing, accrualStartDate=date(following, 1, 1))])
+same("grows from", time_off.list_employee_time_off_policies_v11(new.id)[0].accrual_start_date, date(following, 1, 1))
+grown = time_off.get_time_off_balance(new.id, end=date(following, 12, 31))[0]
+same("next year", (grown.balance, grown.policy_type), ("24.00", "accruing"))
+
+# Who is away. A colleague doesn't learn the category, which would say why.
+monday = date.today() + timedelta(days=14 - date.today().weekday())
+friday = monday + timedelta(days=4)
+away = time_off.create_time_off_request(new.id, TimeOffRequest(status="approved", start=monday, end=friday, timeOffTypeId=str(category)))
+same("away", [(e.type, e.employee_id, e.start, e.end) for e in time_off.list_whos_out(start=monday, end=friday)], [("timeOff", int(new.id), monday, friday)])
+colleague = connect(os.environ["COLLEAGUE_KEY"]).time_off()
+for who, api, kind in (("the administrator", time_off, category), ("a colleague", colleague, None)):
+    out = api.list_whos_out_v1(start=monday, end=friday, filter=f"employeeId eq {new.id}", include_persons=True)
+    same(f"away for {who}", [(o.id, o.employee_id, o.time_off_type_id, o.start, o.end) for o in out.data], [(str(away.id), int(new.id), kind, monday, friday)])
+    same(f"persons for {who}", (list(out.persons), out.meta.total_items), ([new.id], 1))
+
+# Goals
+goals = client.goals()
+owner = int(new.id)
+due = date(2030, 12, 31)
+same("may set", goals.get_goal_creation_permission(new.id).can_create_goals, True)
+simple = goals.create_goal(new.id, CreateGoalRequest(title="Repair e-bikes", dueDate=due, sharedWithEmployeeIds=[owner])).goal
+same("set", (simple.title, simple.status, simple.percent_complete, simple.due_date, simple.milestones), ("Repair e-bikes", "in_progress", 0, "2030-12-31", None))
+reached = goals.update_goal_progress(new.id, simple.id, UpdateGoalProgressRequest(percentComplete=100, completionDate=date(2026, 1, 15))).goal
+same("reached", (reached.status, reached.completion_date), ("completed", "2026-01-15T00:00:00Z"))
+steps = goals.create_goal(new.id, CreateGoalRequest(title="First aid", dueDate=due, sharedWithEmployeeIds=[owner], milestones=[CreateGoalRequestMilestonesInner(title=t) for t in ("Course", "Exam")])).goal
+half = goals.update_goal_milestone_progress(new.id, steps.id, str(steps.milestones[0].id), UpdateGoalMilestoneProgressRequest(complete=True)).goal
+same("half", (half.percent_complete, half.milestones[0].completed_date_time is None, half.milestones[1].completed_date_time), (50, False, None))
+changed = goals.update_goal_v11(new.id, steps.id, UpdateEmployeeGoalV11(
+    title="First aid course", dueDate=due, sharedWithEmployeeIds=[owner], milestonesEnabled=True, deletedMilestoneIds=[steps.milestones[1].id],
+    milestones=[UpdateEmployeeGoalV11MilestonesInner(title="Refresh")],
+)).goal
+same("changed", (changed.title, [m.title for m in changed.milestones]), ("First aid course", ["Course", "Refresh"]))
+kim = goals.list_goal_share_options(new.id, "Lund").persons[0]
+same("Kim", (kim.display_first_name, kim.last_name), ("Kim", "Lund"))
+shared = goals.update_goal_sharing(new.id, steps.id, UpdateGoalSharingRequest(sharedWithEmployeeIds=[owner, kim.employee_id])).goal
+same("shared", shared.shared_with_employee_ids, [owner, kim.employee_id])
+theirs = connect(os.environ["COLLEAGUE_KEY"]).goals()
+written = theirs.create_goal_comment(new.id, steps.id, CreateGoalCommentRequest(text="I can help"))
+theirs.update_goal_comment(new.id, steps.id, written.id, UpdateGoalCommentRequest(text="I can help in June"))
+same("comments", [(c.text, c.can_edit, c.can_delete) for c in goals.list_goal_comments(new.id, steps.id).comments], [("I can help in June", False, True)])
+one = theirs.get_goal_aggregate(new.id, steps.id)
+same("one goal", (one.goal.id, one.can_align, len(one.comments), len(one.persons)), (steps.id, False, 1, 2))
+theirs.delete_goal_comment(new.id, steps.id, written.id)
+same("may align with", goals.get_alignable_goal_options(new.id).aligns_with_options, [])
+same("closed", goals.close_goal(new.id, steps.id, CloseGoalRequest(comment="No longer needed")).goal.status, "closed")
+same("counts", {f.id: f.count for f in goals.get_goals_filters_v12(new.id).filters}, {"status-inProgress": 0, "status-completed": 1, "status-closed": 1})
+every = goals.get_goals_aggregate_v12(new.id, filter="status-all")
+same("everything", (len(every.goals), every.selected_filter, sorted(c.comment_count for c in every.comments)), (2, "status-all", [0, 1]))
+same("open again", goals.reopen_goal(new.id, steps.id).goal.status, "in_progress")
+same("closed without a comment", goals.close_goal(new.id, steps.id).goal.status, "closed")
+goals.delete_goal(new.id, steps.id)
+same("left", [g.id for g in goals.list_goals(new.id, filter="status-all").goals], [simple.id])
 
 # What goes wrong
 for what, status, call in (
     ("nobody", 404, lambda: people.get_employee("999999", fields="firstName")),
+    ("a goal without its owner", 400, lambda: goals.update_goal_v11(new.id, simple.id, UpdateEmployeeGoalV11(title="X", dueDate=due, sharedWithEmployeeIds=[kim.employee_id]))),
+    ("a goal of someone else", 403, lambda: theirs.list_goals(new.id)),
     ("a wrong key", 401, lambda: connect("serenehr_wrong").field_metadata().list_fields()),
 ):
     try:

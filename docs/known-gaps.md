@@ -10,11 +10,10 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F3 | Nothing sends email yet except `serenehr test-email`. | |
 | F3 | Pull requests aren't checked against GitHub's list of vulnerable packages. | `security.yml` checks each week and when packages change on `main`. |
 | F3 | If a proxy isn't named in `SERENEHR_PROXIES`, or someone on your own private network pretends to be one, wrong passwords are only counted for each account, not for each network. Counting them for the proxy would lock everyone out at once. | Name your proxies. The log warns when one isn't named. |
-| F3 | Files and S3 storage weren't copied. Photos are in the database. | E5 copies them. |
+| E5 | Files are kept in the database, up to 25 MiB each, rather than in S3. | Backups include all files automatically. |
 | F3 | Five languages, of Gidora's 31. | Later items add more once the pages have settled. |
 | F4 | BambooHR's API can also answer in XML, and does so for some operations when a program names no format. SereneHR always answers in JSON. | Ask for JSON, as BambooHR's own libraries do. |
 | F4 | Programs can't get access with OAuth yet, only with an API token. | C3 decides. |
-| F3 | CI only starts by hand, until the first dozen or so items have merged. | Run the tests locally: see [CONTRIBUTING.md](../CONTRIBUTING.md#running-the-tests). |
 | E1 | Social security numbers and ethnicity aren't kept. The first needs encryption in the database, the second separate access. | Don't put them in other fields. |
 | E1 | Ending someone's employment doesn't stop their account from signing in. | Empty the account in the employee's profile, so that it shows no record. An account can't be removed yet. |
 | E1 | The list and `get employee` say nothing for BambooHR fields that SereneHR doesn't have yet. | `GET /api/v1/meta/fields` lists those it has. |
@@ -27,9 +26,34 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | T2 | Holidays are entered by hand, each year again. There is no catalog, so `globalHolidayUuid` answers 404. | |
 | T2 | The country of an address must be a code or the English name to match a holiday. | Choose by location instead. |
 | T2 | A change to the company's usual week also changes how the past counts. | Give people their own week from the day it changes. |
-| T1 | Balances don't grow by themselves, and `accrualStartDate` isn't kept. | Adjust balances by hand until T4. |
 | T1 | The log says that someone's time off policy changed, not from which to which. | |
 | A3 | Signing in isn't in the log, and neither are requests that were refused. | |
 | A3 | Whoever runs the database can still remove the log's protection. | Give that access to few people, and keep backups elsewhere. |
 | A3 | A connection pooler such as PgBouncer must keep a connection for a whole session (`pool_mode = session`). Otherwise the log can name the wrong person. | |
 | A3 | The log grows forever. | A4 decides how long it is kept. |
+| T3 | Nobody gets a message when a request waits or was decided. | The menu shows how many wait, until N1. |
+| T4 | Time can't carry over on the work anniversary, only on one day of the year for everyone with the policy. | Give each group its own policy with its own day. |
+| T4 | Someone who already earned time gets another accruing policy only from today, not from a later day. | Change it on that day, or plan a new schedule for the policy. |
+| T4 | If someone's leaving is recorded late, what they earned since then stays. | Adjust the balance. |
+| T4 | Time can't be earned and locked for a while. A policy can only start earning later. | Say in the policy's name from when it may be used. |
+| T4 | Hours of work are entered by hand, one person at a time. | Enter them for each pay period. |
+| T5 | A proxy in front of the server may write the addresses of calendar feeds into its log. They work like passwords. | Leave `/api/serenehr/1/calendar/` out of the proxy's log. |
+| T5 | Calendar apps read a feed when they like, often only once a day. | The page is always current. |
+| T5 | `list-calendar-events` isn't there yet. | C3 adds it. |
+| E6 | Programs written for BambooHR can't ask for a change that needs approval. | The web app, or our own API under `/api/serenehr/1`. |
+| E6 | What was asked for is kept with the request forever, also after it was refused. | A4 decides how long it is kept. |
+| E6 | A work email address or employee number that someone else has can be asked for, if a role allows it, and then can't be approved. | The approver is told, and can refuse. |
+| E7 | Someone who came back counts only from the new hire date, if it was never recorded that they left. | Add the day they left to the employment status history. |
+| E7 | Choices of a list that weren't saved are gone after leaving the page. | Save the list. |
+| E7 | Reports don't have time off, sums or averages, charts, or a schedule. | Export the list. |
+| E7 | A CSV file opens in a single column if the computer's region expects another separator than the language of SereneHR. | Import the file, and choose the separator there. |
+| E7 | `GET /api/v1/employees` can be filtered by a sensitive field, and the log has only those who were found. | |
+| R1 | Milestones with numbers don't exist. BambooHR's description calls them outdated, and their fields are always null. | A milestone for each step. |
+| R1 | The older forms of three operations (`update-goal-v1`, and `v1` and `v1_1` of the filters and the combined answer) don't exist. | The newest form of each. |
+| R1 | There are no goals of the company or a team, and progress doesn't add up from one goal to another. | A manager sets a goal, and other goals say that they help with it. |
+| R1 | Nobody gets a message about a goal that was set, shared or commented on. | N1 adds messages. |
+| R1 | Whoever can't see the goal that another one helps with isn't told that there is one. | |
+| L1 | Nothing starts backups by itself or says that one failed. | Use the computer's timetable, which can send an email: see [Backups](backup.md). |
+| L1 | A backup doesn't have the settings in `.env`, nor the private key. | Keep both in a password manager. |
+| L1 | Moving to the next major version of PostgreSQL isn't automatic. | Make a backup, and restore it into a new installation with the newer version. |
+| L1 | There are no programs for Windows, and those for macOS aren't signed by Apple. | Use Docker. |

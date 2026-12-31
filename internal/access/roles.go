@@ -1,6 +1,7 @@
 package access
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -44,7 +45,8 @@ func (s *Service) own(w http.ResponseWriter, _ *http.Request, v *Viewer) error {
 	answer := struct {
 		Employee    *string  `json:"employeeId"`
 		Permissions []string `json:"permissions"`
-	}{Permissions: []string{}}
+		Reports     bool     `json:"reports"`
+	}{Permissions: []string{}, Reports: v.SeesOthers()}
 	if v.Employee != 0 {
 		id := strconv.FormatInt(v.Employee, 10)
 		answer.Employee = &id
@@ -95,6 +97,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, _ *Viewer) error 
 		Name     string `json:"name"`
 		Group    string `json:"group"`
 		Editable bool   `json:"editable"`
+		Askable  bool   `json:"askable"`
 	}
 	catalog := []field{}
 	for _, f := range fields.ForAccess() {
@@ -102,9 +105,23 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, _ *Viewer) error 
 		if f.Table != nil {
 			group = f.Table.Name
 		}
-		catalog = append(catalog, field{f.Name, group, f.Writable() || f.Separate})
+		catalog = append(catalog, field{f.Name, group, f.Writable() || f.Separate, f.Askable()})
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"roles": all, "fields": catalog, "permissions": Permissions})
+	type fileCategory struct {
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		IsMedical bool   `json:"isMedical"`
+		Archived  bool   `json:"archived"`
+	}
+	catRows, err := s.DB.Query(r.Context(), "SELECT id::text, name, is_medical, archived FROM employee_file_categories ORDER BY position, id")
+	if err != nil {
+		return err
+	}
+	fileCategories, err := pgx.AppendRows([]fileCategory{}, catRows, pgx.RowToStructByPos[fileCategory])
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"roles": all, "fields": catalog, "permissions": Permissions, "fileCategories": fileCategories})
 	return nil
 }
 
@@ -115,7 +132,7 @@ type roleChange struct {
 	Access      []grant
 }
 
-func (c *roleChange) check() error {
+func (c *roleChange) check(ctx context.Context, db *pgxpool.Pool) error {
 	c.Name = strings.TrimSpace(c.Name)
 	wrong := map[string]string{}
 	if c.Name == "" || len([]rune(c.Name)) > 100 {
@@ -126,12 +143,28 @@ func (c *roleChange) check() error {
 			wrong["permissions"] = "There is no permission called " + p + "."
 		}
 	}
+	catRows, err := db.Query(ctx, "SELECT id FROM employee_file_categories")
+	if err != nil {
+		return err
+	}
+	validCategories := map[string]bool{}
+	var catID int64
+	if _, err := pgx.ForEachRow(catRows, []any{&catID}, func() error {
+		validCategories[FileCategoryField(catID)] = true
+		return nil
+	}); err != nil {
+		return err
+	}
 	seen := map[[2]string]bool{}
 	for _, g := range c.Access {
-		known := g.Field == "*" || slices.ContainsFunc(fields.ForAccess(), func(f *fields.Field) bool { return f.Name == g.Field })
+		at := slices.IndexFunc(fields.ForAccess(), func(f *fields.Field) bool { return f.Name == g.Field })
+		isFileCat := validCategories[g.Field]
+		known := g.Field == "*" || at >= 0 || isFileCat
 		key := [2]string{g.Scope, g.Field}
 		if !slices.Contains(Scopes, g.Scope) || levels[g.Level] == None || seen[key] || !known {
 			wrong["access"] = "Something is wrong about " + g.Scope + " " + g.Field + " " + g.Level + "."
+		} else if levels[g.Level] == Ask && (g.Scope != "self" || at < 0 || !fields.ForAccess()[at].Askable()) {
+			wrong["access"] = "People can only ask to change their own record, and not " + g.Field + "."
 		}
 		seen[key] = true
 	}
@@ -197,7 +230,7 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, _ *Viewer) erro
 	if err != nil {
 		return err
 	}
-	if err := c.check(); err != nil {
+	if err := c.check(r.Context(), s.DB); err != nil {
 		return err
 	}
 	var id int64
@@ -221,7 +254,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, _ *Viewer) erro
 	if err != nil {
 		return err
 	}
-	if err := c.check(); err != nil {
+	if err := c.check(r.Context(), s.DB); err != nil {
 		return err
 	}
 	id, ok := httpapi.ParseID(r.PathValue("id"))
@@ -250,6 +283,14 @@ func (s *Service) remove(w http.ResponseWriter, r *http.Request, _ *Viewer) erro
 	id, ok := httpapi.ParseID(r.PathValue("id"))
 	if !ok {
 		return errRole
+	}
+	var approves bool
+	if err := s.DB.QueryRow(r.Context(), `SELECT EXISTS (SELECT FROM approval_rules WHERE jsonb_path_exists(steps, '$[*].approvers[*] ? (@.kind == "role" && @.id == $id)', jsonb_build_object('id', $1::bigint::text)))`,
+		id).Scan(&approves); err != nil {
+		return err
+	}
+	if approves {
+		return httpapi.Fail(http.StatusConflict, "This role approves requests. Change the approval rules first.")
 	}
 	tag, err := s.DB.Exec(r.Context(), "DELETE FROM roles WHERE id = $1 AND kind = 'custom'", id)
 	if err != nil {

@@ -14,6 +14,10 @@ declare module 'vue-router' {
     administrators?: boolean
     /** Only in the navigation of people with this permission. */
     permission?: Schemas['Permission']
+    /** Shows how many requests wait for the person. */
+    count?: boolean
+    /** Only in the navigation of people who may see others. */
+    others?: boolean
   }
 }
 
@@ -23,8 +27,13 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/directory', meta: { title: 'directory.title' }, component: () => import('./directory/DirectoryPage.vue') },
   { path: '/people', meta: { title: 'people.title' }, component: () => import('./people/PeoplePage.vue') },
   { path: '/time-off', meta: { title: 'timeOff.title' }, component: () => import('./timeoff/TimeOffPage.vue') },
+  { path: '/goals', meta: { title: 'goals.title' }, component: () => import('./goals/GoalsPage.vue') },
+  { path: '/away', meta: { title: 'away.title' }, component: () => import('./away/AwayPage.vue') },
   { path: '/holidays', meta: { title: 'holidays.title' }, component: () => import('./holidays/HolidaysPage.vue') },
+  { path: '/reports', meta: { title: 'reports.title', others: true }, component: () => import('./reports/ReportsPage.vue') },
+  { path: '/approvals', meta: { title: 'approvals.title', count: true }, component: () => import('./approvals/ApprovalsPage.vue') },
   { path: '/time-off/policies', meta: { title: 'timeOff.policies', permission: 'timeoff.manage' }, component: () => import('./timeoff/PoliciesPage.vue') },
+  { path: '/file-categories', meta: { title: 'files.categoriesTitle', permission: 'files.manage' }, component: () => import('./files/FileCategoriesPage.vue') },
   { path: '/lists', meta: { title: 'lists.title', permission: 'lists.manage' }, component: () => import('./admin/ListsPage.vue') },
   { path: '/roles', meta: { title: 'roles.title', administrators: true }, component: () => import('./admin/RolesPage.vue') },
   { path: '/log', meta: { title: 'log.title', permission: 'log.view' }, component: () => import('./log/LogPage.vue') },

@@ -48,8 +48,8 @@ under this policy.
   more, raise it on its issue rather than widening it.
 - **Tests are required.** New behavior comes with a test that fails without it.
   Anything with access checks is also tested with someone who isn't allowed.
-- **The full test suite runs in GitHub Actions** once the first dozen or so items
-  have merged. Until then, run it locally and say so in the pull request. Keep each test job under 15 minutes.
+- **The full test suite runs in GitHub Actions** for each pull request. Keep each
+  test job under 15 minutes.
 - **No required test measures time.** Performance tests are optional and
   started by hand.
 - **One access rule.** Lists, search, reports, email and exports all ask
@@ -101,7 +101,8 @@ contract, also for operations that aren't built.
 
 ## Running the tests
 
-Until CI runs by itself, `scripts/test-local.sh` runs what it would: Go and web checks and
+CI runs everything for each pull request. `scripts/test-local.sh` does the same on your computer,
+or a part of it, such as `scripts/test-local.sh go`: Go and web checks and
 BambooHR's own libraries side by side, then the browser tests. An operation that you add from
 BambooHR's API also goes into both scripts in `compat/clients`. It needs Docker, Go, Node 22.12 or later and, once,
 `npx playwright install chromium` in `web/`. `scripts/smoke-compose.sh` builds and tries the

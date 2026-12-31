@@ -13,6 +13,48 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ApprovalRuleKind.
+const (
+	ApprovalRuleKindDetails ApprovalRuleKind = "details"
+	ApprovalRuleKindTimeOff ApprovalRuleKind = "timeOff"
+)
+
+// Valid indicates whether the value is a known member of the ApprovalRuleKind enum.
+func (e ApprovalRuleKind) Valid() bool {
+	switch e {
+	case ApprovalRuleKindDetails:
+		return true
+	case ApprovalRuleKindTimeOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApproverKind.
+const (
+	ApproverKindManager         ApproverKind = "manager"
+	ApproverKindManagersManager ApproverKind = "managersManager"
+	ApproverKindPerson          ApproverKind = "person"
+	ApproverKindRole            ApproverKind = "role"
+)
+
+// Valid indicates whether the value is a known member of the ApproverKind enum.
+func (e ApproverKind) Valid() bool {
+	switch e {
+	case ApproverKindManager:
+		return true
+	case ApproverKindManagersManager:
+		return true
+	case ApproverKindPerson:
+		return true
+	case ApproverKindRole:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AvailableActionMethod.
 const (
 	AvailableActionMethodDELETE      AvailableActionMethod = "DELETE"
@@ -37,6 +79,30 @@ func (e AvailableActionMethod) Valid() bool {
 	case AvailableActionMethodPOST:
 		return true
 	case AvailableActionMethodPUT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangeRequestState.
+const (
+	ChangeRequestStateApproved  ChangeRequestState = "approved"
+	ChangeRequestStateCancelled ChangeRequestState = "cancelled"
+	ChangeRequestStatePending   ChangeRequestState = "pending"
+	ChangeRequestStateRefused   ChangeRequestState = "refused"
+)
+
+// Valid indicates whether the value is a known member of the ChangeRequestState enum.
+func (e ChangeRequestState) Valid() bool {
+	switch e {
+	case ChangeRequestStateApproved:
+		return true
+	case ChangeRequestStateCancelled:
+		return true
+	case ChangeRequestStatePending:
+		return true
+	case ChangeRequestStateRefused:
 		return true
 	default:
 		return false
@@ -766,8 +832,30 @@ func (e GoalFiltersV11FiltersId) Valid() bool {
 	}
 }
 
+// Defines values for GoalState.
+const (
+	GoalStateClosed     GoalState = "closed"
+	GoalStateCompleted  GoalState = "completed"
+	GoalStateInProgress GoalState = "inProgress"
+)
+
+// Valid indicates whether the value is a known member of the GoalState enum.
+func (e GoalState) Valid() bool {
+	switch e {
+	case GoalStateClosed:
+		return true
+	case GoalStateCompleted:
+		return true
+	case GoalStateInProgress:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GrantLevel.
 const (
+	GrantLevelAsk  GrantLevel = "ask"
 	GrantLevelEdit GrantLevel = "edit"
 	GrantLevelView GrantLevel = "view"
 )
@@ -775,6 +863,8 @@ const (
 // Valid indicates whether the value is a known member of the GrantLevel enum.
 func (e GrantLevel) Valid() bool {
 	switch e {
+	case GrantLevelAsk:
+		return true
 	case GrantLevelEdit:
 		return true
 	case GrantLevelView:
@@ -786,25 +876,25 @@ func (e GrantLevel) Valid() bool {
 
 // Defines values for GrantScope.
 const (
-	Below      GrantScope = "below"
-	Department GrantScope = "department"
-	Everyone   GrantScope = "everyone"
-	Reports    GrantScope = "reports"
-	Self       GrantScope = "self"
+	GrantScopeBelow      GrantScope = "below"
+	GrantScopeDepartment GrantScope = "department"
+	GrantScopeEveryone   GrantScope = "everyone"
+	GrantScopeReports    GrantScope = "reports"
+	GrantScopeSelf       GrantScope = "self"
 )
 
 // Valid indicates whether the value is a known member of the GrantScope enum.
 func (e GrantScope) Valid() bool {
 	switch e {
-	case Below:
+	case GrantScopeBelow:
 		return true
-	case Department:
+	case GrantScopeDepartment:
 		return true
-	case Everyone:
+	case GrantScopeEveryone:
 		return true
-	case Reports:
+	case GrantScopeReports:
 		return true
-	case Self:
+	case GrantScopeSelf:
 		return true
 	default:
 		return false
@@ -992,6 +1082,7 @@ func (e ListFieldValuesOptionsArchived) Valid() bool {
 const (
 	LogEntryActionAdd    LogEntryAction = "add"
 	LogEntryActionChange LogEntryAction = "change"
+	LogEntryActionExport LogEntryAction = "export"
 	LogEntryActionRemove LogEntryAction = "remove"
 	LogEntryActionView   LogEntryAction = "view"
 )
@@ -1002,6 +1093,8 @@ func (e LogEntryAction) Valid() bool {
 	case LogEntryActionAdd:
 		return true
 	case LogEntryActionChange:
+		return true
+	case LogEntryActionExport:
 		return true
 	case LogEntryActionRemove:
 		return true
@@ -1015,6 +1108,7 @@ func (e LogEntryAction) Valid() bool {
 // Defines values for Permission.
 const (
 	EmployeesAdd   Permission = "employees.add"
+	FilesManage    Permission = "files.manage"
 	HolidaysManage Permission = "holidays.manage"
 	ListsManage    Permission = "lists.manage"
 	LogView        Permission = "log.view"
@@ -1025,6 +1119,8 @@ const (
 func (e Permission) Valid() bool {
 	switch e {
 	case EmployeesAdd:
+		return true
+	case FilesManage:
 		return true
 	case HolidaysManage:
 		return true
@@ -1078,6 +1174,24 @@ func (e ProfileFieldType) Valid() bool {
 	}
 }
 
+// Defines values for ReportChoicesWho.
+const (
+	ReportChoicesWhoAll     ReportChoicesWho = "all"
+	ReportChoicesWhoWorking ReportChoicesWho = "working"
+)
+
+// Valid indicates whether the value is a known member of the ReportChoicesWho enum.
+func (e ReportChoicesWho) Valid() bool {
+	switch e {
+	case ReportChoicesWhoAll:
+		return true
+	case ReportChoicesWhoWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RoleKind.
 const (
 	Custom    RoleKind = "custom"
@@ -1099,8 +1213,54 @@ func (e RoleKind) Valid() bool {
 	}
 }
 
+// Defines values for TimeOffAskedState.
+const (
+	TimeOffAskedStateApproved   TimeOffAskedState = "approved"
+	TimeOffAskedStateCanceled   TimeOffAskedState = "canceled"
+	TimeOffAskedStateDenied     TimeOffAskedState = "denied"
+	TimeOffAskedStateRequested  TimeOffAskedState = "requested"
+	TimeOffAskedStateSuperceded TimeOffAskedState = "superceded"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffAskedState enum.
+func (e TimeOffAskedState) Valid() bool {
+	switch e {
+	case TimeOffAskedStateApproved:
+		return true
+	case TimeOffAskedStateCanceled:
+		return true
+	case TimeOffAskedStateDenied:
+		return true
+	case TimeOffAskedStateRequested:
+		return true
+	case TimeOffAskedStateSuperceded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeOffAskedUnits.
+const (
+	TimeOffAskedUnitsDays  TimeOffAskedUnits = "days"
+	TimeOffAskedUnitsHours TimeOffAskedUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffAskedUnits enum.
+func (e TimeOffAskedUnits) Valid() bool {
+	switch e {
+	case TimeOffAskedUnitsDays:
+		return true
+	case TimeOffAskedUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeOffBalancePolicyKind.
 const (
+	TimeOffBalancePolicyKindAccruing      TimeOffBalancePolicyKind = "accruing"
 	TimeOffBalancePolicyKindDiscretionary TimeOffBalancePolicyKind = "discretionary"
 	TimeOffBalancePolicyKindLessThannil   TimeOffBalancePolicyKind = "<nil>"
 	TimeOffBalancePolicyKindManual        TimeOffBalancePolicyKind = "manual"
@@ -1109,6 +1269,8 @@ const (
 // Valid indicates whether the value is a known member of the TimeOffBalancePolicyKind enum.
 func (e TimeOffBalancePolicyKind) Valid() bool {
 	switch e {
+	case TimeOffBalancePolicyKindAccruing:
+		return true
 	case TimeOffBalancePolicyKindDiscretionary:
 		return true
 	case TimeOffBalancePolicyKindLessThannil:
@@ -1138,18 +1300,87 @@ func (e TimeOffBalanceUnits) Valid() bool {
 	}
 }
 
+// Defines values for TimeOffChoiceKind.
+const (
+	TimeOffChoiceKindAccruing      TimeOffChoiceKind = "accruing"
+	TimeOffChoiceKindDiscretionary TimeOffChoiceKind = "discretionary"
+	TimeOffChoiceKindManual        TimeOffChoiceKind = "manual"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffChoiceKind enum.
+func (e TimeOffChoiceKind) Valid() bool {
+	switch e {
+	case TimeOffChoiceKindAccruing:
+		return true
+	case TimeOffChoiceKindDiscretionary:
+		return true
+	case TimeOffChoiceKindManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeOffChoiceUnits.
+const (
+	TimeOffChoiceUnitsDays  TimeOffChoiceUnits = "days"
+	TimeOffChoiceUnitsHours TimeOffChoiceUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffChoiceUnits enum.
+func (e TimeOffChoiceUnits) Valid() bool {
+	switch e {
+	case TimeOffChoiceUnitsDays:
+		return true
+	case TimeOffChoiceUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeOffEntryKind.
 const (
+	TimeOffEntryKindAccrued    TimeOffEntryKind = "accrued"
 	TimeOffEntryKindAdjustment TimeOffEntryKind = "adjustment"
+	TimeOffEntryKindExpired    TimeOffEntryKind = "expired"
+	TimeOffEntryKindReset      TimeOffEntryKind = "reset"
 	TimeOffEntryKindUsed       TimeOffEntryKind = "used"
 )
 
 // Valid indicates whether the value is a known member of the TimeOffEntryKind enum.
 func (e TimeOffEntryKind) Valid() bool {
 	switch e {
+	case TimeOffEntryKindAccrued:
+		return true
 	case TimeOffEntryKindAdjustment:
 		return true
+	case TimeOffEntryKindExpired:
+		return true
+	case TimeOffEntryKindReset:
+		return true
 	case TimeOffEntryKindUsed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeOffExampleEntriesKind.
+const (
+	TimeOffExampleEntriesKindAccrued TimeOffExampleEntriesKind = "accrued"
+	TimeOffExampleEntriesKindExpired TimeOffExampleEntriesKind = "expired"
+	TimeOffExampleEntriesKindReset   TimeOffExampleEntriesKind = "reset"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffExampleEntriesKind enum.
+func (e TimeOffExampleEntriesKind) Valid() bool {
+	switch e {
+	case TimeOffExampleEntriesKindAccrued:
+		return true
+	case TimeOffExampleEntriesKindExpired:
+		return true
+	case TimeOffExampleEntriesKindReset:
 		return true
 	default:
 		return false
@@ -1174,8 +1405,33 @@ func (e TimeOffHistoryEventType) Valid() bool {
 	}
 }
 
+// Defines values for TimeOffLevelUnit.
+const (
+	TimeOffLevelUnitDays   TimeOffLevelUnit = "days"
+	TimeOffLevelUnitMonths TimeOffLevelUnit = "months"
+	TimeOffLevelUnitWeeks  TimeOffLevelUnit = "weeks"
+	TimeOffLevelUnitYears  TimeOffLevelUnit = "years"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffLevelUnit enum.
+func (e TimeOffLevelUnit) Valid() bool {
+	switch e {
+	case TimeOffLevelUnitDays:
+		return true
+	case TimeOffLevelUnitMonths:
+		return true
+	case TimeOffLevelUnitWeeks:
+		return true
+	case TimeOffLevelUnitYears:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeOffPolicyKind.
 const (
+	TimeOffPolicyKindAccruing      TimeOffPolicyKind = "accruing"
 	TimeOffPolicyKindDiscretionary TimeOffPolicyKind = "discretionary"
 	TimeOffPolicyKindManual        TimeOffPolicyKind = "manual"
 )
@@ -1183,6 +1439,8 @@ const (
 // Valid indicates whether the value is a known member of the TimeOffPolicyKind enum.
 func (e TimeOffPolicyKind) Valid() bool {
 	switch e {
+	case TimeOffPolicyKindAccruing:
+		return true
 	case TimeOffPolicyKindDiscretionary:
 		return true
 	case TimeOffPolicyKindManual:
@@ -1194,6 +1452,7 @@ func (e TimeOffPolicyKind) Valid() bool {
 
 // Defines values for TimeOffPolicyNewKind.
 const (
+	TimeOffPolicyNewKindAccruing      TimeOffPolicyNewKind = "accruing"
 	TimeOffPolicyNewKindDiscretionary TimeOffPolicyNewKind = "discretionary"
 	TimeOffPolicyNewKindManual        TimeOffPolicyNewKind = "manual"
 )
@@ -1201,9 +1460,56 @@ const (
 // Valid indicates whether the value is a known member of the TimeOffPolicyNewKind enum.
 func (e TimeOffPolicyNewKind) Valid() bool {
 	switch e {
+	case TimeOffPolicyNewKindAccruing:
+		return true
 	case TimeOffPolicyNewKindDiscretionary:
 		return true
 	case TimeOffPolicyNewKindManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeOffPreviewProblem.
+const (
+	TimeOffPreviewProblemLessThannil TimeOffPreviewProblem = "<nil>"
+	TimeOffPreviewProblemNoPolicy    TimeOffPreviewProblem = "noPolicy"
+	TimeOffPreviewProblemNothing     TimeOffPreviewProblem = "nothing"
+	TimeOffPreviewProblemTaken       TimeOffPreviewProblem = "taken"
+	TimeOffPreviewProblemTooMuch     TimeOffPreviewProblem = "tooMuch"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffPreviewProblem enum.
+func (e TimeOffPreviewProblem) Valid() bool {
+	switch e {
+	case TimeOffPreviewProblemLessThannil:
+		return true
+	case TimeOffPreviewProblemNoPolicy:
+		return true
+	case TimeOffPreviewProblemNothing:
+		return true
+	case TimeOffPreviewProblemTaken:
+		return true
+	case TimeOffPreviewProblemTooMuch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeOffPreviewUnits.
+const (
+	TimeOffPreviewUnitsDays  TimeOffPreviewUnits = "days"
+	TimeOffPreviewUnitsHours TimeOffPreviewUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffPreviewUnits enum.
+func (e TimeOffPreviewUnits) Valid() bool {
+	switch e {
+	case TimeOffPreviewUnitsDays:
+		return true
+	case TimeOffPreviewUnitsHours:
 		return true
 	default:
 		return false
@@ -1246,6 +1552,48 @@ func (e TimeOffRequestStatus) Valid() bool {
 	case TimeOffRequestStatusDenied:
 		return true
 	case TimeOffRequestStatusRequested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimeOffScheduleEvery.
+const (
+	TimeOffScheduleEveryAnniversary TimeOffScheduleEvery = "anniversary"
+	TimeOffScheduleEveryDay         TimeOffScheduleEvery = "day"
+	TimeOffScheduleEveryHalfMonth   TimeOffScheduleEvery = "halfMonth"
+	TimeOffScheduleEveryHalfYear    TimeOffScheduleEvery = "halfYear"
+	TimeOffScheduleEveryHour        TimeOffScheduleEvery = "hour"
+	TimeOffScheduleEveryMonth       TimeOffScheduleEvery = "month"
+	TimeOffScheduleEveryQuarter     TimeOffScheduleEvery = "quarter"
+	TimeOffScheduleEveryTwoWeeks    TimeOffScheduleEvery = "twoWeeks"
+	TimeOffScheduleEveryWeek        TimeOffScheduleEvery = "week"
+	TimeOffScheduleEveryYear        TimeOffScheduleEvery = "year"
+)
+
+// Valid indicates whether the value is a known member of the TimeOffScheduleEvery enum.
+func (e TimeOffScheduleEvery) Valid() bool {
+	switch e {
+	case TimeOffScheduleEveryAnniversary:
+		return true
+	case TimeOffScheduleEveryDay:
+		return true
+	case TimeOffScheduleEveryHalfMonth:
+		return true
+	case TimeOffScheduleEveryHalfYear:
+		return true
+	case TimeOffScheduleEveryHour:
+		return true
+	case TimeOffScheduleEveryMonth:
+		return true
+	case TimeOffScheduleEveryQuarter:
+		return true
+	case TimeOffScheduleEveryTwoWeeks:
+		return true
+	case TimeOffScheduleEveryWeek:
+		return true
+	case TimeOffScheduleEveryYear:
 		return true
 	default:
 		return false
@@ -1357,6 +1705,45 @@ func (e RequestStatus) Valid() bool {
 	}
 }
 
+// Defines values for ShowAwayParamsWho.
+const (
+	ShowAwayParamsWhoAll     ShowAwayParamsWho = "all"
+	ShowAwayParamsWhoReports ShowAwayParamsWho = "reports"
+)
+
+// Valid indicates whether the value is a known member of the ShowAwayParamsWho enum.
+func (e ShowAwayParamsWho) Valid() bool {
+	switch e {
+	case ShowAwayParamsWhoAll:
+		return true
+	case ShowAwayParamsWhoReports:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DecideOnChangeJSONBodyStatus.
+const (
+	DecideOnChangeJSONBodyStatusApproved  DecideOnChangeJSONBodyStatus = "approved"
+	DecideOnChangeJSONBodyStatusCancelled DecideOnChangeJSONBodyStatus = "cancelled"
+	DecideOnChangeJSONBodyStatusRefused   DecideOnChangeJSONBodyStatus = "refused"
+)
+
+// Valid indicates whether the value is a known member of the DecideOnChangeJSONBodyStatus enum.
+func (e DecideOnChangeJSONBodyStatus) Valid() bool {
+	switch e {
+	case DecideOnChangeJSONBodyStatusApproved:
+		return true
+	case DecideOnChangeJSONBodyStatusCancelled:
+		return true
+	case DecideOnChangeJSONBodyStatusRefused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListLogParamsKind.
 const (
 	Changes ListLogParamsKind = "changes"
@@ -1369,6 +1756,33 @@ func (e ListLogParamsKind) Valid() bool {
 	case Changes:
 		return true
 	case Views:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ShowHeadcountParamsBy.
+const (
+	ShowHeadcountParamsByDepartment              ShowHeadcountParamsBy = "department"
+	ShowHeadcountParamsByDivision                ShowHeadcountParamsBy = "division"
+	ShowHeadcountParamsByEmploymentHistoryStatus ShowHeadcountParamsBy = "employmentHistoryStatus"
+	ShowHeadcountParamsByJobTitle                ShowHeadcountParamsBy = "jobTitle"
+	ShowHeadcountParamsByLocation                ShowHeadcountParamsBy = "location"
+)
+
+// Valid indicates whether the value is a known member of the ShowHeadcountParamsBy enum.
+func (e ShowHeadcountParamsBy) Valid() bool {
+	switch e {
+	case ShowHeadcountParamsByDepartment:
+		return true
+	case ShowHeadcountParamsByDivision:
+		return true
+	case ShowHeadcountParamsByEmploymentHistoryStatus:
+		return true
+	case ShowHeadcountParamsByJobTitle:
+		return true
+	case ShowHeadcountParamsByLocation:
 		return true
 	default:
 		return false
@@ -1978,6 +2392,39 @@ func (e ListTimeOffRequests200JSONResponseBodyAmountUnit) Valid() bool {
 	}
 }
 
+// Defines values for ListWhosOutParamsFilter.
+const (
+	Off ListWhosOutParamsFilter = "off"
+)
+
+// Valid indicates whether the value is a known member of the ListWhosOutParamsFilter enum.
+func (e ListWhosOutParamsFilter) Valid() bool {
+	switch e {
+	case Off:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWhosOut200JSONResponseBodyType.
+const (
+	ListWhosOut200JSONResponseBodyTypeHoliday ListWhosOut200JSONResponseBodyType = "holiday"
+	ListWhosOut200JSONResponseBodyTypeTimeOff ListWhosOut200JSONResponseBodyType = "timeOff"
+)
+
+// Valid indicates whether the value is a known member of the ListWhosOut200JSONResponseBodyType enum.
+func (e ListWhosOut200JSONResponseBodyType) Valid() bool {
+	switch e {
+	case ListWhosOut200JSONResponseBodyTypeHoliday:
+		return true
+	case ListWhosOut200JSONResponseBodyTypeTimeOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccountChoice defines model for AccountChoice.
 type AccountChoice struct {
 	// Email The address of the account, or null for none.
@@ -1992,6 +2439,45 @@ type AdjustTimeOffBalance struct {
 	TimeOffTypeId int                `json:"timeOffTypeId"`
 }
 
+// ApprovalChoice defines model for ApprovalChoice.
+type ApprovalChoice struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ApprovalRule defines model for ApprovalRule.
+type ApprovalRule struct {
+	Kind  ApprovalRuleKind `json:"kind"`
+	Steps []ApprovalStep   `json:"steps"`
+}
+
+// ApprovalRuleKind defines model for ApprovalRule.Kind.
+type ApprovalRuleKind string
+
+// ApprovalRules defines model for ApprovalRules.
+type ApprovalRules struct {
+	People []ApprovalChoice `json:"people"`
+	Roles  []ApprovalChoice `json:"roles"`
+	Rules  []ApprovalRule   `json:"rules"`
+}
+
+// ApprovalStep defines model for ApprovalStep.
+type ApprovalStep struct {
+	// All Whether every approver is needed. Otherwise the first answer counts.
+	All       bool       `json:"all"`
+	Approvers []Approver `json:"approvers"`
+}
+
+// Approver defines model for Approver.
+type Approver struct {
+	// Id The number of the account or the id of the role, and empty for managers.
+	Id   string       `json:"id"`
+	Kind ApproverKind `json:"kind"`
+}
+
+// ApproverKind defines model for Approver.Kind.
+type ApproverKind string
+
 // AvailableAction defines model for AvailableAction.
 type AvailableAction struct {
 	Fields *[]map[string]any      `json:"fields"`
@@ -2002,10 +2488,105 @@ type AvailableAction struct {
 // AvailableActionMethod defines model for AvailableAction.Method.
 type AvailableActionMethod string
 
+// Away defines model for Away.
+type Away struct {
+	Departments []AwayOption `json:"departments"`
+
+	// Feeds Whether people can read it in their calendar app.
+	Feeds bool `json:"feeds"`
+
+	// First The first day on which people see each other's absences.
+	First    openapi_types.Date `json:"first"`
+	HasMore  bool               `json:"hasMore"`
+	Holidays []struct {
+		End   openapi_types.Date `json:"end"`
+		Name  string             `json:"name"`
+		Start openapi_types.Date `json:"start"`
+	} `json:"holidays"`
+	Last      openapi_types.Date `json:"last"`
+	Locations []AwayOption       `json:"locations"`
+	People    []AwayPerson       `json:"people"`
+
+	// Reports Whether anyone reports to the person.
+	Reports bool `json:"reports"`
+
+	// Settings Only for administrators.
+	Settings *AwaySettings      `json:"settings"`
+	Today    openapi_types.Date `json:"today"`
+}
+
+// AwayFeed defines model for AwayFeed.
+type AwayFeed struct {
+	CreatedAt  time.Time  `json:"createdAt"`
+	LastUsedAt *time.Time `json:"lastUsedAt"`
+
+	// Team Everyone whom the person sees, or only their own time off.
+	Team bool `json:"team"`
+}
+
+// AwayOption defines model for AwayOption.
+type AwayOption struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// AwayPerson defines model for AwayPerson.
+type AwayPerson struct {
+	Absences []struct {
+		End openapi_types.Date `json:"end"`
+
+		// Parts The days of which only a part is taken.
+		Parts []openapi_types.Date `json:"parts"`
+		Start openapi_types.Date   `json:"start"`
+	} `json:"absences"`
+	Id    string  `json:"id"`
+	Name  string  `json:"name"`
+	Photo *string `json:"photo"`
+}
+
+// AwaySettings defines model for AwaySettings.
+type AwaySettings struct {
+	// Everyone Whether everyone who works here sees everyone, not only their team.
+	Everyone bool `json:"everyone"`
+
+	// Feeds Whether people can read it in their calendar app. Switching it off ends all addresses.
+	Feeds bool `json:"feeds"`
+}
+
 // ChangeCustomFieldListValueRequest defines model for ChangeCustomFieldListValueRequest.
 type ChangeCustomFieldListValueRequest struct {
 	Option                 *string `json:"option,omitempty"`
 	PreserveExistingOption *bool   `json:"preserveExistingOption,omitempty"`
+}
+
+// ChangeRequest defines model for ChangeRequest.
+type ChangeRequest struct {
+	Answer     string    `json:"answer"`
+	CanCancel  bool      `json:"canCancel"`
+	CreatedAt  time.Time `json:"createdAt"`
+	EmployeeId string    `json:"employeeId"`
+	Fields     []struct {
+		Asked *string `json:"asked"`
+		Name  string  `json:"name"`
+		Now   *string `json:"now"`
+		Type  string  `json:"type"`
+	} `json:"fields"`
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Note Only for the person and for whoever it waits for, as is the answer.
+	Note       string             `json:"note"`
+	State      ChangeRequestState `json:"state"`
+	WaitingFor []string           `json:"waitingFor"`
+}
+
+// ChangeRequestState defines model for ChangeRequest.State.
+type ChangeRequestState string
+
+// CommentPage defines model for CommentPage.
+type CommentPage struct {
+	Comments []WrittenComment `json:"comments"`
+	HasMore  bool             `json:"hasMore"`
 }
 
 // Credentials defines model for Credentials.
@@ -2271,6 +2852,38 @@ type EmployeeCursorPaginationQueryObject struct {
 	Limit  *int    `json:"limit,omitempty"`
 }
 
+// EmployeeFileFolder defines model for EmployeeFileFolder.
+type EmployeeFileFolder struct {
+	Archived  bool               `json:"archived"`
+	CanEdit   bool               `json:"canEdit"`
+	CanUpload bool               `json:"canUpload"`
+	Files     []EmployeeFileItem `json:"files"`
+	Id        string             `json:"id"`
+	IsMedical bool               `json:"isMedical"`
+	Name      string             `json:"name"`
+	Slug      string             `json:"slug"`
+}
+
+// EmployeeFileItem defines model for EmployeeFileItem.
+type EmployeeFileItem struct {
+	CanEdit           bool      `json:"canEdit"`
+	CategoryId        string    `json:"categoryId"`
+	CreatedAt         time.Time `json:"createdAt"`
+	CreatedBy         string    `json:"createdBy"`
+	Id                string    `json:"id"`
+	Name              string    `json:"name"`
+	OriginalFileName  string    `json:"originalFileName"`
+	ShareWithEmployee bool      `json:"shareWithEmployee"`
+	Size              int       `json:"size"`
+}
+
+// EmployeeFilePatch defines model for EmployeeFilePatch.
+type EmployeeFilePatch struct {
+	CategoryId        *string `json:"categoryId,omitempty"`
+	Name              *string `json:"name,omitempty"`
+	ShareWithEmployee *bool   `json:"shareWithEmployee,omitempty"`
+}
+
 // EmployeeFileUpdate defines model for EmployeeFileUpdate.
 type EmployeeFileUpdate struct {
 	CategoryId         *int                                  `json:"categoryId,omitempty"`
@@ -2284,6 +2897,22 @@ type EmployeeFileUpdateShareWithEmployee string
 
 // EmployeeFileUpdateShareWithEmployees defines model for EmployeeFileUpdate.ShareWithEmployees.
 type EmployeeFileUpdateShareWithEmployees string
+
+// EmployeeFileUploaded defines model for EmployeeFileUploaded.
+type EmployeeFileUploaded struct {
+	CategoryId        string `json:"categoryId"`
+	Id                string `json:"id"`
+	Name              string `json:"name"`
+	OriginalFileName  string `json:"originalFileName"`
+	ShareWithEmployee bool   `json:"shareWithEmployee"`
+	Size              int    `json:"size"`
+}
+
+// EmployeeFilesResponse defines model for EmployeeFilesResponse.
+type EmployeeFilesResponse struct {
+	Categories []EmployeeFileFolder `json:"categories"`
+	EmployeeId string               `json:"employeeId"`
+}
 
 // EmployeeOptionalField defines model for EmployeeOptionalField.
 type EmployeeOptionalField string
@@ -2305,6 +2934,45 @@ type Error struct {
 		// Message For people, in English.
 		Message string `json:"message"`
 	} `json:"error"`
+}
+
+// FileCategory defines model for FileCategory.
+type FileCategory struct {
+	Archived  bool   `json:"archived"`
+	FileCount int    `json:"fileCount"`
+	Id        string `json:"id"`
+	IsMedical bool   `json:"isMedical"`
+	Name      string `json:"name"`
+	Slug      string `json:"slug"`
+}
+
+// FileCategoryCreate defines model for FileCategoryCreate.
+type FileCategoryCreate struct {
+	IsMedical *bool  `json:"isMedical,omitempty"`
+	Name      string `json:"name"`
+}
+
+// FileCategoryCreated defines model for FileCategoryCreated.
+type FileCategoryCreated struct {
+	Archived  bool   `json:"archived"`
+	Id        string `json:"id"`
+	IsMedical bool   `json:"isMedical"`
+	Name      string `json:"name"`
+	Slug      string `json:"slug"`
+}
+
+// FileCategoryList defines model for FileCategoryList.
+type FileCategoryList struct {
+	CanManage  bool           `json:"canManage"`
+	CanMedical bool           `json:"canMedical"`
+	Categories []FileCategory `json:"categories"`
+}
+
+// FileCategoryUpdate defines model for FileCategoryUpdate.
+type FileCategoryUpdate struct {
+	Archived  bool   `json:"archived"`
+	IsMedical *bool  `json:"isMedical,omitempty"`
+	Name      string `json:"name"`
 }
 
 // GetEmployeeResponse defines model for GetEmployeeResponse.
@@ -2669,6 +3337,38 @@ type GetEmployeesResponseObject struct {
 	Meta CursorPagedResponseMetadata            `json:"meta"`
 }
 
+// GoalCounts defines model for GoalCounts.
+type GoalCounts struct {
+	Closed     int `json:"closed"`
+	Completed  int `json:"completed"`
+	InProgress int `json:"inProgress"`
+}
+
+// GoalDetails defines model for GoalDetails.
+type GoalDetails struct {
+	// AlignedWith The goal that this one helps with. Null also if the person may not see it.
+	AlignedWith  *GoalPerson         `json:"alignedWith"`
+	Comments     int                 `json:"comments"`
+	CompletedOn  *openapi_types.Date `json:"completedOn"`
+	Description  string              `json:"description"`
+	DueDate      openapi_types.Date  `json:"dueDate"`
+	EmployeeId   string              `json:"employeeId"`
+	EmployeeName string              `json:"employeeName"`
+	Id           string              `json:"id"`
+
+	// Milestones How many there are. Without any, the progress is set by hand.
+	Milestones      int        `json:"milestones"`
+	MilestonesDone  int        `json:"milestonesDone"`
+	PercentComplete int        `json:"percentComplete"`
+	Rights          GoalRights `json:"rights"`
+
+	// SharedWith Without the owner.
+	SharedWith []GoalPerson `json:"sharedWith"`
+	State      GoalState    `json:"state"`
+	Steps      []GoalStep   `json:"steps"`
+	Title      string       `json:"title"`
+}
+
 // GoalFiltersV11 defines model for GoalFiltersV1_1.
 type GoalFiltersV11 struct {
 	Filters *[]struct {
@@ -2688,19 +3388,94 @@ type GoalFiltersV11 struct {
 // GoalFiltersV11FiltersId defines model for GoalFiltersV11.Filters.Id.
 type GoalFiltersV11FiltersId string
 
+// GoalLine defines model for GoalLine.
+type GoalLine struct {
+	Comments     int                 `json:"comments"`
+	CompletedOn  *openapi_types.Date `json:"completedOn"`
+	DueDate      openapi_types.Date  `json:"dueDate"`
+	EmployeeId   string              `json:"employeeId"`
+	EmployeeName string              `json:"employeeName"`
+	Id           string              `json:"id"`
+
+	// Milestones How many there are. Without any, the progress is set by hand.
+	Milestones      int       `json:"milestones"`
+	MilestonesDone  int       `json:"milestonesDone"`
+	PercentComplete int       `json:"percentComplete"`
+	State           GoalState `json:"state"`
+	Title           string    `json:"title"`
+}
+
+// GoalPage defines model for GoalPage.
+type GoalPage struct {
+	CanAlign  bool       `json:"canAlign"`
+	CanCreate bool       `json:"canCreate"`
+	Counts    GoalCounts `json:"counts"`
+	Goals     []GoalLine `json:"goals"`
+	HasMore   bool       `json:"hasMore"`
+}
+
+// GoalPerson defines model for GoalPerson.
+type GoalPerson struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GoalRights defines model for GoalRights.
+type GoalRights struct {
+	CanAlign       bool `json:"canAlign"`
+	CanComment     bool `json:"canComment"`
+	CanDelete      bool `json:"canDelete"`
+	CanEdit        bool `json:"canEdit"`
+	CanReopen      bool `json:"canReopen"`
+	CanSetProgress bool `json:"canSetProgress"`
+	CanShare       bool `json:"canShare"`
+}
+
+// GoalState defines model for GoalState.
+type GoalState string
+
+// GoalStep defines model for GoalStep.
+type GoalStep struct {
+	Done  bool   `json:"done"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+}
+
 // Grant defines model for Grant.
 type Grant struct {
 	// Field The name of a field, or * for all.
-	Field string     `json:"field"`
+	Field string `json:"field"`
+
+	// Level ask is to change it if someone approves, and only for some fields of one's own record.
 	Level GrantLevel `json:"level"`
 	Scope GrantScope `json:"scope"`
 }
 
-// GrantLevel defines model for Grant.Level.
+// GrantLevel ask is to change it if someone approves, and only for some fields of one's own record.
 type GrantLevel string
 
 // GrantScope defines model for Grant.Scope.
 type GrantScope string
+
+// Headcount defines model for Headcount.
+type Headcount struct {
+	Day    openapi_types.Date `json:"day"`
+	Groups []struct {
+		Count int `json:"count"`
+
+		// Name Null for people without a value.
+		Name *string `json:"name"`
+	} `json:"groups"`
+
+	// LeftOut People of whom the reader may not see what is needed to count them.
+	LeftOut int `json:"leftOut"`
+	Months  []struct {
+		Count int                `json:"count"`
+		Day   openapi_types.Date `json:"day"`
+	} `json:"months"`
+	Today openapi_types.Date `json:"today"`
+	Total int                `json:"total"`
+}
 
 // Health defines model for Health.
 type Health struct {
@@ -2910,6 +3685,14 @@ type ListFieldValues struct {
 // ListFieldValuesOptionsArchived defines model for ListFieldValues.Options.Archived.
 type ListFieldValuesOptionsArchived string
 
+// ListToSave defines model for ListToSave.
+type ListToSave struct {
+	// Choices What a list shows.
+	Choices ReportChoices `json:"choices"`
+	Name    string        `json:"name"`
+	Shared  bool          `json:"shared"`
+}
+
 // LogEntry defines model for LogEntry.
 type LogEntry struct {
 	// Account The account that it is about.
@@ -2944,9 +3727,35 @@ type LogPerson struct {
 	Name *string `json:"name"`
 }
 
+// Move defines model for Move.
+type Move struct {
+	Day    openapi_types.Date `json:"day"`
+	Id     string             `json:"id"`
+	Name   *string            `json:"name"`
+	Reason *string            `json:"reason"`
+	Type   *string            `json:"type"`
+}
+
+// Moves defines model for Moves.
+type Moves struct {
+	Count   int    `json:"count"`
+	HasMore bool   `json:"hasMore"`
+	LeftOut int    `json:"leftOut"`
+	People  []Move `json:"people"`
+}
+
 // NewId defines model for NewId.
 type NewId struct {
 	Id string `json:"id"`
+}
+
+// NewStandIn defines model for NewStandIn.
+type NewStandIn struct {
+	// EmployeeId Who is away. Without it, whoever asks.
+	EmployeeId *string            `json:"employeeId,omitempty"`
+	Ends       openapi_types.Date `json:"ends"`
+	StandInId  string             `json:"standInId"`
+	Starts     openapi_types.Date `json:"starts"`
 }
 
 // NewToken defines model for NewToken.
@@ -2965,6 +3774,9 @@ type OwnAccess struct {
 	// EmployeeId The person's own employee record.
 	EmployeeId  *string      `json:"employeeId"`
 	Permissions []Permission `json:"permissions"`
+
+	// Reports Whether the person sees anyone else, whom reports are for.
+	Reports bool `json:"reports"`
 }
 
 // PagedResponse defines model for PagedResponse.
@@ -3001,6 +3813,8 @@ type PostNewEmployeeFileCategory = []string
 type Profile struct {
 	// Account Null unless the person can set it.
 	Account       *LinkedAccount `json:"account"`
+	CanSeeFiles   bool           `json:"canSeeFiles"`
+	CanSeeGoals   bool           `json:"canSeeGoals"`
 	CanSeeTimeOff bool           `json:"canSeeTimeOff"`
 	CanSetAccount bool           `json:"canSetAccount"`
 
@@ -3014,6 +3828,8 @@ type Profile struct {
 
 // ProfileField defines model for ProfileField.
 type ProfileField struct {
+	// Asks The person can ask to change it.
+	Asks     bool             `json:"asks"`
 	Editable bool             `json:"editable"`
 	Group    string           `json:"group"`
 	Name     string           `json:"name"`
@@ -3050,6 +3866,70 @@ type ReorderCustomTableFieldsRequest struct {
 	Id      *int  `json:"id,omitempty"`
 }
 
+// ReportChoices What a list shows.
+type ReportChoices struct {
+	// Day Whose values count, or empty for today.
+	Day     *string         `json:"day,omitempty"`
+	Down    *bool           `json:"down,omitempty"`
+	Fields  []string        `json:"fields"`
+	Filters *[]ReportFilter `json:"filters,omitempty"`
+
+	// Sort A field, or empty.
+	Sort *string `json:"sort,omitempty"`
+
+	// Who Those who work here on the day, or all.
+	Who ReportChoicesWho `json:"who"`
+}
+
+// ReportChoicesWho Those who work here on the day, or all.
+type ReportChoicesWho string
+
+// ReportField defines model for ReportField.
+type ReportField struct {
+	Group   string `json:"group"`
+	Name    string `json:"name"`
+	Options []struct {
+		Label string `json:"label"`
+		Value string `json:"value"`
+	} `json:"options"`
+	Type string `json:"type"`
+}
+
+// ReportFields defines model for ReportFields.
+type ReportFields struct {
+	Fields []ReportField      `json:"fields"`
+	Today  openapi_types.Date `json:"today"`
+}
+
+// ReportFilter A field with one kind of test.
+type ReportFilter struct {
+	// Any One of several values of a list: ids for the company's own lists, names for others.
+	Any      *[]string           `json:"any,omitempty"`
+	Contains *string             `json:"contains,omitempty"`
+	Field    string              `json:"field"`
+	From     *openapi_types.Date `json:"from,omitempty"`
+	Given    *bool               `json:"given,omitempty"`
+	To       *openapi_types.Date `json:"to,omitempty"`
+}
+
+// ReportRow defines model for ReportRow.
+type ReportRow struct {
+	// Hidden The places of the values that the reader may not see.
+	Hidden []int     `json:"hidden"`
+	Id     string    `json:"id"`
+	Values []*string `json:"values"`
+}
+
+// ReportRows defines model for ReportRows.
+type ReportRows struct {
+	HasMore bool `json:"hasMore"`
+
+	// LeftOut People who are missing because the reader may not see a value that decides.
+	LeftOut int         `json:"leftOut"`
+	Rows    []ReportRow `json:"rows"`
+	Total   int         `json:"total"`
+}
+
 // Role defines model for Role.
 type Role struct {
 	Access []Grant `json:"access"`
@@ -3077,9 +3957,18 @@ type RoleChange struct {
 
 // RoleField defines model for RoleField.
 type RoleField struct {
+	Askable  bool   `json:"askable"`
 	Editable bool   `json:"editable"`
 	Group    string `json:"group"`
 	Name     string `json:"name"`
+}
+
+// RoleFileCategory defines model for RoleFileCategory.
+type RoleFileCategory struct {
+	Archived  bool   `json:"archived"`
+	Id        string `json:"id"`
+	IsMedical bool   `json:"isMedical"`
+	Name      string `json:"name"`
 }
 
 // RoleMember defines model for RoleMember.
@@ -3093,14 +3982,36 @@ type RoleMember struct {
 
 // Roles defines model for Roles.
 type Roles struct {
-	Fields      []RoleField  `json:"fields"`
-	Permissions []Permission `json:"permissions"`
-	Roles       []Role       `json:"roles"`
+	Fields         []RoleField        `json:"fields"`
+	FileCategories []RoleFileCategory `json:"fileCategories"`
+	Permissions    []Permission       `json:"permissions"`
+	Roles          []Role             `json:"roles"`
+}
+
+// SavedList defines model for SavedList.
+type SavedList struct {
+	// Choices What a list shows.
+	Choices  ReportChoices `json:"choices"`
+	Editable bool          `json:"editable"`
+	Id       string        `json:"id"`
+	Name     string        `json:"name"`
+	Own      bool          `json:"own"`
+	Owner    string        `json:"owner"`
+
+	// Shared Everyone who can open reports sees it.
+	Shared bool `json:"shared"`
 }
 
 // Session defines model for Session.
 type Session struct {
 	User *User `json:"user"`
+}
+
+// SharedGoals defines model for SharedGoals.
+type SharedGoals struct {
+	Counts  GoalCounts `json:"counts"`
+	Goals   []GoalLine `json:"goals"`
+	HasMore bool       `json:"hasMore"`
 }
 
 // SignIn defines model for SignIn.
@@ -3114,6 +4025,29 @@ type SignIn struct {
 type SignedOut struct {
 	// Url Where to go on to sign out at the provider too, or empty.
 	Url string `json:"url"`
+}
+
+// StandIn defines model for StandIn.
+type StandIn struct {
+	Employee StandInPerson      `json:"employee"`
+	Ends     openapi_types.Date `json:"ends"`
+	Id       int                `json:"id"`
+	StandIn  StandInPerson      `json:"standIn"`
+	Starts   openapi_types.Date `json:"starts"`
+}
+
+// StandInPerson defines model for StandInPerson.
+type StandInPerson struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// StandIns defines model for StandIns.
+type StandIns struct {
+	UnderscoreLinks struct {
+		Next *string `json:"next,omitempty"`
+	} `json:"_links"`
+	Results []StandIn `json:"results"`
 }
 
 // TableName defines model for TableName.
@@ -3185,16 +4119,66 @@ type TimeOff struct {
 	Balances []TimeOffBalance `json:"balances"`
 	CanEdit  bool             `json:"canEdit"`
 
+	// Hired The hire date, for whoever may give a policy and see it.
+	Hired *string `json:"hired"`
+
 	// Policies Those that can be given. Empty for whoever can't.
 	Policies []TimeOffChoice    `json:"policies"`
 	Today    openapi_types.Date `json:"today"`
 }
 
+// TimeOffAsked defines model for TimeOffAsked.
+type TimeOffAsked struct {
+	After  *string `json:"after"`
+	Answer string  `json:"answer"`
+
+	// Away Who else is away on these days, of the people whom the approver may see. Only in the list of what waits, and missing if it can't be known for all days.
+	Away *struct {
+		More  int      `json:"more"`
+		Names []string `json:"names"`
+	} `json:"away"`
+	Before    *string   `json:"before"`
+	CanCancel bool      `json:"canCancel"`
+	CanChange bool      `json:"canChange"`
+	CanDecide bool      `json:"canDecide"`
+	CreatedAt time.Time `json:"createdAt"`
+	Days      []struct {
+		Amount string             `json:"amount"`
+		Date   openapi_types.Date `json:"date"`
+	} `json:"days"`
+	EmployeeId string             `json:"employeeId"`
+	End        openapi_types.Date `json:"end"`
+	Id         string             `json:"id"`
+	Name       string             `json:"name"`
+	Note       string             `json:"note"`
+	Start      openapi_types.Date `json:"start"`
+	State      TimeOffAskedState  `json:"state"`
+	Total      string             `json:"total"`
+	TypeId     string             `json:"typeId"`
+	TypeName   string             `json:"typeName"`
+	Units      TimeOffAskedUnits  `json:"units"`
+	WaitingFor []string           `json:"waitingFor"`
+}
+
+// TimeOffAskedState defines model for TimeOffAsked.State.
+type TimeOffAskedState string
+
+// TimeOffAskedUnits defines model for TimeOffAsked.Units.
+type TimeOffAskedUnits string
+
 // TimeOffBalance defines model for TimeOffBalance.
 type TimeOffBalance struct {
+	// Archived Whether the category is archived, so that nobody can ask for more of it.
+	Archived bool `json:"archived"`
+
 	// Balance A decimal with two places.
-	Balance    string                    `json:"balance"`
+	Balance string `json:"balance"`
+
+	// ByHours Whether the policy counts hours of work today.
+	ByHours    bool                      `json:"byHours"`
+	Expiring   *TimeOffChange            `json:"expiring"`
 	Name       string                    `json:"name"`
+	Next       *TimeOffChange            `json:"next"`
 	PolicyId   *string                   `json:"policyId"`
 	PolicyKind *TimeOffBalancePolicyKind `json:"policyKind"`
 	PolicyName *string                   `json:"policyName"`
@@ -3211,13 +4195,27 @@ type TimeOffBalancePolicyKind string
 // TimeOffBalanceUnits defines model for TimeOffBalance.Units.
 type TimeOffBalanceUnits string
 
+// TimeOffChange defines model for TimeOffChange.
+type TimeOffChange struct {
+	Amount string `json:"amount"`
+	Date   string `json:"date"`
+}
+
 // TimeOffChoice defines model for TimeOffChoice.
 type TimeOffChoice struct {
-	Id       string `json:"id"`
-	Name     string `json:"name"`
-	TypeId   string `json:"typeId"`
-	TypeName string `json:"typeName"`
+	Id       string             `json:"id"`
+	Kind     TimeOffChoiceKind  `json:"kind"`
+	Name     string             `json:"name"`
+	TypeId   string             `json:"typeId"`
+	TypeName string             `json:"typeName"`
+	Units    TimeOffChoiceUnits `json:"units"`
 }
+
+// TimeOffChoiceKind defines model for TimeOffChoice.Kind.
+type TimeOffChoiceKind string
+
+// TimeOffChoiceUnits defines model for TimeOffChoice.Units.
+type TimeOffChoiceUnits string
 
 // TimeOffEntry defines model for TimeOffEntry.
 type TimeOffEntry struct {
@@ -3228,13 +4226,38 @@ type TimeOffEntry struct {
 	Balance string             `json:"balance"`
 	By      *string            `json:"by"`
 	Date    openapi_types.Date `json:"date"`
+	From    *string            `json:"from"`
+	Hours   *string            `json:"hours"`
 	Id      string             `json:"id"`
 	Kind    TimeOffEntryKind   `json:"kind"`
 	Note    string             `json:"note"`
+	To      *string            `json:"to"`
 }
 
 // TimeOffEntryKind defines model for TimeOffEntry.Kind.
 type TimeOffEntryKind string
+
+// TimeOffExample defines model for TimeOffExample.
+type TimeOffExample struct {
+	Entries []struct {
+		Amount  string                    `json:"amount"`
+		Balance string                    `json:"balance"`
+		Date    string                    `json:"date"`
+		From    *string                   `json:"from"`
+		Kind    TimeOffExampleEntriesKind `json:"kind"`
+		To      *string                   `json:"to"`
+	} `json:"entries"`
+	HasMore bool `json:"hasMore"`
+}
+
+// TimeOffExampleEntriesKind defines model for TimeOffExample.Entries.Kind.
+type TimeOffExampleEntriesKind string
+
+// TimeOffExampleAsked defines model for TimeOffExampleAsked.
+type TimeOffExampleAsked struct {
+	Schedule TimeOffSchedule `json:"schedule"`
+	Start    string          `json:"start"`
+}
 
 // TimeOffHistory defines model for TimeOffHistory.
 type TimeOffHistory struct {
@@ -3249,15 +4272,52 @@ type TimeOffHistory struct {
 // TimeOffHistoryEventType defines model for TimeOffHistory.EventType.
 type TimeOffHistoryEventType string
 
+// TimeOffHours defines model for TimeOffHours.
+type TimeOffHours struct {
+	// Day The last day that the hours are for.
+	Day   string `json:"day"`
+	Hours string `json:"hours"`
+}
+
+// TimeOffLevel defines model for TimeOffLevel.
+type TimeOffLevel struct {
+	// After How long after service began the level starts.
+	After int `json:"after"`
+
+	// Amount A number with at most 4 decimals, in the units of the category.
+	Amount string `json:"amount"`
+
+	// Carry How much may carry over. Without it all does.
+	Carry *string `json:"carry,omitempty"`
+
+	// Most The highest balance. Without it there is none.
+	Most *string `json:"most,omitempty"`
+
+	// PerHours The hours of work that earn the amount. Only for hour.
+	PerHours *string          `json:"perHours,omitempty"`
+	Unit     TimeOffLevelUnit `json:"unit"`
+}
+
+// TimeOffLevelUnit defines model for TimeOffLevel.Unit.
+type TimeOffLevelUnit string
+
 // TimeOffPolicy defines model for TimeOffPolicy.
 type TimeOffPolicy struct {
-	Archived bool              `json:"archived"`
-	Id       string            `json:"id"`
-	Kind     TimeOffPolicyKind `json:"kind"`
-	Name     string            `json:"name"`
+	Archived bool `json:"archived"`
+
+	// Below How far below zero a balance may go, in the units of the category.
+	Below string            `json:"below"`
+	Id    string            `json:"id"`
+	Kind  TimeOffPolicyKind `json:"kind"`
+	Name  string            `json:"name"`
 
 	// People How many have it.
-	People int `json:"people"`
+	People  int `json:"people"`
+	Planned *struct {
+		From     string          `json:"from"`
+		Schedule TimeOffSchedule `json:"schedule"`
+	} `json:"planned"`
+	Schedule *TimeOffSchedule `json:"schedule"`
 }
 
 // TimeOffPolicyKind defines model for TimeOffPolicy.Kind.
@@ -3265,18 +4325,60 @@ type TimeOffPolicyKind string
 
 // TimeOffPolicyChange defines model for TimeOffPolicyChange.
 type TimeOffPolicyChange struct {
-	Archived bool   `json:"archived"`
-	Name     string `json:"name"`
+	Archived bool    `json:"archived"`
+	Below    *string `json:"below,omitempty"`
+
+	// From The first day of the schedule, today or later.
+	From     *string          `json:"from,omitempty"`
+	Name     string           `json:"name"`
+	Schedule *TimeOffSchedule `json:"schedule,omitempty"`
 }
 
 // TimeOffPolicyNew defines model for TimeOffPolicyNew.
 type TimeOffPolicyNew struct {
-	Kind TimeOffPolicyNewKind `json:"kind"`
-	Name string               `json:"name"`
+	Below    *string              `json:"below,omitempty"`
+	Kind     TimeOffPolicyNewKind `json:"kind"`
+	Name     string               `json:"name"`
+	Schedule *TimeOffSchedule     `json:"schedule,omitempty"`
 }
 
 // TimeOffPolicyNewKind defines model for TimeOffPolicyNew.Kind.
 type TimeOffPolicyNewKind string
+
+// TimeOffPreview defines model for TimeOffPreview.
+type TimeOffPreview struct {
+	After  *string `json:"after"`
+	Before *string `json:"before"`
+	Below  string  `json:"below"`
+	Days   []struct {
+		Amount  string             `json:"amount"`
+		Date    openapi_types.Date `json:"date"`
+		Full    string             `json:"full"`
+		Holiday *string            `json:"holiday"`
+	} `json:"days"`
+	Problem    *TimeOffPreviewProblem `json:"problem"`
+	ProblemDay *openapi_types.Date    `json:"problemDay"`
+	Total      string                 `json:"total"`
+	Units      TimeOffPreviewUnits    `json:"units"`
+}
+
+// TimeOffPreviewProblem defines model for TimeOffPreview.Problem.
+type TimeOffPreviewProblem string
+
+// TimeOffPreviewUnits defines model for TimeOffPreview.Units.
+type TimeOffPreviewUnits string
+
+// TimeOffPreviewRequest defines model for TimeOffPreviewRequest.
+type TimeOffPreviewRequest struct {
+	Days *[]struct {
+		Amount string             `json:"amount"`
+		Date   openapi_types.Date `json:"date"`
+	} `json:"days,omitempty"`
+	End      openapi_types.Date `json:"end"`
+	Replaces *string            `json:"replaces,omitempty"`
+	Start    openapi_types.Date `json:"start"`
+	TypeId   string             `json:"typeId"`
+}
 
 // TimeOffRequest defines model for TimeOffRequest.
 type TimeOffRequest struct {
@@ -3301,6 +4403,38 @@ type TimeOffRequestNotesFrom string
 
 // TimeOffRequestStatus defines model for TimeOffRequest.Status.
 type TimeOffRequestStatus string
+
+// TimeOffSchedule defines model for TimeOffSchedule.
+type TimeOffSchedule struct {
+	// Anchor A Monday on which a period of two weeks starts.
+	Anchor *string `json:"anchor,omitempty"`
+
+	// CarryOver The month and day of the carry-over, such as 01-01.
+	CarryOver string `json:"carryOver"`
+
+	// Early Adds the time on the first day of a period, not on its last.
+	Early *bool                `json:"early,omitempty"`
+	Every TimeOffScheduleEvery `json:"every"`
+
+	// FullFirst The first period counts in full.
+	FullFirst *bool          `json:"fullFirst,omitempty"`
+	Levels    []TimeOffLevel `json:"levels"`
+
+	// NextPeriod A new level counts from the next period.
+	NextPeriod *bool `json:"nextPeriod,omitempty"`
+
+	// Reset A balance below zero starts again at zero then.
+	Reset *bool `json:"reset,omitempty"`
+}
+
+// TimeOffScheduleEvery defines model for TimeOffSchedule.Every.
+type TimeOffScheduleEvery string
+
+// TimeOffStart defines model for TimeOffStart.
+type TimeOffStart struct {
+	PolicyId string `json:"policyId"`
+	Start    string `json:"start"`
+}
 
 // TimeOffType defines model for TimeOffType.
 type TimeOffType struct {
@@ -3470,6 +4604,16 @@ type Workdays struct {
 	Hours float32 `json:"hours"`
 }
 
+// WrittenComment defines model for WrittenComment.
+type WrittenComment struct {
+	At        time.Time `json:"at"`
+	Author    *string   `json:"author"`
+	CanDelete bool      `json:"canDelete"`
+	CanEdit   bool      `json:"canEdit"`
+	Id        string    `json:"id"`
+	Text      string    `json:"text"`
+}
+
 // YearHoliday defines model for YearHoliday.
 type YearHoliday struct {
 	// Applies Whether the person who asks has it. Null without an employee record.
@@ -3544,6 +4688,76 @@ type Request struct {
 // RequestStatus defines model for Request.Status.
 type RequestStatus string
 
+// ChangeApprovalRuleJSONBody defines body for ChangeApprovalRule for application/json ContentType.
+type ChangeApprovalRuleJSONBody struct {
+	Steps []ApprovalStep `json:"steps"`
+}
+
+// ShowAwayParams defines parameters for ShowAway.
+type ShowAwayParams struct {
+	Month      *string            `form:"month,omitempty" json:"month,omitempty"`
+	Who        *ShowAwayParamsWho `form:"who,omitempty" json:"who,omitempty"`
+	Department *string            `form:"department,omitempty" json:"department,omitempty"`
+	Location   *string            `form:"location,omitempty" json:"location,omitempty"`
+	Page       *int               `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ShowAwayParamsWho defines parameters for ShowAway.
+type ShowAwayParamsWho string
+
+// CreateAwayFeedJSONBody defines body for CreateAwayFeed for application/json ContentType.
+type CreateAwayFeedJSONBody struct {
+	Language string `json:"language"`
+	Team     bool   `json:"team"`
+}
+
+// ListWaitingChangesParams defines parameters for ListWaitingChanges.
+type ListWaitingChangesParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// DecideOnChangeJSONBody defines body for DecideOnChange for application/json ContentType.
+type DecideOnChangeJSONBody struct {
+	Note   *string                      `json:"note,omitempty"`
+	Status DecideOnChangeJSONBodyStatus `json:"status"`
+}
+
+// DecideOnChangeJSONBodyStatus defines model for DecideOnChangeJSONBody.Status.
+type DecideOnChangeJSONBodyStatus string
+
+// ChangeDetailsJSONBody defines body for ChangeDetails for application/json ContentType.
+type ChangeDetailsJSONBody struct {
+	Fields map[string]*string `json:"fields"`
+
+	// Note Without one, the note of what already waits stays.
+	Note *string `json:"note,omitempty"`
+}
+
+// UploadOwnEmployeeFileMultipartBody defines body for UploadOwnEmployeeFile for multipart/form-data ContentType.
+type UploadOwnEmployeeFileMultipartBody struct {
+	Category string             `json:"category"`
+	File     openapi_types.File `json:"file"`
+	FileName *string            `json:"fileName,omitempty"`
+	Share    *string            `json:"share,omitempty"`
+}
+
+// ListGoalsOfParams defines parameters for ListGoalsOf.
+type ListGoalsOfParams struct {
+	State *GoalState `form:"state,omitempty" json:"state,omitempty"`
+	Page  *int       `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// GetTimeOffParams defines parameters for GetTimeOff.
+type GetTimeOffParams struct {
+	// On The day of the balances. Without it, today.
+	On *string `form:"on,omitempty" json:"on,omitempty"`
+}
+
+// ListTimeOffAskedParams defines parameters for ListTimeOffAsked.
+type ListTimeOffAskedParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // GetTimeOffEntriesParams defines parameters for GetTimeOffEntries.
 type GetTimeOffEntriesParams struct {
 	Page *int `form:"page,omitempty" json:"page,omitempty"`
@@ -3553,6 +4767,17 @@ type GetTimeOffEntriesParams struct {
 type GetWorkdaysParams struct {
 	Start openapi_types.Date `form:"start" json:"start"`
 	End   openapi_types.Date `form:"end" json:"end"`
+}
+
+// ListSharedGoalsParams defines parameters for ListSharedGoals.
+type ListSharedGoalsParams struct {
+	State *GoalState `form:"state,omitempty" json:"state,omitempty"`
+	Page  *int       `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListCommentsParams defines parameters for ListComments.
+type ListCommentsParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // GetHolidaysParams defines parameters for GetHolidays.
@@ -3596,6 +4821,53 @@ type SignedOutParams struct {
 type StartSingleSignOnParams struct {
 	// Return The page to open afterwards, a path on this site.
 	Return *string `form:"return,omitempty" json:"return,omitempty"`
+}
+
+// ExportReportJSONBody defines body for ExportReport for application/json ContentType.
+type ExportReportJSONBody struct {
+	// Choices What a list shows.
+	Choices  ReportChoices `json:"choices"`
+	Language string        `json:"language"`
+}
+
+// ShowHeadcountParams defines parameters for ShowHeadcount.
+type ShowHeadcountParams struct {
+	Day *openapi_types.Date    `form:"day,omitempty" json:"day,omitempty"`
+	By  *ShowHeadcountParamsBy `form:"by,omitempty" json:"by,omitempty"`
+}
+
+// ShowHeadcountParamsBy defines parameters for ShowHeadcount.
+type ShowHeadcountParamsBy string
+
+// ListJoinersParams defines parameters for ListJoiners.
+type ListJoinersParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+	To   openapi_types.Date `form:"to" json:"to"`
+	Page *int               `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListLeaversParams defines parameters for ListLeavers.
+type ListLeaversParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+	To   openapi_types.Date `form:"to" json:"to"`
+	Page *int               `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// RunReportJSONBody defines body for RunReport for application/json ContentType.
+type RunReportJSONBody struct {
+	// Choices What a list shows.
+	Choices ReportChoices `json:"choices"`
+	Page    int           `json:"page"`
+}
+
+// ListStandInsParams defines parameters for ListStandIns.
+type ListStandInsParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListTimeOffWaitingParams defines parameters for ListTimeOffWaiting.
+type ListTimeOffWaitingParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // ListEmployeesParams defines parameters for ListEmployees.
@@ -4066,6 +5338,19 @@ type ListTimeOffRequestsParamsAction string
 // ListTimeOffRequests200JSONResponseBodyAmountUnit defines model for ListTimeOffRequests200JSONResponseBody.Amount.Unit.
 type ListTimeOffRequests200JSONResponseBodyAmountUnit string
 
+// ListWhosOutParams defines parameters for ListWhosOut.
+type ListWhosOutParams struct {
+	Start  *openapi_types.Date      `form:"start,omitempty" json:"start,omitempty"`
+	End    *openapi_types.Date      `form:"end,omitempty" json:"end,omitempty"`
+	Filter *ListWhosOutParamsFilter `form:"filter,omitempty" json:"filter,omitempty"`
+}
+
+// ListWhosOutParamsFilter defines parameters for ListWhosOut.
+type ListWhosOutParamsFilter string
+
+// ListWhosOut200JSONResponseBodyType defines model for ListWhosOut200JSONResponseBody.Type.
+type ListWhosOut200JSONResponseBodyType string
+
 // ListWhosOutV1Params defines parameters for ListWhosOutV1.
 type ListWhosOutV1Params struct {
 	Start             openapi_types.Date `form:"start" json:"start"`
@@ -4105,11 +5390,59 @@ type GetGoalsAggregateV12Params struct {
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 }
 
+// ChangeApprovalRuleJSONRequestBody defines body for ChangeApprovalRule for application/json ContentType.
+type ChangeApprovalRuleJSONRequestBody ChangeApprovalRuleJSONBody
+
+// CreateAwayFeedJSONRequestBody defines body for CreateAwayFeed for application/json ContentType.
+type CreateAwayFeedJSONRequestBody CreateAwayFeedJSONBody
+
+// SetAwaySettingsJSONRequestBody defines body for SetAwaySettings for application/json ContentType.
+type SetAwaySettingsJSONRequestBody = AwaySettings
+
+// DecideOnChangeJSONRequestBody defines body for DecideOnChange for application/json ContentType.
+type DecideOnChangeJSONRequestBody DecideOnChangeJSONBody
+
 // SetDirectoryFieldsJSONRequestBody defines body for SetDirectoryFields for application/json ContentType.
 type SetDirectoryFieldsJSONRequestBody = DirectoryFields
 
 // SetEmployeeAccountJSONRequestBody defines body for SetEmployeeAccount for application/json ContentType.
 type SetEmployeeAccountJSONRequestBody = AccountChoice
+
+// ChangeDetailsJSONRequestBody defines body for ChangeDetails for application/json ContentType.
+type ChangeDetailsJSONRequestBody ChangeDetailsJSONBody
+
+// UploadOwnEmployeeFileMultipartRequestBody defines body for UploadOwnEmployeeFile for multipart/form-data ContentType.
+type UploadOwnEmployeeFileMultipartRequestBody UploadOwnEmployeeFileMultipartBody
+
+// PatchEmployeeFileJSONRequestBody defines body for PatchEmployeeFile for application/json ContentType.
+type PatchEmployeeFileJSONRequestBody = EmployeeFilePatch
+
+// PreviewTimeOffJSONRequestBody defines body for PreviewTimeOff for application/json ContentType.
+type PreviewTimeOffJSONRequestBody = TimeOffPreviewRequest
+
+// AddTimeOffHoursJSONRequestBody defines body for AddTimeOffHours for application/json ContentType.
+type AddTimeOffHoursJSONRequestBody = TimeOffHours
+
+// PreviewTimeOffStartJSONRequestBody defines body for PreviewTimeOffStart for application/json ContentType.
+type PreviewTimeOffStartJSONRequestBody = TimeOffStart
+
+// CreateFileCategoryJSONRequestBody defines body for CreateFileCategory for application/json ContentType.
+type CreateFileCategoryJSONRequestBody = FileCategoryCreate
+
+// UpdateFileCategoryJSONRequestBody defines body for UpdateFileCategory for application/json ContentType.
+type UpdateFileCategoryJSONRequestBody = FileCategoryUpdate
+
+// ExportReportJSONRequestBody defines body for ExportReport for application/json ContentType.
+type ExportReportJSONRequestBody ExportReportJSONBody
+
+// SaveListJSONRequestBody defines body for SaveList for application/json ContentType.
+type SaveListJSONRequestBody = ListToSave
+
+// ChangeListJSONRequestBody defines body for ChangeList for application/json ContentType.
+type ChangeListJSONRequestBody = ListToSave
+
+// RunReportJSONRequestBody defines body for RunReport for application/json ContentType.
+type RunReportJSONRequestBody RunReportJSONBody
 
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleChange
@@ -4119,6 +5452,12 @@ type UpdateRoleJSONRequestBody = RoleChange
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials
+
+// AddStandInJSONRequestBody defines body for AddStandIn for application/json ContentType.
+type AddStandInJSONRequestBody = NewStandIn
+
+// ExampleTimeOffScheduleJSONRequestBody defines body for ExampleTimeOffSchedule for application/json ContentType.
+type ExampleTimeOffScheduleJSONRequestBody = TimeOffExampleAsked
 
 // ChangeTimeOffPolicyJSONRequestBody defines body for ChangeTimeOffPolicy for application/json ContentType.
 type ChangeTimeOffPolicyJSONRequestBody = TimeOffPolicyChange

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Query reads a request's parameters. It remembers what is wrong with them, for
@@ -186,4 +187,16 @@ func (q *Query) Next(w http.ResponseWriter, r *http.Request, last Cursor) string
 	next := r.URL.EscapedPath() + "?" + values.Encode()
 	w.Header().Set("Link", "<"+next+`>; rel="next"`)
 	return next
+}
+
+// ParseTime reads the forms of ISO 8601 that programs send. Without a time zone it's UTC.
+func ParseTime(text string) (time.Time, bool) {
+	// A + that wasn't encoded arrives as a space.
+	text = strings.ReplaceAll(text, " ", "+")
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05Z0700", "2006-01-02T15:04:05", time.DateOnly} {
+		if t, err := time.Parse(layout, text); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
 }

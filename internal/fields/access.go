@@ -4,6 +4,9 @@ package fields
 // in All, but access is given to it like to a field.
 var TimeOff = &Field{Name: "timeOff", Group: "timeOff", Separate: true, Sensitive: true}
 
+// Goals stands for someone's goals, with their comments. It isn't in All either.
+var Goals = &Field{Name: "goals", Group: "goals", Separate: true}
+
 // ForAccess are what access can be given to.
 func ForAccess() []*Field {
 	var all []*Field
@@ -13,5 +16,5 @@ func ForAccess() []*Field {
 			all = append(all, f)
 		}
 	}
-	return append(all, TimeOff)
+	return append(all, TimeOff, Goals)
 }

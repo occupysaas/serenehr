@@ -2,12 +2,13 @@
 import { ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { focusError } from '../app/focus'
-import AppButton from '../ui/AppButton.vue'
-import AppDialog from '../ui/AppDialog.vue'
+import AppButton from './AppButton.vue'
+import AppDialog from './AppDialog.vue'
 
 // A small dialog with a form. `save` checks it and sends it: it returns the answer, or
 // nothing if something in the form is wrong. `refused` can explain an answer in the form.
-const props = defineProps<{ title: string; dirty: boolean; save: () => Promise<{ response: Response }> | undefined; refused?: (status: number) => boolean }>()
+// `action` is another word for Save. `large` is for many settings.
+const props = defineProps<{ title: string; dirty: boolean; save: () => Promise<{ response: Response }> | undefined; refused?: (status: number) => boolean; action?: string; large?: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()
 const { t } = useI18n()
@@ -32,14 +33,14 @@ async function go() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="title" :dirty="dirty">
+  <AppDialog v-model:open="open" :title="title" :dirty="dirty" :large="large">
     <form :id="form" novalidate @submit.prevent="go">
       <slot />
       <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
     </form>
     <template #footer="{ close }">
       <AppButton @click="close">{{ t('action.cancel') }}</AppButton>
-      <AppButton type="submit" :form="form" variant="primary" :aria-busy="busy">{{ t(busy ? 'state.loading' : 'action.save') }}</AppButton>
+      <AppButton type="submit" :form="form" variant="primary" :aria-busy="busy">{{ busy ? t('state.loading') : (action ?? t('action.save')) }}</AppButton>
     </template>
   </AppDialog>
 </template>

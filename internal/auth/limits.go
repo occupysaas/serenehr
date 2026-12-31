@@ -174,7 +174,7 @@ func (s *Service) knownBrowser(r *http.Request, account string) (string, error) 
 	}
 	var known bool
 	err = s.DB.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM known_browsers WHERE user_id = $1 AND hash = $2 AND used > now() - $3::interval)",
-		account, hashSecret(cookie.Value), knownLife).Scan(&known)
+		account, HashSecret(cookie.Value), knownLife).Scan(&known)
 	if !known {
 		return "", err
 	}
@@ -184,10 +184,10 @@ func (s *Service) knownBrowser(r *http.Request, account string) (string, error) 
 // remember makes this browser a known one for account. People who share it
 // share the cookie.
 func (s *Service) remember(w http.ResponseWriter, r *http.Request, account string) error {
-	secret := newSecret()
+	secret := NewSecret()
 	if cookie, err := r.Cookie(knownCookie); err == nil && len(cookie.Value) == len(secret) {
 		var mine bool // one that this server made, and not someone else's idea
-		if err := s.DB.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM known_browsers WHERE hash = $1)", hashSecret(cookie.Value)).Scan(&mine); err != nil {
+		if err := s.DB.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM known_browsers WHERE hash = $1)", HashSecret(cookie.Value)).Scan(&mine); err != nil {
 			return err
 		}
 		if mine {
@@ -196,7 +196,7 @@ func (s *Service) remember(w http.ResponseWriter, r *http.Request, account strin
 	}
 	batch := &pgx.Batch{}
 	batch.Queue(`INSERT INTO known_browsers (user_id, hash) VALUES ($1, $2)
-		ON CONFLICT (hash, user_id) DO UPDATE SET used = now()`, account, hashSecret(secret))
+		ON CONFLICT (hash, user_id) DO UPDATE SET used = now()`, account, HashSecret(secret))
 	batch.Queue(`DELETE FROM known_browsers WHERE user_id = $1 AND (used < now() - $2::interval
 		OR hash IN (SELECT hash FROM known_browsers WHERE user_id = $1 ORDER BY used DESC, hash OFFSET $3))`, account, knownLife, maxKnown)
 	if err := s.DB.SendBatch(r.Context(), batch).Close(); err != nil {

@@ -894,6 +894,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The role approves requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -1244,7 +1254,8 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "types"
+                    "types",
+                    "today"
                   ],
                   "properties": {
                     "types": {
@@ -1252,6 +1263,10 @@
                       "items": {
                         "$ref": "#/components/schemas/TimeOffType"
                       }
+                    },
+                    "today": {
+                      "type": "string",
+                      "format": "date"
                     }
                   }
                 }
@@ -1625,6 +1640,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The day of the balances. Without it, today.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1660,6 +1683,16 @@
           },
           "404": {
             "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1930,6 +1963,2925 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/approval-rules": {
+      "get": {
+        "operationId": "listApprovalRules",
+        "summary": "Who approves each kind of request",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRules"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/approval-rules/{kind}": {
+      "put": {
+        "operationId": "changeApprovalRule",
+        "summary": "Changes who approves a kind of request",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "steps"
+                ],
+                "properties": {
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ApprovalStep"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/stand-ins": {
+      "get": {
+        "operationId": "listStandIns",
+        "summary": "Who decides while someone is away, from today on",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandIns"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addStandIn",
+        "summary": "Chooses who decides while someone is away",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewStandIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can't be done in the present state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/stand-ins/{id}": {
+      "delete": {
+        "operationId": "removeStandIn",
+        "summary": "Takes a stand-in back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/time-off/preview": {
+      "post": {
+        "operationId": "previewTimeOff",
+        "summary": "What a request for time off would cost, and whether it is possible.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeOffPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can't be done in the present state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/time-off/requests": {
+      "get": {
+        "operationId": "listTimeOffAsked",
+        "summary": "An employee's requests for time off, newest first.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "requests",
+                    "hasMore"
+                  ],
+                  "properties": {
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TimeOffAsked"
+                      }
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/time-off/waiting": {
+      "get": {
+        "operationId": "listTimeOffWaiting",
+        "summary": "The requests that wait for the person, oldest first.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "requests",
+                    "count",
+                    "hasMore"
+                  ],
+                  "properties": {
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TimeOffAsked"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/time-off/example": {
+      "post": {
+        "operationId": "exampleTimeOffSchedule",
+        "summary": "What a made-up person earns with a schedule in two years",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffExampleAsked"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeOffExample"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/time-off/{type}/start": {
+      "post": {
+        "operationId": "previewTimeOffStart",
+        "summary": "What someone would have today with an accruing policy from a day",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "balance"
+                  ],
+                  "properties": {
+                    "balance": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/time-off/{type}/hours": {
+      "post": {
+        "operationId": "addTimeOffHours",
+        "summary": "Enter hours of work that earn time off",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeOffHours"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "properties": {
+                    "amount": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can't be done in the present state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/away": {
+      "get": {
+        "operationId": "show-away",
+        "summary": "Who is away in a month, without the reason. People see their team, or everyone if the company wants that.",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Such as 2026-12. This month if it is missing."
+            }
+          },
+          {
+            "name": "who",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "reports"
+              ]
+            }
+          },
+          {
+            "name": "department",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Away"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/away/settings": {
+      "put": {
+        "operationId": "set-away-settings",
+        "summary": "Change who sees whom, and whether calendar apps can read it.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AwaySettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/away/feed": {
+      "get": {
+        "operationId": "get-away-feed",
+        "summary": "The person's address for a calendar app. Only with a session.",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "allowed",
+                    "feed"
+                  ],
+                  "properties": {
+                    "allowed": {
+                      "type": "boolean"
+                    },
+                    "feed": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/AwayFeed"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create-away-feed",
+        "summary": "Make a new address, and end the old one. Only with a session.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "team",
+                  "language"
+                ],
+                "properties": {
+                  "team": {
+                    "type": "boolean"
+                  },
+                  "language": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "address"
+                  ],
+                  "properties": {
+                    "address": {
+                      "type": "string",
+                      "description": "It works like a password, and is only told here."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can't be done in the present state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete-away-feed",
+        "summary": "End the address. Only with a session.",
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/calendar/{file}": {
+      "get": {
+        "operationId": "read-away-feed",
+        "summary": "Who is away, for a calendar app. The address is the key.",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/serenehr/1/employees/{id}/details": {
+      "post": {
+        "operationId": "change-details",
+        "summary": "Change details at once, and ask for those that need approval. All of it or nothing is saved.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fields"
+                ],
+                "properties": {
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "note": {
+                    "type": "string",
+                    "description": "Without one, the note of what already waits stays."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "changed",
+                    "asked"
+                  ],
+                  "properties": {
+                    "changed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "asked": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can't be done in the present state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "get-asked-details",
+        "summary": "What waits about an employee, of the fields that the caller may see. The person also gets the last answer.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "request"
+                  ],
+                  "properties": {
+                    "request": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ChangeRequest"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/change-requests/waiting": {
+      "get": {
+        "operationId": "list-waiting-changes",
+        "summary": "The changes that wait for the person's answer.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "requests",
+                    "count",
+                    "hasMore"
+                  ],
+                  "properties": {
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChangeRequest"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/change-requests/{id}": {
+      "put": {
+        "operationId": "decide-on-change",
+        "summary": "Approve, refuse or take back a request.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "approved",
+                      "refused",
+                      "cancelled"
+                    ]
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can't be done in the present state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/approvals/waiting/count": {
+      "get": {
+        "operationId": "countWaiting",
+        "summary": "How many requests wait for the person.",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "count"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reports/headcount": {
+      "get": {
+        "operationId": "show-headcount",
+        "summary": "How many people work here on a day, and at the end of the 12 months before. It counts those whom the reader may see.",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "department",
+                "division",
+                "location",
+                "jobTitle",
+                "employmentHistoryStatus"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Headcount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reports/joiners": {
+      "get": {
+        "operationId": "list-joiners",
+        "summary": "Who started between two days, at most 5 years apart.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moves"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reports/leavers": {
+      "get": {
+        "operationId": "list-leavers",
+        "summary": "Who left between two days, at most 5 years apart.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moves"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reports/fields": {
+      "get": {
+        "operationId": "list-report-fields",
+        "summary": "The fields that the reader may see for anyone.",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportFields"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reports/run": {
+      "post": {
+        "operationId": "run-report",
+        "summary": "The people that fit some choices, 100 at a time.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "choices",
+                  "page"
+                ],
+                "properties": {
+                  "choices": {
+                    "$ref": "#/components/schemas/ReportChoices"
+                  },
+                  "page": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRows"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reports/export": {
+      "post": {
+        "operationId": "export-report",
+        "summary": "A list as a file for spreadsheets, with at most 10,000 people. The log notes it.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "choices",
+                  "language"
+                ],
+                "properties": {
+                  "choices": {
+                    "$ref": "#/components/schemas/ReportChoices"
+                  },
+                  "language": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reports/lists": {
+      "get": {
+        "operationId": "list-saved-lists",
+        "summary": "The reader's own lists and those that others share. They have no people.",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "lists"
+                  ],
+                  "properties": {
+                    "lists": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SavedList"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "save-list",
+        "summary": "Keep a list under a name.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListToSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reports/lists/{id}": {
+      "put": {
+        "operationId": "change-list",
+        "summary": "Change a list. Only its owner and administrators can.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListToSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove-list",
+        "summary": "Remove a list.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/goals": {
+      "get": {
+        "operationId": "list-goals-of",
+        "summary": "Goals of an employee, 50 a page, by due date.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/GoalState"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/goals/shared": {
+      "get": {
+        "operationId": "list-shared-goals",
+        "summary": "Goals of others that are shared with the person.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/GoalState"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedGoals"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/goals/{id}": {
+      "get": {
+        "operationId": "get-goal",
+        "summary": "One goal, with what the person may do.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/goals/{id}/comments": {
+      "get": {
+        "operationId": "list-comments",
+        "summary": "Comments on a goal, newest first, 50 a page.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/file-categories": {
+      "get": {
+        "operationId": "listFileCategories",
+        "summary": "List file categories visible to the signed-in person",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileCategoryList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createFileCategory",
+        "summary": "Create a file category",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileCategoryCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileCategoryCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/file-categories/{id}": {
+      "put": {
+        "operationId": "updateFileCategory",
+        "summary": "Update a file category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileCategoryUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Updated."
+          },
+          "400": {
+            "description": "Invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/files": {
+      "get": {
+        "operationId": "getEmployeeFiles",
+        "summary": "List files of an employee in categories the viewer may see",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeFilesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "uploadOwnEmployeeFile",
+        "summary": "Upload a file for an employee",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "category",
+                  "file"
+                ],
+                "properties": {
+                  "category": {
+                    "type": "string"
+                  },
+                  "fileName": {
+                    "type": "string"
+                  },
+                  "share": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Uploaded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeFileUploaded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/files/{fileId}": {
+      "patch": {
+        "operationId": "patchEmployeeFile",
+        "summary": "Rename, move, or change sharing of an employee file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeFilePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Updated."
+          },
+          "400": {
+            "description": "Invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteOwnEmployeeFile",
+        "summary": "Delete an employee file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2159,7 +5111,8 @@
           "value",
           "editable",
           "required",
-          "options"
+          "options",
+          "asks"
         ],
         "properties": {
           "name": {
@@ -2199,6 +5152,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "asks": {
+            "type": "boolean",
+            "description": "The person can ask to change it."
           }
         }
       },
@@ -2225,7 +5182,9 @@
           "fields",
           "canSetAccount",
           "account",
-          "canSeeTimeOff"
+          "canSeeTimeOff",
+          "canSeeGoals",
+          "canSeeFiles"
         ],
         "properties": {
           "id": {
@@ -2257,6 +5216,12 @@
             "description": "Null unless the person can set it."
           },
           "canSeeTimeOff": {
+            "type": "boolean"
+          },
+          "canSeeGoals": {
+            "type": "boolean"
+          },
+          "canSeeFiles": {
             "type": "boolean"
           }
         }
@@ -2457,7 +5422,8 @@
         "type": "object",
         "required": [
           "employeeId",
-          "permissions"
+          "permissions",
+          "reports"
         ],
         "properties": {
           "employeeId": {
@@ -2472,6 +5438,10 @@
             "items": {
               "$ref": "#/components/schemas/Permission"
             }
+          },
+          "reports": {
+            "type": "boolean",
+            "description": "Whether the person sees anyone else, whom reports are for."
           }
         }
       },
@@ -2482,6 +5452,7 @@
           "lists.manage",
           "holidays.manage",
           "timeoff.manage",
+          "files.manage",
           "log.view"
         ]
       },
@@ -2511,8 +5482,10 @@
             "type": "string",
             "enum": [
               "view",
+              "ask",
               "edit"
-            ]
+            ],
+            "description": "ask is to change it if someone approves, and only for some fields of one's own record."
           }
         }
       },
@@ -2587,7 +5560,8 @@
         "required": [
           "name",
           "group",
-          "editable"
+          "editable",
+          "askable"
         ],
         "properties": {
           "name": {
@@ -2598,6 +5572,9 @@
           },
           "editable": {
             "type": "boolean"
+          },
+          "askable": {
+            "type": "boolean"
           }
         }
       },
@@ -2606,7 +5583,8 @@
         "required": [
           "roles",
           "fields",
-          "permissions"
+          "permissions",
+          "fileCategories"
         ],
         "properties": {
           "roles": {
@@ -2625,6 +5603,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Permission"
+            }
+          },
+          "fileCategories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleFileCategory"
             }
           }
         }
@@ -2902,7 +5886,10 @@
           "name",
           "kind",
           "archived",
-          "people"
+          "people",
+          "below",
+          "schedule",
+          "planned"
         ],
         "properties": {
           "id": {
@@ -2914,6 +5901,7 @@
           "kind": {
             "type": "string",
             "enum": [
+              "accruing",
               "manual",
               "discretionary"
             ]
@@ -2924,6 +5912,42 @@
           "people": {
             "type": "integer",
             "description": "How many have it."
+          },
+          "below": {
+            "type": "string",
+            "description": "How far below zero a balance may go, in the units of the category."
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimeOffSchedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planned": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "from",
+                  "schedule"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "schedule": {
+                    "$ref": "#/components/schemas/TimeOffSchedule"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -3001,9 +6025,16 @@
           "kind": {
             "type": "string",
             "enum": [
+              "accruing",
               "manual",
               "discretionary"
             ]
+          },
+          "below": {
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TimeOffSchedule"
           }
         }
       },
@@ -3019,6 +6050,16 @@
           },
           "archived": {
             "type": "boolean"
+          },
+          "below": {
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TimeOffSchedule"
+          },
+          "from": {
+            "type": "string",
+            "description": "The first day of the schedule, today or later."
           }
         }
       },
@@ -3032,7 +6073,11 @@
           "policyName",
           "policyKind",
           "balance",
-          "used"
+          "used",
+          "archived",
+          "next",
+          "expiring",
+          "byHours"
         ],
         "properties": {
           "typeId": {
@@ -3066,6 +6111,7 @@
               "null"
             ],
             "enum": [
+              "accruing",
               "manual",
               "discretionary",
               null
@@ -3078,6 +6124,34 @@
           "used": {
             "type": "string",
             "description": "Since the year began."
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Whether the category is archived, so that nobody can ask for more of it."
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimeOffChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiring": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimeOffChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "byHours": {
+            "type": "boolean",
+            "description": "Whether the policy counts hours of work today."
           }
         }
       },
@@ -3087,7 +6161,9 @@
           "id",
           "name",
           "typeId",
-          "typeName"
+          "typeName",
+          "kind",
+          "units"
         ],
         "properties": {
           "id": {
@@ -3101,6 +6177,21 @@
           },
           "typeName": {
             "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "accruing",
+              "manual",
+              "discretionary"
+            ]
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "days"
+            ]
           }
         }
       },
@@ -3110,7 +6201,8 @@
           "canEdit",
           "today",
           "balances",
-          "policies"
+          "policies",
+          "hired"
         ],
         "properties": {
           "canEdit": {
@@ -3132,6 +6224,13 @@
               "$ref": "#/components/schemas/TimeOffChoice"
             },
             "description": "Those that can be given. Empty for whoever can't."
+          },
+          "hired": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hire date, for whoever may give a policy and see it."
           }
         }
       },
@@ -3145,7 +6244,10 @@
           "balance",
           "note",
           "by",
-          "at"
+          "at",
+          "from",
+          "to",
+          "hours"
         ],
         "properties": {
           "id": {
@@ -3159,7 +6261,10 @@
             "type": "string",
             "enum": [
               "adjustment",
-              "used"
+              "used",
+              "accrued",
+              "expired",
+              "reset"
             ]
           },
           "amount": {
@@ -3181,6 +6286,24 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hours": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -3238,7 +6361,8 @@
               "add",
               "change",
               "remove",
-              "view"
+              "view",
+              "export"
             ]
           },
           "subject": {
@@ -3271,6 +6395,2002 @@
               "type": "string"
             },
             "description": "Names only. The log has no values."
+          }
+        }
+      },
+      "ApprovalStep": {
+        "type": "object",
+        "required": [
+          "all",
+          "approvers"
+        ],
+        "properties": {
+          "all": {
+            "type": "boolean",
+            "description": "Whether every approver is needed. Otherwise the first answer counts."
+          },
+          "approvers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Approver"
+            }
+          }
+        }
+      },
+      "Approver": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "manager",
+              "managersManager",
+              "person",
+              "role"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The number of the account or the id of the role, and empty for managers."
+          }
+        }
+      },
+      "ApprovalChoice": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ApprovalRule": {
+        "type": "object",
+        "required": [
+          "kind",
+          "steps"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "timeOff",
+              "details"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalStep"
+            }
+          }
+        }
+      },
+      "ApprovalRules": {
+        "type": "object",
+        "required": [
+          "rules",
+          "people",
+          "roles"
+        ],
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalRule"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalChoice"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalChoice"
+            }
+          }
+        }
+      },
+      "StandInPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "StandIn": {
+        "type": "object",
+        "required": [
+          "id",
+          "employee",
+          "standIn",
+          "starts",
+          "ends"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "employee": {
+            "$ref": "#/components/schemas/StandInPerson"
+          },
+          "standIn": {
+            "$ref": "#/components/schemas/StandInPerson"
+          },
+          "starts": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "StandIns": {
+        "type": "object",
+        "required": [
+          "results",
+          "_links"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandIn"
+            }
+          },
+          "_links": {
+            "type": "object",
+            "required": [],
+            "properties": {
+              "next": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "NewStandIn": {
+        "type": "object",
+        "required": [
+          "standInId",
+          "starts",
+          "ends"
+        ],
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "description": "Who is away. Without it, whoever asks."
+          },
+          "standInId": {
+            "type": "string"
+          },
+          "starts": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "TimeOffPreviewRequest": {
+        "type": "object",
+        "required": [
+          "typeId",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "typeId": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "amount"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "amount": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "replaces": {
+            "type": "string"
+          }
+        }
+      },
+      "TimeOffPreview": {
+        "type": "object",
+        "required": [
+          "units",
+          "days",
+          "total",
+          "before",
+          "after",
+          "below",
+          "problem",
+          "problemDay"
+        ],
+        "properties": {
+          "units": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "days"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "full",
+                "amount",
+                "holiday"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "full": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "holiday": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "below": {
+            "type": "string"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "noPolicy",
+              "nothing",
+              "taken",
+              "tooMuch",
+              null
+            ]
+          },
+          "problemDay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "TimeOffAsked": {
+        "type": "object",
+        "required": [
+          "id",
+          "employeeId",
+          "name",
+          "typeId",
+          "typeName",
+          "units",
+          "start",
+          "end",
+          "total",
+          "days",
+          "state",
+          "note",
+          "answer",
+          "waitingFor",
+          "canCancel",
+          "canChange",
+          "canDecide",
+          "before",
+          "after",
+          "createdAt",
+          "away"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "typeId": {
+            "type": "string"
+          },
+          "typeName": {
+            "type": "string"
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "hours",
+              "days"
+            ]
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "total": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "amount"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "amount": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "approved",
+              "denied",
+              "canceled",
+              "superceded"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          },
+          "waitingFor": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "canCancel": {
+            "type": "boolean"
+          },
+          "canChange": {
+            "type": "boolean"
+          },
+          "canDecide": {
+            "type": "boolean"
+          },
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "away": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "names",
+                  "more"
+                ],
+                "properties": {
+                  "names": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "more": {
+                    "type": "integer"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who else is away on these days, of the people whom the approver may see. Only in the list of what waits, and missing if it can't be known for all days."
+          }
+        }
+      },
+      "TimeOffLevel": {
+        "type": "object",
+        "required": [
+          "after",
+          "unit",
+          "amount"
+        ],
+        "properties": {
+          "after": {
+            "type": "integer",
+            "description": "How long after service began the level starts."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "days",
+              "weeks",
+              "months",
+              "years"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "description": "A number with at most 4 decimals, in the units of the category."
+          },
+          "perHours": {
+            "type": "string",
+            "description": "The hours of work that earn the amount. Only for hour."
+          },
+          "most": {
+            "type": "string",
+            "description": "The highest balance. Without it there is none."
+          },
+          "carry": {
+            "type": "string",
+            "description": "How much may carry over. Without it all does."
+          }
+        }
+      },
+      "TimeOffSchedule": {
+        "type": "object",
+        "required": [
+          "every",
+          "carryOver",
+          "levels"
+        ],
+        "properties": {
+          "every": {
+            "type": "string",
+            "enum": [
+              "hour",
+              "day",
+              "week",
+              "twoWeeks",
+              "halfMonth",
+              "month",
+              "quarter",
+              "halfYear",
+              "year",
+              "anniversary"
+            ]
+          },
+          "anchor": {
+            "type": "string",
+            "description": "A Monday on which a period of two weeks starts."
+          },
+          "early": {
+            "type": "boolean",
+            "description": "Adds the time on the first day of a period, not on its last."
+          },
+          "nextPeriod": {
+            "type": "boolean",
+            "description": "A new level counts from the next period."
+          },
+          "fullFirst": {
+            "type": "boolean",
+            "description": "The first period counts in full."
+          },
+          "carryOver": {
+            "type": "string",
+            "description": "The month and day of the carry-over, such as 01-01."
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "A balance below zero starts again at zero then."
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeOffLevel"
+            }
+          }
+        }
+      },
+      "TimeOffExample": {
+        "type": "object",
+        "required": [
+          "entries",
+          "hasMore"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "kind",
+                "amount",
+                "balance",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "accrued",
+                    "expired",
+                    "reset"
+                  ]
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "balance": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "to": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TimeOffExampleAsked": {
+        "type": "object",
+        "required": [
+          "start",
+          "schedule"
+        ],
+        "properties": {
+          "start": {
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TimeOffSchedule"
+          }
+        }
+      },
+      "TimeOffChange": {
+        "type": "object",
+        "required": [
+          "date",
+          "amount"
+        ],
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          }
+        }
+      },
+      "TimeOffStart": {
+        "type": "object",
+        "required": [
+          "policyId",
+          "start"
+        ],
+        "properties": {
+          "policyId": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          }
+        }
+      },
+      "TimeOffHours": {
+        "type": "object",
+        "required": [
+          "day",
+          "hours"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The last day that the hours are for."
+          },
+          "hours": {
+            "type": "string"
+          }
+        }
+      },
+      "AwaySettings": {
+        "type": "object",
+        "required": [
+          "everyone",
+          "feeds"
+        ],
+        "properties": {
+          "everyone": {
+            "type": "boolean",
+            "description": "Whether everyone who works here sees everyone, not only their team."
+          },
+          "feeds": {
+            "type": "boolean",
+            "description": "Whether people can read it in their calendar app. Switching it off ends all addresses."
+          }
+        }
+      },
+      "AwayPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "photo",
+          "absences"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "photo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "absences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "start",
+                "end",
+                "parts"
+              ],
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "parts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "description": "The days of which only a part is taken."
+                }
+              }
+            }
+          }
+        }
+      },
+      "AwayOption": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Away": {
+        "type": "object",
+        "required": [
+          "today",
+          "first",
+          "last",
+          "people",
+          "hasMore",
+          "holidays",
+          "reports",
+          "departments",
+          "locations",
+          "settings",
+          "feeds"
+        ],
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "first": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day on which people see each other's absences."
+          },
+          "last": {
+            "type": "string",
+            "format": "date"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwayPerson"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "holidays": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "start",
+                "end"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          },
+          "reports": {
+            "type": "boolean",
+            "description": "Whether anyone reports to the person."
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwayOption"
+            }
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwayOption"
+            }
+          },
+          "settings": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AwaySettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for administrators."
+          },
+          "feeds": {
+            "type": "boolean",
+            "description": "Whether people can read it in their calendar app."
+          }
+        }
+      },
+      "AwayFeed": {
+        "type": "object",
+        "required": [
+          "team",
+          "createdAt",
+          "lastUsedAt"
+        ],
+        "properties": {
+          "team": {
+            "type": "boolean",
+            "description": "Everyone whom the person sees, or only their own time off."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ChangeRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "employeeId",
+          "name",
+          "state",
+          "fields",
+          "note",
+          "answer",
+          "waitingFor",
+          "canCancel",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "refused",
+              "cancelled"
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "type",
+                "now",
+                "asked"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "now": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "asked": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "note": {
+            "type": "string",
+            "description": "Only for the person and for whoever it waits for, as is the answer."
+          },
+          "answer": {
+            "type": "string"
+          },
+          "waitingFor": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "canCancel": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Headcount": {
+        "type": "object",
+        "required": [
+          "today",
+          "day",
+          "total",
+          "leftOut",
+          "groups",
+          "months"
+        ],
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "leftOut": {
+            "type": "integer",
+            "description": "People of whom the reader may not see what is needed to count them."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "count"
+              ],
+              "properties": {
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Null for people without a value."
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "day",
+                "count"
+              ],
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Move": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "day",
+          "type",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Moves": {
+        "type": "object",
+        "required": [
+          "people",
+          "count",
+          "leftOut",
+          "hasMore"
+        ],
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Move"
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "leftOut": {
+            "type": "integer"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReportFilter": {
+        "type": "object",
+        "required": [
+          "field"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "any": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "One of several values of a list: ids for the company's own lists, names for others."
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "contains": {
+            "type": "string"
+          },
+          "given": {
+            "type": "boolean"
+          }
+        },
+        "description": "A field with one kind of test."
+      },
+      "ReportChoices": {
+        "type": "object",
+        "required": [
+          "fields",
+          "who"
+        ],
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "who": {
+            "type": "string",
+            "enum": [
+              "working",
+              "all"
+            ],
+            "description": "Those who work here on the day, or all."
+          },
+          "day": {
+            "type": "string",
+            "description": "Whose values count, or empty for today."
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportFilter"
+            }
+          },
+          "sort": {
+            "type": "string",
+            "description": "A field, or empty."
+          },
+          "down": {
+            "type": "boolean"
+          }
+        },
+        "description": "What a list shows."
+      },
+      "ReportField": {
+        "type": "object",
+        "required": [
+          "name",
+          "group",
+          "type",
+          "options"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "value",
+                "label"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ReportFields": {
+        "type": "object",
+        "required": [
+          "today",
+          "fields"
+        ],
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportField"
+            }
+          }
+        }
+      },
+      "ReportRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "values",
+          "hidden"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "hidden": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "The places of the values that the reader may not see."
+          }
+        }
+      },
+      "ReportRows": {
+        "type": "object",
+        "required": [
+          "rows",
+          "total",
+          "leftOut",
+          "hasMore"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportRow"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "leftOut": {
+            "type": "integer",
+            "description": "People who are missing because the reader may not see a value that decides."
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SavedList": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "shared",
+          "own",
+          "owner",
+          "editable",
+          "choices"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Everyone who can open reports sees it."
+          },
+          "own": {
+            "type": "boolean"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/ReportChoices"
+          }
+        }
+      },
+      "ListToSave": {
+        "type": "object",
+        "required": [
+          "name",
+          "shared",
+          "choices"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/ReportChoices"
+          }
+        }
+      },
+      "GoalState": {
+        "type": "string",
+        "enum": [
+          "inProgress",
+          "completed",
+          "closed"
+        ]
+      },
+      "GoalCounts": {
+        "type": "object",
+        "required": [
+          "inProgress",
+          "completed",
+          "closed"
+        ],
+        "properties": {
+          "inProgress": {
+            "type": "integer"
+          },
+          "completed": {
+            "type": "integer"
+          },
+          "closed": {
+            "type": "integer"
+          }
+        }
+      },
+      "GoalStep": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "done"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GoalPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "GoalRights": {
+        "type": "object",
+        "required": [
+          "canSetProgress",
+          "canShare",
+          "canEdit",
+          "canReopen",
+          "canDelete",
+          "canAlign",
+          "canComment"
+        ],
+        "properties": {
+          "canSetProgress": {
+            "type": "boolean"
+          },
+          "canShare": {
+            "type": "boolean"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "canReopen": {
+            "type": "boolean"
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "canAlign": {
+            "type": "boolean"
+          },
+          "canComment": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GoalLine": {
+        "type": "object",
+        "required": [
+          "id",
+          "employeeId",
+          "employeeName",
+          "title",
+          "dueDate",
+          "percentComplete",
+          "state",
+          "completedOn",
+          "milestones",
+          "milestonesDone",
+          "comments"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": "string"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "percentComplete": {
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GoalState"
+          },
+          "completedOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "milestones": {
+            "type": "integer",
+            "description": "How many there are. Without any, the progress is set by hand."
+          },
+          "milestonesDone": {
+            "type": "integer"
+          },
+          "comments": {
+            "type": "integer"
+          }
+        }
+      },
+      "GoalDetails": {
+        "type": "object",
+        "required": [
+          "id",
+          "employeeId",
+          "employeeName",
+          "title",
+          "dueDate",
+          "percentComplete",
+          "state",
+          "completedOn",
+          "milestones",
+          "milestonesDone",
+          "comments",
+          "description",
+          "steps",
+          "sharedWith",
+          "alignedWith",
+          "rights"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "employeeId": {
+            "type": "string"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "percentComplete": {
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GoalState"
+          },
+          "completedOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "milestones": {
+            "type": "integer",
+            "description": "How many there are. Without any, the progress is set by hand."
+          },
+          "milestonesDone": {
+            "type": "integer"
+          },
+          "comments": {
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalStep"
+            }
+          },
+          "sharedWith": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalPerson"
+            },
+            "description": "Without the owner."
+          },
+          "alignedWith": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GoalPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The goal that this one helps with. Null also if the person may not see it."
+          },
+          "rights": {
+            "$ref": "#/components/schemas/GoalRights"
+          }
+        }
+      },
+      "GoalPage": {
+        "type": "object",
+        "required": [
+          "goals",
+          "hasMore",
+          "counts",
+          "canCreate",
+          "canAlign"
+        ],
+        "properties": {
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalLine"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/GoalCounts"
+          },
+          "canCreate": {
+            "type": "boolean"
+          },
+          "canAlign": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SharedGoals": {
+        "type": "object",
+        "required": [
+          "goals",
+          "hasMore",
+          "counts"
+        ],
+        "properties": {
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalLine"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/GoalCounts"
+          }
+        }
+      },
+      "WrittenComment": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "at",
+          "text",
+          "canEdit",
+          "canDelete"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "string"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "canDelete": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CommentPage": {
+        "type": "object",
+        "required": [
+          "comments",
+          "hasMore"
+        ],
+        "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WrittenComment"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RoleFileCategory": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "isMedical",
+          "archived"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isMedical": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FileCategory": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "isMedical",
+          "archived",
+          "fileCount"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isMedical": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "fileCount": {
+            "type": "integer"
+          }
+        }
+      },
+      "FileCategoryList": {
+        "type": "object",
+        "required": [
+          "categories",
+          "canManage",
+          "canMedical"
+        ],
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileCategory"
+            }
+          },
+          "canManage": {
+            "type": "boolean"
+          },
+          "canMedical": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FileCategoryCreate": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isMedical": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FileCategoryCreated": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "isMedical",
+          "archived"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isMedical": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FileCategoryUpdate": {
+        "type": "object",
+        "required": [
+          "name",
+          "archived"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isMedical": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EmployeeFileItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "categoryId",
+          "name",
+          "originalFileName",
+          "size",
+          "createdAt",
+          "createdBy",
+          "shareWithEmployee",
+          "canEdit"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "originalFileName": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "shareWithEmployee": {
+            "type": "boolean"
+          },
+          "canEdit": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EmployeeFileFolder": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "isMedical",
+          "archived",
+          "canUpload",
+          "canEdit",
+          "files"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isMedical": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "canUpload": {
+            "type": "boolean"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeFileItem"
+            }
+          }
+        }
+      },
+      "EmployeeFilesResponse": {
+        "type": "object",
+        "required": [
+          "employeeId",
+          "categories"
+        ],
+        "properties": {
+          "employeeId": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeFileFolder"
+            }
+          }
+        }
+      },
+      "EmployeeFileUploaded": {
+        "type": "object",
+        "required": [
+          "id",
+          "categoryId",
+          "name",
+          "originalFileName",
+          "size",
+          "shareWithEmployee"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "originalFileName": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "shareWithEmployee": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EmployeeFilePatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string"
+          },
+          "shareWithEmployee": {
+            "type": "boolean"
           }
         }
       }

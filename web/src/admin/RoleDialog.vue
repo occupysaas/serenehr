@@ -21,7 +21,7 @@ import { useTabs } from '../ui/tabs'
 // other employees, such as those below the person.
 type Role = Schemas['Role']
 type Scope = Schemas['Grant']['scope']
-const props = defineProps<{ role?: Role; fields: Schemas['RoleField'][]; permissions: Schemas['Permission'][] }>()
+const props = defineProps<{ role?: Role; fields: Schemas['RoleField'][]; permissions: Schemas['Permission'][]; fileCategories: Schemas['RoleFileCategory'][] }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: [] }>()
 const { t } = useI18n()
@@ -48,9 +48,10 @@ watch(open, (shown) => {
   name.value = props.role?.name ?? ''
   permissions.value = Object.fromEntries(props.permissions.map((p) => [p, !!props.role?.permissions.includes(p)]))
   members.value = [...(props.role?.members ?? [])]
+  const fileKeys = props.fileCategories.map((c) => `fileCategory:${c.id}`)
   levels.value = Object.fromEntries(scopes.map((scope) => {
     const given = Object.fromEntries((props.role?.access ?? []).filter((g) => g.scope === scope).map((g) => [g.field, g.level]))
-    return [scope, Object.fromEntries(['*', ...props.fields.map((f) => f.name)].map((f) => [f, given[f] ?? '']))]
+    return [scope, Object.fromEntries(['*', ...props.fields.map((f) => f.name), ...fileKeys].map((f) => [f, given[f] ?? '']))]
   }))
   // The first tab that says something.
   tab.value = scopes.find((s) => props.role?.access.some((g) => g.scope === s)) ?? 'self'
@@ -74,14 +75,15 @@ function add(option: Choice) {
 }
 
 const groups = computed(() => [...new Set(props.fields.map((f) => f.group))].map((key) => ({ key, title: t(['jobInfo', 'compensation', 'employmentStatus', 'workWeek'].includes(key) ? `table.${key}` : `group.${key}`), fields: props.fields.filter((f) => f.group === key) })))
-const options = (editable = true) => [{ value: '', label: t('level.none') }, { value: 'view', label: t('level.view') }, ...(editable ? [{ value: 'edit', label: t('level.edit') }] : [])]
+// People can only ask to change their own record.
+const options = (editable = true, askable = false) => [{ value: '', label: t('level.none') }, { value: 'view', label: t('level.view') }, ...(askable ? [{ value: 'ask', label: t('level.ask') }] : []), ...(editable ? [{ value: 'edit', label: t('level.edit') }] : [])]
 // What all fields of a group have, or - if they differ.
 const ofGroup = (scope: string, fields: Schemas['RoleField'][]) => {
   const all = new Set(fields.filter((f) => f.editable).map((f) => levels.value[scope]![f.name]))
   return all.size === 1 ? [...all][0]! : '-'
 }
 function setGroup(scope: string, fields: Schemas['RoleField'][], level: string) {
-  for (const f of fields) levels.value[scope]![f.name] = level === 'edit' && !f.editable ? 'view' : level
+  for (const f of fields) levels.value[scope]![f.name] = (level === 'edit' && !f.editable) || (level === 'ask' && !f.askable) ? 'view' : level
 }
 
 async function save() {
@@ -137,9 +139,18 @@ async function save() {
           <summary class="min-h-8 cursor-pointer py-1 font-bold">{{ g.title }}</summary>
           <FormRow class="pt-3">
             <FormField :label="t('roles.wholeGroup')">
-              <SelectInput :model-value="ofGroup(scope, g.fields)" :options="[...(ofGroup(scope, g.fields) === '-' ? [{ value: '-', label: t('roles.mixed'), disabled: true }] : []), ...options()]" @update:model-value="setGroup(scope, g.fields, $event)" />
+              <SelectInput :model-value="ofGroup(scope, g.fields)" :options="[...(ofGroup(scope, g.fields) === '-' ? [{ value: '-', label: t('roles.mixed'), disabled: true }] : []), ...options(true, scope === 'self' && g.fields.some((f) => f.askable))]" @update:model-value="setGroup(scope, g.fields, $event)" />
             </FormField>
-            <FormField v-for="f in g.fields" :key="f.name" :label="t(`field.${f.name}`)"><SelectInput v-model="levels[scope]![f.name]" :options="options(f.editable)" /></FormField>
+            <FormField v-for="f in g.fields" :key="f.name" :label="t(`field.${f.name}`)"><SelectInput v-model="levels[scope]![f.name]" :options="options(f.editable, scope === 'self' && f.askable)" /></FormField>
+          </FormRow>
+        </details>
+        <details v-if="fileCategories.length" :key="`files-${opened}`" class="border-t border-hair py-2">
+          <summary class="min-h-8 cursor-pointer py-1 font-bold">{{ t('files.title') }}</summary>
+          <p class="pt-2 text-sm text-muted">{{ t('files.roleMedicalHint') }}</p>
+          <FormRow class="pt-3">
+            <FormField v-for="c in fileCategories" :key="c.id" :label="c.isMedical ? `${c.name} (${t('files.medicalBadge')})` : c.name">
+              <SelectInput v-model="levels[scope]![`fileCategory:${c.id}`]" :options="options(true, false)" />
+            </FormField>
           </FormRow>
         </details>
       </TabPanel>

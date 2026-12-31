@@ -18,15 +18,18 @@ import (
 	"os/signal"
 	"regexp"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/backup"
 	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/mail"
 	"github.com/occupysaas/serenehr/internal/server"
 	"github.com/occupysaas/serenehr/internal/store"
+	"github.com/occupysaas/serenehr/internal/timeoff"
 	"github.com/occupysaas/serenehr/web"
 	"golang.org/x/term"
 )
@@ -41,6 +44,11 @@ const usage = `Usage:
                                                  -no-password is for single sign-on only
   serenehr set-password -email ADDRESS          replace a password, and sign the person out everywhere
   serenehr test-email -to ADDRESS               send a message, to check the settings for email
+  serenehr backup-key                           make a pair of keys for backups
+  serenehr encrypt                              encrypt a copy from pg_dump -Fc, from the input to the
+                                                 output. backup.sh does it all: see docs/backup.md
+  serenehr decrypt                              the way back. The input is a line with the private key,
+                                                 then the backup
   serenehr version                              print the version
   serenehr help                                 print this text
 
@@ -54,6 +62,8 @@ Settings, from the environment:
   SERENEHR_CURRENCY            the currency for amounts that name none, such as EUR, USD by default
   SERENEHR_PROXIES             networks of your proxies, such as 172.18.0.0/16. Their X-Forwarded-For
                                 header says where a request comes from, which limits sign-in attempts
+  SERENEHR_BACKUP_KEY          public key that backups are encrypted for, from serenehr backup-key. Several
+                                have commas between them, and any of their private keys opens a backup
   SERENEHR_OIDC_ISSUER         provider URL, paired with SERENEHR_OIDC_CLIENT_ID
   SERENEHR_OIDC_CLIENT_ID      registered client ID
   SERENEHR_OIDC_CLIENT_SECRET  leave empty for a public client
@@ -85,6 +95,12 @@ func main() {
 		err = setPassword(ctx, args[1:], os.Stdin, os.Stdout)
 	case args[0] == "test-email":
 		err = testEmail(ctx, args[1:], os.Stdout)
+	case args[0] == "backup-key":
+		err = backupKey(os.Stdout)
+	case args[0] == "encrypt":
+		err = encrypt(args[1:], os.Stdin, os.Stdout)
+	case args[0] == "decrypt":
+		err = decrypt(args[1:], os.Stdin, os.Stdout)
 	case args[0] == "version":
 		fmt.Println(version)
 	case args[0] == "help":
@@ -242,6 +258,13 @@ func run(ctx context.Context, ready func(address string)) error {
 	slog.Info("serenehr is ready", "address", address, "version", version)
 	ready(address)
 
+	// Balances grow while the server runs. It ends before the database closes.
+	working, stop := context.WithCancel(ctx)
+	var work sync.WaitGroup
+	work.Go(func() { (&timeoff.Service{DB: db, Company: ours}).Run(working) })
+	defer work.Wait()
+	defer stop()
+
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()
 	select {
@@ -350,6 +373,48 @@ func testEmail(ctx context.Context, args []string, out io.Writer) error {
 	}
 	_, err = fmt.Fprintln(out, "The mail server took the message.")
 	return err
+}
+
+func backupKey(out io.Writer) error {
+	private, public, err := backup.NewKey()
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, `Private key. Keep it in a password manager or on paper, and not on this server.
+Without it nobody can open a backup, and nobody can make it again:
+
+%s
+
+Public key, for SERENEHR_BACKUP_KEY in the settings of the server:
+
+%s
+`, private, public)
+	return err
+}
+
+func encrypt(args []string, in, out *os.File) error {
+	if err := piped("encrypt", args, out); err != nil {
+		return err
+	}
+	return backup.Encrypt(out, in, os.Getenv("SERENEHR_BACKUP_KEY"))
+}
+
+func decrypt(args []string, in, out *os.File) error {
+	if err := piped("decrypt", args, out); err != nil {
+		return err
+	}
+	return backup.Decrypt(out, in)
+}
+
+// piped refuses to fill a terminal with a file.
+func piped(name string, args []string, out *os.File) error {
+	if err := parse(flag.NewFlagSet(name, flag.ContinueOnError), args); err != nil {
+		return err
+	}
+	if term.IsTerminal(int(out.Fd())) {
+		return fmt.Errorf("%s writes a file: send it to one with >", name)
+	}
+	return nil
 }
 
 // readPassword asks at a terminal without showing the password. Otherwise it

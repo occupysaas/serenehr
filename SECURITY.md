@@ -30,12 +30,12 @@ attach it to the private report rather than opening a public pull request.
 
 ## Supported versions
 
-SereneHR has not published a release yet. Until it does, security fixes land on
-`main`.
+Until 0.1.0 is out, security fixes land on `main` and in the next preview. Each release
+says how to check that its files and image are ours.
 
 | Version | Security fixes |
 |---|---|
-| `main`, until the first release | Yes |
+| `main` and the latest preview, until 0.1.0 | Yes |
 | The latest release, once there is one | Yes |
 | Earlier releases, pre-releases and old commits | No |
 

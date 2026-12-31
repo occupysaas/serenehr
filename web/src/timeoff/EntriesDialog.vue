@@ -7,7 +7,7 @@ import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
-import { showAmount } from './amounts'
+import { showAmount, showRange } from './amounts'
 
 // Explains a balance: everything that was added or taken, with the balance after it.
 const props = defineProps<{ employee: string; today: string; balance: Schemas['TimeOffBalance'] }>()
@@ -27,6 +27,15 @@ async function load(to = page.value) {
   data.value = reply?.data
   failed.value = !reply?.data
 }
+function what(e: Schemas['TimeOffEntry']) {
+  if (e.kind === 'used') return t('timeOff.used')
+  if (e.kind === 'adjustment') return t('timeOff.adjustedBy', { name: e.by ?? t('history.someone') })
+  if (e.hours) return t('hoursWorked.for', { hours: showAmount(e.hours, 'hours') })
+  if (e.kind === 'accrued') return e.from && e.to ? t('accrual.earnedFor', { range: showRange(t, e.from, e.to) }) : t('accrual.earned')
+  // A cut takes time away. What gives it back corrects one.
+  if (e.kind === 'expired' && !e.amount.startsWith('-')) return t('entryKind.corrected')
+  return t(`entryKind.${e.kind}`)
+}
 watch(open, (shown) => {
   if (shown) void load(1)
 }, { immediate: true })
@@ -41,7 +50,7 @@ watch(open, (shown) => {
       <li v-for="e in data.entries" :key="e.id" class="flex items-start gap-4 py-3">
         <div class="min-w-0 grow">
           <p class="flex flex-wrap items-center gap-x-3 font-bold">{{ showDate(e.date) }}<span v-if="e.date > today" class="rounded bg-tag px-2 py-0.5 text-sm">{{ t('history.future') }}</span></p>
-          <p class="text-muted wrap-anywhere">{{ t(e.kind === 'used' ? 'timeOff.used' : 'timeOff.adjustedBy', { name: e.by ?? t('history.someone') }) }}</p>
+          <p class="text-muted wrap-anywhere">{{ what(e) }}</p>
           <p v-if="e.note" class="whitespace-pre-line wrap-anywhere"><bdi>{{ e.note }}</bdi></p>
         </div>
         <div class="shrink-0 text-end">

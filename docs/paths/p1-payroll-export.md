@@ -23,7 +23,7 @@ If this seems to need more, raise it on the issue rather than widening the item.
 
 ## Decisions needed
 
-- The first provider, from the interviews.
+- The first provider.
 
 ## How to start
 
