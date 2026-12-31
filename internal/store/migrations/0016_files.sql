@@ -5,6 +5,8 @@ CREATE TABLE employee_file_categories (
     slug       text NOT NULL CHECK (slug <> ''),
     name       text NOT NULL CHECK (name <> ''),
     is_medical boolean NOT NULL DEFAULT false,
+    -- Whether it ever was, because the log keeps the entries from that time.
+    was_medical boolean NOT NULL DEFAULT false,
     archived   boolean NOT NULL DEFAULT false,
     position   int NOT NULL DEFAULT 0,
     created_at timestamptz NOT NULL DEFAULT now()
@@ -42,6 +44,8 @@ CREATE TABLE employee_file_blobs (
     data    bytea NOT NULL,
     sha256  text NOT NULL CHECK (sha256 <> '')
 );
+-- Not compressed, so that a download can read one piece without unpacking the whole file.
+ALTER TABLE employee_file_blobs ALTER COLUMN data SET STORAGE EXTERNAL;
 
 CREATE FUNCTION log_file_category_change() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
@@ -56,7 +60,7 @@ BEGIN
     row := was || became;
     SELECT coalesce(array_agg(key ORDER BY key), '{}') INTO changed
     FROM jsonb_object_keys(row) key
-    WHERE key <> ALL ('{id,created_at}')
+    WHERE key <> ALL ('{id,created_at,was_medical}')
         AND nullif(was ->> key, '') IS DISTINCT FROM nullif(became ->> key, '')
         AND (TG_OP <> 'INSERT' OR became ->> key NOT IN ('false', '[]'));
     IF TG_OP = 'UPDATE' AND changed = '{}' THEN

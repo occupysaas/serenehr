@@ -80,13 +80,18 @@ All file endpoints ask `internal/access` (`Viewer.FileCategory` and `Viewer.Acti
   multipart framing. Requests exceeding the limit (checked via `Content-Length`,
   `http.MaxBytesReader`, and `io.LimitReader(part, maxFileSize+1)`) fail closed with `413 Payload
   Too Large`. Empty (0-byte) files return `400 Bad Request`.
-- **Concurrent transfer memory bound (`503 Retry-After`):** Uploads check that the viewer can edit
-  at least one active category **before** reserving any slot. A per-service transfer limiter caps
-  in-flight transfers (both uploads and downloads) at 4 globally and 2 per account (~100 MiB
-  worst-case RAM across active transfers). Upload slots stay held from before reading the multipart
-  body until after the database `INSERT` commits; download slots stay held from before loading the
-  blob until after the response write completes. Requests that cannot get a slot within a short wait
-  receive `503 Service Unavailable` with `Retry-After: 5`.
+- **Memory for uploads (`503 Retry-After`):** An upload is in memory as a whole until it is stored.
+  Uploads check that the viewer can edit at least one active category **before** reserving a slot.
+  There are 4 slots, at most 2 per account, so at most 100 MiB of file bytes wait at once; copies
+  made while reading and storing come on top. A slot is held until the database `INSERT` commits.
+  Requests that cannot get one within a short wait receive `503 Service Unavailable` with
+  `Retry-After: 5`. An upload that takes longer than 5 minutes to arrive ends with `408`, so that
+  slow connections can't keep the slots.
+- **Memory for downloads:** Downloads are read and sent in pieces of 1 MiB and need no slot, so a
+  slow one keeps nobody waiting. No database connection is held while a piece is on its way. Access
+  is checked again in the query that reads the first piece. If the file is deleted meanwhile, the
+  connection ends early and the browser reports a failed download. The bytes are stored without
+  compression (`STORAGE EXTERNAL`), so that reading a piece doesn't unpack the whole file.
 
 ## Filename sanitization and download hardening
 
@@ -113,6 +118,8 @@ All file endpoints ask `internal/access` (`Viewer.FileCategory` and `Viewer.Acti
   `fileCategory:<id>` in `fields` for every action (`add`, `change`, `remove` — with **both**
   categories on a move). Downloading another employee's file records a `view` entry with the same
   label and `fileCategory:<id>`. `employee_file_categories` similarly records `fileCategory:<id>`.
+  A category that was ever medical (`was_medical`) counts as medical for the log, also after its
+  protection is turned off, because the entries from that time stay.
   `GET /api/serenehr/1/log` excludes medical file/category entries in SQL for any viewer without
   access to that medical category (respecting scopes) so pagination stays accurate.
 - **No `log_change` trigger on `employee_file_blobs`:** Serializing a 25 MiB `bytea` row to `jsonb`

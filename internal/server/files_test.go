@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -745,4 +746,102 @@ func TestFilesAuditLogFiltersMedicalInSQLAndPreservesPagination(t *testing.T) {
 		}
 	}
 	equal(t, "move entry records BOTH old and new fileCategory:<id> fields", sawMoveWithBoth, true)
+}
+
+// openFile starts a download and leaves the file on its way, as someone with a slow connection does.
+func openFile(t *testing.T, c *client, path string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), "GET", c.site.url+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range c.header {
+		req.Header[k] = v
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = res.Body.Close() })
+	equal(t, "status of a download that has started", res.StatusCode, 200)
+	return res
+}
+
+// Slow downloads must not keep anyone from other files, and a file that is deleted while it is
+// on its way must not look complete.
+func TestFilesSlowDownloadsBlockNobody(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	meiID := s.hire(ada, "Mei", "Tanaka", "")
+	onboardCat := categoryIDBySlug(t, ada, "onboarding")
+	files := "/api/serenehr/1/employees/" + meiID + "/files"
+	download := "/api/v1/employees/" + meiID + "/files/"
+
+	// No multiple of a piece, and each place has its own bytes, so that a wrong order shows.
+	content := make([]byte, 25<<20-12345)
+	for i := range len(content) / 4 {
+		binary.BigEndian.PutUint32(content[i*4:], uint32(i))
+	}
+	large, _ := uploadMultipart(t, ada, files, onboardCat, "Large.pdf", "no", content, 201)
+	largeID := large.at("id").(string)
+	small, _ := uploadMultipart(t, ada, files, onboardCat, "Small.pdf", "no", []byte("small"), 201)
+
+	var slow []*http.Response
+	for range 6 {
+		slow = append(slow, openFile(t, ada, download+largeID))
+	}
+	got, _ := rawGet(t, ada, download+small.at("id").(string), 200)
+	equal(t, "small file during slow downloads", string(got), "small")
+	uploadMultipart(t, ada, files, onboardCat, "Another.pdf", "no", []byte("another"), 201)
+
+	whole, err := io.ReadAll(slow[0].Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "the large file arrives as it was", bytes.Equal(whole, content), true)
+
+	ada.want(204, "DELETE", files+"/"+largeID, "")
+	if part, err := io.ReadAll(slow[1].Body); err == nil {
+		t.Fatalf("a file deleted on its way ended without an error after %d of %d bytes", len(part), len(content))
+	}
+}
+
+// Entries from when a category was medical stay hidden after its protection is turned off.
+func TestFilesLogStaysHiddenWhenProtectionEnds(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	s.addUser("hr@example.com", "Hana HR", false)
+	meiID := s.hire(ada, "Mei", "Tanaka", "")
+	s.link(ada, s.hire(ada, "Hana", "HR", ""), "hr@example.com")
+	s.role(ada, "HR with log", s.number(ada, "hr@example.com"), `"log.view"`, `{"scope":"everyone","field":"*","level":"edit"}`)
+	hana := s.signIn("hr@example.com")
+	medCat := categoryIDBySlug(t, ada, "medical")
+	about := func(c *client) int {
+		n := 0
+		for _, raw := range c.want(200, "GET", "/api/serenehr/1/log", "").at("results").([]any) {
+			for _, f := range raw.(map[string]any)["fields"].([]any) {
+				if f == "fileCategory:"+medCat {
+					n++
+				}
+			}
+		}
+		return n
+	}
+
+	up, _ := uploadMultipart(t, ada, "/api/serenehr/1/employees/"+meiID+"/files", medCat, "Letter.pdf", "no", []byte("x"), 201)
+	ada.want(204, "DELETE", "/api/serenehr/1/employees/"+meiID+"/files/"+up.at("id").(string), "")
+	equal(t, "HR while it is medical", about(hana), 0)
+	ada.want(204, "PUT", "/api/serenehr/1/file-categories/"+medCat, `{"name":"Old folder","isMedical":false,"archived":false}`)
+	equal(t, "HR after protection ended", about(hana), 0)
+	// A later change must not forget it.
+	ada.want(204, "PUT", "/api/serenehr/1/file-categories/"+medCat, `{"name":"Older folder","isMedical":false,"archived":false}`)
+	equal(t, "HR after another change", about(hana), 0)
+	equal(t, "the administrator sees all four", about(ada), 4)
+	for _, raw := range ada.want(200, "GET", "/api/serenehr/1/log", "").at("results").([]any) {
+		if strings.Contains(fmt.Sprint(raw), "was_medical") {
+			t.Fatalf("the log names an internal column: %v", raw)
+		}
+	}
 }

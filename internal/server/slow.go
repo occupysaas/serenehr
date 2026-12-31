@@ -39,12 +39,22 @@ type slowBody struct {
 	until time.Time
 	bytes time.Duration
 	ended bool
+	// last is when the whole body must have arrived, however fast it comes in. Zero is never.
+	last time.Time
 }
+
+// EndBy gives the whole body a time limit, for a handler that keeps something others
+// wait for while it reads.
+func (b *slowBody) EndBy(at time.Time) { b.last = at }
 
 // end is when the next part must have arrived. Dividing first keeps the number
 // small enough for files of many gigabytes.
 func (b *slowBody) end() time.Time {
-	return b.until.Add(b.bytes * (time.Second / 1024))
+	end := b.until.Add(b.bytes * (time.Second / 1024))
+	if !b.last.IsZero() && b.last.Before(end) {
+		return b.last
+	}
+	return end
 }
 
 func (b *slowBody) Read(p []byte) (int, error) {

@@ -11,8 +11,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,15 +34,19 @@ const (
 	MaxFileSize int64 = 25 << 20
 	// multipartOverhead allows space for form fields and boundaries around the file payload.
 	multipartOverhead int64 = 64 << 10
-	// defaultMaxTransfers caps concurrent in-flight file transfers (uploads and downloads)
-	// so buffered 25 MiB payloads stay within ~100 MiB of RAM.
+	// defaultMaxTransfers caps concurrent uploads, which are in memory as a whole until they are
+	// stored. Downloads are sent in pieces and need no slot.
 	defaultMaxTransfers = 4
-	// defaultMaxPerUser caps concurrent transfers per account so one user can't starve others.
+	// defaultMaxPerUser caps concurrent uploads per account so one user can't starve others.
 	defaultMaxPerUser = 2
 	// defaultTransferWait is how long a request waits for a transfer slot before returning 503.
 	defaultTransferWait = 2 * time.Second
 	// transferRetryAfterSeconds is sent in Retry-After when all transfer slots are busy.
 	transferRetryAfterSeconds = "5"
+	// uploadTime is how long an upload may take to arrive, because it keeps a slot meanwhile.
+	uploadTime = 5 * time.Minute
+	// pieceSize is how much of a file a download has in memory at a time.
+	pieceSize = 1 << 20
 	// maxSlugRetries retries unique slug generation if two requests race on similar names.
 	maxSlugRetries = 5
 )
@@ -71,7 +77,7 @@ func newTransferLimiter(maxTotal, maxPerUser int) *transferLimiter {
 
 // acquire reserves one global and per-account transfer slot, waiting up to wait for one to
 // free up. The returned release function MUST be called once when the transfer's memory is
-// no longer needed (after DB INSERT finishes for uploads, or after w.Write finishes for downloads).
+// no longer needed (after the database INSERT finishes).
 func (l *transferLimiter) acquire(ctx context.Context, userID string, wait time.Duration) (func(), bool, error) {
 	tryTake := func() (func(), chan struct{}) {
 		l.mu.Lock()
@@ -165,7 +171,7 @@ func (s *Service) acquireTransfer(w http.ResponseWriter, r *http.Request, userID
 	}
 	if !ok {
 		w.Header().Set("Retry-After", transferRetryAfterSeconds)
-		return nil, httpapi.Fail(http.StatusServiceUnavailable, "Too many file transfers are running right now. Try again shortly.")
+		return nil, httpapi.Fail(http.StatusServiceUnavailable, "Too many files are being uploaded right now. Try again shortly.")
 	}
 	return release, nil
 }
@@ -434,7 +440,7 @@ func (s *Service) updateCategory(w http.ResponseWriter, r *http.Request, v *acce
 				return httpapi.Fail(http.StatusConflict, "Can't turn off medical protection while the category has files.")
 			}
 		}
-		_, err = tx.Exec(r.Context(), "UPDATE employee_file_categories SET name = $2, is_medical = $3, archived = $4 WHERE id = $1", id, name, newMedical, body.Archived)
+		_, err = tx.Exec(r.Context(), "UPDATE employee_file_categories SET name = $2, was_medical = was_medical OR is_medical, is_medical = $3, archived = $4 WHERE id = $1", id, name, newMedical, body.Archived)
 		return err
 	})
 	if err != nil {
@@ -753,6 +759,10 @@ func (s *Service) readUpload(w http.ResponseWriter, r *http.Request) (*uploadPay
 		return nil, httpapi.Fail(http.StatusRequestEntityTooLarge, "The file is too large. Files can be at most 25 MiB.")
 	}
 
+	if body, ok := r.Body.(interface{ EndBy(time.Time) }); ok {
+		body.EndBy(time.Now().Add(uploadTime))
+	}
+
 	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if r.Header.Get("Content-Type") == "" {
 		// BambooHR's PHP library sends a multipart form without a Content-Type header.
@@ -761,7 +771,10 @@ func (s *Service) readUpload(w http.ResponseWriter, r *http.Request) (*uploadPay
 			io.Reader
 			io.Closer
 		}{body, r.Body}
-		start, _ := body.Peek(2 + 70 + 2)
+		start, err := body.Peek(2 + 70 + 2)
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			return nil, errTooSlow
+		}
 		line, _, found := bytes.Cut(start, []byte("\r\n"))
 		if boundary, dashes := bytes.CutPrefix(line, []byte("--")); found && dashes {
 			kind = "multipart/form-data"
@@ -796,6 +809,9 @@ func (s *Service) readUpload(w http.ResponseWriter, r *http.Request) (*uploadPay
 			if errors.As(err, &tooLarge) {
 				return nil, httpapi.Fail(http.StatusRequestEntityTooLarge, "The file is too large. Files can be at most 25 MiB.")
 			}
+			if errors.Is(err, os.ErrDeadlineExceeded) {
+				return nil, errTooSlow
+			}
 			if r.Context().Err() != nil {
 				return nil, r.Context().Err()
 			}
@@ -811,6 +827,9 @@ func (s *Service) readUpload(w http.ResponseWriter, r *http.Request) (*uploadPay
 				var tooLarge *http.MaxBytesError
 				if errors.As(rerr, &tooLarge) {
 					return nil, httpapi.Fail(http.StatusRequestEntityTooLarge, "The file is too large. Files can be at most 25 MiB.")
+				}
+				if errors.Is(rerr, os.ErrDeadlineExceeded) {
+					return nil, errTooSlow
 				}
 				if r.Context().Err() != nil {
 					return nil, r.Context().Err()
@@ -829,6 +848,9 @@ func (s *Service) readUpload(w http.ResponseWriter, r *http.Request) (*uploadPay
 			var tooLarge *http.MaxBytesError
 			if errors.As(rerr, &tooLarge) {
 				return nil, httpapi.Fail(http.StatusRequestEntityTooLarge, "The file is too large. Files can be at most 25 MiB.")
+			}
+			if errors.Is(rerr, os.ErrDeadlineExceeded) {
+				return nil, errTooSlow
 			}
 			if r.Context().Err() != nil {
 				return nil, r.Context().Err()
@@ -885,6 +907,9 @@ func (s *Service) readUpload(w http.ResponseWriter, r *http.Request) (*uploadPay
 		data:         fileBytes,
 	}, nil
 }
+
+// errTooSlow answers an upload that didn't arrive in time.
+var errTooSlow = httpapi.Fail(http.StatusRequestTimeout, "The upload took too long. Try again with a faster connection or a smaller file.")
 
 func (s *Service) saveUpload(w http.ResponseWriter, r *http.Request, v *access.Viewer) (int64, int64, *uploadPayload, error) {
 	empID, err := v.Find(r.Context(), s.DB, r.PathValue("id"))
@@ -1000,9 +1025,8 @@ func (s *Service) download(w http.ResponseWriter, r *http.Request, v *access.Vie
 		name      string
 		shared    bool
 	)
-	// Query metadata first and enforce authorization BEFORE taking a transfer slot so
-	// unauthorized callers cannot consume transfer capacity. Any file the viewer cannot see
-	// answers 404 so sequential file ids never reveal hidden files.
+	// Check access before reading any bytes. Any file the viewer cannot see answers 404 so
+	// sequential file ids never reveal hidden files.
 	err = s.DB.QueryRow(r.Context(), `
 		SELECT f.category_id, c.name, c.is_medical, f.name, f.share_with_employee
 		FROM employee_files f
@@ -1018,22 +1042,17 @@ func (s *Service) download(w http.ResponseWriter, r *http.Request, v *access.Vie
 		return httpapi.Fail(http.StatusNotFound, "There is no file with this id.")
 	}
 
-	// Hold the transfer slot from BEFORE reading the blob until AFTER writing it to the client.
-	release, err := s.acquireTransfer(w, r, v.User.ID)
-	if err != nil {
-		return err
-	}
-	defer release()
-
-	// Re-read metadata and bytes in ONE query (single MVCC snapshot) and re-check access so
-	// a concurrent move into a medical category or unshare cannot leak bytes after the pre-check.
+	// Read the metadata again with the first piece in ONE query (single MVCC snapshot) and check
+	// access again, so that a move into a medical category or an unshare after the first check
+	// can't leak bytes. The bytes of a file never change, so the later pieces belong to it.
 	var data []byte
+	var size int64
 	err = s.DB.QueryRow(r.Context(), `
-		SELECT f.category_id, c.name, c.is_medical, f.name, f.share_with_employee, b.data
+		SELECT f.category_id, c.name, c.is_medical, f.name, f.share_with_employee, octet_length(b.data), substring(b.data FROM 1 FOR $3)
 		FROM employee_files f
 		JOIN employee_file_categories c ON c.id = f.category_id
 		JOIN employee_file_blobs b ON b.file_id = f.id
-		WHERE f.id = $1 AND f.employee_id = $2`, fileID, empID).Scan(&catID, &catName, &isMedical, &name, &shared, &data)
+		WHERE f.id = $1 AND f.employee_id = $2`, fileID, empID, pieceSize).Scan(&catID, &catName, &isMedical, &name, &shared, &size, &data)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpapi.Fail(http.StatusNotFound, "There is no file with this id.")
 	}
@@ -1041,7 +1060,6 @@ func (s *Service) download(w http.ResponseWriter, r *http.Request, v *access.Vie
 		return err
 	}
 	if !canSeeFile(v, empID, catID, isMedical, shared) {
-		data = nil
 		return httpapi.Fail(http.StatusNotFound, "There is no file with this id.")
 	}
 
@@ -1061,10 +1079,27 @@ func (s *Service) download(w http.ResponseWriter, r *http.Request, v *access.Vie
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "sandbox")
 	w.Header().Set("Cache-Control", "private, no-store")
-	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
-	return nil
+	// No database connection is kept while a piece is on its way. If the file is deleted
+	// meanwhile, the server ends the connection before the promised length, and the browser
+	// reports a failed download.
+	for sent := int64(0); ; {
+		if _, err := w.Write(data); err != nil {
+			return nil
+		}
+		sent += int64(len(data))
+		if sent >= size {
+			return nil
+		}
+		if err := s.DB.QueryRow(r.Context(), "SELECT substring(data FROM $2 FOR $3) FROM employee_file_blobs WHERE file_id = $1",
+			fileID, sent+1, pieceSize).Scan(&data); err != nil || len(data) == 0 {
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) && r.Context().Err() == nil {
+				slog.Error("sending a file ended early", "file", fileID, "error", err)
+			}
+			return nil
+		}
+	}
 }
 
 // ── Update (rename, move across categories, share) ───────────────────────────

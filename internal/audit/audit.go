@@ -124,7 +124,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	if cursor != nil {
 		before = &cursor.ID
 	}
-	// Exclude log entries of medical file categories that the reader has no access to,
+	// Exclude log entries of file categories that are or were medical and that the reader has no access to,
 	// directly in SQL so pagination stays accurate.
 	hiddenMed := []string{}
 	type scopedMed struct {
@@ -133,7 +133,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	}
 	scoped := []scopedMed{}
 	if !v.User.Administrator {
-		medRows, err := s.DB.Query(r.Context(), "SELECT id FROM employee_file_categories WHERE is_medical")
+		medRows, err := s.DB.Query(r.Context(), "SELECT id FROM employee_file_categories WHERE is_medical OR was_medical")
 		if err != nil {
 			return err
 		}

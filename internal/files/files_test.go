@@ -5,8 +5,10 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/occupysaas/serenehr/internal/httpapi"
@@ -167,5 +169,29 @@ func TestReadUploadAbortedReturns400(t *testing.T) {
 	var apiErr *httpapi.Error
 	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusBadRequest {
 		t.Fatalf("aborted upload err = %v, want 400 *httpapi.Error", err)
+	}
+}
+
+// lateBody is a request body whose time has run out.
+type lateBody struct{ until time.Time }
+
+func (b *lateBody) EndBy(at time.Time)       { b.until = at }
+func (b *lateBody) Read([]byte) (int, error) { return 0, os.ErrDeadlineExceeded }
+func (b *lateBody) Close() error             { return nil }
+
+func TestReadUploadGetsATimeLimit(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"multipart/form-data; boundary=testboundary", ""} {
+		body := &lateBody{}
+		req := httptest.NewRequest(http.MethodPost, "/api/serenehr/1/employees/1/files", body)
+		req.Header.Set("Content-Type", kind)
+		_, err := (&Service{}).readUpload(httptest.NewRecorder(), req)
+		if body.until.IsZero() {
+			t.Errorf("%q: the upload has no time limit", kind)
+		}
+		var apiErr *httpapi.Error
+		if !errors.As(err, &apiErr) || apiErr.Status != http.StatusRequestTimeout {
+			t.Errorf("%q: late upload err = %v, want 408", kind, err)
+		}
 	}
 }
