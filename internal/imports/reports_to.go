@@ -127,10 +127,9 @@ func (r *running) reportsTo(ctx context.Context) error {
 		t := &r.account.tables[i]
 		ours := r.v.Catalog.FindTable(t.to)
 		if ours.Name == "jobInfo" {
-			if _, ok := t.column(reportsToColumn); ok {
-				if err := o.managers(ctx, t); err != nil {
-					return err
-				}
+			// Also without the managers, because another day can close a circle.
+			if err := o.managers(ctx, t); err != nil {
+				return err
 			}
 			continue
 		}
@@ -163,7 +162,7 @@ func (o *others) managers(ctx context.Context, t *copied) error {
 			current[j.employee] = j
 		}
 	}
-	name, _ := t.column(reportsToColumn)
+	name, copies := t.column(reportsToColumn)
 	for i, p := range o.account.s.People {
 		if o.result.People[i].What == leftOut {
 			continue
@@ -177,6 +176,9 @@ func (o *others) managers(ctx context.Context, t *copied) error {
 				continue
 			}
 			j.theirs, j.line = true, i
+			if !copies {
+				continue
+			}
 			now := current[employee] == j || strings.HasPrefix(row.ID, fromNow)
 			o.manager(j, row.Values, p.Values, name.Name, now)
 			if j.to == employee {

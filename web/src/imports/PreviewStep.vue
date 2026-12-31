@@ -59,6 +59,7 @@ function saveLeftOut() {
     <ul :aria-labelledby="`${id}-made`" class="list-disc ps-6 wrap-anywhere"><li v-for="(m, i) in made" :key="i"><bdi>{{ m }}</bdi></li></ul>
     <p class="mt-1 text-sm text-muted">{{ t('bamboohr.madeText') }}</p>
   </div>
+  <p v-if="result.linked && !done" class="mb-4 max-w-prose text-muted">{{ t('bamboohr.linked') }}</p>
   <CheckBox v-if="!done && hasSameName" v-model="sameName" :disabled="busy" :label="t('imports.sameName')" :hint="t('imports.sameNameHint')" class="mb-4" />
   <div class="mb-6 flex flex-wrap gap-2">
     <template v-if="done">
@@ -67,9 +68,9 @@ function saveLeftOut() {
       <AppButton to="/people">{{ t('people.title') }}</AppButton>
     </template>
     <template v-else>
-      <AppButton @click="emit('back')">{{ t('imports.back') }}</AppButton>
+      <AppButton :disabled="busy" @click="emit('back')">{{ t('imports.back') }}</AppButton>
       <AppButton v-if="result.leftOut && !account" @click="saveLeftOut">{{ t('imports.saveLeftOut') }}</AppButton>
-      <AppButton variant="primary" :disabled="!result.people.some((p) => p.what === 'added' || p.what === 'changed') && !result.made?.length" :aria-busy="busy" @click="emit('save')">{{ t(busy ? 'state.loading' : 'imports.open') }}</AppButton>
+      <AppButton variant="primary" :disabled="!result.people.some((p) => p.what === 'added' || p.what === 'changed') && !result.made?.length && !result.linked" :aria-busy="busy" @click="emit('save')">{{ t(busy ? 'state.loading' : 'imports.open') }}</AppButton>
     </template>
   </div>
   <div class="max-w-xs"><FormField :label="t('imports.show')"><SelectInput v-model="only" :options="options" /></FormField></div>

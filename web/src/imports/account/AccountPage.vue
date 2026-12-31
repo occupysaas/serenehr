@@ -37,12 +37,20 @@ const secret = ref('')
 const siteError = ref('')
 const keyError = ref('')
 const busy = ref(false)
+/** Whoever goes back or changes something isn't interested in earlier requests anymore. */
+let turn = 0
+function drop() {
+  turn++
+  busy.value = false
+}
 const failed = ref('')
 
 const layout = shallowRef<Layout>()
 /** What the account has, before anything is read. */
 const offer = shallowRef<Report>()
 const ticked = ref(new Set<string>())
+/** The account that the ticks are about. Another one has other fields with the same numbers. */
+let tickedFor = ''
 const plan = shallowRef<Plan>()
 const progress = ref<Progress>({ done: 0, of: 1 })
 const reading = ref(false)
@@ -113,7 +121,8 @@ async function connect() {
     busy.value = false
     if (!about) return
     // After another key, what somebody ticked stays.
-    if (!offer.value) ticked.value = firstTicks(about)
+    if (!offer.value || tickedFor !== site.value) ticked.value = firstTicks(about)
+    tickedFor = site.value
     layout.value = found
     offer.value = about
     plan.value = undefined
@@ -158,6 +167,7 @@ async function go() {
     sameSite.value = ''
     gaps.value = false
     startAgain()
+    matchedAs = ''
     const about = await reportOn(text.value)
     if (about) found(about)
   } catch (e) {
@@ -189,8 +199,10 @@ function found(about: Report) {
 // The ids of another company don't count, so other things are suggested.
 watch(sameSite, async (now) => {
   if (!now || step.value !== 'report') return
+  const mine = ++turn
   busy.value = true
   const about = await reportOn(text.value)
+  if (mine !== turn) return
   busy.value = false
   if (about) {
     report.value = about
@@ -212,9 +224,11 @@ const sending = (seen = ''): Choices => {
 }
 async function preview() {
   if (busy.value) return
+  const mine = ++turn
   busy.value = true
   failed.value = ''
   const { data, fields, message } = await send(() => api.POST('/api/serenehr/1/imports/bamboohr/preview', parts(text.value, sending())))
+  if (mine !== turn) return
   busy.value = false
   if (data) return show(data)
   failed.value = fields.fields || fields.tables ? t('bamboohr.wrongMatch') : fields.sameSite || fields.gaps ? t('bamboohr.answerFirst') : t(message)
@@ -226,10 +240,15 @@ function show(data: Result) {
   unclear.value = [...unclear.value, ...data.unclear.filter((u) => !unclear.value.some((o) => same(u, o)))]
   step.value = 'values'
 }
+let matchedAs = ''
 function matched() {
-  startAgain()
+  // The answers stay if nothing else was chosen since.
+  const now = JSON.stringify([choices.value!.fields, choices.value!.tables, sameSite.value])
+  if (now !== matchedAs) startAgain()
+  matchedAs = now
   void preview()
 }
+watch(choices, () => step.value === 'match' && drop())
 watch(sameName, () => step.value === 'preview' && void preview())
 async function save() {
   if (busy.value || !result.value) return
@@ -250,6 +269,7 @@ async function save() {
   failed.value = t(changed ? 'imports.changedSince' : message)
 }
 function back() {
+  drop()
   const before: Record<Step, Step> = { connect: 'connect', what: 'connect', read: 'what', report: 'what', match: 'report', values: 'match', preview: unclear.value.length ? 'values' : 'match', done: 'done' }
   step.value = before[step.value]
 }

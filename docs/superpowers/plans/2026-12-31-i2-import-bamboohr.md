@@ -262,7 +262,7 @@ ALTER TABLE imports ADD source text NOT NULL DEFAULT 'file' CHECK (source IN ('f
 
 ### Task 8: Documents and the pull request
 
-- [ ] **Step 1:** `TestLogHasEveryTable`: `imported_ids` "only has ids, and each change is in the log". `scripts/smoke-upgrade.sh` still passes with the migration.
-- [ ] **Step 2:** 200 and 2,000 made-up people with 5 rows in each table, from a script in the scratchpad on the temporary database. Note preview and import in the pull request. Over 2 minutes for 2,000: load what is asked for each row once instead.
-- [ ] **Step 3:** Decisions from 124 on (who asks BambooHR and what stays where; what a missing value means; exact rows and same days; BambooHR's value wins; managers of earlier jobs; an empty field leaves ours; what is never copied; the ids), each with its source. `docs/known-gaps.md`: not tried with a real account, columns of pay and status are guesses, no labels of tables, 2,000 people, the operations for custom fields take no key; and the line of I1 about earlier rows. `CHANGELOG.md`, `README.md`.
-- [ ] **Step 4:** Commit, a fresh review of the branch by Codex, fix what matters test-first, open the pull request with `Closes #38`, merge when `gate` is green.
+- [x] **Step 1:** `TestLogHasEveryTable`: `imported_ids` "only has ids, and each change is in the log". `scripts/smoke-upgrade.sh` still passes with the migration.
+- [x] **Step 2:** 200 and 2,000 made-up people with 5 rows in each table, from a script in the scratchpad on the temporary database. Note preview and import in the pull request. Over 2 minutes for 2,000: load what is asked for each row once instead.
+- [x] **Step 3:** Decisions from 124 on (who asks BambooHR and what stays where; what a missing value means; exact rows and same days; BambooHR's value wins; managers of earlier jobs; an empty field leaves ours; what is never copied; the ids), each with its source. `docs/known-gaps.md`: not tried with a real account, columns of pay and status are guesses, no labels of tables, 2,000 people, the operations for custom fields take no key; and the line of I1 about earlier rows. `CHANGELOG.md`, `README.md`.
+- [x] **Step 4:** Commit, a fresh review of the branch by Codex, fix what matters test-first, open the pull request with `Closes #38`, merge when `gate` is green.

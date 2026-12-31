@@ -259,6 +259,7 @@ func (r *running) prepare(ctx context.Context) error {
 		if _, err := r.tx.Exec(ctx, "UPDATE imported_ids SET site = $1 WHERE site = $2", a.s.Site, other); err != nil {
 			return err
 		}
+		r.result.Linked = true
 	}
 	if a.ids, err = loadIDs(ctx, r.tx, a.s.Site); err != nil {
 		return err
@@ -266,6 +267,7 @@ func (r *running) prepare(ctx context.Context) error {
 	if !a.c.Gaps && report(r.v, a.s, a.ids.find).Gaps {
 		return httpapi.Invalid(map[string]string{"gaps": "Something is missing. It must be true to import nevertheless."})
 	}
+	r.reuse()
 	if err := r.makeAll(ctx); err != nil {
 		return err
 	}
@@ -302,6 +304,46 @@ func (r *running) prepare(ctx context.Context) error {
 		r.t.Lines = append(r.t.Lines, line)
 	}
 	return nil
+}
+
+// reuse puts what an earlier import made in place of what is new again. If its answer was lost,
+// the page asks for the same once more, and nothing must be here twice.
+func (r *running) reuse() {
+	a := r.account
+	taken := map[string]bool{}
+	for _, to := range a.c.Fields {
+		taken[to] = true
+	}
+	for _, f := range a.s.Fields {
+		ours := r.v.Catalog.Find(a.ids.find("field", f.Key))
+		if a.c.Fields[f.Key] == makeNew && ours != nil && ours.Custom && ours.Table == nil && !taken[ours.Name] {
+			a.c.Fields[f.Key], taken[ours.Name] = ours.Name, true
+		}
+	}
+	tables := map[string]bool{}
+	for _, choice := range a.c.Tables {
+		tables[choice.To] = true
+	}
+	for _, t := range a.s.Tables {
+		choice := a.c.Tables[t.Name]
+		if ours := r.v.Catalog.FindTable(a.ids.find("table", t.Name)); choice.To == makeNew && ours != nil && ours.Custom && ours.Kind == choice.Kind && !tables[ours.Name] {
+			choice.To, tables[ours.Name] = ours.Name, true
+			a.c.Tables[t.Name] = choice
+		}
+		if choice.To == "" || choice.To == makeNew {
+			continue
+		}
+		ours, columns := r.v.Catalog.FindTable(choice.To), map[string]bool{}
+		for _, to := range choice.Columns {
+			columns[to] = true
+		}
+		for _, c := range t.Columns {
+			known := ours.Find(a.ids.find("column", t.Name+"/"+c.Key))
+			if choice.Columns[c.Key] == makeNew && known != nil && !columns[known.Name] {
+				choice.Columns[c.Key], columns[known.Name] = known.Name, true
+			}
+		}
+	}
 }
 
 // inOne is a value as one text.

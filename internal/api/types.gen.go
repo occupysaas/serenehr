@@ -4918,6 +4918,9 @@ type ImportResult struct {
 	Digest  string `json:"digest"`
 	LeftOut int    `json:"leftOut"`
 
+	// Linked Whether it notes which people and rows of BambooHR ours are, also if nothing else changes.
+	Linked *bool `json:"linked,omitempty"`
+
 	// Made New fields, tables and columns, from BambooHR.
 	Made *[]struct {
 		// Key What the result calls it: new: and BambooHR's id.

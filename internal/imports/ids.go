@@ -115,6 +115,21 @@ func (x *ids) back(to int, kind string) {
 	x.undo = append(x.undo[:to], kept...)
 }
 
+// changed says whether save would write something.
+func (x *ids) changed() bool {
+	seen := map[thing]bool{}
+	for _, b := range x.undo {
+		if seen[b.what] {
+			continue
+		}
+		seen[b.what] = true
+		if now, has := x.all[b.what]; has != b.had || now != b.was {
+			return true
+		}
+	}
+	return false
+}
+
 // save writes what changed.
 func (x *ids) save(ctx context.Context, tx pgx.Tx) error {
 	var kinds, sources, ours, goneKinds, goneSources []string

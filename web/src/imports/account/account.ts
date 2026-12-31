@@ -21,7 +21,7 @@ export function firstTicks(report: Report): Set<string> {
   const { fields, tables } = report.suggested
   const ours = (to: string | undefined) => !!to && to !== 'new'
   const all = report.fields.filter((f) => !f.out && ours(fields[f.key])).map((f) => fieldTick(f.key))
-  for (const t of report.tables) for (const c of t.columns) if (!t.out && !c.out && ours(tables[t.name]?.columns[c.key])) all.push(columnTick(t.name, c.key))
+  for (const t of report.tables) for (const c of t.columns) if (!t.out && !c.out && c.name !== 'date' && ours(tables[t.name]?.columns[c.key])) all.push(columnTick(t.name, c.key))
   return new Set(all)
 }
 

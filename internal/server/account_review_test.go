@@ -172,3 +172,122 @@ func TestAccountBetween(t *testing.T) {
 	}
 	next(ada, "0+ 0~ 1= 0-; 1 Noor Haddad same", "jobInfo 2025-01-01 onlyHere")
 }
+
+func TestAccountRetry(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newAccount(t, workshop())
+	read := readAll(ada)
+	with := everythingNew(ada, read)
+	bring(ada, read, with, "1+ 0~ 0= 0-; 1 Noor Haddad added")
+	count := func() string {
+		return s.text("SELECT concat_ws(' ', (SELECT count(*) FROM custom_fields), (SELECT count(*) FROM custom_tables), (SELECT count(*) FROM custom_table_rows))")
+	}
+	before := count()
+	// The answer was lost, and the page sends the same again.
+	r := account(ada, 409, "", read, with)
+	equal(t, "the new preview", told(reply{t, r.at("result")}), "0+ 0~ 1= 0-; 1 Noor Haddad same")
+	with.Seen = r.at("result", "digest").(string)
+	r = account(ada, 200, "", read, with)
+	equal(t, "nothing twice", count(), before)
+	equal(t, "nothing new", strings.Contains(plainJSON(r.body), `"made"`), false)
+}
+
+func TestAccountPartOfHistory(t *testing.T) {
+	t.Parallel()
+	fake := workshop()
+	fake.Tables, fake.Rows = fake.Tables[1:2], nil
+	fake.People[0]["payRate"], fake.People[0]["compensationEffectiveDate"] = object{"value": "60000.00", "currency": "EUR"}, "2025-01-01"
+	fake.People[0]["payType"], fake.People[0]["paidPer"] = "Salary", "Year"
+	s, ada, _ := newAccount(t, fake)
+	next(ada, "1+ 0~ 0= 0-; 1 Noor Haddad added", "compensation 2025-01-01 added")
+	// An earlier row can be seen, and the one that counts still can't.
+	fake.Rows = map[string][]object{"compensation": {pay("601", "2022-01-01", "50000.00", "")}}
+	next(ada, "0+ 1~ 0= 0-; 1 Noor Haddad changed", "compensation 2022-01-01 added")
+	equal(t, "still", s.value(ada, s.idOf("1"), "payRate"), "60000.00 EUR")
+	fake.Rows["compensation"] = append(fake.Rows["compensation"], pay("602", "2025-01-01", "60000.00", ""))
+	next(ada, "0+ 1~ 0= 0-; 1 Noor Haddad changed", "compensation 2025-01-01 added; compensation 2025-01-01 removed payRate:60000.00 EUR>- payType:Salary>- paidPer:Year>-")
+	// Without the history, what the list says about today is still compared.
+	fake.Rows = nil
+	fake.People[0]["payRate"] = object{"value": "70000.00", "currency": "EUR"}
+	next(ada, "0+ 0~ 1= 0-; 1 Noor Haddad same !payRate:differs:70000.00 EUR", "")
+}
+
+func TestAccountCircleByDay(t *testing.T) {
+	t.Parallel()
+	fake := workshop()
+	fake.Tables = fake.Tables[:1]
+	fake.People = append(fake.People, person("12", "Ivo", "Marin", nil))
+	by := func(id, person, day string, manager any) object {
+		row := job(id, day, "Designer", "Design")
+		row["employeeId"], row["reportsToId"] = person, manager
+		return row
+	}
+	rows := []object{by("501", "11", "2020-01-01", "12"), by("502", "11", "2022-01-01", nil), by("503", "12", "2021-01-01", "11")}
+	fake.Rows = map[string][]object{"jobInfo": rows}
+	s, ada, _ := newAccount(t, fake)
+	next(ada, "2+ 0~ 0= 0-; 1 Noor Haddad added; 2 Ivo Marin added", "jobInfo 2020-01-01 added; jobInfo 2022-01-01 added")
+	rows[0]["date"] = "2023-01-01"
+	read := readAll(ada)
+	with := everythingNew(ada, read)
+	for key, to := range with.Tables["jobInfo"].Columns {
+		if to == "reportsTo" {
+			with.Tables["jobInfo"].Columns[key] = ""
+		}
+	}
+	bringAny(ada, read, with)
+	equal(t, "managers", s.text(`SELECT count(manager_id)::text FROM (SELECT DISTINCT ON (employee_id) manager_id FROM job_rows ORDER BY employee_id, starts DESC, id DESC) j`), "1")
+}
+
+func TestAccountOnlyManager(t *testing.T) {
+	t.Parallel()
+	fake := workshop()
+	fake.Tables, fake.Rows = fake.Tables[:1], nil
+	fake.People = append(fake.People, person("12", "Ivo", "Marin", nil))
+	fake.People[0]["reportsToId"], fake.People[0]["jobInformationEffectiveDate"] = "12", "2024-01-01"
+	s, ada, _ := newAccount(t, fake)
+	read := readAll(ada)
+	with := everythingNew(ada, read)
+	for key, to := range with.Tables["jobInfo"].Columns {
+		if to != "reportsTo" && to != "date" {
+			with.Tables["jobInfo"].Columns[key] = ""
+		}
+	}
+	bringAny(ada, read, with)
+	equal(t, "manager", s.text("SELECT string_agg(e.first_name || ' ' || j.starts, ' ') FROM job_rows j JOIN employees e ON e.id = j.manager_id"), "Ivo 2024-01-01")
+}
+
+func TestAccountLinked(t *testing.T) {
+	t.Parallel()
+	fake := workshop()
+	fake.Tables = nil
+	s, ada, _ := newAccount(t, fake)
+	s.hire(ada, "Noor", "Haddad", `,"employeeNumber":"1","hireDate":"2020-01-06"`)
+	read := readAll(ada)
+	r := bring(ada, read, everythingNew(ada, read), "0+ 0~ 1= 0-; 1 Noor Haddad same")
+	equal(t, "linked", r.at("linked"), true)
+	read = readAll(ada)
+	r = bring(ada, read, everythingNew(ada, read), "0+ 0~ 1= 0-; 1 Noor Haddad same")
+	equal(t, "nothing to link", strings.Contains(plainJSON(r.body), `"linked"`), false)
+	// The id finds her when nothing else does.
+	fake.People[0]["employeeNumber"], fake.People[0]["lastName"] = "77", "Aziz"
+	next(ada, "0+ 1~ 0= 0-; 1 Noor Aziz changed lastName:Haddad>Aziz employeeNumber:1>77", "")
+}
+
+func TestAccountLeftWithoutDay(t *testing.T) {
+	t.Parallel()
+	fake := workshop()
+	fake.Tables = nil
+	fake.People[0]["status"], fake.People[0]["terminationDate"] = "Inactive", "2022-05-31"
+	s, ada, _ := newAccount(t, fake)
+	next(ada, "1+ 0~ 0= 0-; 1 Noor Haddad added", "employmentStatus 2022-05-31 added")
+	ada.want(200, "POST", people+"/"+s.idOf("1")+"/tables/employmentStatus", `{"date":"2025-01-01","employmentStatus":"Full-Time"}`)
+	fake.Hide("11", "terminationDate")
+	next(ada, "0+ 0~ 1= 0-; 1 Noor Haddad same !status:differs:Inactive", "")
+}
+
+// bringAny imports without looking at the numbers.
+func bringAny(c *client, read any, with *imports.AccountChoices) {
+	c.site.t.Helper()
+	with.Seen, _ = account(c, 200, "/preview", read, with).at("digest").(string)
+	account(c, 200, "", read, with)
+}

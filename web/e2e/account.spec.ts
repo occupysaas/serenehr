@@ -226,6 +226,84 @@ test('an account that had another name', async ({ page }) => {
   await expect(heading(page, 'Where it goes')).toBeVisible()
 })
 
+test('answers stay, and late ones don’t count', async ({ page }) => {
+  const all = company()
+  // Nobody knows this name for the status, so it is matched by hand.
+  const status = all.tables[0]!.columns[1]!
+  status.name = 'kindOfWork'
+  for (const row of all.rows.employmentStatus!) row.values.kindOfWork = row.values.employmentStatus!
+  await serve(page, all)
+  await open(page, '/people/import/bamboohr')
+  await connect(page)
+  const column = page.getByRole('group', { name: 'Table: Employment status' }).getByLabel('Status')
+  await expect(column).not.toBeChecked()
+  await column.check()
+  await page.getByLabel(`Pet ${all.tag}`).check()
+
+  // Another account has other fields with the same numbers.
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.unrouteAll()
+  await serve(page, all)
+  await page.route(/\/imports\/bamboohr\/layout$/, (route) => route.fulfill({ json: { site: route.request().postDataJSON().site, fields: all.fields, tables: all.tables } }))
+  await page.getByLabel('Name of the account').fill('acme-two')
+  await next(page)
+  await expect(page.getByLabel(`Pet ${all.tag}`)).not.toBeChecked()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await connect(page)
+  await column.check()
+  await next(page)
+  await page.getByLabel('Import although something is missing').check()
+  await next(page)
+  await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption('Employment status')
+
+  // Back while the preview is on its way.
+  let go = () => {}
+  const held = new Promise<void>((then) => (go = then))
+  await page.route(/\/imports\/bamboohr\/preview$/, async (route) => {
+    await held
+    await route.fallback()
+  }, { times: 1 })
+  await next(page)
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(heading(page, 'What was found')).toBeVisible()
+  const late = page.waitForResponse(/\/imports\/bamboohr\/preview$/)
+  go()
+  await late
+  await next(page)
+  await expect(heading(page, 'Where it goes')).toBeVisible()
+
+  // Answers are still there after a look at the matches.
+  await next(page)
+  await page.getByLabel(`Seasonal ${all.tag}`).selectOption('Add it to the list')
+  await page.getByLabel('Do these people still work here?').selectOption('Yes, they work here')
+  await page.getByRole('button', { name: 'Back' }).last().click()
+  await expect(heading(page, 'Where it goes')).toBeVisible()
+  await next(page)
+  await expect(page.getByLabel(`Seasonal ${all.tag}`)).toHaveValue('add')
+  await next(page)
+  await expect(person(page, `Mei ${all.tag}`)).toContainText(`Employment status: Seasonal ${all.tag}`)
+})
+
+test('people who are here already are only linked', async ({ page }) => {
+  const all = company()
+  all.fields.push(field('8', 'employeeNumber', 'Employee #'))
+  all.people = [all.people[0]!]
+  all.people[0]!.values.employeeNumber = all.tag
+  all.tables = []
+  expect((await page.request.post('/api/v1/employees', { data: { firstName: 'Mei', lastName: all.tag, employeeNumber: all.tag, city: 'Bonn', hireDate: '2024-02-01' } })).ok()).toBe(true)
+  await serve(page, all)
+  await open(page, '/people/import/bamboohr')
+  await connect(page)
+  await next(page)
+  await next(page)
+  await next(page)
+  await expect(count(page, 'The same')).toHaveText('1')
+  await expect(page.getByText('The import remembers who is who')).toBeVisible()
+  await checkPage(page)
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(heading(page, 'Done')).toBeVisible()
+})
+
 test('who may add people but isn’t an administrator', async ({ page }) => {
   const all = company()
   await serve(page, all)

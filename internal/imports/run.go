@@ -54,7 +54,9 @@ type Result struct {
 	People  []Person  `json:"people"`
 	Unclear []Unclear `json:"unclear"`
 	// Made is what is new here, from a BambooHR account.
-	Made   []Made `json:"made,omitempty"`
+	Made []Made `json:"made,omitempty"`
+	// Linked says that it notes which of BambooHR's things ours are, also if nobody changes.
+	Linked bool   `json:"linked,omitempty"`
 	Digest string `json:"digest"`
 }
 
@@ -220,6 +222,9 @@ func (s *Service) inTransaction(ctx context.Context, r *running) (*Result, error
 	if r.account != nil {
 		r.account.public(&r.result)
 	}
+	if r.account != nil && r.account.ids != nil {
+		r.result.Linked = r.result.Linked || r.account.ids.changed()
+	}
 	if r.result.Digest, err = r.digest(); err != nil {
 		return nil, err
 	}
@@ -284,7 +289,7 @@ func (r *running) digest() (string, error) {
 	for _, d := range r.done {
 		about = append(about, d.about)
 	}
-	text, err := json.Marshal([]any{r.result.People, about, choices, read})
+	text, err := json.Marshal([]any{r.result.People, about, choices, read, r.result.Made})
 	if err != nil {
 		return "", err
 	}

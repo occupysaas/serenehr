@@ -21471,6 +21471,10 @@
               }
             },
             "description": "New fields, tables and columns, from BambooHR."
+          },
+          "linked": {
+            "type": "boolean",
+            "description": "Whether it notes which people and rows of BambooHR ours are, also if nothing else changes."
           }
         }
       },

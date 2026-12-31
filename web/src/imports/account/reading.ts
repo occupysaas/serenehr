@@ -38,10 +38,13 @@ export class Stopped extends Error {
 }
 
 const mostPeople = 2000
-const mostBytes = 32 * 1024 * 1024
+/** The server takes 32 MiB, also with what is around the parts. */
+const mostBytes = 32 * 1024 * 1024 - 16 * 1024
 /** How many fields go into one request. */
 const some = 400
 const pauses = [5, 10, 20, 40, 60]
+
+const size = (data: unknown) => new Blob([JSON.stringify(data)]).size
 
 const pause = (seconds: number, signal: AbortSignal) => new Promise<void>((then) => {
   const end = () => {
@@ -55,7 +58,7 @@ const pause = (seconds: number, signal: AbortSignal) => new Promise<void>((then)
 
 /** Reads an account, one request at a time. What is done stays in the plan, so that calling it again goes on. */
 export async function read(ask: Ask, plan: Plan, on: (p: Progress) => void, signal: AbortSignal): Promise<Snapshot> {
-  const fresh = (): Done => ({ people: new Map(), total: 0, cursors: [], listed: false, rows: {}, more: {}, asked: 0, bytes: 0 })
+  const fresh = (): Done => ({ people: new Map(), total: 0, cursors: [], listed: false, rows: {}, more: {}, asked: 0, bytes: size([plan.fields, plan.tables]) })
   let done = (plan.done ??= fresh())
   const wanted = plan.fields.filter((f) => !f.never)
   const listed = wanted.filter((f) => f.listed).map((f) => f.name)
@@ -71,7 +74,7 @@ export async function read(ask: Ask, plan: Plan, on: (p: Progress) => void, sign
     return { done: pages + Object.keys(done.rows).length + done.asked, of: allPages + tables.length + people * parts.length }
   }
   const count = (data: unknown) => {
-    done.bytes += new Blob([JSON.stringify(data)]).size
+    done.bytes += size(data)
     if (done.bytes > mostBytes) throw new Stopped('tooLarge')
   }
   async function get<T>(route: Parameters<Ask>[0], body: object): Promise<T> {
@@ -90,6 +93,7 @@ export async function read(ask: Ask, plan: Plan, on: (p: Progress) => void, sign
     }
   }
 
+  count([])
   on(progress())
   for (let again = 0; !done.listed;) {
     const cursor = done.cursors.at(-1)
@@ -101,10 +105,11 @@ export async function read(ask: Ask, plan: Plan, on: (p: Progress) => void, sign
       done = plan.done = fresh()
       continue
     }
-    if (page.total > mostPeople || done.people.size > mostPeople) throw new Stopped('tooMany')
-    count(page.people)
     done.total = page.total
-    for (const p of page.people) if (!done.people.has(p.id)) done.people.set(p.id, p)
+    const more = page.people.filter((p) => !done.people.has(p.id))
+    for (const p of more) done.people.set(p.id, p)
+    if (page.total > mostPeople || done.people.size > mostPeople) throw new Stopped('tooMany')
+    count(more)
     // A list that goes round would never end.
     if (page.next && !done.cursors.includes(page.next)) done.cursors.push(page.next)
     else done.listed = true
@@ -115,6 +120,7 @@ export async function read(ask: Ask, plan: Plan, on: (p: Progress) => void, sign
     const answer = await get<{ rows: Snapshot['rows'][string]; more: string[] }>('table', { table: t.name, columns: t.columns.filter((c) => !c.never).map((c) => c.name) })
     count(answer.rows)
     done.more[t.name] = answer.more.filter((name) => !plan.known[t.name]?.includes(name))
+    count(done.more[t.name])
     done.rows[t.name] = answer.rows
     on(progress())
   }

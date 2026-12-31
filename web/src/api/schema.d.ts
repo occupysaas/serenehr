@@ -4092,6 +4092,8 @@ export interface components {
                 /** @description The table of a column. */
                 table?: string;
             }[];
+            /** @description Whether it notes which people and rows of BambooHR ours are, also if nothing else changes. */
+            linked?: boolean;
         };
         ImportColumns: {
             columns: {

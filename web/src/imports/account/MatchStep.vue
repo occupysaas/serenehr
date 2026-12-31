@@ -64,7 +64,9 @@ function retarget(name: string, to: string) {
 /** Without days, a date is a column like others. */
 function rekind(name: string, kind: string) {
   const day = props.report.tables.find((o) => o.name === name)!.columns.find((c) => c.name === 'date')
-  change(name, { kind, columns: { ...choices.value.tables[name]!.columns, ...(day && { [day.key]: kind === 'history' ? 'date' : 'new' }) } })
+  // Another column can be the day, if somebody chose that.
+  const columns = Object.fromEntries(Object.entries(choices.value.tables[name]!.columns).map(([key, to]) => [key, to === 'date' ? 'new' : to]))
+  change(name, { kind, columns: { ...columns, ...(day && kind === 'history' && { [day.key]: 'date' }) } })
 }
 const hasDay = (name: string) => props.report.tables.find((o) => o.name === name)!.columns.some((c) => c.name === 'date')
 

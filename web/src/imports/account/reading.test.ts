@@ -98,6 +98,20 @@ describe('read', () => {
     const text = 'ä'.repeat(17 * 1024 * 1024)
     expect((await run(server({ table: [{ data: { rows: [{ id: '1', person: '1', values: { jobTitle: text } }], more: [], hidden: false } }] }).ask, plan())).reason).toBe('tooLarge')
   })
+  it('counts people after each page, and everything that is sent', async () => {
+    const many = (from: number, n: number) => Array.from({ length: n }, (_, i) => person(String(from + i)))
+    const pages: Reply[] = [{ data: { people: many(1, 1500), next: 'c1', total: 2000 } }, { data: { people: many(1501, 501), next: null, total: 2000 } }]
+    const s = server({ people: pages })
+    expect((await run(s.ask, plan())).reason).toBe('tooMany')
+    expect(s.routes()).toBe('people people')
+    const long = field('firstName')
+    long.options = [{ id: '1', name: 'x'.repeat(33 * 1024 * 1024), archived: false }]
+    expect((await run(server().ask, plan({ fields: [long] }))).reason).toBe('tooLarge')
+    // Somebody who comes twice is only sent once.
+    const big = { ...person('1'), values: { firstName: 'x'.repeat(20 * 1024 * 1024) } }
+    const twice: Reply[] = [{ data: { people: [big], next: 'c1', total: 2 } }, { data: { people: [big, person('2')], next: null, total: 2 } }]
+    expect((await run(server({ people: twice }).ask, plan({ tables: [] }))).snapshot!.people).toHaveLength(2)
+  })
   it('stops when it is told to, also while it waits', async () => {
     const stop = new AbortController()
     const s = server({ table: [{ reason: 'busy', wait: 500 }] })

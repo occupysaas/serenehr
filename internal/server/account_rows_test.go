@@ -1,7 +1,6 @@
 package server
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -248,13 +247,13 @@ func TestAccountNoHistory(t *testing.T) {
 	fake.People[0]["payRate"] = "71000.00 EUR"
 	next(ada, "0+ 1~ 0= 0-; 1 Noor Haddad changed", "compensation 2024-01-01 changed payRate:70000.00 EUR>71000.00 EUR")
 
-	// The key sees the history now, which says something else than the list.
+	// The key sees a part of the history now. What counts today isn't in it, so that stays.
 	fake.Rows["compensation"] = rows
-	next(ada, "0+ 1~ 0= 0-; 1 Noor Haddad changed !payRate:differs:71000.00 EUR", "compensation 2020-01-06 added; compensation 2024-01-01 removed payRate:71000.00 EUR>- payType:Salary>- paidPer:Year>-")
-	equal(t, "the history", s.rowsOf(ada, noor, "compensation", "rate"), "2020-01-06 50000.00 EUR")
+	next(ada, "0+ 1~ 0= 0-; 1 Noor Haddad changed", "compensation 2020-01-06 added")
+	equal(t, "the history", s.rowsOf(ada, noor, "compensation", "rate"), "2020-01-06 50000.00 EUR; 2024-01-01 71000.00 EUR")
 	fake.Rows["compensation"] = nil
 	next(ada, "0+ 0~ 1= 0-; 1 Noor Haddad same", "")
-	equal(t, "still", s.rowsOf(ada, noor, "compensation", "rate"), "2020-01-06 50000.00 EUR")
+	equal(t, "still", s.rowsOf(ada, noor, "compensation", "rate"), "2020-01-06 50000.00 EUR; 2024-01-01 71000.00 EUR")
 }
 
 func TestAccountRowsAccess(t *testing.T) {
@@ -279,7 +278,8 @@ func TestAccountRowsAccess(t *testing.T) {
 	equal(t, "pay isn't suggested", hers.Tables["compensation"].To, "")
 	r := account(rosa, 200, "/preview", read, hers)
 	equal(t, "without pay", rowsTold(r, 0), "employmentStatus 2020-01-06 added")
-	if text := fmt.Sprint(r.body); strings.Contains(text, "50000") || strings.Contains(text, "99") {
+	// The digest can have any digits.
+	if text := plainJSON(r.at("people")); strings.Contains(text, "50000") || strings.Contains(text, "99") {
 		t.Errorf("Rosa sees pay: %s", text)
 	}
 	account(rosa, 403, "/preview", read, suggested(ada, read))

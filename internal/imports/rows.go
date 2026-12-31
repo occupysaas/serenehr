@@ -336,8 +336,7 @@ func (x *tableRun) copy(ctx context.Context, list map[string]any) error {
 			return err
 		}
 	}
-	// It goes only when a real one is there.
-	if id := before[now]; id != 0 && slices.ContainsFunc(theirs, func(t *theirRow) bool { return t.number != 0 && t.ours != 0 }) {
+	if id := before[now]; id != 0 && x.replaced(id, theirs) {
 		if err := x.take(ctx, now, id); err != nil {
 			return err
 		}
@@ -352,6 +351,23 @@ func (x *tableRun) copy(ctx context.Context, list map[string]any) error {
 		return nil
 	}
 	return x.order(ctx)
+}
+
+// replaced says whether the real rows have what a row that we made from today's values says. If
+// only earlier ones came, it still counts.
+func (x *tableRun) replaced(id int64, theirs []*theirRow) bool {
+	made := x.row(id)
+	var last *theirRow
+	for _, one := range theirs {
+		if one.number == 0 || one.ours == 0 {
+			continue
+		}
+		if one.day >= made.Date {
+			return true
+		}
+		last = one
+	}
+	return last != nil && x.Employees.History.Same(x.ours, *made, made.Date, last.values)
 }
 
 // read fills a row. false says that it can't be written, which is told.
@@ -398,6 +414,9 @@ func (x *tableRun) fromList(ctx context.Context, list map[string]any) (*theirRow
 				says = says || value != nil
 			}
 		}
+	}
+	if _, ok := x.t.column(reportsToColumn); ok && x.ours.Name == "jobInfo" && list["reportsToId"] != nil {
+		says = true // The manager comes when everyone is in.
 	}
 	if !says {
 		return nil, nil
@@ -690,6 +709,8 @@ func (x *tableRun) left(ctx context.Context, list map[string]any) error {
 	}
 	day, _ := list["terminationDate"].(string)
 	if made != 0 && day == "" {
+		// The day that we have stays, but a later row here counts.
+		x.p.Problems = append(x.p.Problems, Problem{"status", "differs", state})
 		return nil
 	}
 	ended := x.option(fields.Find("employmentHistoryStatus"), func(o option) bool { return o.name == x.ended() })
@@ -710,7 +731,11 @@ func (x *tableRun) left(ctx context.Context, list map[string]any) error {
 
 // compare tells where the history says something else about today than the list of people.
 func (x *tableRun) compare(list map[string]any) {
-	if len(compared[x.ours.Name]) == 0 || len(x.account.rowsAbout(x.t.from.Name, x.person)) == 0 {
+	real := len(x.account.rowsAbout(x.t.from.Name, x.person)) > 0
+	for source := range x.known() {
+		real = real || !x.made(source)
+	}
+	if len(compared[x.ours.Name]) == 0 || !real {
 		return
 	}
 	row := x.counts(0)
