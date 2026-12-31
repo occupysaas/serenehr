@@ -486,6 +486,593 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/approval-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who approves each kind of request */
+        get: operations["listApprovalRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/approval-rules/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes who approves a kind of request */
+        put: operations["changeApprovalRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/stand-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who decides while someone is away, from today on */
+        get: operations["listStandIns"];
+        put?: never;
+        /** Chooses who decides while someone is away */
+        post: operations["addStandIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/stand-ins/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Takes a stand-in back */
+        delete: operations["removeStandIn"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/time-off/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a request for time off would cost, and whether it is possible. */
+        post: operations["previewTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/time-off/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An employee's requests for time off, newest first. */
+        get: operations["listTimeOffAsked"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/time-off/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The requests that wait for the person, oldest first. */
+        get: operations["listTimeOffWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/time-off/example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a made-up person earns with a schedule in two years */
+        post: operations["exampleTimeOffSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/time-off/{type}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What someone would have today with an accruing policy from a day */
+        post: operations["previewTimeOffStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/time-off/{type}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter hours of work that earn time off */
+        post: operations["addTimeOffHours"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who is away in a month, without the reason. People see their team, or everyone if the company wants that. */
+        get: operations["show-away"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/away/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change who sees whom, and whether calendar apps can read it. */
+        put: operations["set-away-settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/away/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The person's address for a calendar app. Only with a session. */
+        get: operations["get-away-feed"];
+        put?: never;
+        /** Make a new address, and end the old one. Only with a session. */
+        post: operations["create-away-feed"];
+        /** End the address. Only with a session. */
+        delete: operations["delete-away-feed"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/calendar/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who is away, for a calendar app. The address is the key. */
+        get: operations["read-away-feed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What waits about an employee, of the fields that the caller may see. The person also gets the last answer. */
+        get: operations["get-asked-details"];
+        put?: never;
+        /** Change details at once, and ask for those that need approval. All of it or nothing is saved. */
+        post: operations["change-details"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/change-requests/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The changes that wait for the person's answer. */
+        get: operations["list-waiting-changes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/change-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Approve, refuse or take back a request. */
+        put: operations["decide-on-change"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/approvals/waiting/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many requests wait for the person. */
+        get: operations["countWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reports/headcount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many people work here on a day, and at the end of the 12 months before. It counts those whom the reader may see. */
+        get: operations["show-headcount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reports/joiners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who started between two days, at most 5 years apart. */
+        get: operations["list-joiners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reports/leavers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who left between two days, at most 5 years apart. */
+        get: operations["list-leavers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reports/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The fields that the reader may see for anyone. */
+        get: operations["list-report-fields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reports/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The people that fit some choices, 100 at a time. */
+        post: operations["run-report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reports/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A list as a file for spreadsheets, with at most 10,000 people. The log notes it. */
+        post: operations["export-report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reports/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reader's own lists and those that others share. They have no people. */
+        get: operations["list-saved-lists"];
+        put?: never;
+        /** Keep a list under a name. */
+        post: operations["save-list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reports/lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a list. Only its owner and administrators can. */
+        put: operations["change-list"];
+        post?: never;
+        /** Remove a list. */
+        delete: operations["remove-list"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Goals of an employee, 50 a page, by due date. */
+        get: operations["list-goals-of"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/goals/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Goals of others that are shared with the person. */
+        get: operations["list-shared-goals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/goals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One goal, with what the person may do. */
+        get: operations["get-goal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/goals/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comments on a goal, newest first, 50 a page. */
+        get: operations["list-comments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/file-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List file categories visible to the signed-in person */
+        get: operations["listFileCategories"];
+        put?: never;
+        /** Create a file category */
+        post: operations["createFileCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/file-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update a file category */
+        put: operations["updateFileCategory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List files of an employee in categories the viewer may see */
+        get: operations["getEmployeeFiles"];
+        put?: never;
+        /** Upload a file for an employee */
+        post: operations["uploadOwnEmployeeFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an employee file */
+        delete: operations["deleteOwnEmployeeFile"];
+        options?: never;
+        head?: never;
+        /** Rename, move, or change sharing of an employee file */
+        patch: operations["patchEmployeeFile"];
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -1407,6 +1994,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/time_off/whos_out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Who’s Out */
+        get: operations["list-whos-out"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/whos-out": {
         parameters: {
             query?: never;
@@ -1595,6 +2199,8 @@ export interface components {
             editable: boolean;
             required: boolean;
             options: string[];
+            /** @description The person can ask to change it. */
+            asks: boolean;
         };
         LinkedAccount: {
             email: string;
@@ -1610,6 +2216,8 @@ export interface components {
             /** @description Null unless the person can set it. */
             account: components["schemas"]["LinkedAccount"] | null;
             canSeeTimeOff: boolean;
+            canSeeGoals: boolean;
+            canSeeFiles: boolean;
         };
         AccountChoice: {
             /** @description The address of the account, or null for none. */
@@ -1663,16 +2271,21 @@ export interface components {
             /** @description The person's own employee record. */
             employeeId: string | null;
             permissions: components["schemas"]["Permission"][];
+            /** @description Whether the person sees anyone else, whom reports are for. */
+            reports: boolean;
         };
         /** @enum {string} */
-        Permission: "employees.add" | "lists.manage" | "holidays.manage" | "timeoff.manage" | "log.view";
+        Permission: "employees.add" | "lists.manage" | "holidays.manage" | "timeoff.manage" | "files.manage" | "log.view";
         Grant: {
             /** @enum {string} */
             scope: "self" | "reports" | "below" | "department" | "everyone";
             /** @description The name of a field, or * for all. */
             field: string;
-            /** @enum {string} */
-            level: "view" | "edit";
+            /**
+             * @description ask is to change it if someone approves, and only for some fields of one's own record.
+             * @enum {string}
+             */
+            level: "view" | "ask" | "edit";
         };
         RoleMember: {
             /** @description The number of the account, as in the list of users. */
@@ -1696,11 +2309,13 @@ export interface components {
             name: string;
             group: string;
             editable: boolean;
+            askable: boolean;
         };
         Roles: {
             roles: components["schemas"]["Role"][];
             fields: components["schemas"]["RoleField"][];
             permissions: components["schemas"]["Permission"][];
+            fileCategories: components["schemas"]["RoleFileCategory"][];
         };
         RoleChange: {
             name: string;
@@ -1773,10 +2388,17 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            kind: "manual" | "discretionary";
+            kind: "accruing" | "manual" | "discretionary";
             archived: boolean;
             /** @description How many have it. */
             people: number;
+            /** @description How far below zero a balance may go, in the units of the category. */
+            below: string;
+            schedule: components["schemas"]["TimeOffSchedule"] | null;
+            planned: {
+                from: string;
+                schedule: components["schemas"]["TimeOffSchedule"];
+            } | null;
         };
         TimeOffType: {
             id: string;
@@ -1797,11 +2419,17 @@ export interface components {
         TimeOffPolicyNew: {
             name: string;
             /** @enum {string} */
-            kind: "manual" | "discretionary";
+            kind: "accruing" | "manual" | "discretionary";
+            below?: string;
+            schedule?: components["schemas"]["TimeOffSchedule"];
         };
         TimeOffPolicyChange: {
             name: string;
             archived: boolean;
+            below?: string;
+            schedule?: components["schemas"]["TimeOffSchedule"];
+            /** @description The first day of the schedule, today or later. */
+            from?: string;
         };
         TimeOffBalance: {
             typeId: string;
@@ -1811,17 +2439,27 @@ export interface components {
             policyId: string | null;
             policyName: string | null;
             /** @enum {string|null} */
-            policyKind: "manual" | "discretionary" | null;
+            policyKind: "accruing" | "manual" | "discretionary" | null;
             /** @description A decimal with two places. */
             balance: string;
             /** @description Since the year began. */
             used: string;
+            /** @description Whether the category is archived, so that nobody can ask for more of it. */
+            archived: boolean;
+            next: components["schemas"]["TimeOffChange"] | null;
+            expiring: components["schemas"]["TimeOffChange"] | null;
+            /** @description Whether the policy counts hours of work today. */
+            byHours: boolean;
         };
         TimeOffChoice: {
             id: string;
             name: string;
             typeId: string;
             typeName: string;
+            /** @enum {string} */
+            kind: "accruing" | "manual" | "discretionary";
+            /** @enum {string} */
+            units: "hours" | "days";
         };
         TimeOff: {
             canEdit: boolean;
@@ -1830,13 +2468,15 @@ export interface components {
             balances: components["schemas"]["TimeOffBalance"][];
             /** @description Those that can be given. Empty for whoever can't. */
             policies: components["schemas"]["TimeOffChoice"][];
+            /** @description The hire date, for whoever may give a policy and see it. */
+            hired: string | null;
         };
         TimeOffEntry: {
             id: string;
             /** Format: date */
             date: string;
             /** @enum {string} */
-            kind: "adjustment" | "used";
+            kind: "adjustment" | "used" | "accrued" | "expired" | "reset";
             amount: string;
             /** @description After this entry, exactly. */
             balance: string;
@@ -1844,6 +2484,9 @@ export interface components {
             by: string | null;
             /** Format: date-time */
             at: string;
+            from: string | null;
+            to: string | null;
+            hours: string | null;
         };
         LogPerson: {
             id: string;
@@ -1857,7 +2500,7 @@ export interface components {
             /** @description Null for the server itself, or its command line. */
             by: string | null;
             /** @enum {string} */
-            action: "add" | "change" | "remove" | "view";
+            action: "add" | "change" | "remove" | "view" | "export";
             /** @description What changed. Empty for a view. */
             subject: string;
             /** @description At most 5 of them. */
@@ -1868,6 +2511,531 @@ export interface components {
             label: string;
             /** @description Names only. The log has no values. */
             fields: string[];
+        };
+        ApprovalStep: {
+            /** @description Whether every approver is needed. Otherwise the first answer counts. */
+            all: boolean;
+            approvers: components["schemas"]["Approver"][];
+        };
+        Approver: {
+            /** @enum {string} */
+            kind: "manager" | "managersManager" | "person" | "role";
+            /** @description The number of the account or the id of the role, and empty for managers. */
+            id: string;
+        };
+        ApprovalChoice: {
+            id: string;
+            name: string;
+        };
+        ApprovalRule: {
+            /** @enum {string} */
+            kind: "timeOff" | "details";
+            steps: components["schemas"]["ApprovalStep"][];
+        };
+        ApprovalRules: {
+            rules: components["schemas"]["ApprovalRule"][];
+            people: components["schemas"]["ApprovalChoice"][];
+            roles: components["schemas"]["ApprovalChoice"][];
+        };
+        StandInPerson: {
+            id: string;
+            name: string;
+        };
+        StandIn: {
+            id: number;
+            employee: components["schemas"]["StandInPerson"];
+            standIn: components["schemas"]["StandInPerson"];
+            /** Format: date */
+            starts: string;
+            /** Format: date */
+            ends: string;
+        };
+        StandIns: {
+            results: components["schemas"]["StandIn"][];
+            _links: {
+                next?: string;
+            };
+        };
+        NewStandIn: {
+            /** @description Who is away. Without it, whoever asks. */
+            employeeId?: string;
+            standInId: string;
+            /** Format: date */
+            starts: string;
+            /** Format: date */
+            ends: string;
+        };
+        TimeOffPreviewRequest: {
+            typeId: string;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            days?: {
+                /** Format: date */
+                date: string;
+                amount: string;
+            }[];
+            replaces?: string;
+        };
+        TimeOffPreview: {
+            /** @enum {string} */
+            units: "hours" | "days";
+            days: {
+                /** Format: date */
+                date: string;
+                full: string;
+                amount: string;
+                holiday: string | null;
+            }[];
+            total: string;
+            before: string | null;
+            after: string | null;
+            below: string;
+            /** @enum {string|null} */
+            problem: "noPolicy" | "nothing" | "taken" | "tooMuch" | null;
+            /** Format: date */
+            problemDay: string | null;
+        };
+        TimeOffAsked: {
+            id: string;
+            employeeId: string;
+            name: string;
+            typeId: string;
+            typeName: string;
+            /** @enum {string} */
+            units: "hours" | "days";
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            total: string;
+            days: {
+                /** Format: date */
+                date: string;
+                amount: string;
+            }[];
+            /** @enum {string} */
+            state: "requested" | "approved" | "denied" | "canceled" | "superceded";
+            note: string;
+            answer: string;
+            waitingFor: string[];
+            canCancel: boolean;
+            canChange: boolean;
+            canDecide: boolean;
+            before: string | null;
+            after: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Who else is away on these days, of the people whom the approver may see. Only in the list of what waits, and missing if it can't be known for all days. */
+            away: {
+                names: string[];
+                more: number;
+            } | null;
+        };
+        TimeOffLevel: {
+            /** @description How long after service began the level starts. */
+            after: number;
+            /** @enum {string} */
+            unit: "days" | "weeks" | "months" | "years";
+            /** @description A number with at most 4 decimals, in the units of the category. */
+            amount: string;
+            /** @description The hours of work that earn the amount. Only for hour. */
+            perHours?: string;
+            /** @description The highest balance. Without it there is none. */
+            most?: string;
+            /** @description How much may carry over. Without it all does. */
+            carry?: string;
+        };
+        TimeOffSchedule: {
+            /** @enum {string} */
+            every: "hour" | "day" | "week" | "twoWeeks" | "halfMonth" | "month" | "quarter" | "halfYear" | "year" | "anniversary";
+            /** @description A Monday on which a period of two weeks starts. */
+            anchor?: string;
+            /** @description Adds the time on the first day of a period, not on its last. */
+            early?: boolean;
+            /** @description A new level counts from the next period. */
+            nextPeriod?: boolean;
+            /** @description The first period counts in full. */
+            fullFirst?: boolean;
+            /** @description The month and day of the carry-over, such as 01-01. */
+            carryOver: string;
+            /** @description A balance below zero starts again at zero then. */
+            reset?: boolean;
+            levels: components["schemas"]["TimeOffLevel"][];
+        };
+        TimeOffExample: {
+            entries: {
+                date: string;
+                /** @enum {string} */
+                kind: "accrued" | "expired" | "reset";
+                amount: string;
+                balance: string;
+                from: string | null;
+                to: string | null;
+            }[];
+            hasMore: boolean;
+        };
+        TimeOffExampleAsked: {
+            start: string;
+            schedule: components["schemas"]["TimeOffSchedule"];
+        };
+        TimeOffChange: {
+            date: string;
+            amount: string;
+        };
+        TimeOffStart: {
+            policyId: string;
+            start: string;
+        };
+        TimeOffHours: {
+            /** @description The last day that the hours are for. */
+            day: string;
+            hours: string;
+        };
+        AwaySettings: {
+            /** @description Whether everyone who works here sees everyone, not only their team. */
+            everyone: boolean;
+            /** @description Whether people can read it in their calendar app. Switching it off ends all addresses. */
+            feeds: boolean;
+        };
+        AwayPerson: {
+            id: string;
+            name: string;
+            photo: string | null;
+            absences: {
+                /** Format: date */
+                start: string;
+                /** Format: date */
+                end: string;
+                /** @description The days of which only a part is taken. */
+                parts: string[];
+            }[];
+        };
+        AwayOption: {
+            id: string;
+            name: string;
+        };
+        Away: {
+            /** Format: date */
+            today: string;
+            /**
+             * Format: date
+             * @description The first day on which people see each other's absences.
+             */
+            first: string;
+            /** Format: date */
+            last: string;
+            people: components["schemas"]["AwayPerson"][];
+            hasMore: boolean;
+            holidays: {
+                name: string;
+                /** Format: date */
+                start: string;
+                /** Format: date */
+                end: string;
+            }[];
+            /** @description Whether anyone reports to the person. */
+            reports: boolean;
+            departments: components["schemas"]["AwayOption"][];
+            locations: components["schemas"]["AwayOption"][];
+            /** @description Only for administrators. */
+            settings: components["schemas"]["AwaySettings"] | null;
+            /** @description Whether people can read it in their calendar app. */
+            feeds: boolean;
+        };
+        AwayFeed: {
+            /** @description Everyone whom the person sees, or only their own time off. */
+            team: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+        };
+        ChangeRequest: {
+            id: string;
+            employeeId: string;
+            name: string;
+            /** @enum {string} */
+            state: "pending" | "approved" | "refused" | "cancelled";
+            fields: {
+                name: string;
+                type: string;
+                now: string | null;
+                asked: string | null;
+            }[];
+            /** @description Only for the person and for whoever it waits for, as is the answer. */
+            note: string;
+            answer: string;
+            waitingFor: string[];
+            canCancel: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Headcount: {
+            /** Format: date */
+            today: string;
+            /** Format: date */
+            day: string;
+            total: number;
+            /** @description People of whom the reader may not see what is needed to count them. */
+            leftOut: number;
+            groups: {
+                /** @description Null for people without a value. */
+                name: string | null;
+                count: number;
+            }[];
+            months: {
+                /** Format: date */
+                day: string;
+                count: number;
+            }[];
+        };
+        Move: {
+            id: string;
+            name: string | null;
+            /** Format: date */
+            day: string;
+            type: string | null;
+            reason: string | null;
+        };
+        Moves: {
+            people: components["schemas"]["Move"][];
+            count: number;
+            leftOut: number;
+            hasMore: boolean;
+        };
+        /** @description A field with one kind of test. */
+        ReportFilter: {
+            field: string;
+            /** @description One of several values of a list: ids for the company's own lists, names for others. */
+            any?: string[];
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            contains?: string;
+            given?: boolean;
+        };
+        /** @description What a list shows. */
+        ReportChoices: {
+            fields: string[];
+            /**
+             * @description Those who work here on the day, or all.
+             * @enum {string}
+             */
+            who: "working" | "all";
+            /** @description Whose values count, or empty for today. */
+            day?: string;
+            filters?: components["schemas"]["ReportFilter"][];
+            /** @description A field, or empty. */
+            sort?: string;
+            down?: boolean;
+        };
+        ReportField: {
+            name: string;
+            group: string;
+            type: string;
+            options: {
+                value: string;
+                label: string;
+            }[];
+        };
+        ReportFields: {
+            /** Format: date */
+            today: string;
+            fields: components["schemas"]["ReportField"][];
+        };
+        ReportRow: {
+            id: string;
+            values: (string | null)[];
+            /** @description The places of the values that the reader may not see. */
+            hidden: number[];
+        };
+        ReportRows: {
+            rows: components["schemas"]["ReportRow"][];
+            total: number;
+            /** @description People who are missing because the reader may not see a value that decides. */
+            leftOut: number;
+            hasMore: boolean;
+        };
+        SavedList: {
+            id: string;
+            name: string;
+            /** @description Everyone who can open reports sees it. */
+            shared: boolean;
+            own: boolean;
+            owner: string;
+            editable: boolean;
+            choices: components["schemas"]["ReportChoices"];
+        };
+        ListToSave: {
+            name: string;
+            shared: boolean;
+            choices: components["schemas"]["ReportChoices"];
+        };
+        /** @enum {string} */
+        GoalState: "inProgress" | "completed" | "closed";
+        GoalCounts: {
+            inProgress: number;
+            completed: number;
+            closed: number;
+        };
+        GoalStep: {
+            id: string;
+            title: string;
+            done: boolean;
+        };
+        GoalPerson: {
+            id: string;
+            name: string;
+        };
+        GoalRights: {
+            canSetProgress: boolean;
+            canShare: boolean;
+            canEdit: boolean;
+            canReopen: boolean;
+            canDelete: boolean;
+            canAlign: boolean;
+            canComment: boolean;
+        };
+        GoalLine: {
+            id: string;
+            employeeId: string;
+            employeeName: string;
+            title: string;
+            /** Format: date */
+            dueDate: string;
+            percentComplete: number;
+            state: components["schemas"]["GoalState"];
+            /** Format: date */
+            completedOn: string | null;
+            /** @description How many there are. Without any, the progress is set by hand. */
+            milestones: number;
+            milestonesDone: number;
+            comments: number;
+        };
+        GoalDetails: {
+            id: string;
+            employeeId: string;
+            employeeName: string;
+            title: string;
+            /** Format: date */
+            dueDate: string;
+            percentComplete: number;
+            state: components["schemas"]["GoalState"];
+            /** Format: date */
+            completedOn: string | null;
+            /** @description How many there are. Without any, the progress is set by hand. */
+            milestones: number;
+            milestonesDone: number;
+            comments: number;
+            description: string;
+            steps: components["schemas"]["GoalStep"][];
+            /** @description Without the owner. */
+            sharedWith: components["schemas"]["GoalPerson"][];
+            /** @description The goal that this one helps with. Null also if the person may not see it. */
+            alignedWith: components["schemas"]["GoalPerson"] | null;
+            rights: components["schemas"]["GoalRights"];
+        };
+        GoalPage: {
+            goals: components["schemas"]["GoalLine"][];
+            hasMore: boolean;
+            counts: components["schemas"]["GoalCounts"];
+            canCreate: boolean;
+            canAlign: boolean;
+        };
+        SharedGoals: {
+            goals: components["schemas"]["GoalLine"][];
+            hasMore: boolean;
+            counts: components["schemas"]["GoalCounts"];
+        };
+        WrittenComment: {
+            id: string;
+            author: string | null;
+            /** Format: date-time */
+            at: string;
+            text: string;
+            canEdit: boolean;
+            canDelete: boolean;
+        };
+        CommentPage: {
+            comments: components["schemas"]["WrittenComment"][];
+            hasMore: boolean;
+        };
+        RoleFileCategory: {
+            id: string;
+            name: string;
+            isMedical: boolean;
+            archived: boolean;
+        };
+        FileCategory: {
+            id: string;
+            slug: string;
+            name: string;
+            isMedical: boolean;
+            archived: boolean;
+            fileCount: number;
+        };
+        FileCategoryList: {
+            categories: components["schemas"]["FileCategory"][];
+            canManage: boolean;
+            canMedical: boolean;
+        };
+        FileCategoryCreate: {
+            name: string;
+            isMedical?: boolean;
+        };
+        FileCategoryCreated: {
+            id: string;
+            slug: string;
+            name: string;
+            isMedical: boolean;
+            archived: boolean;
+        };
+        FileCategoryUpdate: {
+            name: string;
+            isMedical?: boolean;
+            archived: boolean;
+        };
+        EmployeeFileItem: {
+            id: string;
+            categoryId: string;
+            name: string;
+            originalFileName: string;
+            size: number;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            shareWithEmployee: boolean;
+            canEdit: boolean;
+        };
+        EmployeeFileFolder: {
+            id: string;
+            slug: string;
+            name: string;
+            isMedical: boolean;
+            archived: boolean;
+            canUpload: boolean;
+            canEdit: boolean;
+            files: components["schemas"]["EmployeeFileItem"][];
+        };
+        EmployeeFilesResponse: {
+            employeeId: string;
+            categories: components["schemas"]["EmployeeFileFolder"][];
+        };
+        EmployeeFileUploaded: {
+            id: string;
+            categoryId: string;
+            name: string;
+            originalFileName: string;
+            size: number;
+            shareWithEmployee: boolean;
+        };
+        EmployeeFilePatch: {
+            name?: string;
+            categoryId?: string;
+            shareWithEmployee?: boolean;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -3483,6 +4651,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The role approves requests. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getDirectory: {
@@ -3795,6 +4972,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         types: components["schemas"]["TimeOffType"][];
+                        /** Format: date */
+                        today: string;
                     };
                 };
             };
@@ -4093,7 +5272,10 @@ export interface operations {
     };
     getTimeOff: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The day of the balances. Without it, today. */
+                on?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -4109,6 +5291,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimeOff"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Nobody is signed in. */
@@ -4300,6 +5491,2273 @@ export interface operations {
             };
             /** @description The person may not do this. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listApprovalRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRules"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeApprovalRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    steps: components["schemas"]["ApprovalStep"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listStandIns: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandIns"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addStandIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewStandIn"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: number;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It can't be done in the present state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeStandIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeOffPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOffPreview"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It can't be done in the present state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTimeOffAsked: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        requests: components["schemas"]["TimeOffAsked"][];
+                        hasMore: boolean;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTimeOffWaiting: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        requests: components["schemas"]["TimeOffAsked"][];
+                        count: number;
+                        hasMore: boolean;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    exampleTimeOffSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeOffExampleAsked"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOffExample"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewTimeOffStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeOffStart"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        balance: string;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addTimeOffHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeOffHours"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        amount: string;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It can't be done in the present state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "show-away": {
+        parameters: {
+            query?: {
+                month?: string;
+                who?: "all" | "reports";
+                department?: string;
+                location?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Away"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "set-away-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AwaySettings"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-away-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        allowed: boolean;
+                        feed: components["schemas"]["AwayFeed"] | null;
+                    };
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-away-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    team: boolean;
+                    language: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description It works like a password, and is only told here. */
+                        address: string;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It can't be done in the present state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-away-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "read-away-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": string;
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-asked-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        request: components["schemas"]["ChangeRequest"] | null;
+                    };
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "change-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fields: {
+                        [key: string]: string | null;
+                    };
+                    /** @description Without one, the note of what already waits stays. */
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: string[];
+                        asked: string[];
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It can't be done in the present state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-waiting-changes": {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        requests: components["schemas"]["ChangeRequest"][];
+                        count: number;
+                        hasMore: boolean;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "decide-on-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "approved" | "refused" | "cancelled";
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It can't be done in the present state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    countWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        count: number;
+                    };
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "show-headcount": {
+        parameters: {
+            query?: {
+                day?: string;
+                by?: "department" | "division" | "location" | "jobTitle" | "employmentHistoryStatus";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Headcount"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-joiners": {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Moves"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-leavers": {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Moves"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-report-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportFields"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "run-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    choices: components["schemas"]["ReportChoices"];
+                    page: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRows"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "export-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    choices: components["schemas"]["ReportChoices"];
+                    language: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-saved-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lists: components["schemas"]["SavedList"][];
+                    };
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "save-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListToSave"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                    };
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "change-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListToSave"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "remove-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-goals-of": {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["GoalState"];
+                page?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalPage"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-shared-goals": {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["GoalState"];
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedGoals"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-goal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalDetails"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-comments": {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPage"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFileCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileCategoryList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createFileCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileCategoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileCategoryCreated"];
+                };
+            };
+            /** @description Invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateFileCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileCategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getEmployeeFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeFilesResponse"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    uploadOwnEmployeeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    category: string;
+                    fileName?: string;
+                    share?: string;
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Uploaded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeFileUploaded"];
+                };
+            };
+            /** @description Invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Payload Too Large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteOwnEmployeeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchEmployeeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeeFilePatch"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8844,6 +12302,58 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-whos-out": {
+        parameters: {
+            query?: {
+                start?: string;
+                end?: string;
+                filter?: "off";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id?: number;
+                        /** @enum {string} */
+                        type?: "timeOff" | "holiday";
+                        employeeId?: number;
+                        name?: string;
+                        /** Format: date */
+                        start?: string;
+                        /** Format: date */
+                        end?: string;
+                    }[];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

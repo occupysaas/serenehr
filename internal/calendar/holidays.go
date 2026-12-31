@@ -89,14 +89,15 @@ type Holiday struct {
 	Deleted   *time.Time `json:"deletedAt"`
 }
 
-func (h *Holiday) last() string {
+// Last is the last day of it.
+func (h *Holiday) Last() string {
 	if h.End != nil {
 		return *h.End
 	}
 	return h.Start
 }
 
-func (h *Holiday) on(day string) bool { return h.Start <= day && day <= h.last() }
+func (h *Holiday) on(day string) bool { return h.Start <= day && day <= h.Last() }
 
 const columns = "id, name, starts::text, ends::text, public, countries, audience, pay, NULL::text, created_at, updated_at, deleted_at"
 

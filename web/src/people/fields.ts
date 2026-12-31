@@ -15,6 +15,12 @@ export function choiceName(t: (key: string) => string, value: string) {
   return i18n.global.te(key, 'en') ? t(key) : value
 }
 
+/** The value of a field as people read it. */
+export function showValue(t: (key: string) => string, type: string, value: string | null) {
+  if (!value) return t('people.noValue')
+  return type === 'date' ? showDate(value) : type === 'list' ? choiceName(t, value) : value
+}
+
 /** Says in the person's language why the server refused a value. */
 export function problem(t: (key: string) => string, field: { name: string; type: string; required: boolean }, value: string) {
   if (field.required && !value.trim()) return t('wrong.required')

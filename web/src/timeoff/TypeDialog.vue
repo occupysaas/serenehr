@@ -6,7 +6,7 @@ import CheckBox from '../ui/CheckBox.vue'
 import FormField from '../ui/FormField.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import TextInput from '../ui/TextInput.vue'
-import FormDialog from './FormDialog.vue'
+import FormDialog from '../ui/FormDialog.vue'
 import type { Units } from './amounts'
 
 // Adds, renames or archives a category of time off.

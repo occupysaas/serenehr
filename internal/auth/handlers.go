@@ -100,7 +100,7 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) error {
 // empty after signing in with a password.
 func (s *Service) startSession(w http.ResponseWriter, r *http.Request, issuer string, identify func(pgx.Tx) (string, error)) error {
 	ctx := r.Context()
-	secret := newSecret()
+	secret := NewSecret()
 	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		id, err := identify(tx)
 		if err != nil {
@@ -109,10 +109,10 @@ func (s *Service) startSession(w http.ResponseWriter, r *http.Request, issuer st
 		batch := &pgx.Batch{}
 		batch.Queue("DELETE FROM sessions WHERE expires_at < now()")
 		if old, err := r.Cookie(cookieName); err == nil {
-			batch.Queue("DELETE FROM sessions WHERE token_hash = $1", hashSecret(old.Value))
+			batch.Queue("DELETE FROM sessions WHERE token_hash = $1", HashSecret(old.Value))
 		}
 		batch.Queue("INSERT INTO sessions (token_hash, user_id, expires_at, issuer) VALUES ($1, $2, $3, nullif($4, ''))",
-			hashSecret(secret), id, time.Now().Add(sessionLife), issuer)
+			HashSecret(secret), id, time.Now().Add(sessionLife), issuer)
 		return tx.SendBatch(ctx, batch).Close()
 	})
 	if err != nil {
@@ -125,7 +125,7 @@ func (s *Service) startSession(w http.ResponseWriter, r *http.Request, issuer st
 func (s *Service) signOut(w http.ResponseWriter, r *http.Request) error {
 	var issuer string
 	if cookie, err := r.Cookie(cookieName); err == nil {
-		err := s.DB.QueryRow(r.Context(), "DELETE FROM sessions WHERE token_hash = $1 RETURNING coalesce(issuer, '')", hashSecret(cookie.Value)).Scan(&issuer)
+		err := s.DB.QueryRow(r.Context(), "DELETE FROM sessions WHERE token_hash = $1 RETURNING coalesce(issuer, '')", HashSecret(cookie.Value)).Scan(&issuer)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
@@ -171,12 +171,12 @@ func (s *Service) createToken(w http.ResponseWriter, r *http.Request, u User) er
 	if err != nil {
 		return err
 	}
-	t := token{Name: strings.TrimSpace(details.Name), Token: tokenPrefix + newSecret()}
+	t := token{Name: strings.TrimSpace(details.Name), Token: tokenPrefix + NewSecret()}
 	if t.Name == "" || utf8.RuneCountInString(t.Name) > 100 {
 		return httpapi.Invalid(map[string]string{"name": "Enter a name of up to 100 characters."})
 	}
 	err = s.DB.QueryRow(r.Context(), "INSERT INTO api_tokens (user_id, name, token_hash) VALUES ($1, $2, $3) RETURNING id::text, created_at",
-		u.ID, t.Name, hashSecret(t.Token)).Scan(&t.ID, &t.Created)
+		u.ID, t.Name, HashSecret(t.Token)).Scan(&t.ID, &t.Created)
 	if err != nil {
 		return err
 	}

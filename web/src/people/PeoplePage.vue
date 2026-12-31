@@ -47,7 +47,7 @@ const profileOpen = computed({ get: () => !!employee.value, set: (open) => void 
 
 const adding = ref(false)
 const newFields: ProfileField[] = (['firstName', 'lastName', 'workEmail', 'hireDate'] as const).map((name) => ({
-  name, group: '', type: name === 'workEmail' ? 'email' : name === 'hireDate' ? 'date' : 'text', value: null, editable: true, required: name === 'firstName' || name === 'lastName', options: [],
+  name, group: '', asks: false, type: name === 'workEmail' ? 'email' : name === 'hireDate' ? 'date' : 'text', value: null, editable: true, required: name === 'firstName' || name === 'lastName', options: [],
 }))
 function added(id: string) {
   void list.restart()

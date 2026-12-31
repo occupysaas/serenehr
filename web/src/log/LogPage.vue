@@ -32,10 +32,15 @@ void list.restart()
 watch([about, by, kind], () => void list.restart())
 
 const tables = ['jobInfo', 'compensation', 'employmentStatus', 'workWeek']
-const subject = (e: Entry) => t(e.action === 'view' ? 'log.view' : `log.${e.action}`, { what: e.action === 'view' ? '' : t(tables.includes(e.subject) ? `table.${e.subject}` : `log.subject.${e.subject}`) })
+const subject = (e: Entry) => t(`log.${e.action}`, { what: !e.subject ? '' : t(tables.includes(e.subject) ? `table.${e.subject}` : `log.subject.${e.subject}`) })
 function field(name: string) {
   const [scope, of] = name.split('.')
-  if (of) return `${t(`scope.${scope}`)}: ${of === '*' ? t('roles.everything') : t(`field.${of}`)}`
+  if (of) {
+    if (of === '*') return `${t(`scope.${scope}`)}: ${t('roles.everything')}`
+    if (of.startsWith('fileCategory:')) return `${t(`scope.${scope}`)}: ${t('files.categoryGrant', { id: of.slice('fileCategory:'.length) })}`
+    return `${t(`scope.${scope}`)}: ${t(`field.${of}`)}`
+  }
+  if (name.startsWith('fileCategory:')) return t('files.categoryGrant', { id: name.slice('fileCategory:'.length) })
   return te(`log.field.${name}`, 'en') ? t(`log.field.${name}`) : t(`field.${name}`)
 }
 const people = (e: Entry) => e.people.map((p) => p.name ?? t('log.hiddenPerson', { id: p.id }))

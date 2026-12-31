@@ -45,21 +45,38 @@ type Record struct {
 	ID     int64
 	Values map[string]*string
 	viewer *access.Viewer
+	day    string
 }
 
 // Can says what the viewer may do with a field of this record.
-func (r *Record) Can(f *fields.Field) access.Level { return r.viewer.Field(r.ID, f) }
+func (r *Record) Can(f *fields.Field) access.Level {
+	level := r.viewer.Field(r.ID, f)
+	if r.day != r.viewer.Today && f.Name == "status" {
+		// Only who sees the history learns what it was on another day.
+		level = min(level, r.viewer.Field(r.ID, fields.Find("employmentHistoryStatus")))
+	}
+	return level
+}
 
 // Load reads fields of the employees that v may see anything of. ids limits them, nil is
 // everyone. Values that v may not see never leave this function.
 func Load(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, wanted []*fields.Field, ids []int64) ([]Record, error) {
-	all, err := LoadAll(ctx, db, v.Today, wanted, ids)
+	return LoadOn(ctx, db, v, v.Today, wanted, ids)
+}
+
+// LoadOn is Load with the values that counted on a day. It must not be after today: what is
+// planned isn't for everyone who sees the present.
+func LoadOn(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, day string, wanted []*fields.Field, ids []int64) ([]Record, error) {
+	if day > v.Today {
+		return nil, errors.New("employees can't be loaded for a day after today")
+	}
+	all, err := LoadAll(ctx, db, day, wanted, ids)
 	if err != nil {
 		return nil, err
 	}
 	all = slices.DeleteFunc(all, func(record Record) bool { return !v.Sees(record.ID) })
 	for i := range all {
-		all[i].viewer = v
+		all[i].viewer, all[i].day = v, day
 		for _, f := range wanted {
 			if all[i].Can(f) < access.View {
 				delete(all[i].Values, f.Name)
@@ -69,9 +86,14 @@ func Load(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, wanted []*fie
 	return all, nil
 }
 
+// querier is a pool or a transaction.
+type querier interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
 // LoadAll reads fields of employees without asking who may see them. Only code with a rule of
 // its own may use it, such as the directory. Everything else uses Load.
-func LoadAll(ctx context.Context, db *pgxpool.Pool, today string, wanted []*fields.Field, ids []int64) ([]Record, error) {
+func LoadAll(ctx context.Context, db querier, today string, wanted []*fields.Field, ids []int64) ([]Record, error) {
 	columns := []string{"e.id"}
 	for _, f := range wanted {
 		columns = append(columns, f.Select())
@@ -316,6 +338,16 @@ func taken(err error) error {
 	return err
 }
 
+// Set writes columns of an employee. The caller has asked who may, and checked the values.
+func Set(ctx context.Context, tx pgx.Tx, employee int64, columns []string, values []any) error {
+	sets := []string{"changed_at = now()"}
+	for i, column := range columns {
+		sets = append(sets, column+" = $"+strconv.Itoa(i+2))
+	}
+	_, err := tx.Exec(ctx, "UPDATE employees SET "+strings.Join(sets, ", ")+" WHERE id = $1", append([]any{employee}, values...)...)
+	return taken(err)
+}
+
 func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
 	if !v.May(access.AddEmployees) {
 		return httpapi.Fail(http.StatusForbidden, "You don't have permission to add an employee.")
@@ -383,13 +415,9 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if len(c.columns) == 0 && len(c.rows) == 0 {
 		return httpapi.Fail(http.StatusBadRequest, "There is nothing to change.")
 	}
-	sets := []string{"changed_at = now()"}
-	for i, column := range c.columns {
-		sets = append(sets, column+" = $"+strconv.Itoa(i+2))
-	}
 	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(r.Context(), "UPDATE employees SET "+strings.Join(sets, ", ")+" WHERE id = $1", append([]any{record.ID}, c.values...)...); err != nil {
-			return taken(err)
+		if err := Set(r.Context(), tx, record.ID, c.columns, c.values); err != nil {
+			return err
 		}
 		dates := map[string]string{}
 		// The status starts with the hire date only if that changes too.
@@ -425,21 +453,48 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request, v *access.View
 		Type     string   `json:"type"`
 		Value    *string  `json:"value"`
 		Editable bool     `json:"editable"`
+		Asks     bool     `json:"asks"`
 		Required bool     `json:"required"`
 		Options  []string `json:"options"`
+	}
+	canSeeFiles := v.User.Administrator
+	if !canSeeFiles {
+		rows, err := s.DB.Query(r.Context(), `SELECT c.id, c.is_medical
+			FROM employee_file_categories c
+			WHERE NOT c.archived OR EXISTS (SELECT FROM employee_files f WHERE f.employee_id = $1 AND f.category_id = c.id)`, record.ID)
+		if err != nil {
+			return err
+		}
+		var cid int64
+		var isMed bool
+		if _, err := pgx.ForEachRow(rows, []any{&cid, &isMed}, func() error {
+			if v.FileCategory(record.ID, cid, isMed) >= access.View {
+				canSeeFiles = true
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		if !canSeeFiles && record.ID == v.Employee && v.Active() {
+			if err := s.DB.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM employee_files WHERE employee_id = $1 AND share_with_employee)", record.ID).Scan(&canSeeFiles); err != nil {
+				return err
+			}
+		}
 	}
 	answer := struct {
 		ID      string  `json:"id"`
 		Own     bool    `json:"own"`
 		Fields  []field `json:"fields"`
 		TimeOff bool    `json:"canSeeTimeOff"`
+		Goals   bool    `json:"canSeeGoals"`
+		Files   bool    `json:"canSeeFiles"`
 		// Account is only there for administrators, who can change it.
 		CanSetAccount bool     `json:"canSetAccount"`
 		Account       *account `json:"account"`
-	}{ID: strconv.FormatInt(record.ID, 10), Own: record.ID == v.Employee, Fields: []field{}, CanSetAccount: v.User.Administrator, TimeOff: v.Field(record.ID, fields.TimeOff) >= access.View}
+	}{ID: strconv.FormatInt(record.ID, 10), Own: record.ID == v.Employee, Fields: []field{}, CanSetAccount: v.User.Administrator, TimeOff: v.Field(record.ID, fields.TimeOff) >= access.View, Goals: v.FieldHere(record.ID, fields.Goals) >= access.View, Files: canSeeFiles}
 	for _, f := range fields.All {
 		if level := record.Can(f); level >= access.View {
-			answer.Fields = append(answer.Fields, field{f.Name, f.Group, f.Type, record.Values[f.Name], level == access.Edit, f.Required, append([]string{}, f.Options...)})
+			answer.Fields = append(answer.Fields, field{f.Name, f.Group, f.Type, record.Values[f.Name], level == access.Edit, level == access.Ask, f.Required, append([]string{}, f.Options...)})
 		}
 	}
 	if v.User.Administrator {
