@@ -24,7 +24,7 @@ If this seems to need more, raise it on the issue rather than widening the item.
 
 ## Decisions needed
 
-- The order, from the interviews (F2).
+- The order.
 
 ## How to start
 

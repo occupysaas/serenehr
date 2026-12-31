@@ -4,7 +4,7 @@ Issue: [#47](https://github.com/occupysaas/serenehr/issues/47)
 
 - **Area:** Release
 - **Size:** Small
-- **Needs:** [F2](f2-interviews.md), [C1](c1-client-checks.md), [E4](e4-directory-org-chart.md), [T4](t4-accrual.md), [R1](r1-goals.md), [I4](i4-real-import-check.md), [L1](l1-release-pipeline.md), [L2](l2-security-privacy-review.md)
+- **Needs:** [C1](c1-client-checks.md), [E4](e4-directory-org-chart.md), [T4](t4-accrual.md), [R1](r1-goals.md), [I4](i4-real-import-check.md), [L1](l1-release-pipeline.md), [L2](l2-security-privacy-review.md)
 - **For 0.1.0:** yes
 - **Notes:** maintainer-only
 
@@ -25,7 +25,7 @@ If this seems to need more, raise it on the issue rather than widening the item.
 
 ## Decisions needed
 
-- Which interviewee tries it first.
+- Who tries it first.
 
 ## How to start
 

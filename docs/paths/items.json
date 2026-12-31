@@ -11,17 +11,6 @@
   ]
  },
  {
-  "id": "F2",
-  "title": "F2: Talk to HR managers",
-  "slug": "f2-interviews",
-  "needs": [],
-  "labels": [
-   "path",
-   "track:f",
-   "maintainer-only"
-  ]
- },
- {
   "id": "F3",
   "title": "F3: Server and app skeleton from Gidora",
   "slug": "f3-skeleton-from-gidora",
@@ -589,7 +578,6 @@
   "title": "L3: Release 0.1.0",
   "slug": "l3-first-release",
   "needs": [
-   "F2",
    "C1",
    "E4",
    "T4",
