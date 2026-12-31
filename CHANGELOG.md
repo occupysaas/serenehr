@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Goals with progress, milestones, comments and sharing, in the browser and in the API.
+- Job openings with a hiring team, and a public careers page. Whoever may change lists may manage them after the upgrade.
 
 ## 0.1.0-rc.1
 

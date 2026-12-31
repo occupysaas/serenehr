@@ -23,7 +23,7 @@ If this seems to need more, raise it on the issue rather than widening the item.
 ## Code areas
 
 - `internal/jobs`
-- `web/src/careers`
+- `web/src/hiring`
 
 ## Decisions needed
 

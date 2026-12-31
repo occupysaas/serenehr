@@ -57,3 +57,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | L1 | A backup doesn't have the settings in `.env`, nor the private key. | Keep both in a password manager. |
 | L1 | Moving to the next major version of PostgreSQL isn't automatic. | Make a backup, and restore it into a new installation with the newer version. |
 | L1 | There are no programs for Windows, and those for macOS aren't signed by Apple. | Use Docker. |
+| H1 | Nobody can apply on the careers page. | It shows an email address for applications, until H2. |
+| H1 | Locations of openings have no address, and the careers page has no data for search engines. | |
+| H1 | Nobody gets a message when an opening is about to go on hold. | The page about hiring shows it, until N1 adds messages. |
+| H1 | The kind of employment is a text that isn't translated on the careers page. | Write it in the language of the opening. |

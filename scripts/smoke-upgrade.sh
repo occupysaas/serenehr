@@ -37,9 +37,10 @@ sign_in() {
 }
 
 people=(ada lena rosa mei)
-# Versions before 0.1.0 have no goals or employee files.
+# Versions before 0.1.0 have no goals, employee files or job openings.
 goals=
 files=
+job=
 # snapshot <folder> keeps what each person gets for the same requests, also what is refused.
 snapshot() {
 	local who id path n
@@ -64,6 +65,7 @@ snapshot() {
 			done
 			[ -z "$goals" ] || printf '%s\n' /api/serenehr/1/goals/shared "/api/v1/performance/employees/$mei/goals/$goals/aggregate"
 			[ -z "$files" ] || printf '%s\n' /api/serenehr/1/file-categories
+			[ -z "$job" ] || printf '%s\n' /api/serenehr/1/jobs{,"/$job"} /api/serenehr/1/careers-settings /api/v1/applicant_tracking/{jobs,hiring_leads,locations}
 		} >"$1/$who/paths"
 		n=0
 		while read -r path; do
@@ -100,9 +102,16 @@ compare() {
 				def without_files: if ($where | endswith("/1/roles")) or ($where | endswith("/1/access")) then
 					if .permissions then .permissions |= map(select(. != "files.manage")) else . end
 					else . end;
+				# The upgrade gives roles that change lists the jobs.manage permission, and the log says so.
+				def without_jobs: if ($where | endswith("/1/access")) and .permissions then .permissions |= map(select(. != "jobs.manage"))
+					elif ($where | endswith("/1/roles")) then (if .permissions then .permissions |= map(select(. != "jobs.manage")) else . end) |
+						if .roles then .roles[].permissions |= map(select(. != "jobs.manage")) else . end
+					elif ($where | contains("/1/log?")) and .results then .results |= map(select(.subject != "role" or .fields != ["permissions"]))
+					else . end;
+				($before[0] | tojson | contains("jobs.manage") or contains("\"fields\":[\"permissions\"]")) as $had_jobs |
 				($before[0] | tojson | contains("goals")) as $had_goals |
 				($before[0] | tojson | contains("files.manage")) as $had_files |
-				$before[0] | changes($after[0] | (if $had_goals then . else without_goals end) | (if $had_files then . else without_files end)) | "\($where) \(.)"'
+				$before[0] | changes($after[0] | (if $had_goals then . else without_goals end) | (if $had_files then . else without_files end) | (if $had_jobs then . else without_jobs end)) | "\($where) \(.)"'
 		done <"$1/$who/paths"
 	done
 }
@@ -194,6 +203,16 @@ set_file() {
 		"$site/api/serenehr/1/employees/$mei/files" | jq -r .id)
 }
 [ ! -d "$work/old/internal/files" ] || set_file
+set_job() {
+	job=$(api ada POST /api/serenehr/1/jobs \
+		"{\"title\":\"Bike mechanic\",\"status\":\"Open\",\"place\":\"remote\",\"employmentType\":\"Full-time\",\"lead\":\"$rosa\",\"team\":[\"$mei\"],\"description\":\"You repair bikes.\"}" | jq -r .id)
+	api ada PUT /api/serenehr/1/careers-settings '{"on":true,"name":"Bello Bikes","email":"jobs@example.com"}'
+}
+# Everyone can read the opening without signing in.
+public_job() {
+	curl -sS --fail --max-time 60 "$site/careers/$job" | grep -q "You repair bikes." || { echo "The careers page doesn't have the opening"; exit 1; }
+}
+[ ! -d "$work/old/internal/jobs" ] || set_job
 token=$(api mei POST /api/serenehr/1/tokens '{"name":"Script"}' | jq -r .token)
 
 snapshot "$work/before"
@@ -214,6 +233,10 @@ same "$work/before" "$work/after"
 api ada GET /api/serenehr/1/roles | jq -e '[.roles[] | .kind as $kind | .access[] | select(.field == "goals") | "\($kind) \(.scope) \(.level)"] | sort == ["employees self edit", "managers below edit"]' >/dev/null ||
 	{ echo "The roles have other access to goals than expected"; exit 1; }
 curl -sS --fail -u "$token:x" -H 'Accept: application/json' "$site/api/v1/employees/$mei?fields=firstName" | jq -e '.firstName == "Mei"' >/dev/null
+[ -z "$job" ] || public_job
+# compare leaves out what an upgrade to the first version with job openings adds.
+api ada GET /api/serenehr/1/roles | jq -e '[.roles[] | select(.permissions | index("jobs.manage")) | .name] == [.roles[] | select(.permissions | index("lists.manage")) | .name]' >/dev/null ||
+	{ echo "Other roles manage job openings than expected"; exit 1; }
 echo "Everyone gets the same answers, with the sessions and tokens from before"
 
 echo "Back up and restore into a new installation"
@@ -222,6 +245,7 @@ SERENEHR_BACKUP_KEY=$(grep '^age1' <<<"$keys")
 export SERENEHR_BACKUP_KEY
 [ -n "$goals" ] || set_goal
 [ -n "$files" ] || set_file
+[ -n "$job" ] || set_job
 # Again, because using the token changed when it was last used.
 snapshot "$work/kept"
 docker compose stop serenehr
@@ -240,6 +264,7 @@ snapshot "$work/restored"
 same "$work/kept" "$work/restored"
 curl -sS --fail --max-time 60 -b "$work/mei.cookies" "$site/api/v1/employees/$mei/files/$files" | cmp -s "$work/offer.txt" - ||
 	{ echo "Restored employee file bytes differ"; exit 1; }
+public_job
 if sql -c "DELETE FROM log" 2>"$work/refused"; then echo "The log can be changed"; exit 1; fi
 grep -q "can't be changed" "$work/refused"
 api mei POST /api/serenehr/1/tokens '{"name":"After"}' >/dev/null
