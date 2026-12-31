@@ -228,15 +228,15 @@ func (r rawRow) equal(other rawRow, but ...string) bool {
 	return true
 }
 
-func insert(ctx context.Context, tx pgx.Tx, t *fields.Table, employee int64, row rawRow) error {
+func insert(ctx context.Context, tx pgx.Tx, t *fields.Table, employee int64, row rawRow) (id int64, err error) {
 	names, places, values := []string{"employee_id"}, []string{"$1"}, []any{employee}
 	for column, kind := range stored(t) {
 		names = append(names, column)
 		values = append(values, row[column])
 		places = append(places, "$"+strconv.Itoa(len(values))+"::text::"+kind)
 	}
-	_, err := tx.Exec(ctx, "INSERT INTO "+t.SQL+" ("+strings.Join(names, ", ")+") VALUES ("+strings.Join(places, ", ")+")", values...)
-	return err
+	err = tx.QueryRow(ctx, "INSERT INTO "+t.SQL+" ("+strings.Join(names, ", ")+") VALUES ("+strings.Join(places, ", ")+") RETURNING id", values...).Scan(&id)
+	return id, err
 }
 
 // shown reads what a row says, as people see it.

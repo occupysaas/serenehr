@@ -102,11 +102,11 @@
   - It doesn't ask for access. The caller has.
 - `func (s *customfields.Service) CreateField(ctx context.Context, tx pgx.Tx, label, fieldType string, options []Option) (id int, name string, err error)` and `CreateTable(ctx context.Context, tx pgx.Tx, label, kind string, columns []NewColumn) (id int, name string, columns []MadeColumn, err error)`, with `Option{Name string; Archived bool}`, `NewColumn{Label, Type string; Options []Option}` and `MadeColumn{ID int; Name, Alias string}`. Everything is sensitive and in the group `custom`. `insertCustomField` and `createTableTx` become wrappers in a transaction of their own, and their answers don't change.
 
-- [ ] **Step 1: Failing tests** `TestPut` (two rows that say the same are two rows; an empty column doesn't get the value of the row before; an archived choice; a correction is in the history with what was there; the same again changes nothing; a row of another employee is an error; a wrong amount is in `wrong` under its name; a custom table with and without dates) and `TestCreateInTransaction` (rolled back, nothing is left; committed, it is in `fields.Load` with its archived choice; a label that is there already gets a name of its own).
-- [ ] **Step 2:** `go test ./internal/history ./internal/customfields -run 'TestPut|TestCreateInTransaction'`. Expected: FAIL, undefined.
-- [ ] **Step 3:** Move what `create`, `update`, `createCustom` and `updateCustom` share into functions that both use. `option` gets a parameter for archived ones.
-- [ ] **Step 4:** The same, and `go test ./internal/server -run 'TestHistory|TestCustom'`. Expected: PASS.
-- [ ] **Step 5:** Commit `I2: Put rows and make fields within an import`.
+- [x] **Step 1: Failing tests** `TestPut` (two rows that say the same are two rows; an empty column doesn't get the value of the row before; an archived choice; a correction is in the history with what was there; the same again changes nothing; a row of another employee is an error; a wrong amount is in `wrong` under its name; a custom table with and without dates) and `TestCreateInTransaction` (rolled back, nothing is left; committed, it is in `fields.Load` with its archived choice; a label that is there already gets a name of its own).
+- [x] **Step 2:** `go test ./internal/history ./internal/customfields -run 'TestPut|TestCreateInTransaction'`. Expected: FAIL, undefined.
+- [x] **Step 3:** Move what `create`, `update`, `createCustom` and `updateCustom` share into functions that both use. `option` gets a parameter for archived ones.
+- [x] **Step 4:** The same, and `go test ./internal/server -run 'TestHistory|TestCustom'`. Expected: PASS.
+- [x] **Step 5:** Commit `I2: Put rows and make fields within an import`.
 
 ### Task 3: The report
 

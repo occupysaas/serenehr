@@ -351,49 +351,52 @@ func (s *Service) compatGetTable(w http.ResponseWriter, r *http.Request, _ *acce
 	return nil
 }
 
-func (s *Service) createTableTx(ctx context.Context, label, kind string, tabID int, sortDir string, allowEdits bool, columns []tableColumnSpec, apiCreated bool) (tableRow, []tableFieldRow, error) {
-	var created tableRow
-	var cols []tableFieldRow
-	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		if err := lockNames(ctx, tx); err != nil {
-			return err
-		}
-		var tableID int
-		if err := tx.QueryRow(ctx, `SELECT nextval(pg_get_serial_sequence('custom_tables', 'id'))`).Scan(&tableID); err != nil {
-			return err
-		}
-		name, err := uniqueName(ctx, tx, "custom_table_", label, tableID)
-		if err != nil {
-			return err
-		}
-		var nextPos int
-		if err := tx.QueryRow(ctx, `SELECT coalesce(max(position), 0) + 1 FROM custom_tables`).Scan(&nextPos); err != nil {
-			return err
-		}
-		err = tx.QueryRow(ctx, `INSERT INTO custom_tables (id, name, label, kind, tab_id, sort_direction, allow_edits, position)
-			OVERRIDING SYSTEM VALUE
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-			RETURNING id, name, label, kind, tab_id, sort_direction, allow_edits, position, archived`,
-			tableID, name, label, kind, tabID, sortDir, allowEdits, nextPos).Scan(
-			&created.ID, &created.Name, &created.Label, &created.Kind, &created.TabID,
-			&created.SortDirection, &created.AllowEdits, &created.Order, &created.Archived,
-		)
-		if err != nil {
-			return err
-		}
-		for i, spec := range columns {
-			if apiCreated {
-				spec.Sensitive = nil // BambooHR API always starts columns sensitive=true
-			}
-			col, _, err := s.insertTableColumn(ctx, tx, created.ID, spec, i+1, true)
-			if err != nil {
-				return err
-			}
-			cols = append(cols, col)
-		}
-		return nil
+func (s *Service) createTableTx(ctx context.Context, label, kind string, tabID int, sortDir string, allowEdits bool, columns []tableColumnSpec, apiCreated bool) (created tableRow, cols []tableFieldRow, err error) {
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		created, cols, err = s.insertTable(ctx, tx, label, kind, tabID, sortDir, allowEdits, columns, apiCreated)
+		return err
 	})
 	return created, cols, err
+}
+
+func (s *Service) insertTable(ctx context.Context, tx pgx.Tx, label, kind string, tabID int, sortDir string, allowEdits bool, columns []tableColumnSpec, apiCreated bool) (created tableRow, cols []tableFieldRow, err error) {
+	if err := lockNames(ctx, tx); err != nil {
+		return created, nil, err
+	}
+	var tableID int
+	if err := tx.QueryRow(ctx, `SELECT nextval(pg_get_serial_sequence('custom_tables', 'id'))`).Scan(&tableID); err != nil {
+		return created, nil, err
+	}
+	name, err := uniqueName(ctx, tx, "custom_table_", label, tableID)
+	if err != nil {
+		return created, nil, err
+	}
+	var nextPos int
+	if err := tx.QueryRow(ctx, `SELECT coalesce(max(position), 0) + 1 FROM custom_tables`).Scan(&nextPos); err != nil {
+		return created, nil, err
+	}
+	err = tx.QueryRow(ctx, `INSERT INTO custom_tables (id, name, label, kind, tab_id, sort_direction, allow_edits, position)
+		OVERRIDING SYSTEM VALUE
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		RETURNING id, name, label, kind, tab_id, sort_direction, allow_edits, position, archived`,
+		tableID, name, label, kind, tabID, sortDir, allowEdits, nextPos).Scan(
+		&created.ID, &created.Name, &created.Label, &created.Kind, &created.TabID,
+		&created.SortDirection, &created.AllowEdits, &created.Order, &created.Archived,
+	)
+	if err != nil {
+		return created, nil, err
+	}
+	for i, spec := range columns {
+		if apiCreated {
+			spec.Sensitive = nil // BambooHR API always starts columns sensitive=true
+		}
+		col, _, err := s.insertTableColumn(ctx, tx, created.ID, spec, i+1, true)
+		if err != nil {
+			return created, nil, err
+		}
+		cols = append(cols, col)
+	}
+	return created, cols, nil
 }
 
 func (s *Service) compatCreateTable(w http.ResponseWriter, r *http.Request, _ *access.Viewer) error {

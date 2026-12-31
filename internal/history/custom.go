@@ -369,9 +369,7 @@ func (s *Service) changeCustom(r *http.Request, v *access.Viewer, t *fields.Tabl
 		if err != nil || !changed {
 			return err
 		}
-		_, err = tx.Exec(ctx, "INSERT INTO history_changes (employee_id, table_name, row_id, removed, before, user_id) VALUES ($1, $2, $3, $4, $5, $6)",
-			employee, t.Name, id, removed, before, v.User.ID)
-		return err
+		return noteChange(ctx, tx, v, employee, t, id, removed, before)
 	})
 }
 
