@@ -202,7 +202,8 @@ func (s *Service) Append(ctx context.Context, tx pgx.Tx, employee int64, t *fiel
 	if circular, err := s.circular(ctx, tx, employee, row); err != nil || circular {
 		return map[string]string{"reportsTo": "This person already reports to the employee."}, err
 	}
-	return nil, insert(ctx, tx, t, employee, row)
+	_, err = insert(ctx, tx, t, employee, row)
+	return nil, err
 }
 
 func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
@@ -246,7 +247,8 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		} else if circular {
 			return wrongValues(map[string]string{"reportsTo": "This person already reports to the employee."})
 		}
-		return insert(r.Context(), tx, t, employee, row)
+		_, err = insert(r.Context(), tx, t, employee, row)
+		return err
 	})
 	if err != nil {
 		return err
@@ -293,9 +295,7 @@ func (s *Service) change(r *http.Request, v *access.Viewer, removed bool, do fun
 		if err != nil || !changed {
 			return err
 		}
-		_, err = tx.Exec(ctx, "INSERT INTO history_changes (employee_id, table_name, row_id, removed, before, user_id) VALUES ($1, $2, $3, $4, $5, $6)",
-			employee, t.Name, id, removed, before, v.User.ID)
-		return err
+		return noteChange(ctx, tx, v, employee, t, id, removed, before)
 	})
 }
 
@@ -334,12 +334,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		if row.equal(before) {
 			return false, nil
 		}
-		sets, values := []string{}, []any{id}
-		for column, kind := range stored(t) {
-			values = append(values, row[column])
-			sets = append(sets, column+" = $"+strconv.Itoa(len(values))+"::text::"+kind)
-		}
-		if _, err := tx.Exec(r.Context(), "UPDATE "+t.SQL+" SET "+strings.Join(sets, ", ")+" WHERE id = $1", values...); err != nil {
+		if err := replace(r.Context(), tx, t, id, row); err != nil {
 			return false, err
 		}
 		if circular, err := s.circular(r.Context(), tx, employee, row); err != nil {

@@ -12,6 +12,7 @@ import PageHeader from '../ui/PageHeader.vue'
 import ColumnsStep from './ColumnsStep.vue'
 import type { Columns, Result, Unclear, Values } from './imports'
 import PreviewStep from './PreviewStep.vue'
+import { send } from './sending'
 import ValuesStep from './ValuesStep.vue'
 
 // People from a file, in four steps. The server doesn't keep the file: it is sent with each step.
@@ -59,18 +60,7 @@ const body = (seen?: string) => ({
     return form
   },
 })
-const wait = (ms: number) => new Promise((then) => setTimeout(then, ms))
-
-/** Previews or imports. Another import often takes only a moment, so this tries again for a while. */
-async function send(seen?: string) {
-  for (let tries = 1; ; tries++) {
-    const reply = await (seen === undefined ? api.POST('/api/serenehr/1/imports/preview', body()) : api.POST('/api/serenehr/1/imports', body(seen))).catch(() => undefined)
-    const changed = reply?.response.status === 409 ? (reply.error as { result?: Result } | undefined)?.result : undefined
-    const running = reply?.response.status === 409 && !changed
-    if (running && tries < 8) await wait(1000)
-    else return { data: reply?.data, changed, message: t(running ? 'imports.running' : reply?.response.status === 503 ? 'imports.tooLong' : reply?.response.status === 403 ? 'imports.forbidden' : 'error.connection') }
-  }
-}
+const ask = (seen?: string) => send(() => (seen === undefined ? api.POST('/api/serenehr/1/imports/preview', body()) : api.POST('/api/serenehr/1/imports', body(seen))))
 
 const reasons = ['quotes', 'cells', 'people', 'columns', 'empty', 'notCsv']
 async function choose(chosen: File | undefined) {
@@ -104,9 +94,9 @@ async function preview() {
   if (busy.value) return
   busy.value = true
   failed.value = ''
-  const { data, message } = await send()
+  const { data, message } = await ask()
   busy.value = false
-  if (!data) return void (failed.value = message)
+  if (!data) return void (failed.value = t(message))
   show(data)
 }
 /** Goes to the preview, or first to what is still unclear. */
@@ -131,7 +121,7 @@ async function save() {
   if (busy.value || !result.value) return
   busy.value = true
   failed.value = ''
-  const { data, changed, message } = await send(result.value.digest)
+  const { data, changed, message } = await ask(result.value.digest)
   busy.value = false
   if (data) {
     result.value = data
@@ -143,7 +133,7 @@ async function save() {
     // Another step starts without a message.
     await nextTick()
   }
-  failed.value = changed ? t('imports.changedSince') : message
+  failed.value = changed ? t('imports.changedSince') : t(message)
 }
 function back() {
   step.value = step.value === 'preview' && unclear.value.length ? 'values' : step.value === 'columns' ? 'file' : 'columns'

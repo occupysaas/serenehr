@@ -47,7 +47,9 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     ...navigation,
-    { path: '/people/import', meta: { title: 'imports.title' }, component: () => import('./imports/ImportPage.vue') },
+    { path: '/people/import', meta: { title: 'imports.title' }, component: () => import('./imports/ImportStart.vue') },
+    { path: '/people/import/file', meta: { title: 'imports.title' }, component: () => import('./imports/ImportPage.vue') },
+    { path: '/people/import/bamboohr', meta: { title: 'bamboohr.title' }, component: () => import('./imports/account/AccountPage.vue') },
     { path: '/notifications', meta: { title: 'notifications.title' }, component: () => import('./notifications/NotificationsPage.vue') },
     { path: '/account', meta: { title: 'account.title' }, component: () => import('./pages/AccountPage.vue') },
     { path: '/sign-in', meta: { title: 'signIn.title', public: true }, component: SignInPage },

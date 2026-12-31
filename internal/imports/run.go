@@ -53,7 +53,11 @@ type Result struct {
 	LeftOut int       `json:"leftOut"`
 	People  []Person  `json:"people"`
 	Unclear []Unclear `json:"unclear"`
-	Digest  string    `json:"digest"`
+	// Made is what is new here, from a BambooHR account.
+	Made []Made `json:"made,omitempty"`
+	// Linked says that it notes which of BambooHR's things ours are, also if nobody changes.
+	Linked bool   `json:"linked,omitempty"`
+	Digest string `json:"digest"`
 }
 
 // What happens to a person.
@@ -73,6 +77,19 @@ type Person struct {
 	Problems []Problem `json:"problems"`
 	// Cells are only there for who is left out, to correct them.
 	Cells []string `json:"cells,omitempty"`
+	// Source is BambooHR's id, and Rows are what happens to rows of tables from there.
+	Source string      `json:"source,omitempty"`
+	Rows   []RowChange `json:"rows,omitempty"`
+}
+
+// RowChange is what happens to one row of a table. Date is empty in a table without days.
+type RowChange struct {
+	Table    string    `json:"table"`
+	Date     string    `json:"date"`
+	What     string    `json:"what"`
+	Changes  []Change  `json:"changes"`
+	Problems []Problem `json:"problems"`
+	id       int64     // our row, or 0
 }
 
 // Change is a value before and after.
@@ -115,6 +132,7 @@ type column struct {
 }
 
 type option struct {
+	id       string
 	name     string
 	archived bool
 	// ends is for an employment status: whoever has it doesn't work here anymore.
@@ -124,8 +142,10 @@ type option struct {
 // running is one import at work.
 type running struct {
 	*Service
-	v       *access.Viewer
-	tx      pgx.Tx
+	v  *access.Viewer
+	tx pgx.Tx
+	// account is nil for a file.
+	account *account
 	t       *Table
 	c       Choices
 	columns []column
@@ -149,21 +169,25 @@ type running struct {
 
 // run does an import, or only a preview of it if keep is false. Both are the same code in a
 // transaction, which a preview takes back.
-func (s *Service) run(ctx context.Context, v *access.Viewer, t *Table, c Choices, keep bool) (*Result, error) {
+func (s *Service) run(ctx context.Context, r *running) (*Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, longest)
 	defer cancel()
-	result, err := s.inTransaction(ctx, v, t, c, keep)
+	result, err := s.inTransaction(ctx, r)
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) && err != nil {
 		return nil, httpapi.Fail(http.StatusServiceUnavailable, "This import takes too long. Split the file, or try again when fewer people are working.")
 	}
 	return result, err
 }
 
-func (s *Service) inTransaction(ctx context.Context, v *access.Viewer, t *Table, c Choices, keep bool) (*Result, error) {
-	r := &running{Service: s, v: v, t: t, c: c, keep: keep, unclear: map[Unclear]int{}, choices: map[string]map[string]string{},
-		dates: map[string]string{}, decimal: map[string]string{}, lines: map[int64]int{}}
-	if err := r.check(); err != nil {
-		return nil, err
+func (s *Service) inTransaction(ctx context.Context, r *running) (*Result, error) {
+	r.unclear, r.choices, r.lines = map[Unclear]int{}, map[string]map[string]string{}, map[int64]int{}
+	r.dates, r.decimal = map[string]string{}, map[string]string{}
+	source := "bamboohr"
+	if r.account == nil {
+		source = "file"
+		if err := r.check(); err != nil {
+			return nil, err
+		}
 	}
 	tx, err := s.DB.Begin(ctx)
 	if err != nil {
@@ -178,6 +202,14 @@ func (s *Service) inTransaction(ctx context.Context, v *access.Viewer, t *Table,
 	if !free {
 		return nil, httpapi.Fail(http.StatusConflict, "Another import is running.")
 	}
+	if r.account != nil {
+		if err := r.prepare(ctx); err != nil {
+			return nil, err
+		}
+		if err := r.check(); err != nil {
+			return nil, err
+		}
+	}
 	if err := r.load(ctx); err != nil {
 		return nil, err
 	}
@@ -187,33 +219,51 @@ func (s *Service) inTransaction(ctx context.Context, v *access.Viewer, t *Table,
 	if err := r.all(ctx); err != nil {
 		return nil, err
 	}
+	if r.account != nil {
+		r.account.public(&r.result)
+	}
+	if r.account != nil && r.account.ids != nil {
+		r.result.Linked = r.result.Linked || r.account.ids.changed()
+	}
 	if r.result.Digest, err = r.digest(); err != nil {
 		return nil, err
 	}
+	seen := r.c.Seen
+	if r.account != nil {
+		seen = r.account.c.Seen
+	}
 	// Without the entries about what was opened there must be no answer.
-	if !keep || c.Seen != r.result.Digest {
+	if !r.keep || seen != r.result.Digest {
 		if err := tx.Rollback(ctx); err != nil {
 			return nil, err
 		}
-		if err := r.opened.Save(ctx, s.DB, v); err != nil {
+		if err := r.opened.Save(ctx, s.DB, r.v); err != nil {
 			return nil, err
 		}
-		if keep {
+		if r.keep {
 			return &r.result, errChanged
 		}
 		return &r.result, nil
 	}
+	if r.account != nil {
+		if err := r.account.ids.save(ctx, tx); err != nil {
+			return nil, err
+		}
+	}
 	matched := map[string]string{}
 	for _, one := range r.columns {
-		if name := t.Header[one.at]; name != "" {
+		if r.account != nil {
+			break
+		}
+		if name := r.t.Header[one.at]; name != "" {
 			matched[name] = one.target
 		}
 	}
-	if _, err := tx.Exec(ctx, "INSERT INTO imports (user_id, added, changed, same, left_out, columns) VALUES ($1, $2, $3, $4, $5, $6)",
-		v.User.ID, r.result.Added, r.result.Changed, r.result.Same, r.result.LeftOut, matched); err != nil {
+	if _, err := tx.Exec(ctx, "INSERT INTO imports (user_id, added, changed, same, left_out, columns, source) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+		r.v.User.ID, r.result.Added, r.result.Changed, r.result.Same, r.result.LeftOut, matched, source); err != nil {
 		return nil, err
 	}
-	if err := r.opened.Save(ctx, s.DB, v); err != nil {
+	if err := r.opened.Save(ctx, s.DB, r.v); err != nil {
 		return nil, err
 	}
 	return &r.result, tx.Commit(ctx)
@@ -223,13 +273,23 @@ func (s *Service) inTransaction(ctx context.Context, v *access.Viewer, t *Table,
 // can be seen in people, such as whether a new status ends the employment. So are the ids of
 // whom it is about, because two people can have the same name.
 func (r *running) digest() (string, error) {
-	c := r.c
-	c.Seen = ""
+	var choices, read any
+	if r.account != nil {
+		// What is made and noted can't be seen in people either.
+		read = r.account.s
+		c := r.account.c
+		c.Seen = ""
+		choices = c
+	} else {
+		c := r.c
+		c.Seen = ""
+		choices = c
+	}
 	var about [][]string
 	for _, d := range r.done {
 		about = append(about, d.about)
 	}
-	text, err := json.Marshal([]any{r.result.People, about, c})
+	text, err := json.Marshal([]any{r.result.People, about, choices, read, r.result.Made})
 	if err != nil {
 		return "", err
 	}
@@ -321,14 +381,14 @@ func (r *running) check() error {
 }
 
 func (r *running) load(ctx context.Context) error {
-	rows, err := r.tx.Query(ctx, "SELECT list, name, archived, ends FROM list_options ORDER BY id")
+	rows, err := r.tx.Query(ctx, "SELECT list, id::text, name, archived, ends FROM list_options ORDER BY id")
 	if err != nil {
 		return err
 	}
 	r.options = map[string][]option{}
 	var list string
 	var one option
-	if _, err := pgx.ForEachRow(rows, []any{&list, &one.name, &one.archived, &one.ends}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&list, &one.id, &one.name, &one.archived, &one.ends}, func() error {
 		r.options[list] = append(r.options[list], one)
 		return nil
 	}); err != nil {
@@ -343,7 +403,15 @@ func (r *running) load(ctx context.Context) error {
 
 	// How dates and amounts are written follows from the whole column. What was chosen is for
 	// the columns that can be read in two ways.
-	for _, c := range r.columns {
+	r.knowRowOptions()
+	for at, c := range r.columns {
+		if r.account != nil {
+			r.dates[c.target], r.decimal[c.target] = ymd, "."
+			if from := r.account.fields[at]; c.field.IsList() && c.field.List {
+				r.optionsOf(c.field, from.Key, from.Options)
+			}
+			continue
+		}
 		var all []string
 		for _, line := range r.t.Lines {
 			all = append(all, withoutPercent(line.Cells[c.at]))
@@ -392,10 +460,16 @@ func (r *running) find(f *fields.Field, text string) (string, bool) {
 
 // checkValues looks at what was chosen for choices that we don't have.
 func (r *running) checkValues() error {
+	var lists []column
 	for _, c := range r.columns {
-		if c.field == nil || !c.field.IsList() {
-			continue
+		if c.field != nil && c.field.IsList() {
+			lists = append(lists, c)
 		}
+	}
+	for _, f := range r.listsOfTables() {
+		lists = append(lists, column{target: f.Name, field: f})
+	}
+	for _, c := range lists {
 		for _, value := range r.c.Values[c.target] {
 			if value.Add && !c.field.List || value.Add && value.Use != "" {
 				return httpapi.Invalid(map[string]string{"values": "Nothing can be added to " + c.target + " in this way."})
@@ -428,20 +502,20 @@ func (r *running) chosen(f *fields.Field, text string) (Value, bool) {
 	return Value{}, false
 }
 
-// addOption adds a choice to a list. One that was archived can be chosen again.
-func (r *running) addOption(ctx context.Context, f *fields.Field, name string, ends bool) error {
-	var id string
+// addOption adds a choice to a list. One that was archived can be chosen again, unless it is
+// archived where it comes from.
+func (r *running) addOption(ctx context.Context, f *fields.Field, name string, ends, archived bool) error {
 	var one option
-	if err := r.tx.QueryRow(ctx, `INSERT INTO list_options (list, name, ends) VALUES ($1, $2, $3)
-		ON CONFLICT (list, lower(name)) DO UPDATE SET archived = false RETURNING id::text, name, ends`,
-		f.Name, name, ends && f.Name == "employmentHistoryStatus").Scan(&id, &one.name, &one.ends); err != nil {
+	if err := r.tx.QueryRow(ctx, `INSERT INTO list_options (list, name, ends, archived, archived_at) VALUES ($1, $2, $3, $4, CASE WHEN $4 THEN now() END)
+		ON CONFLICT (list, lower(name)) DO UPDATE SET archived = EXCLUDED.archived RETURNING id::text, name, archived, ends`,
+		f.Name, name, ends && f.Name == "employmentHistoryStatus", archived).Scan(&one.id, &one.name, &one.archived, &one.ends); err != nil {
 		return err
 	}
 	if _, ok := r.optionsBefore[f.Name]; !ok {
 		r.optionsBefore[f.Name] = slices.Clone(r.options[f.Name])
 	}
 	r.options[f.Name] = append(r.options[f.Name], one)
-	r.lookup.Options[id] = one.name
+	r.lookup.Options[one.id] = one.name
 	delete(r.choices, f.Name)
 	return nil
 }
@@ -455,13 +529,33 @@ func (r *running) all(ctx context.Context) error {
 	for i, line := range r.t.Lines {
 		r.asked = map[Unclear]bool{}
 		r.done = append(r.done, done{id: found[i].id, about: []string{r.ref(found[i].id)}})
+		mark := 0
+		if r.account != nil {
+			mark = len(r.account.ids.undo)
+		}
 		p, err := r.one(ctx, line, found[i], &r.done[i])
 		if err != nil {
 			return err
 		}
+		if a := r.account; a != nil {
+			p.Source = a.s.People[i].ID
+			switch p.What {
+			case leftOut:
+				a.ids.back(mark, "")
+			case same:
+				// New choices don't stay.
+				a.ids.back(mark, "choice")
+			}
+			if p.What != leftOut {
+				a.ids.note("person", p.Source, itoa(r.done[i].id), r.done[i].id)
+			}
+		}
 		r.result.People = append(r.result.People, p)
 	}
 	if err := r.managers(ctx); err != nil {
+		return err
+	}
+	if err := r.reportsTo(ctx); err != nil {
 		return err
 	}
 	for i := range r.result.People {
@@ -475,7 +569,10 @@ func (r *running) all(ctx context.Context) error {
 			r.result.Same++
 		default:
 			r.result.LeftOut++
-			p.Changes, p.Cells = []Change{}, r.t.Lines[i].Cells
+			p.Changes = []Change{}
+			if r.account == nil {
+				p.Cells = r.t.Lines[i].Cells
+			}
 		}
 	}
 	slices.SortStableFunc(r.result.Unclear, func(a, b Unclear) int {
@@ -496,7 +593,7 @@ func (r *running) all(ctx context.Context) error {
 // cell is what a line has for a target, or "".
 func (r *running) cell(line Line, target string) string {
 	at, ok := r.at[target]
-	if !ok || hidden(line.Cells[at]) {
+	if !ok || r.account == nil && hidden(line.Cells[at]) {
 		return ""
 	}
 	return line.Cells[at]
@@ -572,9 +669,12 @@ func (r *running) try(ctx context.Context, line Line, w who, d *done) (Person, e
 		p.Problems = append(p.Problems, Problem{"lastName", "sameName", first + " " + last})
 	}
 
-	pl := &plan{id: w.id, body: map[string]any{}, days: map[string]string{}, look: map[string]string{}}
-	problems, err := r.when(ctx, line, pl)
-	if err != nil {
+	pl := &plan{id: w.id, body: map[string]any{}, kept: map[int]*string{}, days: map[string]string{}, look: map[string]string{}}
+	var problems, notes []Problem
+	var err error
+	if r.account != nil {
+		pl.days["jobInfo"] = r.v.Today
+	} else if problems, err = r.when(ctx, line, pl); err != nil {
 		return p, err
 	}
 	d.day = pl.days["jobInfo"]
@@ -586,7 +686,25 @@ func (r *running) try(ctx context.Context, line Line, w who, d *done) (Person, e
 	}
 	for _, c := range r.columns {
 		text := r.cell(line, c.target)
+		if was := before[c.target].shown; was != nil && r.emptied(line.Number-1, c.at) {
+			// Emptying a field here takes a person.
+			notes = append(notes, Problem{c.target, "emptyThere", *was})
+			r.opened.Add(r.v, w.id, c.field)
+		}
 		if text == "" || c.field == nil || slices.Contains(byWhen, c.target) {
+			continue
+		}
+		if r.account != nil && c.field.List {
+			from := r.account.fields[c.at]
+			kept, problem, err := r.picked(ctx, c.field, from, from.Key, text)
+			if err != nil {
+				return p, err
+			}
+			if problem != "" {
+				problems = append(problems, Problem{c.target, problem, text})
+			} else if kept != nil && !(known{kept, nil}).equal(before[c.target]) {
+				pl.kept[c.field.ID] = kept
+			}
 			continue
 		}
 		value, problem, err := r.read(ctx, c, text, before[c.target].shown)
@@ -602,13 +720,27 @@ func (r *running) try(ctx context.Context, line Line, w who, d *done) (Person, e
 	slices.SortStableFunc(problems, func(a, b Problem) int { return r.at[a.Field] - r.at[b.Field] })
 	p.Problems = append(p.Problems, problems...)
 	if len(p.Problems) > 0 {
-		return p, nil
+		// All that is unclear is asked at once.
+		return p, r.askRows(ctx, line.Number-1)
 	}
-	if w.id != 0 && len(pl.body) == 0 {
+	if w.id != 0 && len(pl.body) == 0 && len(pl.kept) == 0 {
 		p.What = same
-		return p, nil
+	} else if err := r.write(ctx, &p, line, pl, before, d); err != nil {
+		return p, err
 	}
-	return p, r.write(ctx, &p, line, pl, before, d)
+	if p.What == leftOut {
+		return p, r.askRows(ctx, line.Number-1)
+	}
+	if r.account != nil {
+		id := d.id
+		if err := r.rows(ctx, &p, line.Number-1, id); err != nil {
+			return p, err
+		}
+	}
+	if p.What != leftOut {
+		p.Problems = append(p.Problems, notes...)
+	}
+	return p, nil
 }
 
 // write adds or changes a person, or does neither if that makes no difference.
@@ -626,6 +758,9 @@ func (r *running) write(ctx context.Context, p *Person, line Line, pl *plan, bef
 		if len(pl.body) > 0 {
 			err = r.Employees.Change(ctx, tx, r.v, id, pl.body, pl.days)
 		}
+	}
+	if err == nil && len(pl.kept) > 0 {
+		err = employees.SetCustom(ctx, tx, id, pl.kept)
 	}
 	if err == nil && len(end) > 0 {
 		err = r.Employees.Change(ctx, tx, r.v, id, end, map[string]string{"employmentStatus": pl.ends})
@@ -881,6 +1016,11 @@ func (r *running) ambiguous(text, problem, what, one, other string, read func(st
 
 // choice finds a choice, or does what was said about one that we don't have. "" leaves it out.
 func (r *running) choice(ctx context.Context, f *fields.Field, text string) (name, problem string, err error) {
+	return r.choiceOf(ctx, f, text, false)
+}
+
+// choiceOf also knows whether a new choice is archived where it comes from.
+func (r *running) choiceOf(ctx context.Context, f *fields.Field, text string, archived bool) (name, problem string, err error) {
 	if name, ok := r.find(f, text); ok {
 		return name, "", nil
 	}
@@ -898,11 +1038,10 @@ func (r *running) choice(ctx context.Context, f *fields.Field, text string) (nam
 	case strings.ContainsFunc(text, func(c rune) bool { return c < ' ' }):
 		return "", "wrong", nil
 	}
-	if err := r.addOption(ctx, f, text, value.Ends); err != nil {
+	if err := r.addOption(ctx, f, text, value.Ends, archived); err != nil {
 		return "", "", err
 	}
-	name, _ = r.find(f, text)
-	return name, "", nil
+	return r.options[f.Name][len(r.options[f.Name])-1].name, "", nil
 }
 
 // several reads choices with commas between them. A choice can have a comma in its own name.

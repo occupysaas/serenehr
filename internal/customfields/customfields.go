@@ -101,6 +101,9 @@ var fieldTypes = []typeInfo{
 	{Name: "url", Type: "url", Label: "URL"},
 }
 
+// NormalizeType is the type that we have for a name of a type, for a field or for a column.
+func NormalizeType(raw string, forTable bool) (string, bool) { return normalizeType(raw, forTable) }
+
 func normalizeType(raw string, forTable bool) (string, bool) {
 	t := strings.ToLower(strings.TrimSpace(raw))
 	switch t {
@@ -455,56 +458,59 @@ func (s *Service) compatGetField(w http.ResponseWriter, r *http.Request, _ *acce
 	return nil
 }
 
-func (s *Service) insertCustomField(ctx context.Context, label, fieldType, group string, tabID, sectionID int, required, sensitive bool, options []string) (fieldRow, []string, error) {
-	var created fieldRow
-	var savedOptions []string
-	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		if err := lockNames(ctx, tx); err != nil {
-			return err
-		}
-		var id int
-		if err := tx.QueryRow(ctx, `SELECT nextval('custom_field_id_seq')`).Scan(&id); err != nil {
-			return err
-		}
-		name, err := uniqueName(ctx, tx, "custom_", label, id)
-		if err != nil {
-			return err
-		}
-		var nextPos int
-		if err := tx.QueryRow(ctx, `SELECT coalesce(max(position), 0) + 1 FROM custom_fields`).Scan(&nextPos); err != nil {
-			return err
-		}
-		err = tx.QueryRow(ctx, `INSERT INTO custom_fields (id, name, label, type, section_group, tab_id, section_id, required, sensitive, position)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-			RETURNING id, name, label, type, section_group, tab_id, section_id, required, sensitive, position, archived`,
-			id, name, label, fieldType, group, tabID, sectionID, required, sensitive, nextPos).Scan(
-			&created.ID, &created.Name, &created.Label, &created.Type, &created.Group,
-			&created.TabID, &created.SectionID, &created.Required, &created.Sensitive, &created.Order, &created.Archived,
-		)
-		if err != nil {
-			return err
-		}
-		if fieldType == fields.List || fieldType == fields.MultiList {
-			seen := map[string]bool{}
-			for _, raw := range options {
-				opt, problem := cleanOption(raw)
-				if problem != "" {
-					return httpapi.Invalid(map[string]string{"options": problem})
-				}
-				lower := strings.ToLower(opt)
-				if seen[lower] {
-					continue
-				}
-				seen[lower] = true
-				if _, err := tx.Exec(ctx, `INSERT INTO list_options (list, name) VALUES ($1, $2)`, created.Name, opt); err != nil {
-					return err
-				}
-				savedOptions = append(savedOptions, opt)
-			}
-		}
-		return nil
+func (s *Service) insertCustomField(ctx context.Context, label, fieldType, group string, tabID, sectionID int, required, sensitive bool, options []string) (created fieldRow, savedOptions []string, err error) {
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		created, savedOptions, err = insertField(ctx, tx, label, fieldType, group, tabID, sectionID, required, sensitive, options)
+		return err
 	})
 	return created, savedOptions, err
+}
+
+func insertField(ctx context.Context, tx pgx.Tx, label, fieldType, group string, tabID, sectionID int, required, sensitive bool, options []string) (created fieldRow, savedOptions []string, err error) {
+	if err := lockNames(ctx, tx); err != nil {
+		return created, nil, err
+	}
+	var id int
+	if err := tx.QueryRow(ctx, `SELECT nextval('custom_field_id_seq')`).Scan(&id); err != nil {
+		return created, nil, err
+	}
+	name, err := uniqueName(ctx, tx, "custom_", label, id)
+	if err != nil {
+		return created, nil, err
+	}
+	var nextPos int
+	if err := tx.QueryRow(ctx, `SELECT coalesce(max(position), 0) + 1 FROM custom_fields`).Scan(&nextPos); err != nil {
+		return created, nil, err
+	}
+	err = tx.QueryRow(ctx, `INSERT INTO custom_fields (id, name, label, type, section_group, tab_id, section_id, required, sensitive, position)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		RETURNING id, name, label, type, section_group, tab_id, section_id, required, sensitive, position, archived`,
+		id, name, label, fieldType, group, tabID, sectionID, required, sensitive, nextPos).Scan(
+		&created.ID, &created.Name, &created.Label, &created.Type, &created.Group,
+		&created.TabID, &created.SectionID, &created.Required, &created.Sensitive, &created.Order, &created.Archived,
+	)
+	if err != nil {
+		return created, nil, err
+	}
+	if fieldType == fields.List || fieldType == fields.MultiList {
+		seen := map[string]bool{}
+		for _, raw := range options {
+			opt, problem := cleanOption(raw)
+			if problem != "" {
+				return created, nil, httpapi.Invalid(map[string]string{"options": problem})
+			}
+			lower := strings.ToLower(opt)
+			if seen[lower] {
+				continue
+			}
+			seen[lower] = true
+			if _, err := tx.Exec(ctx, `INSERT INTO list_options (list, name) VALUES ($1, $2)`, created.Name, opt); err != nil {
+				return created, nil, err
+			}
+			savedOptions = append(savedOptions, opt)
+		}
+	}
+	return created, savedOptions, nil
 }
 
 func (s *Service) compatCreateField(w http.ResponseWriter, r *http.Request, _ *access.Viewer) error {

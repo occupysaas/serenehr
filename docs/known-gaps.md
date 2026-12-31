@@ -62,8 +62,15 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | H1 | When someone joins or leaves a hiring team, the log names them, but not the opening. | The opening shows who is on its team now. |
 | E3 | Custom table rows aren't columns in single-row employee reports yet; standalone custom fields are. | Read custom tables on the employee profile or via `/api/v1/employees/{id}/tables/{table}`. |
 | I1 | Excel files can't be imported. | Save the sheet as CSV. |
-| I1 | A file has one line for each person. Earlier jobs and pay, custom tables, time off and files can't be imported. | Add earlier rows on the profile or with the API. I3 adds time off and files. |
+| I1 | A file has one line for each person. Earlier jobs and pay, custom tables, time off and files can't be imported. | Import from the BambooHR account, or add earlier rows on the profile or with the API. I3 adds time off and files. |
 | I1 | The import wasn't tried with a real export from BambooHR. | Look at the preview. I4 tries it. |
 | I1 | An import can't be undone, and it can't empty a field. | Make a [backup](backup.md) before, and correct people on their profile. |
 | I1 | While an import runs, saving someone who is in the file waits until it is over. | Import large files when few people are working. |
 | I1 | A column with the id of the manager (`supervisorEid`) isn't matched by itself, because it isn't the employee number. | Export the manager's name too. |
+| I2 | The import from a BambooHR account was never tried with a real one, only with a made-up one that follows the description in BambooHR's libraries. | Look at the report and the preview. I4 tries it. |
+| I2 | The description doesn't say what the columns of pay and status are called. Those that we suggest are guesses. | Choose where each column goes, before the preview. A column that BambooHR doesn't name in its list of tables is only told, not copied. |
+| I2 | BambooHR's list of tables has no labels, so a new table is called as in the API, such as "Employee education". | Change the name before the import. |
+| I2 | An API key can't ask whether a custom table has dates, or whether a custom field is encrypted. | A new table with a column `date` is suggested as one with dates. Tick only the fields that you want here. |
+| I2 | At most 2,000 people and 32 MB in one import. | |
+| I2 | If the page is closed, everything has to be read again. | Keep the page open until the import is done. |
+| I2 | Someone who was deleted in BambooHR, or a row that was, stays here. The preview lists the rows. | Remove them by hand. |

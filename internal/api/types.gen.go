@@ -13,6 +13,84 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccountFieldReportOut.
+const (
+	AccountFieldReportOutAccess  AccountFieldReportOut = "access"
+	AccountFieldReportOutAdmin   AccountFieldReportOut = "admin"
+	AccountFieldReportOutDerived AccountFieldReportOut = "derived"
+	AccountFieldReportOutEmpty   AccountFieldReportOut = ""
+	AccountFieldReportOutNever   AccountFieldReportOut = "never"
+	AccountFieldReportOutPlace   AccountFieldReportOut = "place"
+	AccountFieldReportOutTable   AccountFieldReportOut = "table"
+	AccountFieldReportOutType    AccountFieldReportOut = "type"
+)
+
+// Valid indicates whether the value is a known member of the AccountFieldReportOut enum.
+func (e AccountFieldReportOut) Valid() bool {
+	switch e {
+	case AccountFieldReportOutAccess:
+		return true
+	case AccountFieldReportOutAdmin:
+		return true
+	case AccountFieldReportOutDerived:
+		return true
+	case AccountFieldReportOutEmpty:
+		return true
+	case AccountFieldReportOutNever:
+		return true
+	case AccountFieldReportOutPlace:
+		return true
+	case AccountFieldReportOutTable:
+		return true
+	case AccountFieldReportOutType:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountOursTablesKind.
+const (
+	AccountOursTablesKindGrid    AccountOursTablesKind = "grid"
+	AccountOursTablesKindHistory AccountOursTablesKind = "history"
+)
+
+// Valid indicates whether the value is a known member of the AccountOursTablesKind enum.
+func (e AccountOursTablesKind) Valid() bool {
+	switch e {
+	case AccountOursTablesKindGrid:
+		return true
+	case AccountOursTablesKindHistory:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountTableReportOut.
+const (
+	AccountTableReportOutAccess AccountTableReportOut = "access"
+	AccountTableReportOutAdmin  AccountTableReportOut = "admin"
+	AccountTableReportOutEmpty  AccountTableReportOut = ""
+	AccountTableReportOutNever  AccountTableReportOut = "never"
+)
+
+// Valid indicates whether the value is a known member of the AccountTableReportOut enum.
+func (e AccountTableReportOut) Valid() bool {
+	switch e {
+	case AccountTableReportOutAccess:
+		return true
+	case AccountTableReportOutAdmin:
+		return true
+	case AccountTableReportOutEmpty:
+		return true
+	case AccountTableReportOutNever:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApprovalRuleKind.
 const (
 	ApprovalRuleKindDetails ApprovalRuleKind = "details"
@@ -1152,22 +1230,22 @@ func (e ImportChoicesDecimal) Valid() bool {
 
 // Defines values for ImportPersonWhat.
 const (
-	Added   ImportPersonWhat = "added"
-	Changed ImportPersonWhat = "changed"
-	LeftOut ImportPersonWhat = "leftOut"
-	Same    ImportPersonWhat = "same"
+	ImportPersonWhatAdded   ImportPersonWhat = "added"
+	ImportPersonWhatChanged ImportPersonWhat = "changed"
+	ImportPersonWhatLeftOut ImportPersonWhat = "leftOut"
+	ImportPersonWhatSame    ImportPersonWhat = "same"
 )
 
 // Valid indicates whether the value is a known member of the ImportPersonWhat enum.
 func (e ImportPersonWhat) Valid() bool {
 	switch e {
-	case Added:
+	case ImportPersonWhatAdded:
 		return true
-	case Changed:
+	case ImportPersonWhatChanged:
 		return true
-	case LeftOut:
+	case ImportPersonWhatLeftOut:
 		return true
-	case Same:
+	case ImportPersonWhatSame:
 		return true
 	default:
 		return false
@@ -1189,6 +1267,39 @@ func (e ImportResultUnclearWhat) Valid() bool {
 	case Dates:
 		return true
 	case Decimal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportRowWhat.
+const (
+	ImportRowWhatAdded       ImportRowWhat = "added"
+	ImportRowWhatChanged     ImportRowWhat = "changed"
+	ImportRowWhatLeftOut     ImportRowWhat = "leftOut"
+	ImportRowWhatNotReturned ImportRowWhat = "notReturned"
+	ImportRowWhatOnlyHere    ImportRowWhat = "onlyHere"
+	ImportRowWhatRemoved     ImportRowWhat = "removed"
+	ImportRowWhatSame        ImportRowWhat = "same"
+)
+
+// Valid indicates whether the value is a known member of the ImportRowWhat enum.
+func (e ImportRowWhat) Valid() bool {
+	switch e {
+	case ImportRowWhatAdded:
+		return true
+	case ImportRowWhatChanged:
+		return true
+	case ImportRowWhatLeftOut:
+		return true
+	case ImportRowWhatNotReturned:
+		return true
+	case ImportRowWhatOnlyHere:
+		return true
+	case ImportRowWhatRemoved:
+		return true
+	case ImportRowWhatSame:
 		return true
 	default:
 		return false
@@ -2050,6 +2161,24 @@ func (e DecideOnChangeJSONBodyStatus) Valid() bool {
 	case DecideOnChangeJSONBodyStatusCancelled:
 		return true
 	case DecideOnChangeJSONBodyStatusRefused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListImports200JSONResponseBodyImportsSource.
+const (
+	Bamboohr ListImports200JSONResponseBodyImportsSource = "bamboohr"
+	File     ListImports200JSONResponseBodyImportsSource = "file"
+)
+
+// Valid indicates whether the value is a known member of the ListImports200JSONResponseBodyImportsSource enum.
+func (e ListImports200JSONResponseBodyImportsSource) Valid() bool {
+	switch e {
+	case Bamboohr:
+		return true
+	case File:
 		return true
 	default:
 		return false
@@ -3100,6 +3229,159 @@ type AccountChoice struct {
 	Email *string `json:"email"`
 }
 
+// AccountChoices defines model for AccountChoices.
+type AccountChoices struct {
+	// Fields What each field becomes, by BambooHR's id: a field of SereneHR, new, or nothing.
+	Fields map[string]string `json:"fields"`
+
+	// Gaps Import although something is missing.
+	Gaps     bool `json:"gaps"`
+	SameName bool `json:"sameName"`
+
+	// SameSite The former name of this account, or - if the ids that are here are of another one.
+	SameSite string `json:"sameSite"`
+
+	// Seen What the preview said in seen.
+	Seen   string                        `json:"seen"`
+	Tables map[string]AccountTableChoice `json:"tables"`
+
+	// Values What to do with choices that the company doesn't have, by field and value.
+	Values map[string]map[string]struct {
+		// Add Adds it to the list.
+		Add *bool `json:"add,omitempty"`
+
+		// Ends Whoever has this new employment status doesn't work here anymore.
+		Ends *bool `json:"ends,omitempty"`
+
+		// Use The choice to use instead.
+		Use *string `json:"use,omitempty"`
+	} `json:"values"`
+}
+
+// AccountFieldReport defines model for AccountFieldReport.
+type AccountFieldReport struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+
+	// Missing For how many it wasn't in the answer.
+	Missing int    `json:"missing"`
+	Name    string `json:"name"`
+
+	// Out Why it isn't copied, if it isn't.
+	Out AccountFieldReportOut `json:"out"`
+
+	// People How many people, or rows, have a value.
+	People int `json:"people"`
+}
+
+// AccountFieldReportOut Why it isn't copied, if it isn't.
+type AccountFieldReportOut string
+
+// AccountOurs defines model for AccountOurs.
+type AccountOurs struct {
+	CanAdd  bool `json:"canAdd"`
+	Columns []struct {
+		Label   *string  `json:"label,omitempty"`
+		Name    string   `json:"name"`
+		Options []string `json:"options"`
+
+		// Own Whether the options are the company's own.
+		Own  bool   `json:"own"`
+		Type string `json:"type"`
+	} `json:"columns"`
+	Fields []struct {
+		Label   *string  `json:"label,omitempty"`
+		Name    string   `json:"name"`
+		Options []string `json:"options"`
+
+		// Own Whether the options are the company's own.
+		Own  bool   `json:"own"`
+		Type string `json:"type"`
+	} `json:"fields"`
+	Tables []struct {
+		Columns []struct {
+			Field string `json:"field"`
+			Name  string `json:"name"`
+		} `json:"columns"`
+		Kind  AccountOursTablesKind `json:"kind"`
+		Label *string               `json:"label,omitempty"`
+		Name  string                `json:"name"`
+	} `json:"tables"`
+}
+
+// AccountOursTablesKind defines model for AccountOurs.Tables.Kind.
+type AccountOursTablesKind string
+
+// AccountReport defines model for AccountReport.
+type AccountReport struct {
+	Fields []AccountFieldReport `json:"fields"`
+	Gaps   bool                 `json:"gaps"`
+	Left   int                  `json:"left"`
+
+	// NoName People whose name was held back.
+	NoName int `json:"noName"`
+
+	// NoStatus People of whom BambooHR didn't say whether they left.
+	NoStatus int `json:"noStatus"`
+
+	// NotCame How many more people there are.
+	NotCame int      `json:"notCame"`
+	NotHere []string `json:"notHere"`
+
+	// OtherSite Another account whose people are here, or nothing.
+	OtherSite string      `json:"otherSite"`
+	Ours      AccountOurs `json:"ours"`
+	People    int         `json:"people"`
+
+	// Strangers Rows about somebody who didn't come. They are left out.
+	Strangers int                  `json:"strangers"`
+	Suggested AccountChoices       `json:"suggested"`
+	Tables    []AccountTableReport `json:"tables"`
+}
+
+// AccountSnapshot defines model for AccountSnapshot.
+type AccountSnapshot struct {
+	Fields []BambooHRField `json:"fields"`
+
+	// More Columns that came for a table and weren't asked for.
+	More   map[string][]string `json:"more"`
+	People []BambooHRPerson    `json:"people"`
+
+	// Rows By the names of tables.
+	Rows   map[string][]BambooHRRow `json:"rows"`
+	Site   string                   `json:"site"`
+	Tables []BambooHRTable          `json:"tables"`
+
+	// Total How many people BambooHR says there are.
+	Total int `json:"total"`
+}
+
+// AccountTableChoice defines model for AccountTableChoice.
+type AccountTableChoice struct {
+	// Columns What each column becomes, by BambooHR's id: a column of SereneHR, date, new, or nothing.
+	Columns map[string]string `json:"columns"`
+
+	// Kind history or grid, for a new one.
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+
+	// To A table of SereneHR, new, or nothing to leave it out.
+	To string `json:"to"`
+}
+
+// AccountTableReport defines model for AccountTableReport.
+type AccountTableReport struct {
+	Columns []AccountFieldReport  `json:"columns"`
+	Label   string                `json:"label"`
+	More    []string              `json:"more"`
+	Name    string                `json:"name"`
+	Out     AccountTableReportOut `json:"out"`
+	Rows    int                   `json:"rows"`
+}
+
+// AccountTableReportOut defines model for AccountTableReport.Out.
+type AccountTableReportOut string
+
 // AdjustTimeOffBalance defines model for AdjustTimeOffBalance.
 type AdjustTimeOffBalance struct {
 	Amount        float32            `json:"amount"`
@@ -3220,6 +3502,82 @@ type AwaySettings struct {
 
 	// Feeds Whether people can read it in their calendar app. Switching it off ends all addresses.
 	Feeds bool `json:"feeds"`
+}
+
+// BambooHRField defines model for BambooHRField.
+type BambooHRField struct {
+	// Key BambooHR's id.
+	Key   string `json:"key"`
+	Label string `json:"label"`
+
+	// Listed Whether it comes with the list of people.
+	Listed bool `json:"listed"`
+
+	// Name What BambooHR's API calls it.
+	Name string `json:"name"`
+
+	// Never Whether SereneHR doesn't take it.
+	Never bool `json:"never"`
+
+	// Options Null if they aren't known.
+	Options *[]struct {
+		Archived bool   `json:"archived"`
+		Id       string `json:"id"`
+		Name     string `json:"name"`
+	} `json:"options"`
+	Type string `json:"type"`
+}
+
+// BambooHRPerson defines model for BambooHRPerson.
+type BambooHRPerson struct {
+	// Held What BambooHR says it kept back from this key.
+	Held []string `json:"held"`
+	Id   string   `json:"id"`
+
+	// Values By BambooHR's names. One that is missing wasn't in BambooHR's answer, and null is empty.
+	Values map[string]*BambooHRPerson_Values_AdditionalProperties `json:"values"`
+}
+
+// BambooHRPersonValues0 defines model for BambooHRPerson.Values.0.
+type BambooHRPersonValues0 = string
+
+// BambooHRPersonValues1 defines model for BambooHRPerson.Values.1.
+type BambooHRPersonValues1 = []string
+
+// BambooHRPerson_Values_AdditionalProperties defines model for BambooHRPerson.values.AdditionalProperties.
+type BambooHRPerson_Values_AdditionalProperties struct {
+	union json.RawMessage
+}
+
+// BambooHRRow defines model for BambooHRRow.
+type BambooHRRow struct {
+	Id     string `json:"id"`
+	Person string `json:"person"`
+
+	// Values By BambooHR's names. One that is missing wasn't in BambooHR's answer, and null is empty.
+	Values map[string]*BambooHRRow_Values_AdditionalProperties `json:"values"`
+}
+
+// BambooHRRowValues0 defines model for BambooHRRow.Values.0.
+type BambooHRRowValues0 = string
+
+// BambooHRRowValues1 defines model for BambooHRRow.Values.1.
+type BambooHRRowValues1 = []string
+
+// BambooHRRow_Values_AdditionalProperties defines model for BambooHRRow.values.AdditionalProperties.
+type BambooHRRow_Values_AdditionalProperties struct {
+	union json.RawMessage
+}
+
+// BambooHRTable defines model for BambooHRTable.
+type BambooHRTable struct {
+	Columns []BambooHRField `json:"columns"`
+
+	// Dated Whether its rows have a day from which they count.
+	Dated bool   `json:"dated"`
+	Label string `json:"label"`
+	Name  string `json:"name"`
+	Never bool   `json:"never"`
 }
 
 // CareersSettings defines model for CareersSettings.
@@ -4531,10 +4889,16 @@ type ImportPerson struct {
 		From  *string `json:"from"`
 		To    *string `json:"to"`
 	} `json:"changes"`
-	Line     int              `json:"line"`
-	Name     string           `json:"name"`
-	Problems []ImportProblem  `json:"problems"`
-	What     ImportPersonWhat `json:"what"`
+	Line     int             `json:"line"`
+	Name     string          `json:"name"`
+	Problems []ImportProblem `json:"problems"`
+
+	// Rows What happens to rows of tables, from BambooHR.
+	Rows *[]ImportRow `json:"rows,omitempty"`
+
+	// Source The id in BambooHR, if it is from there.
+	Source *string          `json:"source,omitempty"`
+	What   ImportPersonWhat `json:"what"`
 }
 
 // ImportPersonWhat defines model for ImportPerson.What.
@@ -4549,10 +4913,23 @@ type ImportProblem struct {
 
 // ImportResult defines model for ImportResult.
 type ImportResult struct {
-	Added   int            `json:"added"`
-	Changed int            `json:"changed"`
-	Digest  string         `json:"digest"`
-	LeftOut int            `json:"leftOut"`
+	Added   int    `json:"added"`
+	Changed int    `json:"changed"`
+	Digest  string `json:"digest"`
+	LeftOut int    `json:"leftOut"`
+
+	// Linked Whether it notes which people and rows of BambooHR ours are, also if nothing else changes.
+	Linked *bool `json:"linked,omitempty"`
+
+	// Made New fields, tables and columns, from BambooHR.
+	Made *[]struct {
+		// Key What the result calls it: new: and BambooHR's id.
+		Key   string `json:"key"`
+		Label string `json:"label"`
+
+		// Table The table of a column.
+		Table *string `json:"table,omitempty"`
+	} `json:"made,omitempty"`
 	People  []ImportPerson `json:"people"`
 	Same    int            `json:"same"`
 	Unclear []struct {
@@ -4565,6 +4942,24 @@ type ImportResult struct {
 
 // ImportResultUnclearWhat defines model for ImportResult.Unclear.What.
 type ImportResultUnclearWhat string
+
+// ImportRow defines model for ImportRow.
+type ImportRow struct {
+	Changes []struct {
+		Field string  `json:"field"`
+		From  *string `json:"from"`
+		To    *string `json:"to"`
+	} `json:"changes"`
+
+	// Date Empty in a table without days.
+	Date     string          `json:"date"`
+	Problems []ImportProblem `json:"problems"`
+	Table    string          `json:"table"`
+	What     ImportRowWhat   `json:"what"`
+}
+
+// ImportRowWhat defines model for ImportRow.What.
+type ImportRowWhat string
 
 // JobBlock A paragraph or a list.
 type JobBlock struct {
@@ -5953,12 +6348,93 @@ type GetHolidaysParams struct {
 	Year *int `form:"year,omitempty" json:"year,omitempty"`
 }
 
+// ListImports200JSONResponseBodyImportsSource defines model for ListImports200JSONResponseBody.Imports.Source.
+type ListImports200JSONResponseBodyImportsSource string
+
 // ImportPeopleMultipartBody defines body for ImportPeople for multipart/form-data ContentType.
 type ImportPeopleMultipartBody struct {
 	Choices ImportChoices `json:"choices"`
 
 	// File A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people.
 	File openapi_types.File `json:"file"`
+}
+
+// ImportBamboohrAccountMultipartBody defines body for ImportBamboohrAccount for multipart/form-data ContentType.
+type ImportBamboohrAccountMultipartBody struct {
+	Choices  AccountChoices  `json:"choices"`
+	Snapshot AccountSnapshot `json:"snapshot"`
+}
+
+// ReadBamboohrLayoutJSONBody defines body for ReadBamboohrLayout for application/json ContentType.
+type ReadBamboohrLayoutJSONBody struct {
+	// Key An API key of the account. It is used for this request and not kept.
+	Key string `json:"key"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// ReadBamboohrPeopleJSONBody defines body for ReadBamboohrPeople for application/json ContentType.
+type ReadBamboohrPeopleJSONBody struct {
+	Cursor *string  `json:"cursor,omitempty"`
+	Fields []string `json:"fields"`
+
+	// Key An API key of the account. It is used for this request and not kept.
+	Key string `json:"key"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+
+	// Tables The tables that will be read. What counts today in them comes along.
+	Tables *[]string `json:"tables,omitempty"`
+}
+
+// ReadBamboohrPersonJSONBody defines body for ReadBamboohrPerson for application/json ContentType.
+type ReadBamboohrPersonJSONBody struct {
+	Fields []string `json:"fields"`
+
+	// Key An API key of the account. It is used for this request and not kept.
+	Key    string `json:"key"`
+	Person string `json:"person"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// ReadBamboohrPerson200JSONResponseBodyValues0 defines model for ReadBamboohrPerson200JSONResponseBody.Values.0.
+type ReadBamboohrPerson200JSONResponseBodyValues0 = string
+
+// ReadBamboohrPerson200JSONResponseBodyValues1 defines model for ReadBamboohrPerson200JSONResponseBody.Values.1.
+type ReadBamboohrPerson200JSONResponseBodyValues1 = []string
+
+// ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties defines model for ReadBamboohrPerson200JSONResponseBody.values.AdditionalProperties.
+type ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties struct {
+	union json.RawMessage
+}
+
+// PreviewBamboohrImportMultipartBody defines body for PreviewBamboohrImport for multipart/form-data ContentType.
+type PreviewBamboohrImportMultipartBody struct {
+	Choices  AccountChoices  `json:"choices"`
+	Snapshot AccountSnapshot `json:"snapshot"`
+}
+
+// ReportBamboohrAccountMultipartBody defines body for ReportBamboohrAccount for multipart/form-data ContentType.
+type ReportBamboohrAccountMultipartBody struct {
+	// Choices Only sameSite counts here.
+	Choices  *AccountChoices `json:"choices,omitempty"`
+	Snapshot AccountSnapshot `json:"snapshot"`
+}
+
+// ReadBamboohrTableJSONBody defines body for ReadBamboohrTable for application/json ContentType.
+type ReadBamboohrTableJSONBody struct {
+	Columns []string `json:"columns"`
+
+	// Key An API key of the account. It is used for this request and not kept.
+	Key string `json:"key"`
+
+	// Site The name of the account, or its address.
+	Site  string `json:"site"`
+	Table string `json:"table"`
 }
 
 // ReadImportColumnsMultipartBody defines body for ReadImportColumns for multipart/form-data ContentType.
@@ -6753,6 +7229,27 @@ type UpdateFileCategoryJSONRequestBody = FileCategoryUpdate
 
 // ImportPeopleMultipartRequestBody defines body for ImportPeople for multipart/form-data ContentType.
 type ImportPeopleMultipartRequestBody ImportPeopleMultipartBody
+
+// ImportBamboohrAccountMultipartRequestBody defines body for ImportBamboohrAccount for multipart/form-data ContentType.
+type ImportBamboohrAccountMultipartRequestBody ImportBamboohrAccountMultipartBody
+
+// ReadBamboohrLayoutJSONRequestBody defines body for ReadBamboohrLayout for application/json ContentType.
+type ReadBamboohrLayoutJSONRequestBody ReadBamboohrLayoutJSONBody
+
+// ReadBamboohrPeopleJSONRequestBody defines body for ReadBamboohrPeople for application/json ContentType.
+type ReadBamboohrPeopleJSONRequestBody ReadBamboohrPeopleJSONBody
+
+// ReadBamboohrPersonJSONRequestBody defines body for ReadBamboohrPerson for application/json ContentType.
+type ReadBamboohrPersonJSONRequestBody ReadBamboohrPersonJSONBody
+
+// PreviewBamboohrImportMultipartRequestBody defines body for PreviewBamboohrImport for multipart/form-data ContentType.
+type PreviewBamboohrImportMultipartRequestBody PreviewBamboohrImportMultipartBody
+
+// ReportBamboohrAccountMultipartRequestBody defines body for ReportBamboohrAccount for multipart/form-data ContentType.
+type ReportBamboohrAccountMultipartRequestBody ReportBamboohrAccountMultipartBody
+
+// ReadBamboohrTableJSONRequestBody defines body for ReadBamboohrTable for application/json ContentType.
+type ReadBamboohrTableJSONRequestBody ReadBamboohrTableJSONBody
 
 // ReadImportColumnsMultipartRequestBody defines body for ReadImportColumns for multipart/form-data ContentType.
 type ReadImportColumnsMultipartRequestBody ReadImportColumnsMultipartBody
@@ -8537,6 +9034,130 @@ func (a GetEmployeeTableData200JSONResponseBody_Item) MarshalJSON() ([]byte, err
 	return runtime.JSONMarshal(object)
 }
 
+// AsBambooHRPersonValues0 returns the union data inside the BambooHRPerson_Values_AdditionalProperties as a BambooHRPersonValues0
+func (t BambooHRPerson_Values_AdditionalProperties) AsBambooHRPersonValues0() (BambooHRPersonValues0, error) {
+	var body BambooHRPersonValues0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBambooHRPersonValues0 overwrites any union data inside the BambooHRPerson_Values_AdditionalProperties as the provided BambooHRPersonValues0
+func (t *BambooHRPerson_Values_AdditionalProperties) FromBambooHRPersonValues0(v BambooHRPersonValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBambooHRPersonValues0 performs a merge with any union data inside the BambooHRPerson_Values_AdditionalProperties, using the provided BambooHRPersonValues0
+func (t *BambooHRPerson_Values_AdditionalProperties) MergeBambooHRPersonValues0(v BambooHRPersonValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBambooHRPersonValues1 returns the union data inside the BambooHRPerson_Values_AdditionalProperties as a BambooHRPersonValues1
+func (t BambooHRPerson_Values_AdditionalProperties) AsBambooHRPersonValues1() (BambooHRPersonValues1, error) {
+	var body BambooHRPersonValues1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBambooHRPersonValues1 overwrites any union data inside the BambooHRPerson_Values_AdditionalProperties as the provided BambooHRPersonValues1
+func (t *BambooHRPerson_Values_AdditionalProperties) FromBambooHRPersonValues1(v BambooHRPersonValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBambooHRPersonValues1 performs a merge with any union data inside the BambooHRPerson_Values_AdditionalProperties, using the provided BambooHRPersonValues1
+func (t *BambooHRPerson_Values_AdditionalProperties) MergeBambooHRPersonValues1(v BambooHRPersonValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t BambooHRPerson_Values_AdditionalProperties) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *BambooHRPerson_Values_AdditionalProperties) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsBambooHRRowValues0 returns the union data inside the BambooHRRow_Values_AdditionalProperties as a BambooHRRowValues0
+func (t BambooHRRow_Values_AdditionalProperties) AsBambooHRRowValues0() (BambooHRRowValues0, error) {
+	var body BambooHRRowValues0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBambooHRRowValues0 overwrites any union data inside the BambooHRRow_Values_AdditionalProperties as the provided BambooHRRowValues0
+func (t *BambooHRRow_Values_AdditionalProperties) FromBambooHRRowValues0(v BambooHRRowValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBambooHRRowValues0 performs a merge with any union data inside the BambooHRRow_Values_AdditionalProperties, using the provided BambooHRRowValues0
+func (t *BambooHRRow_Values_AdditionalProperties) MergeBambooHRRowValues0(v BambooHRRowValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBambooHRRowValues1 returns the union data inside the BambooHRRow_Values_AdditionalProperties as a BambooHRRowValues1
+func (t BambooHRRow_Values_AdditionalProperties) AsBambooHRRowValues1() (BambooHRRowValues1, error) {
+	var body BambooHRRowValues1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBambooHRRowValues1 overwrites any union data inside the BambooHRRow_Values_AdditionalProperties as the provided BambooHRRowValues1
+func (t *BambooHRRow_Values_AdditionalProperties) FromBambooHRRowValues1(v BambooHRRowValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBambooHRRowValues1 performs a merge with any union data inside the BambooHRRow_Values_AdditionalProperties, using the provided BambooHRRowValues1
+func (t *BambooHRRow_Values_AdditionalProperties) MergeBambooHRRowValues1(v BambooHRRowValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t BambooHRRow_Values_AdditionalProperties) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *BambooHRRow_Values_AdditionalProperties) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsCustomTableRequestTab0 returns the union data inside the CustomTableRequest_Tab as a CustomTableRequestTab0
 func (t CustomTableRequest_Tab) AsCustomTableRequestTab0() (CustomTableRequestTab0, error) {
 	var body CustomTableRequestTab0
@@ -9603,6 +10224,68 @@ func (t ChangeDetailsJSONBody_Fields_AdditionalProperties) MarshalJSON() ([]byte
 }
 
 func (t *ChangeDetailsJSONBody_Fields_AdditionalProperties) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsReadBamboohrPerson200JSONResponseBodyValues0 returns the union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties as a ReadBamboohrPerson200JSONResponseBodyValues0
+func (t ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) AsReadBamboohrPerson200JSONResponseBodyValues0() (ReadBamboohrPerson200JSONResponseBodyValues0, error) {
+	var body ReadBamboohrPerson200JSONResponseBodyValues0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromReadBamboohrPerson200JSONResponseBodyValues0 overwrites any union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties as the provided ReadBamboohrPerson200JSONResponseBodyValues0
+func (t *ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) FromReadBamboohrPerson200JSONResponseBodyValues0(v ReadBamboohrPerson200JSONResponseBodyValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeReadBamboohrPerson200JSONResponseBodyValues0 performs a merge with any union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties, using the provided ReadBamboohrPerson200JSONResponseBodyValues0
+func (t *ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) MergeReadBamboohrPerson200JSONResponseBodyValues0(v ReadBamboohrPerson200JSONResponseBodyValues0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsReadBamboohrPerson200JSONResponseBodyValues1 returns the union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties as a ReadBamboohrPerson200JSONResponseBodyValues1
+func (t ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) AsReadBamboohrPerson200JSONResponseBodyValues1() (ReadBamboohrPerson200JSONResponseBodyValues1, error) {
+	var body ReadBamboohrPerson200JSONResponseBodyValues1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromReadBamboohrPerson200JSONResponseBodyValues1 overwrites any union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties as the provided ReadBamboohrPerson200JSONResponseBodyValues1
+func (t *ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) FromReadBamboohrPerson200JSONResponseBodyValues1(v ReadBamboohrPerson200JSONResponseBodyValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeReadBamboohrPerson200JSONResponseBodyValues1 performs a merge with any union data inside the ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties, using the provided ReadBamboohrPerson200JSONResponseBodyValues1
+func (t *ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) MergeReadBamboohrPerson200JSONResponseBodyValues1(v ReadBamboohrPerson200JSONResponseBodyValues1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

@@ -26,6 +26,8 @@ var withEnd = []string{"terminationType", "terminationReason", "employmentStatus
 type plan struct {
 	id   int64 // 0 is someone new
 	body map[string]any
+	// kept are custom fields with choices as they are stored, by the field's id.
+	kept map[int]*string
 	// days are when the rows of tables start, and look when to compare before and after.
 	days, look map[string]string
 	// ends is the last day, if the line has one. With ending, it needs a row of its own.

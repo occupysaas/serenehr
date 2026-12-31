@@ -30,6 +30,7 @@ test('import a file, correct what was left out, and run it again', async ({ page
 
   await open(page, '/people')
   await page.getByRole('link', { name: 'Import' }).click()
+  await page.getByRole('link', { name: 'From a file' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Import people' })).toBeVisible()
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByText('Choose a file.')).toBeVisible()
@@ -112,7 +113,7 @@ test('somebody with the same name, and more than 100 people', async ({ page }) =
   const number = unique()
   await page.request.post('/api/v1/employees', { data: { firstName: 'P', lastName: `${tag}a` } })
   const lines = Array.from({ length: 120 }, (_, i) => `${number}-${i},P,${tag}${i ? `b${i}` : 'a'}`)
-  await open(page, '/people/import')
+  await open(page, '/people/import/file')
   await choose(page, `Employee #,First name,Last name\n${lines.join('\n')}`)
   await page.getByRole('button', { name: 'Next' }).click()
   const list = page.getByRole('list', { name: 'People in the file' })
@@ -139,7 +140,7 @@ test('who may not add people has no import', async ({ page }) => {
   await signInAs(page, email)
   await open(page, '/people')
   await expect(page.getByRole('link', { name: 'Import' })).toHaveCount(0)
-  await page.goto('/people/import')
+  await page.goto('/people/import/file')
   await expect(page.getByText('You can’t import people')).toBeVisible()
   await expect(page.getByLabel('CSV file')).toHaveCount(0)
   await checkPage(page)
@@ -148,7 +149,7 @@ test('who may not add people has no import', async ({ page }) => {
 for (const [locale, theme, next] of [['de', 'dark', 'Weiter'], ['he', 'light', 'הבא']] as const) {
   test(`an import in ${locale}, ${theme}`, async ({ page }) => {
     const tag = letters()
-    await open(page, '/people/import', locale, theme)
+    await open(page, '/people/import/file', locale, theme)
     await checkPage(page)
     await page.locator('input[type=file]').setInputFiles({ name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from(
       `Personalnummer;Vorname;Nachname;Abteilung;Vergütung\n${tag};נועה <b>x</b>;${'Donaudampfschiff'.repeat(5)};"Abteilung ${tag}";52.000\n;Ohne;Nummer;;\n`) })

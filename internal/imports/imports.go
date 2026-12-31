@@ -1,6 +1,8 @@
 package imports
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -8,7 +10,6 @@ import (
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -41,6 +42,9 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/imports/preview", as(s.preview))
 	mux.HandleFunc("POST "+auth.Path+"/imports", as(s.create))
 	mux.HandleFunc("GET "+auth.Path+"/imports", as(s.list))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/report", as(s.report))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/preview", as(s.previewAccount))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr", as(s.createFromAccount))
 }
 
 func itoa(id int64) string { return strconv.FormatInt(id, 10) }
@@ -73,14 +77,21 @@ func may(v *access.Viewer) error {
 
 var errTooLarge = httpapi.Fail(http.StatusRequestEntityTooLarge, "The file is too large. It can have at most 10 MB.")
 
-// upload reads the file and the choices, which can be missing.
-func upload(w http.ResponseWriter, r *http.Request) (*Table, *Choices, error) {
-	const overhead = 64 << 10
+// part is a part of a form that is sent.
+type part struct {
+	name string
+	most int64
+	// tooLarge is the error if it has more than most.
+	tooLarge *httpapi.Error
+}
+
+// readParts reads a form with these parts. One that is missing is nil.
+func readParts(w http.ResponseWriter, r *http.Request, parts ...part) (map[string][]byte, error) {
 	broken := func(err error) error {
 		var tooLarge *http.MaxBytesError
 		switch {
 		case errors.As(err, &tooLarge):
-			return errTooLarge
+			return parts[0].tooLarge
 		case errors.Is(err, os.ErrDeadlineExceeded):
 			return httpapi.Fail(http.StatusRequestTimeout, "The file arrived too slowly.")
 		case r.Context().Err() != nil:
@@ -88,58 +99,77 @@ func upload(w http.ResponseWriter, r *http.Request) (*Table, *Choices, error) {
 		}
 		return httpapi.Fail(http.StatusBadRequest, "The file didn't arrive in full.")
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, mostBytes+mostChoices+overhead)
+	most := int64(64 << 10)
+	for _, p := range parts {
+		most += p.most
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, most)
 	form, err := httpapi.IsForm(r)
 	if err != nil {
-		return nil, nil, broken(err)
+		return nil, broken(err)
 	}
 	if !form {
-		return nil, nil, httpapi.Fail(http.StatusBadRequest, "The request must be a form with a file.")
+		return nil, httpapi.Fail(http.StatusBadRequest, "The request must be a form with a file.")
 	}
-	parts, err := r.MultipartReader()
+	reader, err := r.MultipartReader()
 	if err != nil {
-		return nil, nil, broken(err)
+		return nil, broken(err)
 	}
-	var file, choices []byte
+	found := map[string][]byte{}
 	for {
-		part, err := parts.NextPart()
+		one, err := reader.NextPart()
 		if err == io.EOF {
-			break
+			return found, nil
 		}
 		if err != nil {
-			return nil, nil, broken(err)
+			return nil, broken(err)
 		}
-		switch part.FormName() {
-		case "file":
-			if file, err = io.ReadAll(io.LimitReader(part, mostBytes+1)); err != nil {
-				return nil, nil, broken(err)
-			}
-			if len(file) > mostBytes {
-				return nil, nil, errTooLarge
-			}
-		case "choices":
-			if choices, err = io.ReadAll(io.LimitReader(part, mostChoices+1)); err != nil {
-				return nil, nil, broken(err)
-			}
-			if len(choices) > mostChoices {
-				return nil, nil, httpapi.Fail(http.StatusRequestEntityTooLarge, "There are too many choices.")
-			}
+		at := slices.IndexFunc(parts, func(p part) bool { return p.name == one.FormName() })
+		if at < 0 {
+			continue
 		}
+		data, err := io.ReadAll(io.LimitReader(one, parts[at].most+1))
+		if err != nil {
+			return nil, broken(err)
+		}
+		if int64(len(data)) > parts[at].most {
+			return nil, parts[at].tooLarge
+		}
+		found[parts[at].name] = data
 	}
-	if file == nil {
+}
+
+var choicesPart = part{"choices", mostChoices, httpapi.Fail(http.StatusRequestEntityTooLarge, "There are too many choices.")}
+
+// readChoices reads the part with the choices.
+func readChoices[T any](data []byte) (*T, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	var c T
+	if err := decoder.Decode(&c); err != nil {
+		return nil, httpapi.Invalid(map[string]string{"choices": "It isn't valid JSON for this operation."})
+	}
+	return &c, nil
+}
+
+// upload reads the file and the choices, which can be missing.
+func upload(w http.ResponseWriter, r *http.Request) (*Table, *Choices, error) {
+	found, err := readParts(w, r, part{"file", mostBytes, errTooLarge}, choicesPart)
+	if err != nil {
+		return nil, nil, err
+	}
+	if found["file"] == nil {
 		return nil, nil, httpapi.Invalid(map[string]string{"file": "It is missing."})
 	}
-	table, err := ReadTable(file)
-	if err != nil || choices == nil {
+	table, err := ReadTable(found["file"])
+	if err != nil || found["choices"] == nil {
 		return table, nil, err
 	}
-	decoder := json.NewDecoder(strings.NewReader(string(choices)))
-	decoder.DisallowUnknownFields()
-	var c Choices
-	if err := decoder.Decode(&c); err != nil {
-		return nil, nil, httpapi.Invalid(map[string]string{"choices": "It isn't valid JSON for this operation."})
+	c, err := readChoices[Choices](found["choices"])
+	if err != nil {
+		return nil, nil, err
 	}
-	return table, &c, nil
+	return table, c, nil
 }
 
 // earlier is what columns were matched with before, by their names.
@@ -176,22 +206,13 @@ func (s *Service) columns(w http.ResponseWriter, r *http.Request, v *access.View
 		Name   string   `json:"name"`
 		Values []string `json:"values"`
 	}
-	type field struct {
-		Name string `json:"name"`
-		// Label is only there for a custom field. The interface has the others.
-		Label   string   `json:"label,omitempty"`
-		Type    string   `json:"type"`
-		Options []string `json:"options"`
-		// Own says that the options are the company's, so that one can be added.
-		Own bool `json:"own"`
-	}
 	answer := struct {
-		Columns     []column `json:"columns"`
-		Suggestions []string `json:"suggestions"`
-		Fields      []field  `json:"fields"`
-		People      int      `json:"people"`
-		CanAdd      bool     `json:"canAdd"`
-	}{Columns: []column{}, Fields: []field{}, People: len(table.Lines), CanAdd: v.May(access.ManageLists)}
+		Columns     []column   `json:"columns"`
+		Suggestions []string   `json:"suggestions"`
+		Fields      []OurField `json:"fields"`
+		People      int        `json:"people"`
+		CanAdd      bool       `json:"canAdd"`
+	}{Columns: []column{}, People: len(table.Lines), CanAdd: v.May(access.ManageLists)}
 	for i, name := range table.Header {
 		one := column{Name: name, Values: []string{}}
 		for _, line := range table.Lines {
@@ -212,36 +233,56 @@ func (s *Service) columns(w http.ResponseWriter, r *http.Request, v *access.View
 	}
 	answer.Suggestions = suggestAmong(mine, table.Header, earlier)
 
-	options := map[string][]string{}
-	rows, err := s.DB.Query(r.Context(), "SELECT list, name FROM list_options WHERE NOT archived ORDER BY lower(name)")
-	if err != nil {
+	if answer.Fields, err = s.describe(r.Context(), mine, target); err != nil {
 		return err
 	}
-	var list, name string
-	if _, err := pgx.ForEachRow(rows, []any{&list, &name}, func() error {
-		options[list] = append(options[list], name)
+	httpapi.JSON(w, http.StatusOK, answer)
+	return nil
+}
+
+// OurField is a field that something can be matched with.
+type OurField struct {
+	Name string `json:"name"`
+	// Label is only there for a custom field. The interface has the others.
+	Label   string   `json:"label,omitempty"`
+	Type    string   `json:"type"`
+	Options []string `json:"options"`
+	// Own says that the options are the company's, so that one can be added.
+	Own bool `json:"own"`
+}
+
+// describe tells the page about fields under these names, with the choices that they have.
+func (s *Service) describe(ctx context.Context, mine []*fields.Field, name func(*fields.Field) string) ([]OurField, error) {
+	options := map[string][]string{}
+	rows, err := s.DB.Query(ctx, "SELECT list, name FROM list_options WHERE NOT archived ORDER BY lower(name)")
+	if err != nil {
+		return nil, err
+	}
+	var list, option string
+	if _, err := pgx.ForEachRow(rows, []any{&list, &option}, func() error {
+		options[list] = append(options[list], option)
 		return nil
 	}); err != nil {
-		return err
+		return nil, err
 	}
+	all := []OurField{}
 	seen := map[string]bool{}
 	for _, f := range mine {
-		to := target(f)
+		to := name(f)
 		if seen[to] {
 			continue
 		}
 		seen[to] = true
-		one := field{Name: to, Type: f.Type, Options: append([]string{}, f.Options...), Own: f.List}
+		one := OurField{Name: to, Type: f.Type, Options: append([]string{}, f.Options...), Own: f.List}
 		if f.Custom {
 			one.Label = f.Label
 		}
 		if f.List {
 			one.Options = append(one.Options, options[f.Name]...)
 		}
-		answer.Fields = append(answer.Fields, one)
+		all = append(all, one)
 	}
-	httpapi.JSON(w, http.StatusOK, answer)
-	return nil
+	return all, nil
 }
 
 func (s *Service) preview(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
@@ -263,7 +304,12 @@ func (s *Service) do(w http.ResponseWriter, r *http.Request, v *access.Viewer, k
 	if choices == nil {
 		return httpapi.Invalid(map[string]string{"choices": "It is missing."})
 	}
-	result, err := s.run(r.Context(), v, table, *choices, keep)
+	return s.answer(w, r, &running{Service: s, v: v, t: table, c: *choices, keep: keep})
+}
+
+// answer does an import and says what it did.
+func (s *Service) answer(w http.ResponseWriter, r *http.Request, what *running) error {
+	result, err := s.run(r.Context(), what)
 	if errors.Is(err, errChanged) {
 		type message struct {
 			Message string `json:"message"`
@@ -293,8 +339,10 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		Changed int       `json:"changed"`
 		Same    int       `json:"same"`
 		LeftOut int       `json:"leftOut"`
+		// Source is file or bamboohr.
+		Source string `json:"source"`
 	}
-	rows, err := s.DB.Query(r.Context(), `SELECT i.id::text, i.at, u.name, i.added, i.changed, i.same, i.left_out
+	rows, err := s.DB.Query(r.Context(), `SELECT i.id::text, i.at, u.name, i.added, i.changed, i.same, i.left_out, i.source
 		FROM imports i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.id DESC LIMIT 100`)
 	if err != nil {
 		return err

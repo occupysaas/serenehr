@@ -170,8 +170,22 @@ func (r *running) who() []who {
 			key := newEmail(strings.ToLower(email))
 			lines[key] = append(lines[key], i)
 		}
+		noted := r.noted(i)
 		switch {
-		case number == "" && email == "":
+		case r.nameHidden(i):
+			w.id, w.problem = noted, &Problem{"lastName", "nameHidden", ""}
+			continue
+		case noted != 0:
+			w.id = noted
+			if byNumber != 0 && byNumber != noted {
+				w.problem = &Problem{"employeeNumber", "twoPeople", number}
+				continue
+			}
+			if byEmail != 0 && byEmail != noted {
+				w.problem = &Problem{"workEmail", "twoPeople", email}
+				continue
+			}
+		case number == "" && email == "" && r.account == nil:
 			w.problem = &Problem{"employeeNumber", "noKey", ""}
 			continue
 		case byNumber != 0 && byEmail != 0 && byNumber != byEmail:

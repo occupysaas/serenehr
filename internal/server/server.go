@@ -15,6 +15,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/audit"
 	"github.com/occupysaas/serenehr/internal/auth"
 	"github.com/occupysaas/serenehr/internal/away"
+	"github.com/occupysaas/serenehr/internal/bamboohr"
 	"github.com/occupysaas/serenehr/internal/calendar"
 	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/customfields"
@@ -48,6 +49,8 @@ type Config struct {
 	Company *company.Company
 	// Mail sends notification emails when SMTP is configured.
 	Mail *mail.Sender
+	// BambooHR is only set by tests, to lead requests to a made-up account.
+	BambooHR http.RoundTripper
 }
 
 // New returns the handler for the whole site.
@@ -137,6 +140,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	staff := &employees.Service{DB: c.DB, History: rows, Company: c.Company}
 	staff.Routes(mux, as)
 	(&imports.Service{DB: c.DB, Employees: staff}).Routes(mux, as)
+	(&bamboohr.Service{Client: bamboohr.Client{Transport: c.BambooHR}}).Routes(mux, as)
 	(&audit.Service{DB: c.DB}).Routes(mux, as)
 	(&calendar.Service{DB: c.DB}).Routes(mux, as)
 	(&timeoff.Service{DB: c.DB, Company: c.Company}).Routes(mux, as)
