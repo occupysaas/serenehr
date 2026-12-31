@@ -7,7 +7,6 @@ This page splits SereneHR into items that several people and their agents can bu
 ## Free on day one
 
 - [F1](f1-source-policy.md) Source policy and project rules (maintainer-only)
-- [F2](f2-interviews.md) Talk to HR managers (maintainer-only)
 
 Merging F1 frees [F3](f3-skeleton-from-gidora.md) (Server and app skeleton from Gidora).
 
@@ -24,7 +23,6 @@ gh issue list -R occupysaas/serenehr --label path --state open --limit 100
 | Item | Size | Needs | 0.1.0 | Issue |
 |---|---|---|---|---|
 | [F1 Source policy and project rules](f1-source-policy.md) (maintainer-only) | Small | nothing | yes | [#1](https://github.com/occupysaas/serenehr/issues/1) |
-| [F2 Talk to HR managers](f2-interviews.md) (maintainer-only) | Small | nothing | yes | [#2](https://github.com/occupysaas/serenehr/issues/2) |
 | [F3 Server and app skeleton from Gidora](f3-skeleton-from-gidora.md) | Large | F1 | yes | [#3](https://github.com/occupysaas/serenehr/issues/3) |
 | [F4 API contract and mock server](f4-api-contract.md) | Large | F3 | yes | [#4](https://github.com/occupysaas/serenehr/issues/4) |
 
@@ -124,7 +122,7 @@ gh issue list -R occupysaas/serenehr --label path --state open --limit 100
 |---|---|---|---|---|
 | [L1 Releases, upgrade and backup](l1-release-pipeline.md) | Medium | F3 | yes | [#45](https://github.com/occupysaas/serenehr/issues/45) |
 | [L2 Security and privacy review](l2-security-privacy-review.md) (maintainer-only) | Medium | A4, R5, I3, T5, E6, E7 | yes | [#46](https://github.com/occupysaas/serenehr/issues/46) |
-| [L3 Release 0.1.0](l3-first-release.md) (maintainer-only) | Small | F2, C1, E4, T4, R1, I4, L1, L2 | yes | [#47](https://github.com/occupysaas/serenehr/issues/47) |
+| [L3 Release 0.1.0](l3-first-release.md) (maintainer-only) | Small | C1, E4, T4, R1, I4, L1, L2 | yes | [#47](https://github.com/occupysaas/serenehr/issues/47) |
 
 ## Voting
 
@@ -132,7 +130,6 @@ Items marked "later" have the label `roadmap-vote`. **Add a 👍 to the issue** 
 [the items, most votes first](https://github.com/occupysaas/serenehr/issues?q=is%3Aissue%20state%3Aopen%20label%3Aroadmap-vote%20sort%3Areactions-%2B1-desc).
 
 - Votes help set the order after 0.1.0. They don't change what 0.1.0 has or what an item needs first.
-- What HR managers say in [F2](f2-interviews.md) counts for more, because people vote for things they don't strictly need. Votes break ties.
 - A vote is not a claim. To build an item, [claim it](#claiming).
 - For something that isn't here, open a [feature request](https://github.com/occupysaas/serenehr/issues/new?template=feature-request.yml).
 
