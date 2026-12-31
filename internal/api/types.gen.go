@@ -4053,6 +4053,12 @@ type Holidays struct {
 	Year     int    `json:"year"`
 }
 
+// JobBlock A paragraph or a list.
+type JobBlock struct {
+	List *[]string `json:"list,omitempty"`
+	Text *string   `json:"text,omitempty"`
+}
+
 // JobChange defines model for JobChange.
 type JobChange struct {
 	Compensation   *string    `json:"compensation,omitempty"`
@@ -4071,12 +4077,15 @@ type JobChange struct {
 
 // JobDetails defines model for JobDetails.
 type JobDetails struct {
-	ActiveOn       openapi_types.Date `json:"activeOn"`
-	Compensation   string             `json:"compensation"`
-	Department     *string            `json:"department"`
-	Description    string             `json:"description"`
-	EmploymentType string             `json:"employmentType"`
-	Experience     string             `json:"experience"`
+	ActiveOn openapi_types.Date `json:"activeOn"`
+
+	// Blocks The description as the public page shows it.
+	Blocks         []JobBlock `json:"blocks"`
+	Compensation   string     `json:"compensation"`
+	Department     *string    `json:"department"`
+	Description    string     `json:"description"`
+	EmploymentType string     `json:"employmentType"`
+	Experience     string     `json:"experience"`
 
 	// Expired It is on hold because nobody looked after it.
 	Expired      bool       `json:"expired"`
@@ -4091,10 +4100,13 @@ type JobDetails struct {
 	// OnHoldOn When it goes on hold if nobody looks after it. Only in the last 14 days before.
 	OnHoldOn *openapi_types.Date `json:"onHoldOn"`
 	Place    JobPlace            `json:"place"`
-	Rights   JobRights           `json:"rights"`
-	Status   JobStatus           `json:"status"`
-	Team     []JobPerson         `json:"team"`
-	Title    string              `json:"title"`
+
+	// PublicPath Where everyone reads it, if it is public.
+	PublicPath *string     `json:"publicPath"`
+	Rights     JobRights   `json:"rights"`
+	Status     JobStatus   `json:"status"`
+	Team       []JobPerson `json:"team"`
+	Title      string      `json:"title"`
 }
 
 // JobId defines model for JobId.
@@ -4124,6 +4136,12 @@ type JobLine struct {
 	Title    string              `json:"title"`
 }
 
+// JobOptions defines model for JobOptions.
+type JobOptions struct {
+	Departments []string `json:"departments"`
+	Locations   []string `json:"locations"`
+}
+
 // JobPage defines model for JobPage.
 type JobPage struct {
 	CanCreate bool `json:"canCreate"`
@@ -4139,6 +4157,12 @@ type JobPage struct {
 	Jobs    []JobLine `json:"jobs"`
 }
 
+// JobPeople defines model for JobPeople.
+type JobPeople struct {
+	More   bool        `json:"more"`
+	People []JobPerson `json:"people"`
+}
+
 // JobPerson defines model for JobPerson.
 type JobPerson struct {
 	Id   string `json:"id"`
@@ -4147,6 +4171,11 @@ type JobPerson struct {
 
 // JobPlace defines model for JobPlace.
 type JobPlace string
+
+// JobPreview defines model for JobPreview.
+type JobPreview struct {
+	Blocks []JobBlock `json:"blocks"`
+}
 
 // JobRights defines model for JobRights.
 type JobRights struct {
@@ -4318,7 +4347,10 @@ type NewToken struct {
 // OwnAccess defines model for OwnAccess.
 type OwnAccess struct {
 	// EmployeeId The person's own employee record.
-	EmployeeId  *string      `json:"employeeId"`
+	EmployeeId *string `json:"employeeId"`
+
+	// Jobs Manages job openings, or is on a hiring team.
+	Jobs        bool         `json:"jobs"`
 	Permissions []Permission `json:"permissions"`
 
 	// Reports Whether the person sees anyone else, whom reports are for.
@@ -5338,6 +5370,16 @@ type ListJobsParams struct {
 	Page   *int       `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// FindJobPeopleParams defines parameters for FindJobPeople.
+type FindJobPeopleParams struct {
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// PreviewJobJSONBody defines body for PreviewJob for application/json ContentType.
+type PreviewJobJSONBody struct {
+	Description string `json:"description"`
+}
+
 // ListLogParams defines parameters for ListLog.
 type ListLogParams struct {
 	Employee *string            `form:"employee,omitempty" json:"employee,omitempty"`
@@ -6072,6 +6114,9 @@ type UpdateFileCategoryJSONRequestBody = FileCategoryUpdate
 
 // CreateJobJSONRequestBody defines body for CreateJob for application/json ContentType.
 type CreateJobJSONRequestBody = NewJob
+
+// PreviewJobJSONRequestBody defines body for PreviewJob for application/json ContentType.
+type PreviewJobJSONRequestBody PreviewJobJSONBody
 
 // ChangeJobJSONRequestBody defines body for ChangeJob for application/json ContentType.
 type ChangeJobJSONRequestBody = JobChange

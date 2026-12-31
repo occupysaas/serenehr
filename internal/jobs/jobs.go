@@ -3,10 +3,12 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -32,6 +34,9 @@ type Service struct {
 func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.HandlerFunc) {
 	mux.HandleFunc("GET "+auth.Path+"/jobs", as(s.list))
 	mux.HandleFunc("POST "+auth.Path+"/jobs", as(s.create))
+	mux.HandleFunc("GET "+auth.Path+"/jobs/options", as(s.options))
+	mux.HandleFunc("GET "+auth.Path+"/jobs/people", as(s.findPeople))
+	mux.HandleFunc("POST "+auth.Path+"/jobs/preview", as(s.preview))
 	mux.HandleFunc("GET "+auth.Path+"/jobs/{id}", as(s.details))
 	mux.HandleFunc("PATCH "+auth.Path+"/jobs/{id}", as(s.change))
 	mux.HandleFunc("DELETE "+auth.Path+"/jobs/{id}", as(s.remove))
@@ -161,10 +166,10 @@ type person struct {
 
 func text(id int64) string { return strconv.FormatInt(id, 10) }
 
-// people finds the names of employees and whether they still work here.
+// people finds the names of employees and whether they still work here. nil is everyone.
 func people(ctx context.Context, db querier, today string, ids []int64) (map[int64]person, error) {
 	all := map[int64]person{}
-	if len(ids) == 0 {
+	if ids != nil && len(ids) == 0 {
 		return all, nil
 	}
 	records, err := employees.LoadAll(ctx, db, today, []*fields.Field{fields.Find("displayName"), fields.Find("status")}, ids)
@@ -277,10 +282,95 @@ func (s *Service) details(w http.ResponseWriter, r *http.Request, v *access.View
 		Description  string   `json:"description"`
 		Code         string   `json:"internalCode"`
 		Team         []person `json:"team"`
-	}{asLine(v, o, names), o.employment, o.experience, o.compensation, o.description, o.code, []person{}}
+		// Blocks is the description as the public page shows it.
+		Blocks []block `json:"blocks"`
+		Public *string `json:"publicPath"`
+	}{asLine(v, o, names), o.employment, o.experience, o.compensation, o.description, o.code, []person{}, blocks(o.description), nil}
+	set, err := readSettings(r.Context(), s.DB)
+	if err != nil {
+		return err
+	}
+	if set.On && o.status == open {
+		path := "/careers/" + text(o.id)
+		answer.Public = &path
+	}
 	for _, id := range o.team {
 		answer.Team = append(answer.Team, names[id])
 	}
 	httpapi.JSON(w, http.StatusOK, answer)
+	return nil
+}
+
+// hiring refuses whoever neither manages openings nor is on a team.
+func (s *Service) hiring(ctx context.Context, v *access.Viewer) error {
+	var allowed bool
+	if err := s.DB.QueryRow(ctx, "SELECT $1::boolean OR EXISTS ("+access.OnHiringTeam+")", manages(v), member(v)).Scan(&allowed); err != nil {
+		return err
+	}
+	if !allowed {
+		return errForbidden
+	}
+	return nil
+}
+
+// options are the choices of the form. Whoever is on a team may read them, also without the
+// permission to manage lists.
+func (s *Service) options(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	if err := s.hiring(r.Context(), v); err != nil {
+		return err
+	}
+	all := map[string][]string{"departments": {}, "locations": {}}
+	rows, err := s.DB.Query(r.Context(), "SELECT list || 's', name FROM list_options WHERE list IN ('department', 'location') AND NOT archived ORDER BY lower(name)")
+	if err != nil {
+		return err
+	}
+	var list, name string
+	if _, err := pgx.ForEachRow(rows, []any{&list, &name}, func() error { all[list] = append(all[list], name); return nil }); err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, all)
+	return nil
+}
+
+// findPeople finds who can lead an opening or join its team.
+func (s *Service) findPeople(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	if !manages(v) {
+		return errForbidden
+	}
+	q := httpapi.ReadQuery(r)
+	search := strings.ToLower(strings.TrimSpace(q.Text("search")))
+	if err := q.Err(); err != nil {
+		return err
+	}
+	known, err := people(r.Context(), s.DB, v.Today, nil)
+	if err != nil {
+		return err
+	}
+	found := []person{}
+	for _, p := range known {
+		if p.here && strings.Contains(strings.ToLower(p.Name), search) {
+			found = append(found, p)
+		}
+	}
+	slices.SortFunc(found, func(a, b person) int {
+		return cmp.Or(cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.ID, b.ID))
+	})
+	const most = 20
+	httpapi.JSON(w, http.StatusOK, map[string]any{"people": found[:min(len(found), most)], "more": len(found) > most})
+	return nil
+}
+
+// preview shows a description as the public page would.
+func (s *Service) preview(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	if err := s.hiring(r.Context(), v); err != nil {
+		return err
+	}
+	body, err := httpapi.Read[struct {
+		Description string `json:"description"`
+	}](w, r)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"blocks": blocks(body.Description)})
 	return nil
 }

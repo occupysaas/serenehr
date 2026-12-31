@@ -18,6 +18,8 @@ declare module 'vue-router' {
     count?: boolean
     /** Only in the navigation of people who may see others. */
     others?: boolean
+    /** Only in the navigation of people who manage job openings or are on a hiring team. */
+    jobs?: boolean
   }
 }
 
@@ -28,6 +30,7 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/people', meta: { title: 'people.title' }, component: () => import('./people/PeoplePage.vue') },
   { path: '/time-off', meta: { title: 'timeOff.title' }, component: () => import('./timeoff/TimeOffPage.vue') },
   { path: '/goals', meta: { title: 'goals.title' }, component: () => import('./goals/GoalsPage.vue') },
+  { path: '/hiring', meta: { title: 'hiring.title', jobs: true }, component: () => import('./hiring/HiringPage.vue') },
   { path: '/away', meta: { title: 'away.title' }, component: () => import('./away/AwayPage.vue') },
   { path: '/holidays', meta: { title: 'holidays.title' }, component: () => import('./holidays/HolidaysPage.vue') },
   { path: '/reports', meta: { title: 'reports.title', others: true }, component: () => import('./reports/ReportsPage.vue') },

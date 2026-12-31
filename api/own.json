@@ -5359,6 +5359,167 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/jobs/options": {
+      "get": {
+        "operationId": "get-job-options",
+        "summary": "Departments and locations that an opening can have.",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/jobs/people": {
+      "get": {
+        "operationId": "find-job-people",
+        "summary": "People who can lead an opening or join its team, at most 20.",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPeople"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/jobs/preview": {
+      "post": {
+        "operationId": "preview-job",
+        "summary": "A description as the public page would show it.",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "description"
+                ],
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5900,7 +6061,8 @@
         "required": [
           "employeeId",
           "permissions",
-          "reports"
+          "reports",
+          "jobs"
         ],
         "properties": {
           "employeeId": {
@@ -5919,6 +6081,10 @@
           "reports": {
             "type": "boolean",
             "description": "Whether the person sees anyone else, whom reports are for."
+          },
+          "jobs": {
+            "type": "boolean",
+            "description": "Manages job openings, or is on a hiring team."
           }
         }
       },
@@ -9081,7 +9247,9 @@
           "compensation",
           "description",
           "internalCode",
-          "team"
+          "team",
+          "blocks",
+          "publicPath"
         ],
         "properties": {
           "id": {
@@ -9161,6 +9329,20 @@
             "items": {
               "$ref": "#/components/schemas/JobPerson"
             }
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobBlock"
+            },
+            "description": "The description as the public page shows it."
+          },
+          "publicPath": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where everyone reads it, if it is public."
           }
         }
       },
@@ -9289,6 +9471,74 @@
         "properties": {
           "id": {
             "type": "string"
+          }
+        }
+      },
+      "JobBlock": {
+        "type": "object",
+        "description": "A paragraph or a list.",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "JobOptions": {
+        "type": "object",
+        "required": [
+          "departments",
+          "locations"
+        ],
+        "properties": {
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "JobPeople": {
+        "type": "object",
+        "required": [
+          "people",
+          "more"
+        ],
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobPerson"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "JobPreview": {
+        "type": "object",
+        "required": [
+          "blocks"
+        ],
+        "properties": {
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobBlock"
+            }
           }
         }
       }

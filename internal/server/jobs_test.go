@@ -386,3 +386,55 @@ Ada Bello change job "Mechanic" ["goalText"]`)
 	}
 	equal(t, "texts in the log", told, 0)
 }
+
+// What the page about hiring needs besides the openings.
+func TestJobsForThePage(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	o.ada.want(200, "PUT", "/api/v1/meta/lists/location", `{"options":[{"value":"Oslo","archived":"yes"}]}`)
+	menu := func(c *client) any {
+		t.Helper()
+		return c.want(200, "GET", "/api/serenehr/1/access", "").at("jobs")
+	}
+	equal(t, "administrator", menu(o.ada), true)
+	equal(t, "before", menu(o.meiC), false)
+	job := addJob(o.ada, "Mechanic", o.mei, `,"status":"Open","team":["`+o.omar+`"]`)
+	equal(t, "lead", menu(o.meiC), true)
+	equal(t, "team", menu(o.omarC), true)
+	equal(t, "nobody", menu(o.noaC), false)
+
+	const options = jobsPath + "/options"
+	for _, c := range []*client{o.ada, o.meiC} {
+		equal(t, "options", asJSON(c.want(200, "GET", options, "").body), `{"departments":["Shop","Workshop"],"locations":["Bergen","Porto"]}`)
+	}
+	o.noaC.want(403, "GET", options, "")
+
+	found := func(query string) string {
+		return asJSON(o.ada.want(200, "GET", jobsPath+"/people"+query, "").at("people"))
+	}
+	equal(t, "found", found("?search=+mei+t"), `[{"id":"`+o.mei+`","name":"Mei Tanaka"}]`)
+	equal(t, "nobody", found("?search=zzz"), `[]`)
+	o.meiC.want(403, "GET", jobsPath+"/people", "")
+	o.exec("INSERT INTO employees (first_name, last_name) SELECT 'Kim', 'Berg' FROM generate_series(1, 30)")
+	many := o.ada.want(200, "GET", jobsPath+"/people?search=kim", "")
+	equal(t, "at most", fmt.Sprintln(len(many.at("people").([]any)), many.at("more")), "20 true\n")
+
+	o.meiC.want(204, "PATCH", job, `{"description":"You\n\n- ride\n- repair"}`)
+	got := o.omarC.want(200, "GET", job, "")
+	equal(t, "as the public reads it", asJSON(got.at("blocks")), `[{"text":"You"},{"list":["ride","repair"]}]`)
+	equal(t, "not public yet", got.at("publicPath"), nil)
+	const preview = `{"description":"You\n\n- ride"}`
+	equal(t, "preview", asJSON(o.meiC.want(200, "POST", jobsPath+"/preview", preview).body), `{"blocks":[{"text":"You"},{"list":["ride"]}]}`)
+	o.noaC.want(403, "POST", jobsPath+"/preview", preview)
+	o.ada.want(204, "PUT", careersSettings, careersOn)
+	equal(t, "public", o.omarC.want(200, "GET", job, "").at("publicPath"), careersPath(job))
+	o.now.set(t, "2026-12-01T12:00:00Z")
+	equal(t, "too old", o.omarC.want(200, "GET", job, "").at("publicPath"), nil)
+
+	o.ada.want(204, "DELETE", job, "")
+	equal(t, "deleted", menu(o.meiC), false)
+	o.ada.want(204, "POST", job+"/restore", "")
+	o.ada.want(200, "POST", people+"/"+o.mei+"/tables/employmentStatus", `{"date":"2026-06-01","employmentStatus":"Terminated"}`)
+	equal(t, "who left", menu(o.meiC), false)
+	o.meiC.want(403, "GET", options, "")
+}
