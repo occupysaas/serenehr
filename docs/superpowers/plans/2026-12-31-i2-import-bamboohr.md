@@ -254,11 +254,11 @@ ALTER TABLE imports ADD source text NOT NULL DEFAULT 'file' CHECK (source IN ('f
 - `ReportStep` shows the report as a table with what this import never has, and the tick "Import although something is missing" if there are gaps. `MatchStep` shows where each field and table goes, and for a new table its name and whether its rows have dates.
 - `ValuesStep` and `PreviewStep` are I1's. New choices are set to "Add" at first here, but not new statuses, which need the answer whether the person still works there. `PreviewStep` also shows rows by table and day, and what is new.
 
-- [ ] **Step 1: Failing tests** `reading.test.ts` with a made-up clock (each wait; goes on where it stopped; a page that is there twice; refused key starts again; a refused person doesn't; too many people; too large; stopping) and `account.spec.ts`, which answers the four reading routes in the browser and lets the server do the rest: the whole way with a gap, a new field, a new status and a table; waiting is shown; another key; an administrator and HR; the key isn't in `localStorage`, `sessionStorage`, an address or the later requests; leaving asks first; the second run says that all is the same; German and Hebrew, dark, phone, aligned inputs, a very long name with a script in it.
-- [ ] **Step 2:** `npx vitest run src/imports` and `npx playwright test account`. Expected: FAIL.
-- [ ] **Step 3:** The components, routes and texts, as the rules in [Working with agents](../../agents.md) say.
-- [ ] **Step 4:** The same with `imports`, `npm run typecheck` and `npm run check:locales`. Look at each step in light and dark, on a desktop and a phone. Expected: PASS.
-- [ ] **Step 5:** Commit `I2: Import from BambooHR in the browser`.
+- [x] **Step 1: Failing tests** `reading.test.ts` with a made-up clock (each wait; goes on where it stopped; a page that is there twice; refused key starts again; a refused person doesn't; too many people; too large; stopping) and `account.spec.ts`, which answers the four reading routes in the browser and lets the server do the rest: the whole way with a gap, a new field, a new status and a table; waiting is shown; another key; an administrator and HR; the key isn't in `localStorage`, `sessionStorage`, an address or the later requests; leaving asks first; the second run says that all is the same; German and Hebrew, dark, phone, aligned inputs, a very long name with a script in it.
+- [x] **Step 2:** `npx vitest run src/imports` and `npx playwright test account`. Expected: FAIL.
+- [x] **Step 3:** The components, routes and texts, as the rules in [Working with agents](../../agents.md) say.
+- [x] **Step 4:** The same with `imports`, `npm run typecheck` and `npm run check:locales`. Look at each step in light and dark, on a desktop and a phone. Expected: PASS.
+- [x] **Step 5:** Commit `I2: Import from BambooHR in the browser`.
 
 ### Task 8: Documents and the pull request
 

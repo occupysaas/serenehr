@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { focusError } from '../app/focus'
 import { choiceName } from '../people/fields'
@@ -7,10 +7,10 @@ import AppButton from '../ui/AppButton.vue'
 import FormField from '../ui/FormField.vue'
 import FormRow from '../ui/FormRow.vue'
 import SelectInput from '../ui/SelectInput.vue'
-import { targetLabel, type Columns, type Unclear, type Values } from './imports'
+import { targetLabel, type Info, type Unclear, type Values } from './imports'
 
 // What to do with choices that we don't have, and how dates and amounts are written.
-const props = defineProps<{ info: Columns; unclear: Unclear[]; busy: boolean }>()
+const props = defineProps<{ info: Info; unclear: Unclear[]; busy: boolean; add?: boolean }>()
 const values = defineModel<Values>('values', { required: true })
 const dates = defineModel<string>('dates', { required: true })
 const decimal = defineModel<string>('decimal', { required: true })
@@ -30,12 +30,13 @@ const groups = computed(() => [...new Set(props.unclear.filter((u) => u.what ===
 const asks = (what: Unclear['what']) => props.unclear.find((u) => u.what === what)
 const choose = computed(() => ({ value: '', label: t('imports.choose'), disabled: true }))
 
+const mayAdd = (name: string) => props.info.canAdd && !!props.info.fields.find((f) => f.name === name)?.own
 function optionsOf(name: string) {
   const field = props.info.fields.find((f) => f.name === name)
   return [
     choose.value,
     { value: 'leave', label: t('imports.leaveValue') },
-    ...(field?.own && props.info.canAdd ? [{ value: 'add', label: t('imports.addValue') }] : []),
+    ...(mayAdd(name) ? [{ value: 'add', label: t('imports.addValue') }] : []),
     ...(field?.options ?? []).map((o) => ({ value: `use:${o}`, label: t('imports.useValue', { name: choiceName(t, o) }) })),
   ]
 }
@@ -44,6 +45,10 @@ const decimalOptions = computed(() => [choose.value, { value: '.', label: t('imp
 const stayOptions = computed(() => [choose.value, { value: 'yes', label: t('imports.stay') }, { value: 'no', label: t('imports.left') }])
 const needsStay = (u: Unclear) => u.field === status && answers.value[keyOf(u)] === 'add'
 const missing = (value: string | undefined) => (tried.value && !value ? t('wrong.required') : '')
+// A new status needs an answer about its people, so it isn't added without one.
+watch(() => props.unclear, (all) => {
+  for (const u of all) if (props.add && u.what === 'choice' && u.field !== status && !(keyOf(u) in answers.value) && mayAdd(u.field)) answers.value[keyOf(u)] = 'add'
+}, { immediate: true })
 const complete = computed(() => props.unclear.every((u) => u.what === 'dates' ? dates.value : u.what === 'decimal' ? decimal.value : answers.value[keyOf(u)] && (!needsStay(u) || stay.value[keyOf(u)])))
 
 function next() {

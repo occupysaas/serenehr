@@ -2,6 +2,8 @@ import type { Schemas } from '../api/client'
 import { fieldLabel, showValue, tableLabel } from '../people/fields'
 
 export type Columns = Schemas['ImportColumns']
+/** What can be matched. An import from an account has tables too. */
+export type Info = Columns & { tables?: { name: string; label?: string }[] }
 export type Target = Columns['fields'][number]
 export type Result = Schemas['ImportResult']
 export type Problem = Schemas['ImportProblem']
