@@ -1,6 +1,6 @@
 # I2: Import from a BambooHR account
 
-Status: waiting for the maintainer's approval. The maintainer chose the approach on 2026-12-31.
+Status: approved by the maintainer on 2026-12-31.
 
 ## Goal
 
