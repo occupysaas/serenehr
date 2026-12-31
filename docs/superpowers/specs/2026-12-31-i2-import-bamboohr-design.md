@@ -108,8 +108,8 @@ empties anything here, and never takes over the value of another row.
 - **Nobody new sees anything new.** No role gets access to a new field or table. Only administrators and
   roles that have everything see it, and it counts as sensitive in the log.
 
-**Never asked for, and said so in the report:** social security and other national identity numbers, and
-company credit cards, by BambooHR's names for them. Our custom fields aren't encrypted, and these do the
+**Never asked for, and said so in the report:** social security and other national identity numbers, passports,
+and company credit cards, by BambooHR's names for them. Our custom fields aren't encrypted, and these do the
 most harm if they leak. A field that a company made itself for such a number has a name we can't know for
 sure. If the name looks like it, the page warns before it is ticked.
 
@@ -134,7 +134,8 @@ the person is listed, because the current value then isn't BambooHR's.
 **A second run** brings what is new or different in BambooHR. A row that was corrected there is corrected
 here too, not added again. If someone changed the same value here in between, BambooHR's counts, and the
 preview shows both. A row that didn't come this time stays here and is listed as "not returned": it can be
-deleted there or hidden from the key. A row deleted here comes back, and the preview shows it.
+deleted there or hidden from the key. A row deleted here comes back, and the preview shows it. A field of a
+person that is empty there and not here stays, and the preview says so.
 
 ## Managers
 
