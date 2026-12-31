@@ -72,6 +72,8 @@ snapshot() {
 			n=$((n + 1))
 			curl -sS --globoff --max-time 60 -b "$work/$who.cookies" -H 'Accept: application/json' \
 				-o "$1/$who/$n.json" -w '%{http_code}\n' "$site$path" >"$1/$who/$n.status"
+			# The restored copy has another port, also in the addresses that it answers with.
+			[ ! -e "$1/$who/$n.json" ] || sed -i "s|$site|http://site|g" "$1/$who/$n.json"
 		done <"$1/$who/paths"
 	done
 }
