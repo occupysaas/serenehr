@@ -4252,6 +4252,7 @@ export interface components {
             otherSite: string;
             /** @description Rows about somebody who didn't come. They are left out. */
             strangers: number;
+            ours: components["schemas"]["AccountOurs"];
         };
         ImportRow: {
             table: string;
@@ -4265,6 +4266,35 @@ export interface components {
                 to: string | null;
             }[];
             problems: components["schemas"]["ImportProblem"][];
+        };
+        AccountOurs: {
+            fields: {
+                name: string;
+                label?: string;
+                type: string;
+                options: string[];
+                /** @description Whether the options are the company's own. */
+                own: boolean;
+            }[];
+            columns: {
+                name: string;
+                label?: string;
+                type: string;
+                options: string[];
+                /** @description Whether the options are the company's own. */
+                own: boolean;
+            }[];
+            tables: {
+                name: string;
+                label?: string;
+                /** @enum {string} */
+                kind: "history" | "grid";
+                columns: {
+                    name: string;
+                    field: string;
+                }[];
+            }[];
+            canAdd: boolean;
         };
         AdjustTimeOffBalance: {
             /** Format: date */

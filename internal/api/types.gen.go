@@ -49,6 +49,24 @@ func (e AccountFieldReportOut) Valid() bool {
 	}
 }
 
+// Defines values for AccountOursTablesKind.
+const (
+	AccountOursTablesKindGrid    AccountOursTablesKind = "grid"
+	AccountOursTablesKindHistory AccountOursTablesKind = "history"
+)
+
+// Valid indicates whether the value is a known member of the AccountOursTablesKind enum.
+func (e AccountOursTablesKind) Valid() bool {
+	switch e {
+	case AccountOursTablesKindGrid:
+		return true
+	case AccountOursTablesKindHistory:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AccountTableReportOut.
 const (
 	AccountTableReportOutAccess AccountTableReportOut = "access"
@@ -3259,6 +3277,41 @@ type AccountFieldReport struct {
 // AccountFieldReportOut Why it isn't copied, if it isn't.
 type AccountFieldReportOut string
 
+// AccountOurs defines model for AccountOurs.
+type AccountOurs struct {
+	CanAdd  bool `json:"canAdd"`
+	Columns []struct {
+		Label   *string  `json:"label,omitempty"`
+		Name    string   `json:"name"`
+		Options []string `json:"options"`
+
+		// Own Whether the options are the company's own.
+		Own  bool   `json:"own"`
+		Type string `json:"type"`
+	} `json:"columns"`
+	Fields []struct {
+		Label   *string  `json:"label,omitempty"`
+		Name    string   `json:"name"`
+		Options []string `json:"options"`
+
+		// Own Whether the options are the company's own.
+		Own  bool   `json:"own"`
+		Type string `json:"type"`
+	} `json:"fields"`
+	Tables []struct {
+		Columns []struct {
+			Field string `json:"field"`
+			Name  string `json:"name"`
+		} `json:"columns"`
+		Kind  AccountOursTablesKind `json:"kind"`
+		Label *string               `json:"label,omitempty"`
+		Name  string                `json:"name"`
+	} `json:"tables"`
+}
+
+// AccountOursTablesKind defines model for AccountOurs.Tables.Kind.
+type AccountOursTablesKind string
+
 // AccountReport defines model for AccountReport.
 type AccountReport struct {
 	Fields []AccountFieldReport `json:"fields"`
@@ -3276,8 +3329,9 @@ type AccountReport struct {
 	NotHere []string `json:"notHere"`
 
 	// OtherSite Another account whose people are here, or nothing.
-	OtherSite string `json:"otherSite"`
-	People    int    `json:"people"`
+	OtherSite string      `json:"otherSite"`
+	Ours      AccountOurs `json:"ours"`
+	People    int         `json:"people"`
 
 	// Strangers Rows about somebody who didn't come. They are left out.
 	Strangers int                  `json:"strangers"`

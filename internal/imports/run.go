@@ -268,8 +268,10 @@ func (s *Service) inTransaction(ctx context.Context, r *running) (*Result, error
 // can be seen in people, such as whether a new status ends the employment. So are the ids of
 // whom it is about, because two people can have the same name.
 func (r *running) digest() (string, error) {
-	var choices any
+	var choices, read any
 	if r.account != nil {
+		// What is made and noted can't be seen in people either.
+		read = r.account.s
 		c := r.account.c
 		c.Seen = ""
 		choices = c
@@ -282,7 +284,7 @@ func (r *running) digest() (string, error) {
 	for _, d := range r.done {
 		about = append(about, d.about)
 	}
-	text, err := json.Marshal([]any{r.result.People, about, choices})
+	text, err := json.Marshal([]any{r.result.People, about, choices, read})
 	if err != nil {
 		return "", err
 	}

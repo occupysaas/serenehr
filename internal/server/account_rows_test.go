@@ -273,6 +273,9 @@ func TestAccountRowsAccess(t *testing.T) {
 	rosa := s.signIn("rosa@example.com")
 	read := readAll(rosa)
 	hers := suggested(rosa, read)
+	if text := plainJSON(account(rosa, 200, "/report", read, nil).at("ours")); strings.Contains(text, "payRate") || !strings.Contains(text, "employmentStatus") {
+		t.Errorf("Rosa can match with %s", text)
+	}
 	equal(t, "pay isn't suggested", hers.Tables["compensation"].To, "")
 	r := account(rosa, 200, "/preview", read, hers)
 	equal(t, "without pay", rowsTold(r, 0), "employmentStatus 2020-01-06 added")

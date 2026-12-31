@@ -37,6 +37,8 @@ type account struct {
 	people []personField
 	// fresh are our rows that this import added, as in jobInfo/12.
 	fresh map[string]bool
+	// placed are our rows for those of BambooHR that this import could write, by their sources.
+	placed map[string]int64
 }
 
 // personField is a field with another employee, and the name of ours.
@@ -118,7 +120,7 @@ func (a *account) check(v *access.Viewer) error {
 			if _, ok := ourType(f.Type, false); !ok {
 				bad("fields", "There is no field of this type.")
 			} else if !v.User.Administrator {
-				forbidden = f.Label
+				forbidden = labelled(f.Label, f.Name)
 			}
 			continue
 		}
@@ -154,7 +156,7 @@ func (a *account) check(v *access.Viewer) error {
 				bad("tables", "The kind of a new table is history or grid.")
 			}
 			if !v.User.Administrator {
-				forbidden = t.Label
+				forbidden = labelled(t.Label, t.Name)
 			}
 		case ours == nil || ours.Name != choice.To || taken[choice.To]:
 			bad("tables", "Each table needs one of SereneHR, and no two can have the same.")
@@ -316,7 +318,7 @@ func inOne(value any, mark string) string {
 // makeAll adds the new fields, tables and columns.
 func (r *running) makeAll(ctx context.Context) error {
 	a, makes := r.account, &customfields.Service{DB: r.DB}
-	a.fresh = map[string]bool{}
+	a.fresh, a.placed = map[string]bool{}, map[string]int64{}
 	a.real, a.alias = map[string]string{}, map[string]string{}
 	made := func(kind, key, ours, label, table string) {
 		a.ids.note(kind, key, ours, 0)

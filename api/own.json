@@ -13520,7 +13520,8 @@
           "gaps",
           "suggested",
           "otherSite",
-          "strangers"
+          "strangers",
+          "ours"
         ],
         "properties": {
           "people": {
@@ -13572,6 +13573,9 @@
           "strangers": {
             "type": "integer",
             "description": "Rows about somebody who didn't come. They are left out."
+          },
+          "ours": {
+            "$ref": "#/components/schemas/AccountOurs"
           }
         }
       },
@@ -13637,6 +13641,130 @@
             "items": {
               "$ref": "#/components/schemas/ImportProblem"
             }
+          }
+        }
+      },
+      "AccountOurs": {
+        "type": "object",
+        "required": [
+          "fields",
+          "columns",
+          "tables",
+          "canAdd"
+        ],
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "type",
+                "options",
+                "own"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "own": {
+                  "type": "boolean",
+                  "description": "Whether the options are the company's own."
+                }
+              }
+            }
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "type",
+                "options",
+                "own"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "own": {
+                  "type": "boolean",
+                  "description": "Whether the options are the company's own."
+                }
+              }
+            }
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "kind",
+                "columns"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "history",
+                    "grid"
+                  ]
+                },
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "field"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "field": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "canAdd": {
+            "type": "boolean"
           }
         }
       }

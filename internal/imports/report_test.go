@@ -35,20 +35,22 @@ func TestSnapshot(t *testing.T) {
 		t.Errorf("a list is a %T", s.People[0].Values["tea"])
 	}
 	for name, change := range map[string][2]string{
-		"site":                {`"acme"`, `"evil.example/"`},
-		"JSON":                {`"total": 2,`, `"total": 2`},
-		"unknown":             {`"total": 2,`, `"total": 2, "x": 1,`},
-		"a person's id":       {`"id": "12", "values"`, `"id": "x", "values"`},
-		"a person twice":      {`"id": "12", "values"`, `"id": "11", "values"`},
-		"a row's id":          {`"id": "5"`, `"id": ""`},
-		"a value":             {`"none": null`, `"none": 5`},
-		"a list in a list":    {`["a", "b"]`, `[["a"]]`},
-		"never":               {`"none": null`, `"SSN": "000"`},
-		"a column never":      {`"date": "2020-01-01"`, `"sin": "1"`},
-		"a table never":       {`"rows": {"jobInfo"`, `"rows": {"employeeCreditCards"`},
-		"a table that isn't":  {`"rows": {"jobInfo"`, `"rows": {"other"`},
-		"a field twice":       {`"key": "12"`, `"key": "1"`},
-		"a control character": {`"Noor"`, `"No\u0000or"`},
+		"site":                  {`"acme"`, `"evil.example/"`},
+		"JSON":                  {`"total": 2,`, `"total": 2`},
+		"unknown":               {`"total": 2,`, `"total": 2, "x": 1,`},
+		"a person's id":         {`"id": "12", "values"`, `"id": "x", "values"`},
+		"a person twice":        {`"id": "12", "values"`, `"id": "11", "values"`},
+		"a row's id":            {`"id": "5"`, `"id": ""`},
+		"a value":               {`"none": null`, `"none": 5`},
+		"a list in a list":      {`["a", "b"]`, `[["a"]]`},
+		"never":                 {`"none": null`, `"SSN": "000"`},
+		"a column never":        {`"date": "2020-01-01"`, `"sin": "1"`},
+		"a table never":         {`"rows": {"jobInfo"`, `"rows": {"employeeCreditCards"`},
+		"a table that isn't":    {`"rows": {"jobInfo"`, `"rows": {"other"`},
+		"a field without a key": {`"key": "12"`, `"key": ""`},
+		"a choice twice":        {`"type": "text", "listed": true, "options": null`, `"type": "list", "listed": true, "options": [{"id": "1", "name": "A", "archived": false}, {"id": "1", "name": "B", "archived": false}]`},
+		"a field twice":         {`"key": "12"`, `"key": "1"`},
+		"a control character":   {`"Noor"`, `"No\u0000or"`},
 	} {
 		text := strings.Replace(small, change[0], change[1], 1)
 		if text == small {
@@ -200,5 +202,48 @@ employeeCreditCards 0 never [] []`; got != want {
 	again := report(viewer("admin2"), s, func(kind, source string) string { return noted[kind+"/"+source] })
 	if got := again.Suggested.Fields["7"] + " " + again.Suggested.Fields["13"] + " " + choice(again, "customReviews"); got != "custom_tea new custom_table_reviews   140= 141=grade" {
 		t.Errorf("the second time = %s", got)
+	}
+}
+
+// Many days to come don't make it slow: with a full search for each it would be 100 million steps.
+func TestCirclesOnManyDays(t *testing.T) {
+	t.Parallel()
+	var all []*jobRow
+	for i := range int64(2000) {
+		for n := range int64(5) {
+			id := i*5 + n
+			all = append(all, &jobRow{id: id + 1, employee: i + 1, starts: fmt.Sprintf("%04d-01-01", 3000+id%5*1000+i), to: i, theirs: true})
+		}
+	}
+	all[0].to = 0
+	steps := breakCircles(all, "2026-01-01")
+	if steps > 200_000 {
+		t.Errorf("%d steps", steps)
+	}
+	// The first of the company reports to the last from the last day on.
+	all[4].to = 2000
+	breakCircles(all, "2026-01-01")
+	refused := 0
+	for _, j := range all {
+		if j.problem != "" {
+			refused++
+		}
+	}
+	if refused == 0 || refused > 2 {
+		t.Errorf("%d are refused", refused)
+	}
+}
+
+// Two rows on one day with the same manager are still a change since the day before.
+func TestCircleOfTwoOnADay(t *testing.T) {
+	t.Parallel()
+	all := []*jobRow{
+		{id: 1, employee: 1, starts: "2020-01-01", manager: 2, to: 2},
+		{id: 2, employee: 2, starts: "2030-01-01", to: 1, theirs: true},
+		{id: 3, employee: 2, starts: "2030-01-01", to: 1, theirs: true},
+	}
+	breakCircles(all, "2026-01-01")
+	if all[2].to != 0 || all[2].problem != "managerCircle" {
+		t.Errorf("the last row is %+v", all[2])
 	}
 }

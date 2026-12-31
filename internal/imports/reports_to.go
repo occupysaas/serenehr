@@ -23,14 +23,19 @@ type others struct {
 	names map[string][]int // the lines of a name in lower case
 	// sure says that the names of everyone could be read.
 	sure bool
+	// listed are the employees who are in the list of people.
+	listed map[int64]bool
 }
 
 func (r *running) others() *others {
 	s := r.account.s
-	o := &others{running: r, lines: map[string]int{}, names: map[string][]int{}, sure: s.Total <= len(s.People) && s.strangers == 0}
+	o := &others{running: r, lines: map[string]int{}, names: map[string][]int{}, listed: map[int64]bool{}, sure: s.Total <= len(s.People) && s.strangers == 0}
 	preferred := slices.ContainsFunc(s.Fields, func(f bamboohr.Field) bool { return f.Name == "preferredName" })
 	for i, p := range s.People {
 		o.lines[p.ID] = i
+		if r.result.People[i].What != leftOut {
+			o.listed[r.done[i].id] = true
+		}
 		text := func(name string) string {
 			value, came := p.Values[name]
 			if !came && (name != "preferredName" || preferred) {
@@ -74,6 +79,21 @@ func (o *others) find(text string) (employee int64, problem string) {
 		return o.byID(o.account.s.People[those[0]].ID)
 	}
 	return 0, "managerSeveral"
+}
+
+// still says whether an employee may be the one that a text means, although it wasn't found.
+// Somebody else must not stay a manager, because managers see more.
+func (o *others) still(employee int64, text string) bool {
+	p := o.people.byID[employee]
+	if p == nil {
+		return false
+	}
+	names := []string{strings.ToLower(p.name()), strings.ToLower(shownName(p))}
+	if !digits(text) {
+		return slices.Contains(names, inOrder(text))
+	}
+	line, there := o.lines[text]
+	return there && !o.listed[employee] && slices.ContainsFunc(names, func(name string) bool { return slices.Contains(o.names[name], line) })
 }
 
 // jobRow is a row about a job, of anybody here.
@@ -151,7 +171,8 @@ func (o *others) managers(ctx context.Context, t *copied) error {
 		employee := o.done[i].id
 		theirs := append(slices.Clone(o.account.rowsAbout(t.from.Name, p.ID)), bamboohr.Row{ID: fromNow + p.ID})
 		for _, row := range theirs {
-			j := byID[o.account.rowHere(t, row.ID, employee)]
+			// Only a row that was written: one that is left out keeps its manager too.
+			j := byID[o.account.placed[t.from.Name+"/"+row.ID]]
 			if j == nil {
 				continue
 			}
@@ -163,7 +184,7 @@ func (o *others) managers(ctx context.Context, t *copied) error {
 			}
 		}
 	}
-	o.breakCircles(all)
+	breakCircles(all, o.v.Today)
 	ours := fields.FindTable("jobInfo")
 	for _, j := range all {
 		if !j.theirs || j.to == j.manager && j.problem == "" {
@@ -191,6 +212,9 @@ func (o *others) manager(j *jobRow, row, list map[string]any, name string, now b
 			j.to = to
 		} else {
 			j.problem = problem
+			if !o.still(j.manager, text) {
+				j.to = 0
+			}
 		}
 		return true
 	}
@@ -216,30 +240,80 @@ func (o *others) manager(j *jobRow, row, list map[string]any, name string, now b
 }
 
 // breakCircles takes back managers until nobody reports to themselves, today or on a later day.
-// all is in the order of employees and days.
-func (o *others) breakCircles(all []*jobRow) {
-	days := []string{o.v.Today}
+// all is in the order of employees and days. It returns how many rows it looked at.
+func breakCircles(all []*jobRow, today string) (steps int) {
+	var later []*jobRow
 	for _, j := range all {
-		if j.starts > o.v.Today {
-			days = append(days, j.starts)
+		if j.starts > today {
+			later = append(later, j)
 		}
 	}
-	slices.Sort(days)
-	days = slices.Compact(days)
+	slices.SortStableFunc(later, func(a, b *jobRow) int { return strings.Compare(a.starts, b.starts) })
 	for again := true; again; {
 		again = false
-		for _, day := range days {
-			on := map[int64]*jobRow{}
-			for _, j := range all {
-				if j.starts <= day {
-					on[j.employee] = j
+		on, reports := map[int64]*jobRow{}, map[int64]int{} // reports are how many somebody has
+		for _, j := range all {
+			if steps++; j.starts <= today {
+				on[j.employee] = j
+			}
+		}
+		for _, circle := range circlesOf(on) {
+			again = refuseLatest(circle) || again
+		}
+		for _, j := range on {
+			steps++
+			reports[j.to]++
+		}
+		for from := 0; from < len(later); {
+			to := from
+			var moved []*jobRow
+			for ; to < len(later) && later[to].starts == later[from].starts; to++ {
+				steps++
+				j, was := later[to], int64(0)
+				if before := on[j.employee]; before != nil {
+					was = before.to
+					reports[was]--
+				}
+				on[j.employee] = j
+				reports[j.to]++
+				if j.to != was {
+					moved = append(moved, j)
 				}
 			}
-			for _, circle := range circlesOf(on) {
+			from = to
+			// A new circle goes through somebody who has another manager since this day.
+			for _, one := range moved {
+				j := on[one.employee]
+				if j.to == 0 || reports[j.employee] == 0 {
+					continue
+				}
+				circle := circleFrom(on, j)
+				if steps += len(circle); on[circle[len(circle)-1].to] != j {
+					continue
+				}
+				for _, one := range circle {
+					reports[one.to]--
+				}
 				again = refuseLatest(circle) || again
+				for _, one := range circle {
+					reports[one.to]++
+				}
 			}
 		}
 	}
+	return steps
+}
+
+// circleFrom goes from a row to those of the managers above, until there is none or it comes to
+// one that it has seen.
+func circleFrom(on map[int64]*jobRow, j *jobRow) (path []*jobRow) {
+	seen := map[int64]bool{}
+	for j != nil && !seen[j.employee] {
+		seen[j.employee] = true
+		path = append(path, j)
+		j = on[j.to]
+	}
+	return path
 }
 
 // circlesOf finds who reports to themselves through others.
@@ -294,16 +368,6 @@ func refuseLatest(circle []*jobRow) bool {
 	return len(some) > 0
 }
 
-// rowHere is our row for one of BambooHR's, or 0.
-func (a *account) rowHere(t *copied, id string, employee int64) int64 {
-	n := a.ids.all[thing{"row", t.from.Name + "/" + id}]
-	table, ours, _ := strings.Cut(n.ours, "/")
-	if n.employee != employee || table != t.to {
-		return 0
-	}
-	return idNumber(ours)
-}
-
 // inTable fills in the employees in a table of the company's own.
 func (o *others) inTable(ctx context.Context, t *copied, ours *fields.Table) error {
 	var columns []fields.Column
@@ -325,7 +389,7 @@ func (o *others) inTable(ctx context.Context, t *copied, ours *fields.Table) err
 			return err
 		}
 		for _, row := range rows {
-			id := o.account.rowHere(t, row.ID, o.done[i].id)
+			id := o.account.placed[t.from.Name+"/"+row.ID]
 			at := slices.IndexFunc(here, func(s history.Stored) bool { return s.ID == id })
 			if at < 0 {
 				continue
@@ -339,7 +403,7 @@ func (o *others) inTable(ctx context.Context, t *copied, ours *fields.Table) err
 				was := idNumber(here[at].Values[columns[c].Name])
 				text, to, problem := inOne(value, ", "), int64(0), ""
 				if text != "" {
-					if to, problem = o.find(text); problem != "" {
+					if to, problem = o.find(text); problem != "" && o.still(was, text) {
 						to = was
 					}
 				}

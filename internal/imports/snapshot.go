@@ -89,22 +89,39 @@ func readSnapshot(data []byte) (*Snapshot, error) {
 	}
 	keys := map[string]bool{}
 	once := func(key string) bool {
-		fresh := key != "" && !keys[key]
+		fresh := !keys[key]
 		keys[key] = true
 		return fresh
 	}
+	// Two choices with one id would become the same one here.
+	choices := func(f bamboohr.Field) bool {
+		ids := map[string]bool{}
+		for _, o := range f.Options {
+			if ids[o.ID] {
+				return false
+			}
+			ids[o.ID] = true
+		}
+		return true
+	}
 	for _, f := range s.Fields {
-		if !once("field " + f.Key) {
-			return nil, wrongSnapshot("A field is there twice.")
+		if f.Key == "" || !once("field "+f.Key) {
+			return nil, wrongSnapshot("A field has no key, or is there twice.")
+		}
+		if !choices(f) {
+			return nil, wrongSnapshot("A choice is there twice.")
 		}
 	}
 	for _, t := range s.Tables {
-		if !once("table " + t.Name) {
-			return nil, wrongSnapshot("A table is there twice.")
+		if t.Name == "" || !once("table "+t.Name) {
+			return nil, wrongSnapshot("A table has no name, or is there twice.")
 		}
 		for _, c := range t.Columns {
-			if !once("column " + t.Name + " " + c.Key) {
-				return nil, wrongSnapshot("A column is there twice.")
+			if c.Key == "" || !once("column "+t.Name+" "+c.Key) {
+				return nil, wrongSnapshot("A column has no key, or is there twice.")
+			}
+			if !choices(c) {
+				return nil, wrongSnapshot("A choice is there twice.")
 			}
 		}
 	}

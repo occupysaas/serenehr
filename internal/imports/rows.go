@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/bamboohr"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/history"
@@ -17,7 +18,7 @@ import (
 const (
 	// notReturned was imported before and didn't come now.
 	notReturned = "notReturned"
-	// onlyHere isn't from BambooHR and is later than its last one, so it counts.
+	// onlyHere isn't from BambooHR and is later than its last one until today, so it counts.
 	onlyHere = "onlyHere"
 	// removed was made from today's values, until the real rows came.
 	removed = "removed"
@@ -274,6 +275,7 @@ func (x *tableRun) linked(source string) int64 {
 }
 
 func (x *tableRun) link(source string, id int64) {
+	x.account.placed[source] = id
 	x.account.ids.note("row", source, x.ours.Name+"/"+itoa(id), x.employee)
 }
 
@@ -403,7 +405,11 @@ func (x *tableRun) fromList(ctx context.Context, list map[string]any) (*theirRow
 	one := &theirRow{}
 	if one.day, _ = list[about.day].(string); one.day == "" {
 		if one.day, _ = list["hireDate"].(string); one.day == "" && x.people.byID[x.employee] != nil {
-			one.day = x.people.byID[x.employee].hired
+			// The day is shown, so it is only for who may see it.
+			if hired := x.v.Catalog.Find("hireDate"); x.v.Field(x.employee, hired) >= access.View {
+				one.day = x.people.byID[x.employee].hired
+				x.opened.Add(x.v, x.employee, hired)
+			}
 		}
 	}
 	if ok, err := x.read(ctx, one, values); !ok {
@@ -422,11 +428,22 @@ func (x *tableRun) match(theirs []*theirRow, known map[string]int64) {
 		one.ours = known[one.source]
 	}
 	if x.ours.IsGrid() {
-		for _, one := range theirs {
+		// Those that say the most choose first.
+		byValues := slices.Clone(theirs)
+		slices.SortStableFunc(byValues, func(a, b *theirRow) int { return cmp.Compare(len(b.values), len(a.values)) })
+		for _, one := range byValues {
+			if one.ours != 0 {
+				continue
+			}
+			var fit []history.Stored
 			for _, here := range x.here {
-				if one.ours == 0 && !taken[here.ID] && x.Employees.History.Same(x.ours, here, "", one.values) {
-					one.ours, taken[here.ID] = here.ID, true
+				if !taken[here.ID] && x.Employees.History.Same(x.ours, here, "", one.values) {
+					fit = append(fit, here)
 				}
+			}
+			// If they differ in what didn't come, nobody knows which one it is.
+			if len(fit) > 0 && !slices.ContainsFunc(fit, func(s history.Stored) bool { return !maps.Equal(s.Values, fit[0].Values) }) {
+				one.ours, taken[fit[0].ID] = fit[0].ID, true
 			}
 		}
 		return
@@ -457,6 +474,11 @@ func (x *tableRun) match(theirs []*theirRow, known map[string]int64) {
 // put writes a row and tells what changed.
 func (x *tableRun) put(ctx context.Context, one *theirRow) error {
 	before := x.row(one.ours)
+	// A row that somebody wrote here isn't ours to empty, or to remove when the real ones come.
+	borrowed := before != nil && one.number == 0 && x.linked(one.source) == 0
+	if borrowed {
+		maps.DeleteFunc(one.values, func(_ string, value *string) bool { return value == nil })
+	}
 	id, does, wrong, err := x.Employees.History.Put(ctx, x.tx, x.v, x.employee, x.ours, one.ours, one.day, one.values)
 	if err != nil {
 		return err
@@ -486,7 +508,11 @@ func (x *tableRun) put(ctx context.Context, one *theirRow) error {
 		return nil
 	}
 	one.ours = id
-	x.link(one.source, id)
+	if borrowed {
+		x.account.placed[one.source] = id
+	} else {
+		x.link(one.source, id)
+	}
 	if !does {
 		return nil
 	}
@@ -553,20 +579,22 @@ func (x *tableRun) others(before map[string]int64, came map[string]bool) {
 			gone[id] = true
 		}
 	}
-	last := -1
+	last, count := -1, x.counts(0)
 	for i, row := range x.here {
-		if from[row.ID] {
+		if from[row.ID] && row.Date <= x.v.Today {
 			last = i
 		}
 		if gone[row.ID] {
 			x.tell(row.ID, row.Date, notReturned, nil, nil)
 		}
 	}
-	if x.ours.IsGrid() || last < 0 {
+	if x.ours.IsGrid() || len(from) == 0 {
 		return
 	}
-	for _, row := range x.here[last+1:] {
-		x.tell(row.ID, row.Date, onlyHere, nil, nil)
+	for i, row := range x.here {
+		if i > last && !from[row.ID] && (count == nil || row.Date >= count.Date) {
+			x.tell(row.ID, row.Date, onlyHere, nil, nil)
+		}
 	}
 }
 
@@ -633,6 +661,15 @@ func (x *tableRun) left(ctx context.Context, list map[string]any) error {
 	if err := x.load(ctx); err != nil {
 		return err
 	}
+	state, _ := list["status"].(string)
+	inactive := strings.EqualFold(state, "Inactive")
+	if !editsTable(x.v, x.ours) {
+		// It says the same whatever is here, because this person may not see that.
+		if inactive {
+			x.p.Problems = append(x.p.Problems, Problem{"status", "leftSince", state})
+		}
+		return nil
+	}
 	source := x.t.from.Name + "/" + fromEnd + x.person
 	made := x.linked(source)
 	ends := func(row *history.Stored) bool {
@@ -642,8 +679,6 @@ func (x *tableRun) left(ctx context.Context, list map[string]any) error {
 		o := x.option(fields.Find("employmentHistoryStatus"), func(o option) bool { return o.id == row.Values["employmentStatus"] })
 		return o != nil && o.ends
 	}
-	state, _ := list["status"].(string)
-	inactive := strings.EqualFold(state, "Inactive")
 	if ends(x.counts(made)) || state != "" && !inactive {
 		if made != 0 {
 			return x.take(ctx, source, made)
@@ -658,11 +693,19 @@ func (x *tableRun) left(ctx context.Context, list map[string]any) error {
 		return nil
 	}
 	ended := x.option(fields.Find("employmentHistoryStatus"), func(o option) bool { return o.name == x.ended() })
-	if day == "" || ended == nil || !editsTable(x.v, x.ours) {
+	if day == "" || ended == nil {
 		x.p.Problems = append(x.p.Problems, Problem{"status", "leftSince", state})
 		return nil
 	}
-	return x.put(ctx, &theirRow{source: source, day: day, values: map[string]*string{"employmentStatus": &ended.id}, ours: made})
+	end := &theirRow{source: source, day: day, values: map[string]*string{"employmentStatus": &ended.id}, ours: made}
+	if err := x.put(ctx, end); err != nil || end.ours == 0 {
+		return err
+	}
+	if !ends(x.counts(0)) {
+		// A later row here still counts.
+		x.p.Problems = append(x.p.Problems, Problem{"status", "differs", state})
+	}
+	return nil
 }
 
 // compare tells where the history says something else about today than the list of people.

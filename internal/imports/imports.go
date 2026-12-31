@@ -2,6 +2,7 @@ package imports
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -205,22 +206,13 @@ func (s *Service) columns(w http.ResponseWriter, r *http.Request, v *access.View
 		Name   string   `json:"name"`
 		Values []string `json:"values"`
 	}
-	type field struct {
-		Name string `json:"name"`
-		// Label is only there for a custom field. The interface has the others.
-		Label   string   `json:"label,omitempty"`
-		Type    string   `json:"type"`
-		Options []string `json:"options"`
-		// Own says that the options are the company's, so that one can be added.
-		Own bool `json:"own"`
-	}
 	answer := struct {
-		Columns     []column `json:"columns"`
-		Suggestions []string `json:"suggestions"`
-		Fields      []field  `json:"fields"`
-		People      int      `json:"people"`
-		CanAdd      bool     `json:"canAdd"`
-	}{Columns: []column{}, Fields: []field{}, People: len(table.Lines), CanAdd: v.May(access.ManageLists)}
+		Columns     []column   `json:"columns"`
+		Suggestions []string   `json:"suggestions"`
+		Fields      []OurField `json:"fields"`
+		People      int        `json:"people"`
+		CanAdd      bool       `json:"canAdd"`
+	}{Columns: []column{}, People: len(table.Lines), CanAdd: v.May(access.ManageLists)}
 	for i, name := range table.Header {
 		one := column{Name: name, Values: []string{}}
 		for _, line := range table.Lines {
@@ -241,36 +233,56 @@ func (s *Service) columns(w http.ResponseWriter, r *http.Request, v *access.View
 	}
 	answer.Suggestions = suggestAmong(mine, table.Header, earlier)
 
-	options := map[string][]string{}
-	rows, err := s.DB.Query(r.Context(), "SELECT list, name FROM list_options WHERE NOT archived ORDER BY lower(name)")
-	if err != nil {
+	if answer.Fields, err = s.describe(r.Context(), mine, target); err != nil {
 		return err
 	}
-	var list, name string
-	if _, err := pgx.ForEachRow(rows, []any{&list, &name}, func() error {
-		options[list] = append(options[list], name)
+	httpapi.JSON(w, http.StatusOK, answer)
+	return nil
+}
+
+// OurField is a field that something can be matched with.
+type OurField struct {
+	Name string `json:"name"`
+	// Label is only there for a custom field. The interface has the others.
+	Label   string   `json:"label,omitempty"`
+	Type    string   `json:"type"`
+	Options []string `json:"options"`
+	// Own says that the options are the company's, so that one can be added.
+	Own bool `json:"own"`
+}
+
+// describe tells the page about fields under these names, with the choices that they have.
+func (s *Service) describe(ctx context.Context, mine []*fields.Field, name func(*fields.Field) string) ([]OurField, error) {
+	options := map[string][]string{}
+	rows, err := s.DB.Query(ctx, "SELECT list, name FROM list_options WHERE NOT archived ORDER BY lower(name)")
+	if err != nil {
+		return nil, err
+	}
+	var list, option string
+	if _, err := pgx.ForEachRow(rows, []any{&list, &option}, func() error {
+		options[list] = append(options[list], option)
 		return nil
 	}); err != nil {
-		return err
+		return nil, err
 	}
+	all := []OurField{}
 	seen := map[string]bool{}
 	for _, f := range mine {
-		to := target(f)
+		to := name(f)
 		if seen[to] {
 			continue
 		}
 		seen[to] = true
-		one := field{Name: to, Type: f.Type, Options: append([]string{}, f.Options...), Own: f.List}
+		one := OurField{Name: to, Type: f.Type, Options: append([]string{}, f.Options...), Own: f.List}
 		if f.Custom {
 			one.Label = f.Label
 		}
 		if f.List {
 			one.Options = append(one.Options, options[f.Name]...)
 		}
-		answer.Fields = append(answer.Fields, one)
+		all = append(all, one)
 	}
-	httpapi.JSON(w, http.StatusOK, answer)
-	return nil
+	return all, nil
 }
 
 func (s *Service) preview(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {

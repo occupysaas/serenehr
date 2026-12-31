@@ -139,6 +139,18 @@ func TestAccountReport(t *testing.T) {
 	equal(t, "a suggestion", spaced(r.at("suggested", "fields", "9"), r.at("suggested", "fields", "4340"), r.at("suggested", "tables", "jobInfo", "to")), "birthDate new jobInfo")
 	equal(t, "what is here", s.tables(), before)
 
+	ours := again[imports.Ours](t, r.at("ours"))
+	names := func(all []imports.OurField) string {
+		var text []string
+		for _, f := range all {
+			text = append(text, f.Name)
+		}
+		return " " + strings.Join(text, " ") + " "
+	}
+	equal(t, "ours", spaced(strings.Contains(names(ours.Fields), " firstName "), strings.Contains(names(ours.Fields), " payRate "), strings.Contains(names(ours.Columns), " payRate "),
+		strings.Contains(names(ours.Columns), " supervisor "), strings.Contains(names(ours.Fields), " status ")), "true false true true false")
+	equal(t, "our tables", spaced(ours.Tables[0].Name, ours.Tables[1].Columns[0]), "jobInfo {rate payRate}")
+
 	account(ada, 400, "/report", nil, nil)
 	equal(t, "nonsense", account(ada, 400, "/report", "{", nil).at("error", "fields", "reason"), "snapshot")
 	account(ada, 413, "/report", strings.Repeat(" ", 32<<20+1), nil)

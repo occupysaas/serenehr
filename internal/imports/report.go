@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -64,6 +65,65 @@ type Report struct {
 	Suggested AccountChoices `json:"suggested"`
 	// OtherSite is another account whose ids are here, or "".
 	OtherSite string `json:"otherSite"`
+	// Ours is what something can be matched with.
+	Ours Ours `json:"ours"`
+}
+
+// Ours are the fields and tables that the person may change for everyone.
+type Ours struct {
+	// Fields are those of people. Columns are those of the tables, by the names of their fields.
+	Fields  []OurField `json:"fields"`
+	Columns []OurField `json:"columns"`
+	Tables  []OurTable `json:"tables"`
+	// CanAdd says whether the person may add choices.
+	CanAdd bool `json:"canAdd"`
+}
+
+// OurTable is a table that one can be matched with.
+type OurTable struct {
+	Name string `json:"name"`
+	// Label is only there for a table of the company's own.
+	Label string `json:"label,omitempty"`
+	Kind  string `json:"kind"`
+	// Columns are their names with those of their fields.
+	Columns []OurColumn `json:"columns"`
+}
+
+// OurColumn is a column of a table.
+type OurColumn struct {
+	Name  string `json:"name"`
+	Field string `json:"field"`
+}
+
+func (s *Service) ours(ctx context.Context, v *access.Viewer) (Ours, error) {
+	all := Ours{Tables: []OurTable{}, CanAdd: v.May(access.ManageLists)}
+	var people, columns []*fields.Field
+	for _, f := range v.Catalog.All() {
+		if f.Table == nil && f.Writable() && mayMatch(v, f.Name) {
+			people = append(people, f)
+		}
+	}
+	for _, t := range v.Catalog.Tables() {
+		if !editsTable(v, t) {
+			continue
+		}
+		one := OurTable{Name: t.Name, Kind: t.Kind, Columns: []OurColumn{}}
+		if t.Custom {
+			one.Label = t.Label
+		}
+		for _, c := range t.Columns {
+			one.Columns = append(one.Columns, OurColumn{c.Name, c.Field.Name})
+			columns = append(columns, c.Field)
+		}
+		all.Tables = append(all.Tables, one)
+	}
+	name := func(f *fields.Field) string { return f.Name }
+	var err error
+	if all.Fields, err = s.describe(ctx, people, name); err != nil {
+		return all, err
+	}
+	all.Columns, err = s.describe(ctx, columns, name)
+	return all, err
 }
 
 // FieldReport is about a field or a column.
@@ -376,6 +436,9 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	}
 	answer := report(v, snapshot, known.find)
 	answer.OtherSite = other
+	if answer.Ours, err = s.ours(r.Context(), v); err != nil {
+		return err
+	}
 	httpapi.JSON(w, http.StatusOK, answer)
 	return nil
 }
