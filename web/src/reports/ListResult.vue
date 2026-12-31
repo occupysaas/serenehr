@@ -5,6 +5,7 @@ import { api, type Schemas } from '../api/client'
 import AppButton from '../ui/AppButton.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
+import { fieldLabel } from '../people/fields'
 import { showCell, type Choices, type Field } from './choices'
 
 // The people of a list, as a table that scrolls in a narrow window.
@@ -32,6 +33,7 @@ function turn(by: number) {
 }
 // A shared list can have fields that this reader sees for nobody.
 const types = computed(() => props.choices.fields.map((name) => props.fields.find((f) => f.name === name)?.type ?? 'text'))
+const labelOf = (name: string) => fieldLabel(t, props.fields.find((f) => f.name === name) ?? { name, label: data.value?.labels?.[name] })
 </script>
 
 <template>
@@ -41,7 +43,7 @@ const types = computed(() => props.choices.fields.map((name) => props.fields.fin
     <p class="mb-4 text-muted" role="status">{{ t('reports.people', { n: data.total }, data.total) }}<template v-if="data.leftOut"> · {{ t('reports.leftOut', { n: data.leftOut }, data.leftOut) }}</template></p>
     <div v-if="data.rows.length" class="overflow-x-auto" role="region" :aria-label="t('reports.list')" tabindex="0">
       <table class="w-full border-collapse">
-        <thead><tr class="border-b border-rule align-bottom"><th v-for="name in choices.fields" :key="name" scope="col" class="min-w-32 p-2 text-start">{{ t(`field.${name}`) }}</th></tr></thead>
+        <thead><tr class="border-b border-rule align-bottom"><th v-for="name in choices.fields" :key="name" scope="col" class="min-w-32 p-2 text-start">{{ labelOf(name) }}</th></tr></thead>
         <tbody>
           <tr v-for="r in data.rows" :key="r.id" class="border-b border-hair align-top">
             <td v-for="(value, i) in r.values" :key="i" class="max-w-80 p-2 wrap-anywhere">

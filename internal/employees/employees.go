@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/history"
 	"github.com/occupysaas/serenehr/internal/httpapi"
@@ -26,6 +27,14 @@ import (
 type Service struct {
 	DB      *pgxpool.Pool
 	History *history.Service
+	Company *company.Company
+}
+
+func (s *Service) defaultCurrency() string {
+	if s.Company != nil {
+		return s.Company.Money()
+	}
+	return "USD"
 }
 
 // Routes adds the operations.
@@ -42,10 +51,11 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 // Record is an employee with the fields that were asked for. A field without a value is
 // nil, and so is one that the viewer may not see.
 type Record struct {
-	ID     int64
-	Values map[string]*string
-	viewer *access.Viewer
-	day    string
+	ID        int64
+	Values    map[string]*string
+	RawValues map[string]string
+	viewer    *access.Viewer
+	day       string
 }
 
 // Can says what the viewer may do with a field of this record.
@@ -53,7 +63,7 @@ func (r *Record) Can(f *fields.Field) access.Level {
 	level := r.viewer.Field(r.ID, f)
 	if r.day != r.viewer.Today && f.Name == "status" {
 		// Only who sees the history learns what it was on another day.
-		level = min(level, r.viewer.Field(r.ID, fields.Find("employmentHistoryStatus")))
+		level = min(level, r.viewer.Field(r.ID, r.viewer.Catalog.Find("employmentHistoryStatus")))
 	}
 	return level
 }
@@ -80,6 +90,7 @@ func LoadOn(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, day string,
 		for _, f := range wanted {
 			if all[i].Can(f) < access.View {
 				delete(all[i].Values, f.Name)
+				delete(all[i].RawValues, f.Name)
 			}
 		}
 	}
@@ -89,13 +100,24 @@ func LoadOn(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, day string,
 // querier is a pool or a transaction.
 type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
 // LoadAll reads fields of employees without asking who may see them. Only code with a rule of
 // its own may use it, such as the directory. Everything else uses Load.
 func LoadAll(ctx context.Context, db querier, today string, wanted []*fields.Field, ids []int64) ([]Record, error) {
-	columns := []string{"e.id"}
+	var standardFields, customFields []*fields.Field
 	for _, f := range wanted {
+		if f.Custom {
+			if f.Table == nil {
+				customFields = append(customFields, f)
+			}
+			continue
+		}
+		standardFields = append(standardFields, f)
+	}
+	columns := []string{"e.id"}
+	for _, f := range standardFields {
 		columns = append(columns, f.Select())
 	}
 	rows, err := db.Query(ctx, "SELECT "+strings.Join(columns, ", ")+" FROM "+fields.From+" WHERE $2::bigint[] IS NULL OR e.id = ANY($2) ORDER BY e.id", today, ids)
@@ -105,8 +127,8 @@ func LoadAll(ctx context.Context, db querier, today string, wanted []*fields.Fie
 	defer rows.Close()
 	var all []Record
 	for rows.Next() {
-		record := Record{Values: map[string]*string{}}
-		values := make([]*string, len(wanted))
+		record := Record{Values: map[string]*string{}, RawValues: map[string]string{}}
+		values := make([]*string, len(standardFields))
 		into := []any{&record.ID}
 		for i := range values {
 			into = append(into, &values[i])
@@ -114,12 +136,65 @@ func LoadAll(ctx context.Context, db querier, today string, wanted []*fields.Fie
 		if err := rows.Scan(into...); err != nil {
 			return nil, err
 		}
-		for i, f := range wanted {
+		for i, f := range standardFields {
 			record.Values[f.Name] = values[i]
 		}
 		all = append(all, record)
 	}
-	return all, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(customFields) == 0 || len(all) == 0 {
+		return all, nil
+	}
+
+	empIndex := make(map[int64]int, len(all))
+	empIDs := make([]int64, len(all))
+	for i := range all {
+		empIndex[all[i].ID] = i
+		empIDs[i] = all[i].ID
+		for _, f := range customFields {
+			all[i].Values[f.Name] = nil
+		}
+	}
+	fieldByID := make(map[int]*fields.Field, len(customFields))
+	fieldIDs := make([]int, 0, len(customFields))
+	needOptions, needEmployees := false, false
+	for _, f := range customFields {
+		fieldByID[f.ID] = f
+		fieldIDs = append(fieldIDs, f.ID)
+		if f.IsList() {
+			needOptions = true
+		}
+		if f.IsPerson() {
+			needEmployees = true
+		}
+	}
+	lookup, err := fields.LoadValueLookup(ctx, db, needOptions, needEmployees)
+	if err != nil {
+		return nil, err
+	}
+	cRows, err := db.Query(ctx, `SELECT employee_id, field_id, value FROM custom_field_values
+		WHERE employee_id = ANY($1) AND field_id = ANY($2)`, empIDs, fieldIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer cRows.Close()
+	for cRows.Next() {
+		var empID int64
+		var fieldID int
+		var raw string
+		if err := cRows.Scan(&empID, &fieldID, &raw); err != nil {
+			return nil, err
+		}
+		if idx, ok := empIndex[empID]; ok {
+			if f := fieldByID[fieldID]; f != nil {
+				all[idx].RawValues[f.Name] = raw
+				all[idx].Values[f.Name] = lookup.FormatStored(f, raw)
+			}
+		}
+	}
+	return all, cRows.Err()
 }
 
 // opened notes in the log which sensitive fields of records the viewer gets to see.
@@ -171,7 +246,7 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, v *access.Viewer) 
 	wanted := map[string]*fields.Field{}
 	for _, name := range names {
 		// A name that doesn't exist is left out, like one that may not be seen.
-		if f := fields.Find(name); f != nil {
+		if f := v.Catalog.Find(name); f != nil && !(f.Custom && f.Table != nil) {
 			wanted[name] = f
 		}
 	}
@@ -194,7 +269,7 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, v *access.Viewer) 
 	return nil
 }
 
-func (s *Service) fields(w http.ResponseWriter, _ *http.Request, _ *access.Viewer) error {
+func (s *Service) fields(w http.ResponseWriter, _ *http.Request, v *access.Viewer) error {
 	type field struct {
 		ID    int    `json:"id"`
 		Name  string `json:"name"`
@@ -202,7 +277,10 @@ func (s *Service) fields(w http.ResponseWriter, _ *http.Request, _ *access.Viewe
 		Alias string `json:"alias"`
 	}
 	all := []field{}
-	for _, f := range fields.All {
+	for _, f := range v.Catalog.All() {
+		if f.Custom && !v.MaySeeAny(f) {
+			continue
+		}
 		all = append(all, field{f.ID, f.Label, f.Type, f.Name})
 	}
 	httpapi.JSON(w, http.StatusOK, all)
@@ -223,6 +301,8 @@ func splitList(text string) []string {
 type change struct {
 	columns []string
 	values  []any
+	// custom holds standalone custom field writes keyed by custom_fields.id (nil deletes).
+	custom map[int]*string
 	// rows are the values for tables with dated rows.
 	rows map[*fields.Table]map[string]any
 	// statusDate is when a new employment status starts, or empty.
@@ -235,8 +315,9 @@ type change struct {
 var ignored = []string{"photo", "photoUrl", "photoUploaded", "canUploadPhoto", "employmentType", "terminationDate"}
 
 // readChange checks a body against the fields. may says whether a field can be written.
-func readChange(body map[string]any, may func(*fields.Field) bool) (change, error) {
-	c := change{rows: map[*fields.Table]map[string]any{}}
+func readChange(ctx context.Context, db querier, v *access.Viewer, defaultCurrency string, employeeID int64, body map[string]any, may func(*fields.Field) bool) (change, error) {
+	cat := v.Catalog
+	c := change{custom: map[int]*string{}, rows: map[*fields.Table]map[string]any{}}
 	unknown, wrong := map[string]string{}, map[string]string{}
 	seen := map[string]bool{}
 	for _, name := range slices.Sorted(maps.Keys(body)) {
@@ -250,8 +331,8 @@ func readChange(body map[string]any, may func(*fields.Field) bool) (change, erro
 			}
 			continue
 		}
-		f := fields.Find(name)
-		if f == nil || !f.Writable() {
+		f := cat.Find(name)
+		if f == nil || !f.Writable() || (f.Custom && f.Table != nil) {
 			unknown[name] = "It can't be set here."
 			continue
 		}
@@ -268,6 +349,28 @@ func readChange(body map[string]any, may func(*fields.Field) bool) (change, erro
 				c.rows[f.Table] = map[string]any{}
 			}
 			c.rows[f.Table][name] = body[name]
+			continue
+		}
+		if f.Custom {
+			var existing *string
+			if employeeID > 0 && (f.IsList() || f.IsPerson()) {
+				var raw string
+				err := db.QueryRow(ctx, "SELECT value FROM custom_field_values WHERE employee_id = $1 AND field_id = $2", employeeID, f.ID).Scan(&raw)
+				if err == nil {
+					existing = &raw
+				} else if !errors.Is(err, pgx.ErrNoRows) {
+					return c, err
+				}
+			}
+			clean, problem, err := fields.CleanCustomWrite(ctx, db, f, body[name], existing, defaultCurrency, v.Today, v.CanReference)
+			if err != nil {
+				return c, err
+			}
+			if problem != "" {
+				wrong[name] = problem
+				continue
+			}
+			c.custom[f.ID] = clean
 			continue
 		}
 		value, ok := httpapi.Text(body[name])
@@ -348,6 +451,30 @@ func Set(ctx context.Context, tx pgx.Tx, employee int64, columns []string, value
 	return taken(err)
 }
 
+// SetCustom writes standalone custom field values for an employee. A nil value clears the field.
+func SetCustom(ctx context.Context, tx pgx.Tx, employee int64, values map[int]*string) error {
+	if len(values) == 0 {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, "UPDATE employees SET changed_at = now() WHERE id = $1", employee); err != nil {
+		return err
+	}
+	for _, fieldID := range slices.Sorted(maps.Keys(values)) {
+		val := values[fieldID]
+		if val == nil {
+			if _, err := tx.Exec(ctx, "DELETE FROM custom_field_values WHERE employee_id = $1 AND field_id = $2", employee, fieldID); err != nil {
+				return err
+			}
+			continue
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO custom_field_values (employee_id, field_id, value) VALUES ($1, $2, $3)
+			ON CONFLICT (employee_id, field_id) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, employee, fieldID, *val); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
 	if !v.May(access.AddEmployees) {
 		return httpapi.Fail(http.StatusForbidden, "You don't have permission to add an employee.")
@@ -367,7 +494,9 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	}
 	// Nobody has this employee in their department or below them yet, so only access to
 	// everyone counts. The name is always needed.
-	c, err := readChange(body, func(f *fields.Field) bool { return f.Required && f.Table == nil || v.Field(0, f) == access.Edit })
+	c, err := readChange(r.Context(), s.DB, v, s.defaultCurrency(), 0, body, func(f *fields.Field) bool {
+		return f.Required && f.Table == nil && !f.Custom || v.Field(0, f) == access.Edit
+	})
 	if err != nil {
 		return err
 	}
@@ -381,6 +510,9 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewe
 			strings.Join(c.columns, ", "), strings.Join(places, ", ")), c.values...).Scan(&id)
 		if err != nil {
 			return taken(err)
+		}
+		if err := SetCustom(r.Context(), tx, id, c.custom); err != nil {
+			return err
 		}
 		dates := map[string]string{}
 		if c.hireDate != nil {
@@ -404,19 +536,24 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	record, err := s.one(r, v, []*fields.Field{fields.Find("hireDate")})
+	record, err := s.one(r, v, []*fields.Field{v.Catalog.Find("hireDate")})
 	if err != nil {
 		return err
 	}
-	c, err := readChange(body, func(f *fields.Field) bool { return record.Can(f) == access.Edit })
+	c, err := readChange(r.Context(), s.DB, v, s.defaultCurrency(), record.ID, body, func(f *fields.Field) bool { return record.Can(f) == access.Edit })
 	if err != nil {
 		return err
 	}
-	if len(c.columns) == 0 && len(c.rows) == 0 {
+	if len(c.columns) == 0 && len(c.rows) == 0 && len(c.custom) == 0 {
 		return httpapi.Fail(http.StatusBadRequest, "There is nothing to change.")
 	}
 	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		if err := Set(r.Context(), tx, record.ID, c.columns, c.values); err != nil {
+		if len(c.columns) > 0 {
+			if err := Set(r.Context(), tx, record.ID, c.columns, c.values); err != nil {
+				return err
+			}
+		}
+		if err := SetCustom(r.Context(), tx, record.ID, c.custom); err != nil {
 			return err
 		}
 		dates := map[string]string{}
@@ -440,22 +577,55 @@ type account struct {
 
 // profile is what the interface shows of an employee: the fields that the viewer may see.
 func (s *Service) profile(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	record, err := s.one(r, v, fields.All)
+	allFields := v.Catalog.All()
+	record, err := s.one(r, v, allFields)
 	if err != nil {
 		return err
 	}
-	if err := s.opened(r.Context(), v, []Record{*record}, fields.All); err != nil {
+	if err := s.opened(r.Context(), v, []Record{*record}, allFields); err != nil {
 		return err
 	}
+	listOptions := map[string][]string{}
+	needOptions, needMultiLookup := false, false
+	for _, f := range allFields {
+		if f.Custom && f.List && record.Can(f) >= access.Ask {
+			needOptions = true
+		}
+		if f.Custom && f.Type == fields.MultiList && record.Can(f) >= access.View && record.RawValues[f.Name] != "" {
+			needMultiLookup = true
+		}
+	}
+	if needOptions {
+		rows, err := s.DB.Query(r.Context(), "SELECT list, name FROM list_options WHERE NOT archived ORDER BY lower(name)")
+		if err != nil {
+			return err
+		}
+		var listName, optName string
+		if _, err := pgx.ForEachRow(rows, []any{&listName, &optName}, func() error {
+			listOptions[listName] = append(listOptions[listName], optName)
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	var multiLookup *fields.ValueLookup
+	if needMultiLookup {
+		if multiLookup, err = fields.LoadValueLookup(r.Context(), s.DB, true, false); err != nil {
+			return err
+		}
+	}
 	type field struct {
-		Name     string   `json:"name"`
-		Group    string   `json:"group"`
-		Type     string   `json:"type"`
-		Value    *string  `json:"value"`
-		Editable bool     `json:"editable"`
-		Asks     bool     `json:"asks"`
-		Required bool     `json:"required"`
-		Options  []string `json:"options"`
+		Name       string   `json:"name"`
+		Label      string   `json:"label,omitempty"`
+		Group      string   `json:"group"`
+		Type       string   `json:"type"`
+		Value      *string  `json:"value"`
+		EmployeeID *string  `json:"employeeId,omitempty"`
+		Selected   []string `json:"selected,omitempty"`
+		Editable   bool     `json:"editable"`
+		Asks       bool     `json:"asks"`
+		Required   bool     `json:"required"`
+		Options    []string `json:"options"`
 	}
 	canSeeFiles := v.User.Administrator
 	if !canSeeFiles {
@@ -492,9 +662,29 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request, v *access.View
 		CanSetAccount bool     `json:"canSetAccount"`
 		Account       *account `json:"account"`
 	}{ID: strconv.FormatInt(record.ID, 10), Own: record.ID == v.Employee, Fields: []field{}, CanSetAccount: v.User.Administrator, TimeOff: v.Field(record.ID, fields.TimeOff) >= access.View, Goals: v.FieldHere(record.ID, fields.Goals) >= access.View, Files: canSeeFiles}
-	for _, f := range fields.All {
+	for _, f := range allFields {
 		if level := record.Can(f); level >= access.View {
-			answer.Fields = append(answer.Fields, field{f.Name, f.Group, f.Type, record.Values[f.Name], level == access.Edit, level == access.Ask, f.Required, append([]string{}, f.Options...)})
+			opts := append([]string{}, f.Options...)
+			if f.Custom && f.List && level >= access.Ask {
+				opts = append(opts, listOptions[f.Name]...)
+			}
+			label := ""
+			if f.Custom {
+				label = f.Label
+			}
+			var empID *string
+			if f.Custom && f.IsPerson() {
+				if raw := record.RawValues[f.Name]; raw != "" {
+					empID = &raw
+				}
+			}
+			var selected []string
+			if f.Custom && f.Type == fields.MultiList && multiLookup != nil {
+				if raw := record.RawValues[f.Name]; raw != "" {
+					selected = multiLookup.FormatStoredList(f, raw)
+				}
+			}
+			answer.Fields = append(answer.Fields, field{f.Name, label, f.Group, f.Type, record.Values[f.Name], empID, selected, level == access.Edit, level == access.Ask, f.Required, opts})
 		}
 	}
 	if v.User.Administrator {

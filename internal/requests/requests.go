@@ -36,6 +36,13 @@ type Service struct {
 	Company *company.Company
 }
 
+func (s *Service) defaultCurrency() string {
+	if s.Company != nil {
+		return s.Company.Money()
+	}
+	return "USD"
+}
+
 // Routes adds them. as asks for a person who is signed in.
 func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.HandlerFunc) {
 	mux.HandleFunc("POST "+auth.Path+"/employees/{id}/details", as(s.change))
@@ -87,10 +94,14 @@ func lock(ctx context.Context, tx pgx.Tx, employee int64) error {
 	return err
 }
 
-// catalog has the fields that were named, in the order of the catalog.
-func catalog(named map[string]*string) []*fields.Field {
+// catalog has the fields that were named, in the order of the catalog (including archived
+// custom fields so existing requests remain legible and properly permission-checked).
+func catalog(cat *fields.Catalog, named map[string]*string) []*fields.Field {
 	var all []*fields.Field
-	for _, f := range fields.All {
+	for _, f := range cat.AllIncludingArchived() {
+		if f.Table != nil && f.Custom {
+			continue
+		}
 		if _, ok := named[f.Name]; ok {
 			all = append(all, f)
 		}
@@ -101,12 +112,13 @@ func catalog(named map[string]*string) []*fields.Field {
 func same(a, b *string) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
 
 // read checks what was sent, and says what is changed at once and what is asked for.
-func read(body map[string]any, may func(*fields.Field) access.Level) (now, ask map[string]*string, err error) {
+func read(ctx context.Context, db fields.DBReader, v *access.Viewer, defaultCurrency string, employee int64, body map[string]any, may func(*fields.Field) access.Level) (now, ask map[string]*string, err error) {
+	cat := v.Catalog
 	now, ask = map[string]*string{}, map[string]*string{}
 	wrong := map[string]string{}
 	var refused *fields.Field
 	for _, name := range slices.Sorted(maps.Keys(body)) {
-		f := fields.Find(name)
+		f := cat.Find(name)
 		if f == nil || !f.Askable() {
 			wrong[name] = "It can't be set here."
 			continue
@@ -125,6 +137,27 @@ func read(body map[string]any, may func(*fields.Field) access.Level) (now, ask m
 			into = ask
 		}
 		into[f.Name] = nil
+		if f.Custom {
+			var existing *string
+			if f.IsList() || f.IsPerson() {
+				var raw string
+				err := db.QueryRow(ctx, "SELECT value FROM custom_field_values WHERE employee_id = $1 AND field_id = $2", employee, f.ID).Scan(&raw)
+				if err == nil {
+					existing = &raw
+				} else if !errors.Is(err, pgx.ErrNoRows) {
+					return nil, nil, err
+				}
+			}
+			clean, problem, err := fields.CleanCustomWrite(ctx, db, f, body[name], existing, defaultCurrency, v.Today, v.CanReference)
+			if err != nil {
+				return nil, nil, err
+			}
+			if problem != "" {
+				wrong[f.Name] = problem
+			}
+			into[f.Name] = clean
+			continue
+		}
 		value, ok := httpapi.Text(body[name])
 		if !ok {
 			wrong[f.Name] = "It must be text."
@@ -171,7 +204,7 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	now, ask, err := read(body.Fields, func(f *fields.Field) access.Level { return v.Field(id, f) })
+	now, ask, err := read(ctx, s.DB, v, s.defaultCurrency(), id, body.Fields, func(f *fields.Field) access.Level { return v.Field(id, f) })
 	if err != nil {
 		return err
 	}
@@ -185,7 +218,7 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		if err := lock(ctx, tx, id); err != nil {
 			return err
 		}
-		if err := write(ctx, tx, id, now); err != nil {
+		if err := write(ctx, tx, v.Catalog, id, now); err != nil {
 			return err
 		}
 		asked, err = s.ask(ctx, tx, v, id, now, ask, body.Note)
@@ -198,15 +231,35 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	return nil
 }
 
-func write(ctx context.Context, tx pgx.Tx, employee int64, values map[string]*string) error {
+func write(ctx context.Context, tx pgx.Tx, cat *fields.Catalog, employee int64, values map[string]*string) error {
 	if len(values) == 0 {
 		return nil
 	}
 	columns, all := []string{}, []any{}
-	for _, f := range catalog(values) {
+	custom := map[int]*string{}
+	for _, f := range catalog(cat, values) {
+		if f.Archived {
+			continue
+		}
+		if f.Custom {
+			custom[f.ID] = values[f.Name]
+			continue
+		}
 		columns, all = append(columns, f.Column), append(all, values[f.Name])
 	}
-	return employees.Set(ctx, tx, employee, columns, all)
+	if len(columns) > 0 {
+		if err := employees.Set(ctx, tx, employee, columns, all); err != nil {
+			return err
+		}
+	}
+	return employees.SetCustom(ctx, tx, employee, custom)
+}
+
+func formatAsked(f *fields.Field, raw *string, lookup *fields.ValueLookup) *string {
+	if raw == nil || !f.Custom || lookup == nil {
+		return raw
+	}
+	return lookup.FormatStored(f, *raw)
 }
 
 // ask adds what was asked for to what waits already. Fields that go back to the value that
@@ -222,19 +275,41 @@ func (s *Service) ask(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee
 	}
 	wanted := map[string]*string{}
 	if old != nil {
-		for _, f := range catalog(old.fields) {
-			if v.Field(employee, f) >= access.Ask {
+		for _, f := range catalog(v.Catalog, old.fields) {
+			if !f.Archived && v.Field(employee, f) >= access.Ask {
 				wanted[f.Name] = old.fields[f.Name]
 			}
 		}
 	}
 	asked := []string{}
-	values, err := employees.LoadAll(ctx, tx, v.Today, catalog(ask), []int64{employee})
+	askFields := catalog(v.Catalog, ask)
+	values, err := employees.LoadAll(ctx, tx, v.Today, askFields, []int64{employee})
 	if err != nil {
 		return nil, err
 	}
+	needOpt, needEmp := false, false
+	for _, f := range askFields {
+		if f.Custom && f.IsList() {
+			needOpt = true
+		}
+		if f.Custom && f.IsPerson() {
+			needEmp = true
+		}
+	}
+	var lookup *fields.ValueLookup
+	if needOpt || needEmp {
+		lookup, err = fields.LoadValueLookup(ctx, tx, needOpt, needEmp)
+		if err != nil {
+			return nil, err
+		}
+	}
 	for name, value := range ask {
-		if len(values) == 1 && same(values[0].Values[name], value) {
+		f := v.Catalog.Find(name)
+		formatted := value
+		if f != nil {
+			formatted = formatAsked(f, value, lookup)
+		}
+		if len(values) == 1 && same(values[0].Values[name], formatted) {
 			delete(wanted, name)
 			continue
 		}
@@ -287,6 +362,7 @@ func (s *Service) ask(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee
 // shownField is a field with the value that counts and the one that was asked for.
 type shownField struct {
 	Name  string  `json:"name"`
+	Label string  `json:"label,omitempty"`
 	Type  string  `json:"type"`
 	Now   *string `json:"now"`
 	Asked *string `json:"asked"`
@@ -309,7 +385,7 @@ type shown struct {
 // they see of others is in the log before it is sent.
 func (s *Service) show(ctx context.Context, v *access.Viewer, all []*request, may func(*request, *fields.Field) bool) ([]shown, error) {
 	out := []shown{}
-	name := fields.Find("displayName")
+	name := v.Catalog.Find("displayName")
 	wanted, ids, pending := map[string]*string{name.Name: nil}, []int64{}, []int64{}
 	for _, q := range all {
 		ids = append(ids, q.employee)
@@ -320,9 +396,26 @@ func (s *Service) show(ctx context.Context, v *access.Viewer, all []*request, ma
 			wanted[field] = nil
 		}
 	}
-	records, err := employees.LoadAll(ctx, s.DB, v.Today, catalog(wanted), ids)
+	wantedFields := catalog(v.Catalog, wanted)
+	records, err := employees.LoadAll(ctx, s.DB, v.Today, wantedFields, ids)
 	if err != nil {
 		return nil, err
+	}
+	needOpt, needEmp := false, false
+	for _, f := range wantedFields {
+		if f.Custom && f.IsList() {
+			needOpt = true
+		}
+		if f.Custom && f.IsPerson() {
+			needEmp = true
+		}
+	}
+	var lookup *fields.ValueLookup
+	if needOpt || needEmp {
+		lookup, err = fields.LoadValueLookup(ctx, s.DB, needOpt, needEmp)
+		if err != nil {
+			return nil, err
+		}
 	}
 	values := map[int64]map[string]*string{}
 	for _, record := range records {
@@ -339,9 +432,13 @@ func (s *Service) show(ctx context.Context, v *access.Viewer, all []*request, ma
 		if display := values[q.employee][name.Name]; display != nil {
 			one.Name = *display
 		}
-		for _, f := range catalog(q.fields) {
+		for _, f := range catalog(v.Catalog, q.fields) {
 			if may(q, f) {
-				one.Fields = append(one.Fields, shownField{f.Name, f.Type, values[q.employee][f.Name], q.fields[f.Name]})
+				label := ""
+				if f.Custom {
+					label = f.Label
+				}
+				one.Fields = append(one.Fields, shownField{f.Name, label, f.Type, values[q.employee][f.Name], formatAsked(f, q.fields[f.Name], lookup)})
 				opened.Add(v, q.employee, f)
 			}
 		}
@@ -468,7 +565,7 @@ func hidden(v *access.Viewer) error {
 // knows says whether someone may learn that a request exists: it is theirs, it waits for them,
 // they decided on it, or they may see all its fields.
 func knows(ctx context.Context, db approvals.DB, v *access.Viewer, people *approvals.People, q *request) (bool, error) {
-	if q.employee == v.Employee || !slices.ContainsFunc(catalog(q.fields), func(f *fields.Field) bool { return v.Field(q.employee, f) < access.View }) {
+	if q.employee == v.Employee || !slices.ContainsFunc(catalog(v.Catalog, q.fields), func(f *fields.Field) bool { return v.Field(q.employee, f) < access.View }) {
 		return true, nil
 	}
 	var decided bool
@@ -547,7 +644,7 @@ func (s *Service) decide(w http.ResponseWriter, r *http.Request, v *access.Viewe
 			return err
 		}
 		if state == approvals.Approved {
-			err = write(ctx, tx, employee, all[0].fields)
+			err = write(ctx, tx, v.Catalog, employee, all[0].fields)
 			// 409 is for a request that is over. This one still waits.
 			var problem *httpapi.Error
 			if errors.As(err, &problem) && len(problem.Fields) > 0 {

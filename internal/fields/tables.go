@@ -1,15 +1,43 @@
 package fields
 
-// Table is a table with dated rows about employees: each row counts from its day until the
-// next one.
+import "strconv"
+
+// Table kinds.
+const (
+	// History tables have dated rows where each row counts from its day until the next one.
+	HistoryTable = "history"
+	// Grid tables have undated item rows (e.g. certifications, equipment, languages).
+	GridTable = "grid"
+)
+
+// Table is a table of rows about employees: either dated history rows or undated grid rows.
 type Table struct {
-	// Name is the one in BambooHR's API.
+	// ID is 0 for standard tables and >= 10000 for custom tables.
+	ID int
+	// Name is the canonical alias (e.g. "jobInfo" or "custom_table_certifications").
 	Name string
-	// SQL is the table, and Alias what From calls its row of today.
+	// Label is the display title for custom tables.
+	Label string
+	// Kind is HistoryTable ("history") or GridTable ("grid"). Standard tables are HistoryTable.
+	Kind string
+	// SQL is the table, and Alias what From calls its row of today (standard tables only).
 	SQL, Alias string
-	// Columns are the names of a row, which are shorter than the names of the fields.
+	// Custom is true for company-defined tables stored in custom_table_rows.
+	Custom        bool
+	Archived      bool
+	TabID         int
+	SortDirection string
+	AllowEdits    bool
+	Order         int
+	// Columns are the active columns of a row, with names shorter than the canonical field names.
 	Columns []Column
+	// AllColumns holds both active and archived columns (for custom tables), used to check
+	// access on historical `before` snapshots without leaking archived sensitive columns.
+	AllColumns []Column
 }
+
+// IsGrid says whether rows of this table are undated items rather than dated history.
+func (t *Table) IsGrid() bool { return t.Kind == GridTable }
 
 // Column is one value of a row. Access to it is access to its field.
 type Column struct {
@@ -18,13 +46,13 @@ type Column struct {
 }
 
 var (
-	job    = &Table{Name: "jobInfo", SQL: "job_rows", Alias: "job"}
-	pay    = &Table{Name: "compensation", SQL: "pay_rows", Alias: "pay"}
-	status = &Table{Name: "employmentStatus", SQL: "status_rows", Alias: "status"}
-	week   = &Table{Name: "workWeek", SQL: "week_rows", Alias: "week"}
+	job    = &Table{Name: "jobInfo", Kind: HistoryTable, SQL: "job_rows", Alias: "job"}
+	pay    = &Table{Name: "compensation", Kind: HistoryTable, SQL: "pay_rows", Alias: "pay"}
+	status = &Table{Name: "employmentStatus", Kind: HistoryTable, SQL: "status_rows", Alias: "status"}
+	week   = &Table{Name: "workWeek", Kind: HistoryTable, SQL: "week_rows", Alias: "week"}
 )
 
-// Tables lists the tables with dated rows, in the order that the interface shows them.
+// Tables lists the standard tables with dated rows, in the order that the interface shows them.
 var Tables = []*Table{job, pay, status, week}
 
 func init() {
@@ -39,7 +67,8 @@ func init() {
 	columns(week, "hours", "workWeek")
 }
 
-// FindTable returns the table with this name, or nil.
+// FindTable returns the standard table with this name, or nil.
+// Request handlers should use v.Catalog.FindTable(name) to include custom tables.
 func FindTable(name string) *Table {
 	for _, t := range Tables {
 		if t.Name == name {
@@ -52,7 +81,7 @@ func FindTable(name string) *Table {
 // Find returns the column with this name, or whose field has it. Or nil.
 func (t *Table) Find(name string) *Column {
 	for i := range t.Columns {
-		if t.Columns[i].Name == name {
+		if t.Columns[i].Name == name || t.Columns[i].Field.Name == name || strconv.Itoa(t.Columns[i].Field.ID) == name {
 			return &t.Columns[i]
 		}
 	}
@@ -64,7 +93,7 @@ func (t *Table) Find(name string) *Column {
 	return nil
 }
 
-// From reads employees as e, with the rows that count on the day $1. Select needs it.
+// From reads employees as e, with the standard history rows that count on the day $1. Select needs it.
 var From = func() string {
 	from := "employees e"
 	for _, t := range Tables {

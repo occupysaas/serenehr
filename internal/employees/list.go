@@ -75,7 +75,7 @@ func unpack(values url.Values, wrong map[string]string) {
 	}
 }
 
-func readList(r *http.Request) (listQuery, error) {
+func readList(r *http.Request, cat *fields.Catalog) (listQuery, error) {
 	q := listQuery{filters: map[string]string{}, limit: 250}
 	wrong := map[string]string{}
 	values, err := url.ParseQuery(r.URL.RawQuery)
@@ -126,8 +126,13 @@ func readList(r *http.Request) (listQuery, error) {
 				}
 				q.ids = append(q.ids, id)
 			}
-		case isFilter && fields.Find(strings.TrimSuffix(inner, "]")) != nil:
-			q.filters[fields.Find(strings.TrimSuffix(inner, "]")).Name] = value
+		case isFilter && cat.Find(strings.TrimSuffix(inner, "]")) != nil:
+			f := cat.Find(strings.TrimSuffix(inner, "]"))
+			if f.Custom && f.Table != nil {
+				wrong[name] = "This parameter isn't supported here."
+			} else {
+				q.filters[f.Name] = value
+			}
 		default:
 			wrong[name] = "This parameter isn't supported here."
 		}
@@ -146,14 +151,14 @@ func readList(r *http.Request) (listQuery, error) {
 
 // matches says whether a record has what the filters ask for. A field that the viewer may
 // not see never matches: otherwise trying values would give it away.
-func matches(record *Record, filters map[string]string) bool {
+func matches(record *Record, cat *fields.Catalog, filters map[string]string) bool {
 	for name, wanted := range filters {
-		f := fields.Find(name)
+		f := cat.Find(name)
 		value := record.Values[name]
 		if record.Can(f) < access.View || value == nil {
 			return false
 		}
-		if f.Type == fields.List && !f.List || f.Type == fields.Date {
+		if f.Type == fields.List && !f.List || f.Type == fields.Date || f.Type == fields.Checkbox {
 			if !strings.EqualFold(*value, wanted) {
 				return false
 			}
@@ -164,14 +169,14 @@ func matches(record *Record, filters map[string]string) bool {
 	return true
 }
 
-func compare(a, b *Record, sort []string) int {
+func compare(a, b *Record, cat *fields.Catalog, sort []string) int {
 	for _, by := range sort {
 		name, down := strings.CutPrefix(by, "-")
 		result := 0
 		if name == "employeeId" {
 			result = cmp.Compare(a.ID, b.ID)
 		} else {
-			f := fields.Find(name).Name
+			f := cat.Find(name).Name
 			x, y := a.Values[f], b.Values[f]
 			switch {
 			case x == nil && y == nil:
@@ -196,25 +201,25 @@ func compare(a, b *Record, sort []string) int {
 // list reads every record that the viewer may see, then filters, sorts and cuts. That keeps
 // the access rule in one place, and is quick for the thousands of people it is made for.
 func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	q, err := readList(r)
+	q, err := readList(r, v.Catalog)
 	if err != nil {
 		return err
 	}
 	needed := map[*fields.Field]bool{}
 	for _, name := range slices.Concat(standard, q.names) {
-		if f := fields.Find(name); f != nil {
+		if f := v.Catalog.Find(name); f != nil && !(f.Custom && f.Table != nil) {
 			needed[f] = true
 		}
 	}
 	sortedBy := map[string]string{}
 	for _, by := range q.sort {
 		if name := strings.TrimPrefix(by, "-"); name != "employeeId" {
-			needed[fields.Find(name)] = true
+			needed[v.Catalog.Find(name)] = true
 			sortedBy[name] = ""
 		}
 	}
 	for name := range q.filters {
-		needed[fields.Find(name)] = true
+		needed[v.Catalog.Find(name)] = true
 	}
 	wanted := make([]*fields.Field, 0, len(needed))
 	for f := range needed {
@@ -227,13 +232,13 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	records = slices.DeleteFunc(records, func(record Record) bool {
 		// The order would give away a field that the viewer may not see.
 		for name := range sortedBy {
-			if record.Can(fields.Find(name)) < access.View {
+			if record.Can(v.Catalog.Find(name)) < access.View {
 				return true
 			}
 		}
-		return !matches(&record, q.filters)
+		return !matches(&record, v.Catalog, q.filters)
 	})
-	slices.SortFunc(records, func(a, b Record) int { return compare(&a, &b, q.sort) })
+	slices.SortFunc(records, func(a, b Record) int { return compare(&a, &b, v.Catalog, q.sort) })
 
 	from, to := 0, len(records)
 	where := func(p *position) (int, bool) {
@@ -263,7 +268,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	}
 	data := make([]map[string]any, 0, to-from)
 	for i := range records[from:to] {
-		data = append(data, listed(&records[from+i], q.names))
+		data = append(data, listed(&records[from+i], v.Catalog, q.names))
 	}
 	cursor := func(at int) string {
 		text, _ := json.Marshal(position{records[at].ID, at})
@@ -290,17 +295,17 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	return nil
 }
 
-func listed(record *Record, names []string) map[string]any {
+func listed(record *Record, cat *fields.Catalog, names []string) map[string]any {
 	item := map[string]any{"employeeId": strconv.FormatInt(record.ID, 10)}
 	restricted := []string{}
 	for _, name := range slices.Concat(standard, names) {
-		f := fields.Find(name)
-		if _, done := item[name]; done || f == nil {
+		f := cat.Find(name)
+		if _, done := item[name]; done || f == nil || (f.Custom && f.Table != nil) {
 			continue
 		}
 		value := record.Values[f.Name]
 		item[name] = value
-		if f.Type == fields.Money && value != nil {
+		if f.IsMoney() && value != nil {
 			amount, currency, _ := strings.Cut(*value, " ")
 			item[name] = map[string]string{"amount": amount, "currency": currency}
 		}

@@ -22,26 +22,29 @@ const about = ref('')
 const by = ref('')
 const kind = ref('')
 const hidden = ref(false)
+const labels = ref<Record<string, string>>({})
 const list = useCursorList<Entry>(async (cursor) => {
   const query = { cursor, employee: about.value || undefined, by: by.value || undefined, kind: (kind.value || undefined) as 'changes' | undefined }
   const reply = await api.GET('/api/serenehr/1/log', { params: { query } })
   hidden.value = reply.response.status === 403
+  if (reply.data?.labels) labels.value = { ...labels.value, ...reply.data.labels }
   return reply.data
 })
 void list.restart()
 watch([about, by, kind], () => void list.restart())
 
 const tables = ['jobInfo', 'compensation', 'employmentStatus', 'workWeek']
-const subject = (e: Entry) => t(`log.${e.action}`, { what: !e.subject ? '' : t(tables.includes(e.subject) ? `table.${e.subject}` : `log.subject.${e.subject}`) })
+const subject = (e: Entry) => t(`log.${e.action}`, { what: !e.subject ? '' : labels.value[e.subject] ?? t(tables.includes(e.subject) ? `table.${e.subject}` : `log.subject.${e.subject}`) })
 function field(name: string) {
   const [scope, of] = name.split('.')
   if (of) {
     if (of === '*') return `${t(`scope.${scope}`)}: ${t('roles.everything')}`
     if (of.startsWith('fileCategory:')) return `${t(`scope.${scope}`)}: ${t('files.categoryGrant', { id: of.slice('fileCategory:'.length) })}`
-    return `${t(`scope.${scope}`)}: ${t(`field.${of}`)}`
+    return `${t(`scope.${scope}`)}: ${labels.value[of] ?? (te(`field.${of}`, 'en') ? t(`field.${of}`) : of)}`
   }
   if (name.startsWith('fileCategory:')) return t('files.categoryGrant', { id: name.slice('fileCategory:'.length) })
-  return te(`log.field.${name}`, 'en') ? t(`log.field.${name}`) : t(`field.${name}`)
+  if (labels.value[name]) return labels.value[name]
+  return te(`log.field.${name}`, 'en') ? t(`log.field.${name}`) : te(`field.${name}`, 'en') ? t(`field.${name}`) : name
 }
 const people = (e: Entry) => e.people.map((p) => p.name ?? t('log.hiddenPerson', { id: p.id }))
 </script>

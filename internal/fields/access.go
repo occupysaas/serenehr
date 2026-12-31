@@ -7,14 +7,8 @@ var TimeOff = &Field{Name: "timeOff", Group: "timeOff", Separate: true, Sensitiv
 // Goals stands for someone's goals, with their comments. It isn't in All either.
 var Goals = &Field{Name: "goals", Group: "goals", Separate: true}
 
-// ForAccess are what access can be given to.
-func ForAccess() []*Field {
-	var all []*Field
-	for _, f := range All {
-		// Access to what is made of other fields follows from those.
-		if len(f.Needs) == 0 {
-			all = append(all, f)
-		}
-	}
-	return append(all, TimeOff, Goals)
-}
+// SeparateAccess are the non-All access targets shared by ForAccess and Catalog.ForAccess.
+var SeparateAccess = []*Field{TimeOff, Goals}
+
+// ForAccess are what access can be given to in the standard catalog.
+func ForAccess() []*Field { return Standard().ForAccess() }

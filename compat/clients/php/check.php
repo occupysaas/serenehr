@@ -199,6 +199,36 @@ same('open again', $goals->reopenGoal($id, $goal)->getGoal()->getStatus(), 'in_p
 same('closed without a comment', $goals->closeGoal($id, $goal)->getGoal()->getStatus(), 'closed');
 $goals->deleteGoalAsync($id, $goal)->wait();
 same('left', array_map(fn($g) => $g->getId(), $goals->listGoals($id, 'status-all')->getGoals()), [$simple->getId()]);
+// Custom fields and custom tables
+$cf = $client->customFields();
+same('custom types', in_array('text', array_map(fn($t) => $t->getType(), $cf->listCustomFieldTypes()->getTypes()), true), true);
+$shirt = $cf->createPublicCustomField(new Model\CustomFieldRequest(['name' => 'Shirt Size H', 'type' => 'list', 'tab' => 1, 'section' => 1, 'options' => ['S', 'M']]));
+$shirtId = (string) $shirt->getId();
+same('list custom fields', in_array($shirtId, array_map(fn($f) => $f->getId(), $cf->listCustomFields()->getData()), true), true);
+same('get custom field', $cf->getCustomField($shirtId)->getName(), 'Shirt Size H');
+$cf->editPublicCustomField($shirtId, new Model\CustomFieldRequest(['name' => 'Tee Size H', 'tab' => 1, 'section' => 1]));
+$addedOpt = $cf->addCustomFieldListValue($shirtId, new Model\AddCustomFieldListValueRequest(['option' => 'L']));
+$optId = $addedOpt->getId();
+$cf->editCustomFieldListValue($shirtId, $optId, new Model\ChangeCustomFieldListValueRequest(['option' => 'XL']));
+same('list values', in_array('XL', array_map(fn($v) => $v->getDisplay(), $cf->listCustomFieldListValues($shirtId)->getValues()), true), true);
+$cf->deleteCustomFieldListValueAsync($shirtId, $optId)->wait();
+$cf->archivePublicCustomField($shirtId);
+same('archived', in_array($shirtId, array_map(fn($f) => $f->getId(), $cf->listArchivedCustomFields()->getData()), true), true);
+$cf->unarchivePublicCustomFields(new Model\UnarchiveCustomFieldsRequest(['custom_fields' => [$shirt->getId()], 'tab' => 1, 'section' => 1]));
+
+$ct = $client->customTables();
+$certs = $ct->createPublicCustomTable(new Model\CustomTableRequest([
+    'name' => 'Certs H', 'type' => 'grid', 'tab' => 1,
+    'columns' => [new Model\CustomTableFieldRequest(['name' => 'Title', 'type' => 'text']), new Model\CustomTableFieldRequest(['name' => 'Issuer', 'type' => 'text'])],
+]));
+$certsId = (string) $certs->getId();
+same('list custom tables', in_array($certsId, array_map(fn($t) => $t->getId(), $ct->listCustomTables()->getData()), true), true);
+same('get custom table', $ct->getCustomTable($certsId)->getName(), 'Certs H');
+$ct->updatePublicCustomTable($certsId, new Model\CustomTableRequest(['name' => 'Certifications H', 'sort_order_direction' => 'desc']));
+$extraCol = $ct->createPublicCustomTableField($certsId, new Model\CustomTableFieldRequest(['name' => 'Note', 'type' => 'text']));
+$fieldsList = $certs->getFields();
+$ct->reorderPublicCustomTableFields($certsId, new Model\ReorderCustomTableFieldsRequest(['columns' => [$extraCol->getId(), $fieldsList[1]->getId(), $fieldsList[0]->getId()]]));
+$ct->deletePublicCustomTableFieldAsync($certsId, (string) $extraCol->getId())->wait();
 
 // Hiring
 $hiring = $client->applicantTracking();

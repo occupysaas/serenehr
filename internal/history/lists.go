@@ -15,7 +15,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
-func (s *Service) tables(w http.ResponseWriter, _ *http.Request, _ *access.Viewer) error {
+func (s *Service) tables(w http.ResponseWriter, _ *http.Request, v *access.Viewer) error {
 	type field struct {
 		ID    int    `json:"id"`
 		Name  string `json:"name"`
@@ -27,10 +27,16 @@ func (s *Service) tables(w http.ResponseWriter, _ *http.Request, _ *access.Viewe
 		Fields []field `json:"fields"`
 	}
 	all := []table{}
-	for _, t := range fields.Tables {
-		one := table{Alias: t.Name}
+	for _, t := range v.Catalog.Tables() {
+		one := table{Alias: t.Name, Fields: []field{}}
 		for _, c := range t.Columns {
+			if t.Custom && !v.MaySeeAny(c.Field) {
+				continue
+			}
 			one.Fields = append(one.Fields, field{c.Field.ID, c.Field.Label, c.Name, c.Field.Type})
+		}
+		if t.Custom && len(one.Fields) == 0 {
+			continue
 		}
 		all = append(all, one)
 	}
@@ -60,7 +66,7 @@ type list struct {
 var yesNo = map[bool]string{true: "yes", false: "no"}
 
 func (s *Service) readList(ctx context.Context, f *fields.Field) (list, error) {
-	one := list{ID: f.ID, FieldID: f.ID, Name: f.Label, Alias: f.Name, Manageable: yesNo[f.List], Multiple: "no", Options: []listOption{}}
+	one := list{ID: f.ID, FieldID: f.ID, Name: f.Label, Alias: f.Name, Manageable: yesNo[f.List], Multiple: yesNo[f.Type == fields.MultiList], Options: []listOption{}}
 	if !f.List {
 		for i, name := range f.Options {
 			one.Options = append(one.Options, listOption{ID: int64(i + 1), Archived: "no", Manageable: "no", Name: name})
@@ -93,8 +99,8 @@ func (s *Service) lists(w http.ResponseWriter, r *http.Request, v *access.Viewer
 		return err
 	}
 	all := []list{}
-	for _, f := range fields.All {
-		if f.Type != fields.List {
+	for _, f := range v.Catalog.All() {
+		if !f.IsList() {
 			continue
 		}
 		one, err := s.readList(r.Context(), f)
@@ -102,6 +108,21 @@ func (s *Service) lists(w http.ResponseWriter, r *http.Request, v *access.Viewer
 			return err
 		}
 		all = append(all, one)
+	}
+	for _, t := range v.Catalog.Tables() {
+		if !t.Custom {
+			continue
+		}
+		for _, c := range t.Columns {
+			if !c.Field.IsList() {
+				continue
+			}
+			one, err := s.readList(r.Context(), c.Field)
+			if err != nil {
+				return err
+			}
+			all = append(all, one)
+		}
 	}
 	httpapi.JSON(w, http.StatusOK, all)
 	return nil
@@ -116,8 +137,8 @@ func (s *Service) setList(w http.ResponseWriter, r *http.Request, v *access.View
 	if err := q.Err(); err != nil {
 		return err
 	}
-	f := fields.Find(r.PathValue("listFieldId"))
-	if f == nil || f.Type != fields.List {
+	f := v.Catalog.Find(r.PathValue("listFieldId"))
+	if f == nil || !f.IsList() {
 		return httpapi.Fail(http.StatusNotFound, "There is no list with this id.")
 	}
 	if !f.List {

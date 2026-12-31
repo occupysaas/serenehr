@@ -12,7 +12,7 @@ import { useTabs } from '../ui/tabs'
 import OptionDialog from './OptionDialog.vue'
 
 // The choices that the company makes itself, such as job titles.
-const { t } = useI18n()
+const { t, te } = useI18n()
 const lists = ref<Schemas['ListFieldDetail'][]>()
 const failed = ref(false)
 async function load() {
@@ -23,7 +23,7 @@ async function load() {
 }
 void load()
 const tab = ref('')
-const tabs = computed(() => (lists.value ?? []).map((l) => ({ key: l.alias!, label: t(`field.${l.alias}`) })))
+const tabs = computed(() => (lists.value ?? []).map((l) => ({ key: l.alias!, label: te(`field.${l.alias}`, 'en') ? t(`field.${l.alias}`) : (l.name || l.alias!) })))
 useTabs(() => tabs.value, tab)
 type Option = Schemas['ListFieldOption']
 const editing = ref(false)

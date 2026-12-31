@@ -51,7 +51,7 @@ func wrongValues(problems map[string]string) error {
 }
 
 func editsAll(v *access.Viewer, employee int64, t *fields.Table) bool {
-	return !slices.ContainsFunc(t.Columns, func(c fields.Column) bool { return v.Field(employee, c.Field) < access.Edit })
+	return len(t.Columns) > 0 && !slices.ContainsFunc(t.Columns, func(c fields.Column) bool { return v.Field(employee, c.Field) < access.Edit })
 }
 
 func editsAny(v *access.Viewer, employee int64, t *fields.Table) bool {
@@ -66,6 +66,10 @@ type Row struct {
 	Values   map[string]*string
 	// Manager is the id behind reportsTo.
 	Manager *string
+	// EmployeeIDs holds raw employee IDs for custom person columns, keyed by column alias.
+	EmployeeIDs map[string]string
+	// Selected holds option labels for custom multilist columns, keyed by column alias.
+	Selected map[string][]string
 }
 
 // Rows reads the rows of a table, oldest first. ids limits the employees, nil is everyone
@@ -73,6 +77,9 @@ type Row struct {
 // otherwise people would learn here that they are about to be dismissed. What v gets to see is
 // noted in the log.
 func Rows(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, t *fields.Table, ids []int64) ([]Row, error) {
+	if t.Custom {
+		return customRows(ctx, db, v, t, ids)
+	}
 	columns := []string{t.Alias + ".id", t.Alias + ".employee_id", "to_char(" + t.Alias + ".starts, 'YYYY-MM-DD')"}
 	for _, c := range t.Columns {
 		columns = append(columns, c.Field.Select())
@@ -128,7 +135,10 @@ func Rows(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, t *fields.Tab
 
 // flat is a row in the form of BambooHR's API.
 func (r *Row) flat() map[string]any {
-	flat := map[string]any{"id": strconv.FormatInt(r.ID, 10), "employeeId": strconv.FormatInt(r.Employee, 10), "date": r.Date}
+	flat := map[string]any{"id": strconv.FormatInt(r.ID, 10), "employeeId": strconv.FormatInt(r.Employee, 10)}
+	if r.Date != "" {
+		flat["date"] = r.Date
+	}
 	for name, value := range r.Values {
 		flat[name] = value
 	}
@@ -136,7 +146,7 @@ func (r *Row) flat() map[string]any {
 }
 
 func (s *Service) rows(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	t := fields.FindTable(r.PathValue("table"))
+	t := v.Catalog.FindTable(r.PathValue("table"))
 	if t == nil {
 		return errTable
 	}
@@ -196,9 +206,12 @@ func (s *Service) Append(ctx context.Context, tx pgx.Tx, employee int64, t *fiel
 }
 
 func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
-	t := fields.FindTable(r.PathValue("table"))
+	t := v.Catalog.FindTable(r.PathValue("table"))
 	if t == nil {
 		return errTable
+	}
+	if t.Custom {
+		return s.createCustom(w, r, v, t)
 	}
 	body, err := httpapi.Read[map[string]any](w, r)
 	if err != nil {
@@ -246,7 +259,7 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewe
 // is kept.
 func (s *Service) change(r *http.Request, v *access.Viewer, removed bool, do func(tx pgx.Tx, t *fields.Table, employee, id int64, row rawRow) (bool, error)) error {
 	ctx := r.Context()
-	t := fields.FindTable(r.PathValue("table"))
+	t := v.Catalog.FindTable(r.PathValue("table"))
 	if t == nil {
 		return errTable
 	}
@@ -287,6 +300,9 @@ func (s *Service) change(r *http.Request, v *access.Viewer, removed bool, do fun
 }
 
 func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	if t := v.Catalog.FindTable(r.PathValue("table")); t != nil && t.Custom {
+		return s.updateCustom(w, r, v, t)
+	}
 	body, err := httpapi.Read[map[string]any](w, r)
 	if err != nil {
 		return err
@@ -341,6 +357,9 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 }
 
 func (s *Service) remove(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	if t := v.Catalog.FindTable(r.PathValue("table")); t != nil && t.Custom {
+		return s.removeCustom(w, r, v, t)
+	}
 	err := s.change(r, v, true, func(tx pgx.Tx, t *fields.Table, _, id int64, _ rawRow) (bool, error) {
 		_, err := tx.Exec(r.Context(), "DELETE FROM "+t.SQL+" WHERE id = $1", id)
 		return true, err
@@ -360,6 +379,7 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request, v *access.View
 	}
 	type column struct {
 		Name     string   `json:"name"`
+		Label    string   `json:"label,omitempty"`
 		Field    string   `json:"field"`
 		Type     string   `json:"type"`
 		Required bool     `json:"required"`
@@ -367,11 +387,13 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request, v *access.View
 		Options  []string `json:"options"`
 	}
 	type row struct {
-		ID      string             `json:"id"`
-		Date    string             `json:"date"`
-		State   string             `json:"state"`
-		Manager *string            `json:"managerId"`
-		Values  map[string]*string `json:"values"`
+		ID          string              `json:"id"`
+		Date        string              `json:"date"`
+		State       string              `json:"state"`
+		Manager     *string             `json:"managerId"`
+		EmployeeIDs map[string]string   `json:"employeeIds,omitempty"`
+		Selected    map[string][]string `json:"selected,omitempty"`
+		Values      map[string]*string  `json:"values"`
 	}
 	type change struct {
 		Row     string             `json:"rowId"`
@@ -382,6 +404,8 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request, v *access.View
 	}
 	type table struct {
 		Name    string   `json:"name"`
+		Label   string   `json:"label,omitempty"`
+		Kind    string   `json:"kind"`
 		CanAdd  bool     `json:"canAdd"`
 		Columns []column `json:"columns"`
 		Rows    []row    `json:"rows"`
@@ -400,15 +424,29 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request, v *access.View
 		return err
 	}
 	all := []table{}
-	for _, t := range fields.Tables {
-		one := table{Name: t.Name, CanAdd: editsAll(v, employee, t), Columns: []column{}, Rows: []row{}, Changes: []change{}}
+	for _, t := range v.Catalog.Tables() {
+		kind := t.Kind
+		if kind == "" {
+			kind = fields.HistoryTable
+		}
+		label := ""
+		if t.Custom {
+			label = t.Label
+		}
+		canEdit := canEditTable(v, t)
+		one := table{Name: t.Name, Label: label, Kind: kind, CanAdd: canEdit && editsAll(v, employee, t), Columns: []column{}, Rows: []row{}, Changes: []change{}}
 		for _, c := range t.Columns {
 			level := v.Field(employee, c.Field)
 			if level < access.View {
 				continue
 			}
-			shown := column{c.Name, c.Field.Name, c.Field.Type, c.Field.Required, level == access.Edit, append([]string{}, c.Field.Options...)}
-			if c.Field.List && level == access.Edit {
+			colLabel := ""
+			if c.Field.Custom {
+				colLabel = c.Field.Label
+			}
+			editable := canEdit && level == access.Edit
+			shown := column{c.Name, colLabel, c.Field.Name, c.Field.Type, c.Field.Required, editable, append([]string{}, c.Field.Options...)}
+			if c.Field.List && editable {
 				shown.Options = append(shown.Options, options[c.Field.Name]...)
 			}
 			one.Columns = append(one.Columns, shown)
@@ -420,24 +458,57 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request, v *access.View
 		if err != nil {
 			return err
 		}
-		// Newest first. The first one that has started counts.
-		current := false
-		for _, f := range slices.Backward(found) {
-			state := "past"
-			if f.Date > v.Today {
-				state = "future"
-			} else if !current {
-				state, current = "current", true
+		if t.IsGrid() {
+			for _, f := range found {
+				one.Rows = append(one.Rows, row{strconv.FormatInt(f.ID, 10), "", "", f.Manager, f.EmployeeIDs, f.Selected, f.Values})
 			}
-			one.Rows = append(one.Rows, row{strconv.FormatInt(f.ID, 10), f.Date, state, f.Manager, f.Values})
+		} else {
+			// Find the effective "current" row (latest date <= today, tie-break by id).
+			var currentID int64
+			currentDate := ""
+			for _, f := range found {
+				if f.Date <= v.Today && (f.Date > currentDate || (f.Date == currentDate && f.ID > currentID)) {
+					currentDate = f.Date
+					currentID = f.ID
+				}
+			}
+			rowState := func(f Row) string {
+				if f.Date > v.Today {
+					return "future"
+				}
+				if f.ID == currentID {
+					return "current"
+				}
+				return "past"
+			}
+			if t.Custom && tableSortColumn(t) != nil {
+				for _, f := range found {
+					one.Rows = append(one.Rows, row{strconv.FormatInt(f.ID, 10), f.Date, rowState(f), f.Manager, f.EmployeeIDs, f.Selected, f.Values})
+				}
+			} else {
+				// Newest first.
+				for _, f := range slices.Backward(found) {
+					one.Rows = append(one.Rows, row{strconv.FormatInt(f.ID, 10), f.Date, rowState(f), f.Manager, f.EmployeeIDs, f.Selected, f.Values})
+				}
+			}
 		}
 		// Whoever can correct rows sees what they said before.
-		if editsAll(v, employee, t) {
+		if canEdit && editsAll(v, employee, t) {
 			rows, err := s.DB.Query(r.Context(), `SELECT c.row_id::text, c.removed, u.name, c.changed_at, c.before FROM history_changes c
 				LEFT JOIN users u ON u.id = c.user_id WHERE c.employee_id = $1 AND c.table_name = $2 ORDER BY c.id DESC LIMIT 100`, employee, t.Name)
 			if err != nil {
 				return err
 			}
+			var allowedBefore map[string]*fields.Field
+			if t.Custom {
+				allowedBefore = map[string]*fields.Field{}
+				for _, col := range t.AllColumns {
+					if v.Field(employee, col.Field) >= access.View {
+						allowedBefore[col.Name] = col.Field
+					}
+				}
+			}
+			var beforeOpened access.Opened
 			if one.Changes, err = pgx.AppendRows(one.Changes, rows, func(rows pgx.CollectableRow) (change, error) {
 				var c change
 				var before json.RawMessage
@@ -445,19 +516,41 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request, v *access.View
 				if err != nil {
 					return c, err
 				}
-				return c, json.Unmarshal(before, &c.Before)
+				var raw map[string]*string
+				if err := json.Unmarshal(before, &raw); err != nil {
+					return c, err
+				}
+				if t.Custom {
+					filtered := map[string]*string{}
+					for k, val := range raw {
+						if k == "date" && !t.IsGrid() {
+							filtered[k] = val
+							continue
+						}
+						if colField := allowedBefore[k]; colField != nil {
+							filtered[k] = val
+							if val != nil {
+								beforeOpened.Add(v, employee, colField)
+							}
+						}
+					}
+					c.Before = filtered
+				} else {
+					c.Before = raw
+				}
+				return c, nil
 			}); err != nil {
 				return err
 			}
-			// The rows can all be gone while this still shows them.
+			// The rows can all be gone while this still shows them; archived sensitive columns
+			// exposed in before are also noted in the log.
 			if len(one.Changes) > 0 && len(found) == 0 {
-				var opened access.Opened
 				for _, c := range t.Columns {
-					opened.Add(v, employee, c.Field)
+					beforeOpened.Add(v, employee, c.Field)
 				}
-				if err := opened.Save(r.Context(), s.DB, v); err != nil {
-					return err
-				}
+			}
+			if err := beforeOpened.Save(r.Context(), s.DB, v); err != nil {
+				return err
 			}
 		}
 		all = append(all, one)

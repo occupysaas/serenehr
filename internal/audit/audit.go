@@ -1,5 +1,5 @@
 // Package audit shows the log of who changed what and who opened sensitive fields. The
-// database writes the changes itself: see migration 0008.
+// database writes the changes itself: see migration 0008 and 0019.
 package audit
 
 import (
@@ -37,13 +37,15 @@ var subjects = map[string]string{
 	"goals": "goal", "goal_milestones": "goalMilestone", "goal_shares": "goalShare", "goal_comments": "goalComment",
 	"employee_files": "employeeFile", "employee_file_categories": "fileCategory",
 	"job_openings": "job", "job_teams": "jobTeam",
+	"custom_fields": "customField", "custom_tables": "customTable", "custom_table_fields": "customTableField",
 	"notification_preferences": "notificationPreferences",
 }
 
 // other are columns that aren't fields of an employee and are worth telling.
 var other = map[string]string{
-	"starts": "date", "day": "date", "user_id": "account", "password_hash": "password", "administrator": "administrator", "active": "active",
-	"email": "email", "name": "name", "archived": "archived", "permissions": "permissions", "amount": "amount", "note": "note",
+	"starts": "date", "day": "date", "date": "date", "user_id": "account", "password_hash": "password", "administrator": "administrator", "active": "active",
+	"email": "email", "name": "name", "label": "name", "type": "type", "sensitive": "sensitive", "required": "required",
+	"archived": "archived", "permissions": "permissions", "amount": "amount", "note": "note",
 	"ends": "lastDay", "state": "state", "below": "below", "schedule_changed": "schedule",
 	"work_week": "workWeek", "away_everyone": "awayEveryone", "away_feeds": "awayFeeds", "shared": "shared", "choices": "choices",
 	"title": "goalTitle", "description": "goalText", "text": "goalText", "due": "dueDate", "percent": "progress", "completed_on": "completed", "done_at": "completed", "closed_at": "closed",
@@ -52,25 +54,39 @@ var other = map[string]string{
 	"status": "state", "department_id": "department", "location_id": "location", "place": "place", "employment_type": "employmentType", "experience": "experience", "compensation": "pay",
 	"internal_code": "internalCode", "questions": "questions", "lead_id": "lead", "opening_id": "jobTeam", "active_on": "lastActive", "deleted_at": "deleted",
 	"careers": "careers", "company_name": "companyName", "careers_email": "careersEmail",
+	"position": "order", "sort_direction": "sortOrder", "section_group": "group",
 	"reminders": "reminders", "language": "language",
 }
 
-// names turns columns into the names that the interface knows. The others are left out.
-func names(subject string, columns []string) []string {
+// names turns columns into the names that the interface knows. Custom field names (custom_*)
+// are preserved verbatim so both active and archived custom fields appear in the log.
+func names(cat *fields.Catalog, subject string, columns []string) []string {
 	all := []string{}
+	isCustomTable := strings.HasPrefix(subject, "custom_table_")
 	for _, column := range columns {
 		name := other[column]
-		switch subject {
-		case "", "role_access", "change_requests":
+		switch {
+		case subject == "", subject == "role_access", subject == "change_requests":
 			name = column
-		case "role_members", "api_tokens", "oidc_links", "away_feeds":
+		case subject == "role_members", subject == "api_tokens", subject == "oidc_links", subject == "away_feeds":
 			name = ""
+		case subject == "custom_tables" && column == "kind":
+			name = "type"
+		case isCustomTable:
+			if column == "date" || strings.HasPrefix(column, "custom_") {
+				name = column
+			}
+		case strings.HasPrefix(column, "custom_"):
+			name = column
 		}
 		if strings.HasPrefix(column, access.FileCategoryPrefix) {
 			name = column
 		}
-		for _, f := range fields.All {
-			if f.Column == column && (f.Table == nil && subject == "employees" || f.Table != nil && f.Table.SQL == subject) {
+		for _, f := range cat.AllIncludingArchived() {
+			if !f.Custom && f.Column == column && (f.Table == nil && subject == "employees" || f.Table != nil && f.Table.SQL == subject) {
+				name = f.Name
+			}
+			if f.Custom && f.Name == column {
 				name = f.Name
 			}
 		}
@@ -187,7 +203,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		if err := row.Scan(&e.ID, &e.At, &e.By, &e.Action, &e.Subject, &people, &e.Account, &e.Label, &columns); err != nil {
 			return e, err
 		}
-		e.Fields, e.Count, e.People = names(e.Subject, columns), len(people), []person{}
+		e.Fields, e.Count, e.People = names(v.Catalog, e.Subject, columns), len(people), []person{}
 		// Whoever looks for someone finds them, also in a long list.
 		if about != nil && len(people) > shownPeople && slices.Contains(people, *about) {
 			people = append([]int64{*about}, slices.DeleteFunc(people, func(id int64) bool { return id == *about })...)
@@ -197,9 +213,14 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 			e.People = append(e.People, person{ID: strconv.FormatInt(id, 10)})
 		}
 		subject := e.Subject
-		e.Subject = subjects[subject]
-		for _, t := range fields.Tables {
-			if t.SQL == subject {
+		if mapped, ok := subjects[subject]; ok {
+			e.Subject = mapped
+		}
+		for _, t := range v.Catalog.AllTables() {
+			if !t.Custom && t.SQL == subject {
+				e.Subject = t.Name
+			}
+			if t.Custom && t.Name == subject {
 				e.Subject = t.Name
 			}
 		}
@@ -208,7 +229,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	if err != nil {
 		return err
 	}
-	name := fields.Find("displayName")
+	name := v.Catalog.Find("displayName")
 	found, err := employees.Load(r.Context(), s.DB, v, []*fields.Field{name}, ids)
 	if err != nil {
 		return err
@@ -222,11 +243,22 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 			all[i].People[j].Name = called[all[i].People[j].ID]
 		}
 	}
+	labels := map[string]string{}
+	for _, f := range v.Catalog.AllIncludingArchived() {
+		if f.Custom {
+			labels[f.Name] = f.Label
+		}
+	}
+	for _, t := range v.Catalog.AllTables() {
+		if t.Custom {
+			labels[t.Name] = t.Label
+		}
+	}
 	links := map[string]string{}
 	if len(all) > pageSize {
 		all = all[:pageSize]
 		links["next"] = q.Next(w, r, httpapi.Cursor{Sort: "id", ID: all[pageSize-1].ID})
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"results": all, "_links": links})
+	httpapi.JSON(w, http.StatusOK, map[string]any{"results": all, "labels": labels, "_links": links})
 	return nil
 }

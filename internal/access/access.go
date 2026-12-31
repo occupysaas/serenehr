@@ -61,6 +61,8 @@ type Viewer struct {
 	Employee int64
 	// Today is the company's day, which decides what counts now.
 	Today string
+	// Catalog is the immutable per-request snapshot of standard and custom fields and tables.
+	Catalog *fields.Catalog
 
 	active      bool
 	started     bool
@@ -73,9 +75,13 @@ type Viewer struct {
 
 // Load finds out what u may do. Ask again for each request, so that a change counts at once.
 func Load(ctx context.Context, db *pgxpool.Pool, u auth.User, today string) (*Viewer, error) {
-	v := &Viewer{User: u, Today: today}
+	cat, err := fields.Load(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	v := &Viewer{User: u, Today: today, Catalog: cat}
 	v.active, v.started = true, true
-	err := db.QueryRow(ctx, "SELECT e.id, "+fields.Find("status").Select()+" = 'Active', coalesce(e.hire_date <= $1::text::date, true) FROM "+fields.From+" WHERE e.user_id = $2", today, u.ID).Scan(&v.Employee, &v.active, &v.started)
+	err = db.QueryRow(ctx, "SELECT e.id, "+fields.Find("status").Select()+" = 'Active', coalesce(e.hire_date <= $1::text::date, true) FROM "+fields.From+" WHERE e.user_id = $2", today, u.ID).Scan(&v.Employee, &v.active, &v.started)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -225,7 +231,7 @@ func (v *Viewer) Field(employee int64, f *fields.Field) Level {
 		// What is made of other fields shows them, so it follows from access to those.
 		level = View
 		for _, name := range f.Needs {
-			level = min(level, v.Field(employee, fields.Find(name)))
+			level = min(level, v.Field(employee, v.Catalog.Find(name)))
 		}
 	default:
 		for scope, granted := range v.grants {
@@ -362,9 +368,39 @@ func (v *Viewer) MedicalCategoryAccess(categoryID int64) (everyone bool, allowed
 	return false, ids
 }
 
+// CanReference says whether the viewer may reference employee id in an employee-picker field:
+// either the viewer has role visibility of id, or both the viewer and id are active in the directory.
+func (v *Viewer) CanReference(id int64, inDirectory bool) bool {
+	return v.Sees(id) || v.WorksHere() && !v.NotHere() && inDirectory
+}
+
 // May says whether the viewer has a permission that isn't about a field.
 func (v *Viewer) May(permission string) bool {
 	return v.User.Administrator || slices.Contains(v.permissions, permission)
+}
+
+// MaySeeAny says whether the viewer has at least view access to f in any scope.
+func (v *Viewer) MaySeeAny(f *fields.Field) bool {
+	if f == nil {
+		return false
+	}
+	if v.User.Administrator {
+		return true
+	}
+	if len(f.Needs) > 0 {
+		for _, name := range f.Needs {
+			if !v.MaySeeAny(v.Catalog.Find(name)) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, granted := range v.grants {
+		if granted[f.Name] >= View || granted["*"] >= View {
+			return true
+		}
+	}
+	return false
 }
 
 // Handler answers a request of someone who is signed in.

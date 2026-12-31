@@ -59,7 +59,7 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	wrong := body.Choices.check(v.Today)
+	wrong := body.Choices.check(v.Catalog, v.Today, true)
 	if !mail.Known(body.Language) {
 		wrong["language"] = "It must be a language of the interface, such as en."
 	}
@@ -87,9 +87,12 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	}
 	var line []string
 	for _, f := range found.fields {
-		name := mail.Translate(body.Language, "field."+f.Name)
+		name := f.Label
+		if !f.Custom {
+			name = mail.Translate(body.Language, "field."+f.Name)
+		}
 		line = append(line, harmless(name))
-		if f.Type == fields.Money {
+		if f.IsMoney() {
 			line = append(line, harmless(strings.ReplaceAll(mail.Translate(body.Language, "reports.currency"), "{name}", name)))
 		}
 	}
@@ -104,7 +107,7 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request, v *access.Viewe
 			if p.Can(f) < access.View {
 				text, amount, currency = hidden, hidden, hidden
 			}
-			if f.Type == fields.Money {
+			if f.IsMoney() {
 				line = append(line, amount, currency)
 			} else {
 				line = append(line, harmless(words(body.Language, f, text)))
