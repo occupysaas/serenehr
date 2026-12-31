@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -237,6 +238,8 @@ func TestImportWho(t *testing.T) {
 			"0+ 0~ 0= 6-; 2 Mei Tanaka leftOut !employeeNumber:twice:007; 3 Mei Tanaka leftOut !workEmail:twice:mei@example.com; 4 Rosa Diaz leftOut !employeeNumber:twice:5; 5 Rosa Diaz leftOut !employeeNumber:twice:5; 6 Noa Levi leftOut !workEmail:twice:n@example.com; 7 Noa Levi leftOut !workEmail:twice:N@example.com"},
 		"the same name": {"12,,jonas,WEBER,", "0+ 0~ 0= 1-; 2 jonas WEBER leftOut !lastName:sameName:jonas WEBER"},
 		// Excel wrote 007 as 7.
+		"a number that is there twice, once with another's email": {"007,jonas@example.com,,,\n007,,,,Bonn",
+			"0+ 0~ 0= 2-; 2 Mei Tanaka leftOut !workEmail:twoPeople:jonas@example.com; 3 Mei Tanaka leftOut !employeeNumber:twice:007"},
 		"without its zeros":        {"7,,Mei,Tanaka,", "0+ 0~ 0= 1-; 2 Mei Tanaka leftOut !lastName:sameName:Mei Tanaka"},
 		"someone new, no name":     {"12,,Rosa,,", "0+ 0~ 0= 1-; 2 Rosa leftOut !lastName:missing:"},
 		"two new of the same name": {"12,,Rosa,Diaz,\n13,,Rosa,Diaz,", "2+ 0~ 0= 0-; 2 Rosa Diaz added; 3 Rosa Diaz added"},
@@ -614,6 +617,9 @@ func TestImportManagers(t *testing.T) {
 	ada.want(200, "POST", people+"/"+s.idOf("9"), `{"preferredName":"Rosie"}`)
 	imported(ada, "Employee #,Manager\n5,Rosie Diaz\n10,rosa diaz\n", nil, "0+ 2~ 0= 0-; 2 Ben Okoro changed manager:<nil>>Rosie Diaz; 3 Cleo Marin changed manager:Bad Line>Rosie Diaz")
 
+	// Someone who is here can be left out too.
+	preview(ada, "Employee #,Manager,Work email\n5,3,\n3,,not an address\n10,9,\n", nil, "0+ 0~ 2= 1-; 2 Ben Okoro same !manager:managerLeftOut:3; 3 Noa Levi leftOut !workEmail:wrong:not an address; 4 Cleo Marin same")
+
 	// Two swap places: Jonas leads Noa, and now Noa leads Jonas. Someone between them stays.
 	imported(ada, "Employee #,Manager\n2,3\n3,9\n", nil, "0+ 2~ 0= 0-; 2 Jonas Weber changed manager:Rosie Diaz>Noa Levi; 3 Noa Levi changed manager:Jonas Weber>Rosie Diaz")
 	// Now Rosa, Noa, Jonas, Lena. Rosa goes below Lena, and only Jonas moves, to nobody they know.
@@ -726,4 +732,127 @@ func TestImportOwnExport(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Someone saves a person while the import runs, after the preview.
+func TestImportMeanwhile(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	jonas := s.hire(ada, "Jonas", "Weber", `,"employeeNumber":"2","city":"Bonn"`)
+	const file = "Employee #,City\n2,Berlin\n"
+	with := matched(ada, file, nil)
+	with["seen"] = preview(ada, file, with, "0+ 1~ 0= 0-; 2 Jonas Weber changed city:Bonn>Berlin").at("digest")
+	tx, err := s.db.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), "UPDATE employees SET city = 'Haifa' WHERE id = $1", jonas); err != nil {
+		t.Fatal(err)
+	}
+	answer := make(chan reply)
+	go func() {
+		defer close(answer)
+		answer <- upload(ada, 409, "", file, with)
+	}()
+	for waits := false; !waits; {
+		if err := s.db.QueryRow(t.Context(), `SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waits); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	r, ok := <-answer
+	if !ok {
+		t.FailNow()
+	}
+	equal(t, "the new preview", told(reply{t, r.at("result")}), "0+ 1~ 0= 0-; 2 Jonas Weber changed city:Haifa>Berlin")
+	equal(t, "kept", s.value(ada, jonas, "city"), "Haifa")
+}
+
+// A preview must not tell who has an address or a name to someone who may not see those.
+func TestImportHiddenNames(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	s.addUser("lena@example.com", "Lena Koch", false)
+	buddy := ada.want(201, "POST", "/api/serenehr/1/custom-fields", `{"label":"Buddy","type":"employee","group":"custom"}`).at("name").(string)
+	s.hire(ada, "Rosalind", "Diaz", `,"employeeNumber":"9","workEmail":"rosa@example.com","preferredName":"Rosa"`)
+	s.hire(ada, "Mei", "Tanaka", `,"employeeNumber":"1"`)
+	grant := func(field, level string) string {
+		return fmt.Sprintf(`{"scope":"everyone","field":%q,"level":%q}`, field, level)
+	}
+	s.role(ada, "Hiring", s.number(ada, "lena@example.com"), `"employees.add"`,
+		strings.Join([]string{grant("employeeNumber", "edit"), grant("supervisor", "edit"), grant(buddy, "edit"), grant("firstName", "view"), grant("lastName", "view"), grant("preferredName", "view")}, ","))
+	lena := s.signIn("lena@example.com")
+	for text, known := range map[string]bool{"9": true, "Rosa Diaz": true, "rosa@example.com": false, "Rosalind Diaz": true, "nobody@example.com": false} {
+		file := "Employee #,Manager,Buddy\n1," + text + ",\n"
+		r := upload(lena, 200, "/preview", file, choices{"columns": []string{"employeeNumber", "manager", ""}})
+		want := "0+ 0~ 1= 0-; 2 Mei Tanaka same !manager:managerUnknown:" + text
+		if known {
+			want = "0+ 1~ 0= 0-; 2 Mei Tanaka changed manager:<nil>>Rosa Diaz"
+		}
+		equal(t, "manager "+text, told(r), want)
+		r = upload(lena, 200, "/preview", file[:len(file)-2]+","+text+"\n", choices{"columns": []string{"employeeNumber", "", buddy}})
+		want = "0+ 0~ 0= 1-; 2 Mei Tanaka leftOut !" + buddy + ":nobody:" + text
+		if known {
+			want = "0+ 1~ 0= 0-; 2 Mei Tanaka changed " + buddy + ":<nil>>Rosa Diaz"
+		}
+		equal(t, "buddy "+text, told(r), want)
+	}
+	// Without the names, they aren't shown or found either.
+	s.role(ada, "Hiring", s.number(ada, "lena@example.com"), `"employees.add"`, strings.Join([]string{grant("employeeNumber", "edit"), grant("supervisor", "edit")}, ","))
+	r := upload(lena, 200, "/preview", "Employee #,Manager\n1,Rosa Diaz\n", choices{"columns": []string{"employeeNumber", "manager"}})
+	equal(t, "without names", told(r), "0+ 0~ 1= 0-; 2  same !manager:managerUnknown:Rosa Diaz")
+}
+
+// What the preview doesn't say must not happen.
+func TestImportSaysAll(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	jonas := s.hire(ada, "Jonas", "Weber", `,"employeeNumber":"2","hireDate":"2020-01-01","employmentHistoryStatus":"Full-Time"`)
+	const both = "Employee #,Employment status,Employment status since,Employment ended on\n2,Part-Time,2025-01-01,2026-05-31\n"
+	imported(ada, both, nil, "0+ 1~ 0= 0-; 2 Jonas Weber changed employmentHistoryStatus:Full-Time>Part-Time statusDate:<nil>>2025-01-01 employmentHistoryStatus:Part-Time>Terminated terminationDate:<nil>>2026-05-31")
+	equal(t, "both rows", s.rowsOf(ada, jonas, "employmentStatus", "employmentStatus"), "2020-01-01 Full-Time; 2025-01-01 Part-Time; 2026-05-31 Terminated")
+	imported(ada, both, nil, "0+ 0~ 1= 0-; 2 Jonas Weber same")
+
+	// A choice of someone who is left out isn't added. The next one who has it still gets it.
+	add := map[string]any{"use": "", "add": true}
+	with := choices{"values": map[string]any{"department": map[string]any{"Attic": add, "Cellar": add}}}
+	const file = "Employee #,First name,Last name,Department,Work email\n21,A,One,Attic,no address\n22,B,Two,Cellar,not an address\n23,C,Three,Cellar,\n"
+	imported(ada, file, with, "1+ 0~ 0= 2-; 2 A One leftOut !workEmail:wrong:no address; 3 B Two leftOut !workEmail:wrong:not an address; 4 C Three added")
+	var names string
+	if err := s.db.QueryRow(t.Context(), "SELECT string_agg(name, ' ' ORDER BY name) FROM list_options WHERE list = 'department'").Scan(&names); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "departments", names, "Cellar")
+
+	// Two of the same name change their numbers after the preview.
+	sam, tom := s.hire(ada, "Sam", "Twin", `,"employeeNumber":"6"`), s.hire(ada, "Sam", "Twin", `,"employeeNumber":"7"`)
+	for _, file := range []string{"Employee #,Manager\n2,6\n", "Employee #,City\n6,Bonn\n"} {
+		with := matched(ada, file, nil)
+		with["seen"] = upload(ada, 200, "/preview", file, with).at("digest")
+		for _, change := range [][2]string{{sam, "60"}, {tom, "6"}, {sam, "7"}} {
+			ada.want(200, "POST", people+"/"+change[0], fmt.Sprintf(`{"employeeNumber":%q}`, change[1]))
+		}
+		upload(ada, 409, "", file, with)
+		sam, tom = tom, sam
+	}
+}
+
+// Each column can be written in its own way.
+func TestImportColumnsDiffer(t *testing.T) {
+	t.Parallel()
+	_, ada, _ := newImports(t)
+	share := ada.want(201, "POST", "/api/serenehr/1/custom-fields", `{"label":"Share","type":"percentage","group":"custom"}`).at("name").(string)
+	const file = "Employee #,First name,Last name,Hire date,Date of birth,Share,Pay,Kind of pay,Paid per\n1,Mei,Tanaka,12/31/2020,03/04/1990,12.50,52.000,Salary,Year\n"
+	r := preview(ada, file, nil, "0+ 0~ 0= 1-; 2 Mei Tanaka leftOut !birthDate:unclear:03/04/1990 !payRate:unclear:52.000")
+	equal(t, "asked", unclear(r), "dates  03/04/1990 1; decimal  52.000 1")
+	r = preview(ada, file, choices{"dates": "dmy", "decimal": ","}, "1+ 0~ 0= 0-; 2 Mei Tanaka added")
+	got := map[string]any{}
+	for _, c := range r.at("people", 0, "changes").([]any) {
+		c := c.(map[string]any)
+		got[c["field"].(string)] = c["to"]
+	}
+	equal(t, "values", spaced(got["hireDate"], got["birthDate"], got[share], got["payRate"]), "2020-12-31 1990-04-03 12.50 52000.00 USD")
 }

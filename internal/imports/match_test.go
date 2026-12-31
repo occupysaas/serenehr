@@ -12,8 +12,10 @@ import (
 // targetOf is what a column with one of f's names is matched with.
 func targetOf(f *fields.Field) string {
 	switch f.Name {
-	case "supervisor", "supervisorEid":
+	case "supervisor":
 		return "manager"
+	case "supervisorEid":
+		return "" // The id in our own exports isn't an employee number.
 	case "jobInformationEffectiveDate":
 		return "jobDate"
 	case "compensationEffectiveDate":
@@ -64,7 +66,7 @@ func TestSuggest(t *testing.T) {
 		{"the first column wins", all, []string{"First name", "Vorname", "City"}, nil, []string{"firstName", "", "city"}},
 		{"both comments", all, []string{"Comment", "Comment", "Comment"}, nil, []string{"compensationComment", "employmentStatusComment", ""}},
 		{"a manager's name before the id", all, []string{"supervisorEid", "Supervisor EID", "Manager"}, nil, []string{"", "", "manager"}},
-		{"only the id", all, []string{"supervisorEid"}, nil, []string{"manager"}},
+		{"only the id", all, []string{"supervisorEid"}, nil, []string{""}},
 		{"an earlier choice", all, []string{"Code", "Employee #", "city"}, map[string]string{"code": "employeeNumber", "City": "state"}, []string{"employeeNumber", "", "state"}},
 		{"an earlier choice that is gone", all, []string{"City", "Size"}, map[string]string{"City": "custom_gone", "Size": "photoUrl"}, []string{"city", ""}},
 	} {

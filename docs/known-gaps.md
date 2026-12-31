@@ -66,3 +66,4 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | I1 | The import wasn't tried with a real export from BambooHR. | Look at the preview. I4 tries it. |
 | I1 | An import can't be undone, and it can't empty a field. | Make a [backup](backup.md) before, and correct people on their profile. |
 | I1 | While an import runs, saving someone who is in the file waits until it is over. | Import large files when few people are working. |
+| I1 | A column with the id of the manager (`supervisorEid`) isn't matched by itself, because it isn't the employee number. | Export the manager's name too. |

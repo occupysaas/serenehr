@@ -73,7 +73,7 @@ function saveLeftOut() {
         <span class="text-sm text-muted">{{ t('imports.line', { n: p.line }) }}</span>
       </p>
       <ul v-if="p.changes.length" class="mt-1 flex flex-wrap gap-x-5 text-sm">
-        <li v-for="c in changesOf(p)" :key="c.field"><bdi class="text-muted">{{ c.field }}:</bdi>{{ ' ' }}<template v-if="c.from !== undefined"><bdi>{{ c.from }}</bdi>{{ ` ${t('imports.arrow')} ` }}</template><bdi>{{ c.to }}</bdi></li>
+        <li v-for="(c, i) in changesOf(p)" :key="i"><bdi class="text-muted">{{ c.field }}:</bdi>{{ ' ' }}<template v-if="c.from !== undefined"><bdi>{{ c.from }}</bdi>{{ ` ${t('imports.arrow')} ` }}</template><bdi>{{ c.to }}</bdi></li>
       </ul>
       <p v-for="q in p.problems" :key="q.field + q.code" class="mt-1 font-bold text-accent">{{ problemText(t, info.fields, q) }}</p>
     </li>

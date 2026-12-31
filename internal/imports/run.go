@@ -130,17 +130,21 @@ type running struct {
 	c       Choices
 	columns []column
 	at      map[string]int // the column of a target
-	// dates and decimal are empty if it isn't clear how they are written.
-	dates, decimal string
+	keep    bool
+	// dates and decimal are how a target's column is written, or empty if that isn't clear.
+	dates, decimal map[string]string
 	people         index
 	options        map[string][]option          // by list, for those that the company makes itself
 	choices        map[string]map[string]string // by field, what a choice can be called, in lower case
-	lookup         *fields.ValueLookup
-	opened         access.Opened
-	unclear        map[Unclear]int  // with People 0, to its place in result.Unclear
-	asked          map[Unclear]bool // what is unclear about the person at hand
-	done           []done           // for each line
-	result         Result
+	// optionsBefore are the choices of a list before the person at hand added one.
+	optionsBefore map[string][]option
+	lookup        *fields.ValueLookup
+	opened        access.Opened
+	unclear       map[Unclear]int  // with People 0, to its place in result.Unclear
+	asked         map[Unclear]bool // what is unclear about the person at hand
+	done          []done           // for each line
+	lines         map[int64]int    // of those whom this import added
+	result        Result
 }
 
 // run does an import, or only a preview of it if keep is false. Both are the same code in a
@@ -156,7 +160,8 @@ func (s *Service) run(ctx context.Context, v *access.Viewer, t *Table, c Choices
 }
 
 func (s *Service) inTransaction(ctx context.Context, v *access.Viewer, t *Table, c Choices, keep bool) (*Result, error) {
-	r := &running{Service: s, v: v, t: t, c: c, unclear: map[Unclear]int{}, choices: map[string]map[string]string{}}
+	r := &running{Service: s, v: v, t: t, c: c, keep: keep, unclear: map[Unclear]int{}, choices: map[string]map[string]string{},
+		dates: map[string]string{}, decimal: map[string]string{}, lines: map[int64]int{}}
 	if err := r.check(); err != nil {
 		return nil, err
 	}
@@ -182,7 +187,7 @@ func (s *Service) inTransaction(ctx context.Context, v *access.Viewer, t *Table,
 	if err := r.all(ctx); err != nil {
 		return nil, err
 	}
-	if r.result.Digest, err = digest(r.result.People, c); err != nil {
+	if r.result.Digest, err = r.digest(); err != nil {
 		return nil, err
 	}
 	// Without the entries about what was opened there must be no answer.
@@ -215,15 +220,30 @@ func (s *Service) inTransaction(ctx context.Context, v *access.Viewer, t *Table,
 }
 
 // digest tells one result from another. The choices are in it because not all that they do
-// can be seen in people, such as whether a new status ends the employment.
-func digest(people []Person, c Choices) (string, error) {
+// can be seen in people, such as whether a new status ends the employment. So are the ids of
+// whom it is about, because two people can have the same name.
+func (r *running) digest() (string, error) {
+	c := r.c
 	c.Seen = ""
-	text, err := json.Marshal([]any{people, c})
+	var about [][]string
+	for _, d := range r.done {
+		about = append(about, d.about)
+	}
+	text, err := json.Marshal([]any{r.result.People, about, c})
 	if err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256(text)
 	return hex.EncodeToString(sum[:]), nil
+}
+
+// ref is a person for the digest. Whoever is new gets another id in the import than in the
+// preview, so they go by their line.
+func (r *running) ref(id int64) string {
+	if line, ok := r.lines[id]; ok {
+		return "line " + strconv.Itoa(line)
+	}
+	return strconv.FormatInt(id, 10)
 }
 
 // mayMatch says whether v may write a target for everyone.
@@ -317,38 +337,26 @@ func (r *running) load(ctx context.Context) error {
 	if r.lookup, err = fields.LoadValueLookup(ctx, r.tx, true, true); err != nil {
 		return err
 	}
-	if r.people, err = loadIndex(ctx, r.tx); err != nil {
+	if r.people, err = loadIndex(ctx, r.tx, r.v); err != nil {
 		return err
 	}
 
-	// How dates and amounts are written follows from the whole file.
-	var dates, amounts []string
+	// How dates and amounts are written follows from the whole column. What was chosen is for
+	// the columns that can be read in two ways.
 	for _, c := range r.columns {
+		var all []string
 		for _, line := range r.t.Lines {
-			switch text := line.Cells[c.at]; {
-			case c.isDate():
-				dates = append(dates, text)
-			case c.field != nil && (c.field.IsMoney() || c.field.Type == fields.Percentage):
-				amounts = append(amounts, withoutPercent(text))
-			}
+			all = append(all, withoutPercent(line.Cells[c.at]))
 		}
-	}
-	r.dates, r.decimal = r.c.Dates, r.c.Decimal
-	if r.dates == "" {
-		if order, sure := dateOrder(dates); sure {
-			r.dates = order
+		r.dates[c.target], r.decimal[c.target] = r.c.Dates, r.c.Decimal
+		if order, sure := dateOrder(all); sure {
+			r.dates[c.target] = order
 		}
-	}
-	if r.decimal == "" {
-		if mark, sure := decimalMark(amounts); sure {
-			r.decimal = mark
+		if mark, sure := decimalMark(all); sure {
+			r.decimal[c.target] = mark
 		}
 	}
 	return nil
-}
-
-func (c column) isDate() bool {
-	return c.target == jobDate || c.target == payDate || c.target == statusDate || c.field != nil && c.field.Type == fields.Date
 }
 
 // find returns the name of a choice as we write it. An archived one can't be chosen.
@@ -429,6 +437,9 @@ func (r *running) addOption(ctx context.Context, f *fields.Field, name string, e
 		f.Name, name, ends && f.Name == "employmentHistoryStatus").Scan(&id, &one.name, &one.ends); err != nil {
 		return err
 	}
+	if _, ok := r.optionsBefore[f.Name]; !ok {
+		r.optionsBefore[f.Name] = slices.Clone(r.options[f.Name])
+	}
 	r.options[f.Name] = append(r.options[f.Name], one)
 	r.lookup.Options[id] = one.name
 	delete(r.choices, f.Name)
@@ -437,10 +448,13 @@ func (r *running) addOption(ctx context.Context, f *fields.Field, name string, e
 
 func (r *running) all(ctx context.Context) error {
 	r.result.People, r.result.Unclear = make([]Person, 0, len(r.t.Lines)), []Unclear{}
-	found := r.who()
+	found, err := r.lock(ctx)
+	if err != nil {
+		return err
+	}
 	for i, line := range r.t.Lines {
 		r.asked = map[Unclear]bool{}
-		r.done = append(r.done, done{id: found[i].id})
+		r.done = append(r.done, done{id: found[i].id, about: []string{r.ref(found[i].id)}})
 		p, err := r.one(ctx, line, found[i], &r.done[i])
 		if err != nil {
 			return err
@@ -488,12 +502,66 @@ func (r *running) cell(line Line, target string) string {
 	return line.Cells[at]
 }
 
-// one imports the person of a line.
+// lock finds the people of all lines. An import also keeps others from changing them until it is
+// over. It looks again after that, because they can have changed while it waited.
+func (r *running) lock(ctx context.Context) ([]who, error) {
+	found := r.who()
+	locked := map[int64]bool{}
+	for r.keep {
+		var ids []int64
+		for _, w := range found {
+			if w.id != 0 && !locked[w.id] {
+				ids = append(ids, w.id)
+				locked[w.id] = true
+			}
+		}
+		if len(ids) == 0 {
+			break
+		}
+		_, err := r.tx.Exec(ctx, "SELECT FROM employees WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE", ids)
+		if err != nil {
+			return nil, err
+		}
+		if r.people, err = loadIndex(ctx, r.tx, r.v); err != nil {
+			return nil, err
+		}
+		found = r.who()
+	}
+	return found, nil
+}
+
+// one imports the person of a line. If that isn't possible or changes nothing, nothing of it
+// stays, also no new choice.
 func (r *running) one(ctx context.Context, line Line, w who, d *done) (Person, error) {
+	all := r.tx
+	tx, err := all.Begin(ctx)
+	if err != nil {
+		return Person{}, err
+	}
+	r.tx, r.optionsBefore = tx, map[string][]option{}
+	defer func() {
+		r.tx = all
+		_ = tx.Rollback(context.WithoutCancel(ctx))
+	}()
+	p, err := r.try(ctx, line, w, d)
+	if err != nil {
+		return p, err
+	}
+	if p.What == added || p.What == changed {
+		return p, tx.Commit(ctx)
+	}
+	for list, before := range r.optionsBefore {
+		r.options[list] = before
+		delete(r.choices, list)
+	}
+	return p, nil
+}
+
+func (r *running) try(ctx context.Context, line Line, w who, d *done) (Person, error) {
 	p := Person{Line: line.Number, What: leftOut, Changes: []Change{}, Problems: []Problem{}}
 	first, last := r.cell(line, "firstName"), r.cell(line, "lastName")
 	p.Name = strings.TrimSpace(first + " " + last)
-	if w.id != 0 && (first == "" || last == "") && r.v.Field(0, r.v.Catalog.Find("displayName")) >= access.View {
+	if w.id != 0 && (first == "" || last == "") && r.people.legal {
 		p.Name = r.people.byID[w.id].name()
 	}
 	if w.problem != nil {
@@ -545,20 +613,13 @@ func (r *running) one(ctx context.Context, line Line, w who, d *done) (Person, e
 
 // write adds or changes a person, or does neither if that makes no difference.
 func (r *running) write(ctx context.Context, p *Person, line Line, pl *plan, before values, d *done) error {
-	tx, err := r.tx.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	tx := r.tx
+	var err error
 	jobs, end := int64(0), pl.end()
 	id := pl.id
 	if id == 0 {
 		id, err = r.Employees.Add(ctx, tx, r.v, pl.body, pl.days)
 	} else {
-		// Nobody else changes the person until the import is over.
-		if _, err := tx.Exec(ctx, "SELECT FROM employees WHERE id = $1 FOR UPDATE", id); err != nil {
-			return err
-		}
 		if jobs, err = lastJob(ctx, tx, id, d.day); err != nil {
 			return err
 		}
@@ -607,6 +668,13 @@ func (r *running) write(ctx context.Context, p *Person, line Line, pl *plan, bef
 			if was.shown != nil {
 				r.opened.Add(r.v, id, c.field)
 			}
+			if c.field.IsPerson() && is.raw != nil {
+				other, err := strconv.ParseInt(*is.raw, 10, 64)
+				if err != nil {
+					return err
+				}
+				d.about = append(d.about, c.target+" "+r.ref(other))
+			}
 		}
 	}
 	for to, table := range dayOf {
@@ -626,17 +694,25 @@ func (r *running) write(ctx context.Context, p *Person, line Line, pl *plan, bef
 	if job != jobs {
 		d.job = job
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return err
+	if pl.first != nil {
+		// There are two rows for the status. The day in the file is the one of the first.
+		delete(changes, statusDate)
 	}
 	for _, c := range r.columns {
-		if change, ok := changes[c.target]; ok {
-			p.Changes = append(p.Changes, change)
+		change, ok := changes[c.target]
+		if !ok {
+			continue
 		}
+		if c.target == "employmentHistoryStatus" && pl.first != nil {
+			p.Changes = append(p.Changes, pl.first...)
+			change.From = pl.first[0].To
+		}
+		p.Changes = append(p.Changes, change)
 	}
 	p.What = changed
 	if pl.id == 0 {
 		p.What = added
+		r.lines[id] = line.Number
 	}
 	d.id = id
 	return r.people.reload(ctx, r.tx, id, r.lookup)
@@ -701,20 +777,20 @@ func (r *running) read(ctx context.Context, c column, text string, now *string) 
 	}
 	switch {
 	case f.Type == fields.Date:
-		value, problem = r.readDay(text)
+		value, problem = r.readDay(c.target, text)
 		if problem != "" {
 			return nil, problem, nil
 		}
 		return value, "", nil
 	case f.IsMoney():
-		value, problem := r.either(text, "amount", func(mark string) (string, bool) { return readAmount(text, mark, r.currency(text, now)) })
+		value, problem := r.either(c.target, text, "amount", func(mark string) (string, bool) { return readAmount(text, mark, r.currency(text, now)) })
 		if problem != "" {
 			return nil, problem, nil
 		}
 		return value, "", nil
 	case f.Type == fields.Percentage, f.Type == fields.Int:
 		digits, minus := strings.CutPrefix(withoutPercent(text), "-")
-		value, problem := r.either(text, "number", func(mark string) (string, bool) { return readNumber(digits, mark) })
+		value, problem := r.either(c.target, text, "number", func(mark string) (string, bool) { return readNumber(digits, mark) })
 		if problem != "" {
 			return nil, problem, nil
 		}
@@ -766,9 +842,9 @@ func (r *running) currency(text string, now *string) string {
 func withoutPercent(text string) string { return strings.TrimSpace(strings.TrimSuffix(text, "%")) }
 
 // readDay reads a date, or asks how dates are written if this one can be read in two ways.
-func (r *running) readDay(text string) (day, problem string) {
-	if r.dates != "" {
-		day, ok := readDate(text, r.dates)
+func (r *running) readDay(target, text string) (day, problem string) {
+	if order := r.dates[target]; order != "" {
+		day, ok := readDate(text, order)
 		if !ok {
 			return "", "date"
 		}
@@ -778,9 +854,9 @@ func (r *running) readDay(text string) (day, problem string) {
 }
 
 // either reads a number, or asks how they are written if this one can be read in two ways.
-func (r *running) either(text, problem string, read func(mark string) (string, bool)) (string, string) {
-	if r.decimal != "" {
-		value, ok := read(r.decimal)
+func (r *running) either(target, text, problem string, read func(mark string) (string, bool)) (string, string) {
+	if mark := r.decimal[target]; mark != "" {
+		value, ok := read(mark)
 		if !ok {
 			return "", problem
 		}

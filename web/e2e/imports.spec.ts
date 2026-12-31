@@ -124,8 +124,14 @@ test('somebody with the same name, and more than 100 people', async ({ page }) =
   await page.getByLabel('Add people who have the same name as someone who is here').check()
   await expect(count(page, 'New')).toHaveText('120')
   await checkPage(page)
+  // Another file is another question.
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByLabel('First name')).toHaveValue('firstName')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await choose(page, `Employee #,First name,Last name\n${number}-x,P,${tag}a`)
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(count(page, 'Left out')).toHaveText('1')
+  await expect(page.getByLabel('Add people who have the same name as someone who is here')).not.toBeChecked()
 })
 
 test('who may not add people has no import', async ({ page }) => {

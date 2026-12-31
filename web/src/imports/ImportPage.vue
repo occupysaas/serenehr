@@ -117,11 +117,12 @@ function show(data: Result) {
   unclear.value = [...unclear.value, ...data.unclear.filter((u) => !unclear.value.some((o) => same(u, o)))]
   step.value = 'values'
 }
-/** Other columns have other values, so what was asked about them starts again. */
+/** Another file or other columns have other people and values, so what was asked about them starts again. */
 function matched() {
   unclear.value = []
   values.value = {}
   dates.value = decimal.value = ''
+  sameName.value = false
   void preview()
 }
 watch(sameName, () => step.value === 'preview' && void preview())

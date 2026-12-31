@@ -27,16 +27,22 @@ func managerOn(ctx context.Context, tx pgx.Tx, id int64, day string) (manager in
 	return manager, err
 }
 
-// missing finds people of lines that were left out, who aren't here.
+// missing finds people of lines that were left out.
 type missing struct {
+	here map[int64]bool // employees
+	// The others aren't here.
 	byKey  map[string]bool // number or email
 	byName map[string]int
 }
 
 func (r *running) missing() missing {
-	m := missing{map[string]bool{}, map[string]int{}}
+	m := missing{map[int64]bool{}, map[string]bool{}, map[string]int{}}
 	for i, p := range r.result.People {
-		if p.What != leftOut || r.done[i].id != 0 {
+		if p.What != leftOut {
+			continue
+		}
+		if id := r.done[i].id; id != 0 {
+			m.here[id] = true
 			continue
 		}
 		line := r.t.Lines[i]
@@ -47,15 +53,18 @@ func (r *running) missing() missing {
 		}
 		m.byName[strings.ToLower(r.cell(line, "firstName")+" "+r.cell(line, "lastName"))]++
 	}
+	// A wrong line can have the address of someone whose own line is fine.
+	for i, p := range r.result.People {
+		if p.What != leftOut {
+			delete(m.here, r.done[i].id)
+		}
+	}
 	return m
 }
 
 // managerNamed finds a manager among those who are here now, and those who were left out.
 func (r *running) managerNamed(text string, m missing) (id int64, problem string) {
-	if id := r.people.byNumber[text]; id != 0 {
-		return id, ""
-	}
-	if id := r.people.byEmail[strings.ToLower(text)]; id != 0 {
+	if id := r.people.byKey(text); id != 0 {
 		return id, ""
 	}
 	if m.byKey[strings.ToLower(text)] {
@@ -112,6 +121,10 @@ func (r *running) managers(ctx context.Context) error {
 		was, err := managerOn(ctx, r.tx, id, r.done[i].day)
 		if err != nil {
 			return err
+		}
+		if was != to && left.here[to] {
+			refuse(i, "managerLeftOut")
+			continue
 		}
 		if was != to {
 			open[id] = waiting{i, to, was}
@@ -202,6 +215,7 @@ func (r *running) setManager(ctx context.Context, id int64, w waiting) (bool, er
 		name := shownName(r.people.byID[id])
 		return &name
 	}
+	d.about = append(d.about, manager+" "+r.ref(w.was)+" "+r.ref(w.manager))
 	p.Changes = append(p.Changes, Change{manager, name(w.was), name(w.manager)})
 	return true, nil
 }

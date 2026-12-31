@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/fields"
 )
 
@@ -19,10 +20,12 @@ type someone struct {
 func (p *someone) name() string { return p.first + " " + p.last }
 
 // names are those that a person can be found by, in lower case.
-func (p *someone) names() []string {
-	all := []string{strings.ToLower(p.name())}
-	if nickname := strings.ToLower(shownName(p)); nickname != all[0] {
-		all = append(all, nickname)
+func (x *index) names(p *someone) (all []string) {
+	if x.legal {
+		all = append(all, strings.ToLower(p.name()))
+	}
+	if shown := strings.ToLower(shownName(p)); x.shown && !slices.Contains(all, shown) {
+		all = append(all, shown)
 	}
 	return all
 }
@@ -35,6 +38,9 @@ type index struct {
 	byName   map[string][]int64
 	// taken are the names of who was here before the import, in lower case.
 	taken map[string]bool
+	// These say what the importer may see of everyone. Nobody is found by anything else:
+	// otherwise a file could be used to test who has an address.
+	numbers, emails, legal, shown bool
 }
 
 const readSomeone = `SELECT id, coalesce(employee_number, ''), coalesce(work_email, ''), first_name, last_name, coalesce(preferred_name, ''),
@@ -47,8 +53,10 @@ func readPeople(rows pgx.Rows) ([]*someone, error) {
 	})
 }
 
-func loadIndex(ctx context.Context, tx pgx.Tx) (index, error) {
-	x := index{map[int64]*someone{}, map[string]int64{}, map[string]int64{}, map[string][]int64{}, map[string]bool{}}
+func loadIndex(ctx context.Context, tx pgx.Tx, v *access.Viewer) (index, error) {
+	sees := func(name string) bool { return v.Field(0, v.Catalog.Find(name)) >= access.View }
+	x := index{byID: map[int64]*someone{}, byNumber: map[string]int64{}, byEmail: map[string]int64{}, byName: map[string][]int64{}, taken: map[string]bool{},
+		numbers: sees("employeeNumber"), emails: sees("workEmail"), legal: sees("firstName") && sees("lastName"), shown: sees("displayName")}
 	rows, err := tx.Query(ctx, readSomeone)
 	if err != nil {
 		return x, err
@@ -56,7 +64,7 @@ func loadIndex(ctx context.Context, tx pgx.Tx) (index, error) {
 	all, err := readPeople(rows)
 	for _, p := range all {
 		x.add(p)
-		for _, name := range p.names() {
+		for _, name := range x.names(p) {
 			x.taken[name] = true
 		}
 	}
@@ -71,7 +79,7 @@ func (x *index) add(p *someone) {
 	if p.email != "" {
 		x.byEmail[strings.ToLower(p.email)] = p.id
 	}
-	for _, name := range p.names() {
+	for _, name := range x.names(p) {
 		x.byName[name] = append(x.byName[name], p.id)
 	}
 }
@@ -93,7 +101,7 @@ func (x *index) reload(ctx context.Context, tx pgx.Tx, id int64, lookup *fields.
 		if email := strings.ToLower(old.email); x.byEmail[email] == id {
 			delete(x.byEmail, email)
 		}
-		for _, name := range old.names() {
+		for _, name := range x.names(old) {
 			x.byName[name] = slices.DeleteFunc(x.byName[name], func(other int64) bool { return other == id })
 		}
 	}
@@ -104,13 +112,21 @@ func (x *index) reload(ctx context.Context, tx pgx.Tx, id int64, lookup *fields.
 	return nil
 }
 
+// byKey returns who has an employee number or a work email, or 0.
+func (x *index) byKey(text string) int64 {
+	if id := x.byNumber[text]; id != 0 && x.numbers {
+		return id
+	}
+	if id := x.byEmail[strings.ToLower(text)]; x.emails {
+		return id
+	}
+	return 0
+}
+
 // find returns who is meant by an employee number, a work email or a name, tried in this order.
 // A name must be the one of a single person.
 func (x *index) find(text string) (id int64, problem string) {
-	if id := x.byNumber[text]; id != 0 {
-		return id, ""
-	}
-	if id := x.byEmail[strings.ToLower(text)]; id != 0 {
+	if id := x.byKey(text); id != 0 {
 		return id, ""
 	}
 	switch those := x.byName[inOrder(text)]; len(those) {
@@ -147,6 +163,13 @@ func (r *running) who() []who {
 		number, email := r.cell(line, "employeeNumber"), r.cell(line, "workEmail")
 		byNumber, byEmail := r.people.byNumber[number], r.people.byEmail[strings.ToLower(email)]
 		w := &all[i]
+		if number != "" {
+			lines[newNumber(number)] = append(lines[newNumber(number)], i)
+		}
+		if email != "" {
+			key := newEmail(strings.ToLower(email))
+			lines[key] = append(lines[key], i)
+		}
 		switch {
 		case number == "" && email == "":
 			w.problem = &Problem{"employeeNumber", "noKey", ""}
@@ -166,13 +189,6 @@ func (r *running) who() []who {
 		if w.id != 0 {
 			lines[w.id] = append(lines[w.id], i)
 		}
-		if number != "" {
-			lines[newNumber(number)] = append(lines[newNumber(number)], i)
-		}
-		if email != "" {
-			key := newEmail(strings.ToLower(email))
-			lines[key] = append(lines[key], i)
-		}
 	}
 	for key, those := range lines {
 		if len(those) < 2 {
@@ -186,7 +202,7 @@ func (r *running) who() []who {
 				problem = &Problem{"workEmail", "twice", email}
 			}
 			// A line can be there twice for both reasons. The number comes first.
-			if all[i].problem == nil || problem.Field == "employeeNumber" {
+			if all[i].problem == nil || all[i].problem.Code == "twice" && problem.Field == "employeeNumber" {
 				all[i].problem = problem
 			}
 		}

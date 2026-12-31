@@ -30,6 +30,8 @@ type plan struct {
 	days, look map[string]string
 	// ends is the last day, if the line has one. With ending, it needs a row of its own.
 	ends, ending string
+	// first is what the preview says about the status before the last day, if that is written too.
+	first []Change
 }
 
 // end takes what belongs to the end out of the body, if that has a row of its own.
@@ -53,6 +55,8 @@ type done struct {
 	// day is when the job starts, and job the row that this import added on that day.
 	day string
 	job int64
+	// about is who the line and its changes are about, for the digest.
+	about []string
 }
 
 // stateWords are what "Active" and "Inactive" are called, in lower case.
@@ -122,7 +126,7 @@ func (r *running) when(ctx context.Context, line Line, pl *plan) (problems []Pro
 		if text == "" {
 			return ""
 		}
-		day, problem := r.readDay(text)
+		day, problem := r.readDay(target, text)
 		if problem != "" {
 			wrong(target, problem)
 		}
@@ -132,7 +136,7 @@ func (r *running) when(ctx context.Context, line Line, pl *plan) (problems []Pro
 	// day that was chosen, but not before they started.
 	base, hired := r.v.Today, ""
 	if text := r.cell(line, "hireDate"); text != "" {
-		hired, _ = r.readDay(text) // What is wrong with it is said with the other fields.
+		hired, _ = r.readDay("hireDate", text) // What is wrong with it is said with the other fields.
 	}
 	if pl.id != 0 {
 		if hired == "" {
@@ -211,6 +215,23 @@ func (r *running) when(ctx context.Context, line Line, pl *plan) (problems []Pro
 		}
 		if status != "" && !r.endsWith(status) && (pl.id == 0 || starts != "") && before < day {
 			pl.body["employmentHistoryStatus"], pl.ending = status, name
+			has := ""
+			if pl.id != 0 {
+				var err error
+				if _, has, _, err = r.state(ctx, r.tx, pl.id, before); err != nil {
+					return err
+				}
+			}
+			if !strings.EqualFold(has, status) {
+				first := Change{"employmentHistoryStatus", nil, &status}
+				if has != "" {
+					first.From = &has
+				}
+				pl.first = []Change{first}
+				if starts != "" {
+					pl.first = append(pl.first, Change{statusDate, nil, &starts})
+				}
+			}
 			return nil
 		}
 		pl.body["employmentHistoryStatus"], pl.days[table] = name, day

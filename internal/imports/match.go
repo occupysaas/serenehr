@@ -22,10 +22,10 @@ const (
 	manager    = "manager"
 )
 
-// ours are the targets for fields that can't be written under their own name.
+// ours are the targets for fields that can't be written under their own name. supervisorEid isn't
+// here: it is an id, and another person can have it as the employee number.
 var ours = map[string]string{
 	"supervisor":                    manager,
-	"supervisorEid":                 manager,
 	"jobInformationEffectiveDate":   jobDate,
 	"compensationEffectiveDate":     payDate,
 	"employmentStatusEffectiveDate": statusDate,
@@ -83,9 +83,6 @@ func suggestAmong(all []*fields.Field, header []string, earlier map[string]strin
 			continue
 		}
 		targets[to] = true
-		if f.Name == "supervisorEid" {
-			continue
-		}
 		names := namesOf()[f]
 		if f.Custom {
 			names = []string{plain(f.Name), plain(f.Label)}
@@ -126,14 +123,6 @@ func suggestAmong(all []*fields.Field, header []string, earlier map[string]strin
 	}
 	give(func(name string) []string { return []string{before[name]} })
 	give(func(name string) []string { return byName[name] })
-	// The number of a manager comes last: in our own reports it isn't the employee number.
-	id := namesOf()[fields.Find("supervisorEid")]
-	give(func(name string) []string {
-		if slices.Contains(id, name) {
-			return []string{manager}
-		}
-		return nil
-	})
 	return found
 }
 
