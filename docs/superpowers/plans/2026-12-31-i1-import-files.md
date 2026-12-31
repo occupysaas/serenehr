@@ -61,11 +61,11 @@
 - Names are compared without case, accents and punctuation. They come from `Label`, `Name`, `Also`, and `field.*` in the locales through `mail.Translate`. `earlier` goes first.
 - The apostrophe goes only when `= + - @` or their wide forms follow, the rule of `harmless` in `internal/reports/export.go`.
 
-- [ ] **Step 1: Failing tests** `TestReadTable` (comma, semicolon, tab; UTF-8 with and without mark, UTF-16, Windows-1252 `Müller`; a line break in a cell keeps the numbers right; too few cells are empty ones, too many are an error with the line; blank lines are skipped; no lines, 5,001 people, 201 columns, an open quotation mark; a zero byte), `TestSuggest` (each writable field by its label in each language; `Employee #`, `Reports To`, `supervisorEid`; a custom field; two columns of the same name; an earlier choice), `TestDates` (`2026-12-31`, `31/12/2026`, `12/31/2026`, `31.12.2026`; only `03/04/2026` isn't sure; `31/12` with `12/31` is no order; `30/02/2026` is wrong), `TestAmounts` (`52,000.00`, `52.000,00`, `52 000,00 €`, `$52,000`; only `52.000` isn't sure; `USD 52000`), `TestApostrophe` (`'+1 555`, `'t Hart`).
-- [ ] **Step 2:** `go test ./internal/imports`. Expected: FAIL, the package doesn't exist.
-- [ ] **Step 3:** `table.go`, `match.go`, `written.go`. Of the currency signs only `€`, `£` and `$` are read; `$` is the company's currency if that is a dollar, else a problem.
-- [ ] **Step 4:** `go test ./internal/imports`. Expected: PASS.
-- [ ] **Step 5:** Commit `I1: Read a file and match its columns`.
+- [x] **Step 1: Failing tests** `TestReadTable` (comma, semicolon, tab; UTF-8 with and without mark, UTF-16, Windows-1252 `Müller`; a line break in a cell keeps the numbers right; too few cells are empty ones, too many are an error with the line; blank lines are skipped; no lines, 5,001 people, 201 columns, an open quotation mark; a zero byte), `TestSuggest` (each writable field by its label in each language; `Employee #`, `Reports To`, `supervisorEid`; a custom field; two columns of the same name; an earlier choice), `TestDates` (`2026-12-31`, `31/12/2026`, `12/31/2026`, `31.12.2026`; only `03/04/2026` isn't sure; `31/12` with `12/31` is no order; `30/02/2026` is wrong), `TestAmounts` (`52,000.00`, `52.000,00`, `52 000,00 €`, `$52,000`; only `52.000` isn't sure; `USD 52000`), `TestApostrophe` (`'+1 555`, `'t Hart`).
+- [x] **Step 2:** `go test ./internal/imports`. Expected: FAIL, the package doesn't exist.
+- [x] **Step 3:** `table.go`, `match.go`, `written.go`. Of the currency signs only `€`, `£` and `$` are read; `$` is the company's currency if that is a dollar, else a problem.
+- [x] **Step 4:** `go test ./internal/imports`. Expected: PASS.
+- [x] **Step 5:** Commit `I1: Read a file and match its columns`.
 
 ### Task 2: Adding and changing people
 
@@ -85,11 +85,11 @@
 - `Digest` is SHA-256 of `People` without ids. With `keep`, another digest than `Seen` writes nothing and is 409 with the new result.
 - Routes under `/api/serenehr/1`, all multipart with `file` and `choices` as JSON: `POST /imports/columns` → header, three values for each column, suggestions, the fields that can be matched; `POST /imports/preview` → `Result`; `POST /imports` → `Result`. `GET /imports` → the last 100, for whoever may import. `api/own.json` gets them, and `npm run generate` in `api/`.
 
-- [ ] **Step 1: Failing tests** `TestEmployeesAddChange` (what `create` and `update` answer stays as it is: run the ones that exist), `TestImportPeople` (two new, one changed, one the same; the second run is all the same, also with other case in the email; an empty cell keeps the value; "No access" too), `TestImportWho` (number; email without a number; email while nobody has the number; number and email of two people; found by email with another number; neither; two lines for one; same name held back and then added with `SameName`; `7` for `007`), `TestImportWrongLine` (one wrong email leaves out all of that person and nobody else), `TestImportChoices` (an unknown department is unclear with its count; `Use`, `Add`, left out; `Add` without `lists.manage` is 403; an archived one is unclear; a fixed choice can't be added), `TestImportPreview` (preview leaves every table as it was, compared by counting rows and by `log`, except for what was opened; a change in between is 409 and writes nothing), `TestImportAccess` (an employee and a manager get 403 on all four; someone with `employees.add` but without pay can't match or see pay, and columns with it aren't suggested; signed out 401; old sensitive values are in the log as opened after a preview).
-- [ ] **Step 2:** `st.sh 'TestImport'`. Expected: FAIL with 404 for the addresses.
-- [ ] **Step 3:** Move `Add` and `Change` into `write.go`, with the checks inside the transaction. Then `run.go`, `imports.go` and the migration. Each person is `tx.Begin` within the transaction, rolled back on an `*httpapi.Error`; any other error ends the import. A preview saves what was opened after its rollback.
-- [ ] **Step 4:** `st.sh 'TestImport' 'TestEmployee|TestCustom' 'TestLog|TestHistory'` and `go test ./internal/imports ./internal/employees`. Expected: PASS.
-- [ ] **Step 5:** Commit `I1: Import people with a true preview`.
+- [x] **Step 1: Failing tests** `TestEmployeesAddChange` (what `create` and `update` answer stays as it is: run the ones that exist), `TestImportPeople` (two new, one changed, one the same; the second run is all the same, also with other case in the email; an empty cell keeps the value; "No access" too), `TestImportWho` (number; email without a number; email while nobody has the number; number and email of two people; found by email with another number; neither; two lines for one; same name held back and then added with `SameName`; `7` for `007`), `TestImportWrongLine` (one wrong email leaves out all of that person and nobody else), `TestImportChoices` (an unknown department is unclear with its count; `Use`, `Add`, left out; `Add` without `lists.manage` is 403; an archived one is unclear; a fixed choice can't be added), `TestImportPreview` (preview leaves every table as it was, compared by counting rows and by `log`, except for what was opened; a change in between is 409 and writes nothing), `TestImportAccess` (an employee and a manager get 403 on all four; someone with `employees.add` but without pay can't match or see pay, and columns with it aren't suggested; signed out 401; old sensitive values are in the log as opened after a preview).
+- [x] **Step 2:** `st.sh 'TestImport'`. Expected: FAIL with 404 for the addresses.
+- [x] **Step 3:** Move `Add` and `Change` into `write.go`, with the checks inside the transaction. Then `run.go`, `imports.go` and the migration. Each person is `tx.Begin` within the transaction, rolled back on an `*httpapi.Error`; any other error ends the import. A preview saves what was opened after its rollback.
+- [x] **Step 4:** `st.sh 'TestImport' 'TestEmployee|TestCustom' 'TestLog|TestHistory'` and `go test ./internal/imports ./internal/employees`. Expected: PASS.
+- [x] **Step 5:** Commit `I1: Import people with a true preview`.
 
 ### Task 3: Days, leaving and managers
 
@@ -98,11 +98,11 @@
 - Produces: `func (r *running) managers(ctx context.Context) error` in `managers.go`, called after all people. Its problems have the codes `managerUnknown`, `managerSeveral`, `managerLeftOut` and `managerCircle`, and don't leave the person out.
 - Order: a person is ready when their new manager has no change waiting. Those that never become ready are a circle.
 
-- [ ] **Step 1: Failing tests** `TestImportDays` (`jobDate`, `payDate`, `statusDate` from the file; without them the hire date for someone new and `Day` for others; the same again adds no row; a row before the newest one goes in between; a hire date to come; a day before the hire date), `TestImportLeft` (termination date alone gives `Terminated` from that day; an ended status with its day; "Inactive" alone is left out with `leftSince`; a new status with `Ends` makes its people inactive; the importer's own last day), `TestImportManagers` (last in the file; by number, email, `Jonas Weber`, `Weber, Jonas`; preferred name; unknown; two with the name; left out; two who swap; a chain of 50 turned round; a circle of three, of which nobody is set and everyone is imported; oneself; the second run sets one who was missing).
-- [ ] **Step 2:** `st.sh 'TestImport(Days|Left|Managers)'`. Expected: FAIL.
-- [ ] **Step 3:** The days and leaving in `run.go`, then `managers.go`. A name is looked up once for all, in the database after everyone is in.
-- [ ] **Step 4:** `st.sh 'TestImport' 'TestHistory|TestEmployee'`. Expected: PASS.
-- [ ] **Step 5:** Commit `I1: Days, leaving and managers`.
+- [x] **Step 1: Failing tests** `TestImportDays` (`jobDate`, `payDate`, `statusDate` from the file; without them the hire date for someone new and `Day` for others; the same again adds no row; a row before the newest one goes in between; a hire date to come; a day before the hire date), `TestImportLeft` (termination date alone gives `Terminated` from that day; an ended status with its day; "Inactive" alone is left out with `leftSince`; a new status with `Ends` makes its people inactive; the importer's own last day), `TestImportManagers` (last in the file; by number, email, `Jonas Weber`, `Weber, Jonas`; preferred name; unknown; two with the name; left out; two who swap; a chain of 50 turned round; a circle of three, of which nobody is set and everyone is imported; oneself; the second run sets one who was missing).
+- [x] **Step 2:** `st.sh 'TestImport(Days|Left|Managers)'`. Expected: FAIL.
+- [x] **Step 3:** The days and leaving in `run.go`, then `managers.go`. A name is looked up once for all, in the database after everyone is in.
+- [x] **Step 4:** `st.sh 'TestImport' 'TestHistory|TestEmployee'`. Expected: PASS.
+- [x] **Step 5:** Commit `I1: Days, leaving and managers`.
 
 ### Task 4: In the browser
 
@@ -111,17 +111,17 @@
 - `ImportPage.vue` at `/people/import` holds the file and the choices, and shows `ColumnsStep.vue`, `ValuesStep.vue` and `PreviewStep.vue`. It isn't in the menu: `PeoplePage.vue` has a button "Import" for `employees.add`.
 - `leftOut.ts`: `function leftOutFile(header: string[], people: Person[], reason: (p: Problem) => string): Blob` makes the file of those left out, with the marks against formulas and the reasons in a last column. The cells come from `Person.Cells`, so that the browser needs no CSV reader of its own.
 
-- [ ] **Step 1: Failing tests** `leftOut.test.ts` (quotation marks, line breaks, `=1+1`, a mark for UTF-8) and `imports.spec.ts`: choose a file, change one column, answer the values (a new department, a new status that ended, the order of dates), see the preview with someone added, changed and left out, import, read the result, save the file of those left out; the same file again says that all is the same; a change in between shows the new preview; leaving the page with a file asks first; an employee has no button and gets "no access" at the address; German and Hebrew, dark, phone, aligned inputs; more than 100 people are on pages.
-- [ ] **Step 2:** `web.sh imports` and `npx vitest run src/imports`. Expected: FAIL, no page.
-- [ ] **Step 3:** The components, the route and the texts. Errors of a step appear in it, and the file stays chosen.
-- [ ] **Step 4:** `web.sh 'imports|people'`, `npm run typecheck`, `npm run check:locales`, `npx vitest run src/imports`. Expected: PASS.
-- [ ] **Step 5:** Commit `I1: Import people in the browser`.
+- [x] **Step 1: Failing tests** `leftOut.test.ts` (quotation marks, line breaks, `=1+1`, a mark for UTF-8) and `imports.spec.ts`: choose a file, change one column, answer the values (a new department, a new status that ended, the order of dates), see the preview with someone added, changed and left out, import, read the result, save the file of those left out; the same file again says that all is the same; a change in between shows the new preview; leaving the page with a file asks first; an employee has no button and gets "no access" at the address; German and Hebrew, dark, phone, aligned inputs; more than 100 people are on pages.
+- [x] **Step 2:** `web.sh imports` and `npx vitest run src/imports`. Expected: FAIL, no page.
+- [x] **Step 3:** The components, the route and the texts. Errors of a step appear in it, and the file stays chosen.
+- [x] **Step 4:** `web.sh 'imports|people'`, `npm run typecheck`, `npm run check:locales`, `npx vitest run src/imports`. Expected: PASS.
+- [x] **Step 5:** Commit `I1: Import people in the browser`.
 
 ### Task 5: Our own exports, documents and the pull request
 
-- [ ] **Step 1: Failing test** `TestImportOwnExport`: a list with every writable field and the manager, exported in each of the five languages, comes back with everyone the same. Decide from what fails: names of columns and choices are translated in `match.go`, and the two columns that an amount has there become one value.
-- [ ] **Step 2:** `st.sh 'TestImport'`. Expected: FAIL, then PASS after the fix. Commit `I1: Files from our own reports`.
-- [ ] **Step 3:** `TestLogHasEveryTable`: `imports` "is itself the list of who imported what, and each change is in the log". `scripts/smoke-upgrade.sh`: `GET /api/serenehr/1/imports` for versions that have it.
-- [ ] **Step 4:** 5,000 made-up people from a script in the scratchpad, on the temporary database: note how long the import and a colleague's change meanwhile take, in the pull request. If it is over 2 minutes, load the choices and people once instead of for each line.
-- [ ] **Step 5:** Decisions from 118 on (who is who, whole people, empty cells, the day, managers, nothing stored), `docs/known-gaps.md` (no Excel files, one line for each person, not tried with a real BambooHR export), `CHANGELOG.md`, and the README's list of what there is.
+- [x] **Step 1: Failing test** `TestImportOwnExport`: a list with every writable field and the manager, exported in each of the five languages, comes back with everyone the same. Decide from what fails: names of columns and choices are translated in `match.go`, and the two columns that an amount has there become one value.
+- [x] **Step 2:** `st.sh 'TestImport'`. Expected: FAIL, then PASS after the fix. Commit `I1: Files from our own reports`.
+- [x] **Step 3:** `TestLogHasEveryTable`: `imports` "is itself the list of who imported what, and each change is in the log". `scripts/smoke-upgrade.sh`: `GET /api/serenehr/1/imports` for versions that have it.
+- [x] **Step 4:** 5,000 made-up people from a script in the scratchpad, on the temporary database: note how long the import and a colleague's change meanwhile take, in the pull request. If it is over 2 minutes, load the choices and people once instead of for each line.
+- [x] **Step 5:** Decisions from 118 on (who is who, whole people, empty cells, the day, managers, nothing stored), `docs/known-gaps.md` (no Excel files, one line for each person, not tried with a real BambooHR export), `CHANGELOG.md`, and the README's list of what there is.
 - [ ] **Step 6:** Commit, one fresh review of the branch, fix what matters test-first, open the pull request with `Closes #37`, merge when `gate` is green.

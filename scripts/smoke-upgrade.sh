@@ -37,12 +37,13 @@ sign_in() {
 }
 
 people=(ada lena rosa mei)
-# Versions before 0.1.0 have no goals, employee files, job openings, or custom fields.
+# Versions before 0.1.0 have no goals, employee files, job openings, custom fields, or imports.
 goals=
 files=
 job=
 custom_field=
 custom_table=
+imports=
 # snapshot <folder> keeps what each person gets for the same requests, also what is refused.
 snapshot() {
 	local who id path n
@@ -69,6 +70,7 @@ snapshot() {
 			[ -z "$goals" ] || printf '%s\n' /api/serenehr/1/goals/shared "/api/v1/performance/employees/$mei/goals/$goals/aggregate"
 			[ -z "$files" ] || printf '%s\n' /api/serenehr/1/file-categories
 			[ -z "$job" ] || printf '%s\n' /api/serenehr/1/jobs{,"/$job"} /api/serenehr/1/careers-settings /api/v1/applicant_tracking/{jobs,hiring_leads,locations}
+			[ -z "$imports" ] || printf '%s\n' /api/serenehr/1/imports
 			[ -z "$custom_field" ] || printf '%s\n' /api/serenehr/1/custom-fields /api/serenehr/1/custom-tables /api/v1/hris/custom-fields /api/v1/hris/custom-tables
 		} >"$1/$who/paths"
 		n=0
@@ -226,6 +228,7 @@ set_custom() {
 	api ada POST "/api/v1/employees/$mei/tables/$custom_table" '{"certificate":"First aid"}' >/dev/null
 }
 [ ! -d "$work/old/internal/customfields" ] || set_custom
+[ ! -d "$work/old/internal/imports" ] || imports=yes
 token=$(api mei POST /api/serenehr/1/tokens '{"name":"Script"}' | jq -r .token)
 
 snapshot "$work/before"

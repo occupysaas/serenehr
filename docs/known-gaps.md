@@ -61,3 +61,8 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | H1 | The kind of employment is a text that isn't translated on the careers page. | Write it in the language of the opening. |
 | H1 | When someone joins or leaves a hiring team, the log names them, but not the opening. | The opening shows who is on its team now. |
 | E3 | Custom table rows aren't columns in single-row employee reports yet; standalone custom fields are. | Read custom tables on the employee profile or via `/api/v1/employees/{id}/tables/{table}`. |
+| I1 | Excel files can't be imported. | Save the sheet as CSV. |
+| I1 | A file has one line for each person. Earlier jobs and pay, custom tables, time off and files can't be imported. | Add earlier rows on the profile or with the API. I3 adds time off and files. |
+| I1 | The import wasn't tried with a real export from BambooHR. | Look at the preview. I4 tries it. |
+| I1 | An import can't be undone, and it can't empty a field. | Make a [backup](backup.md) before, and correct people on their profile. |
+| I1 | While an import runs, saving someone who is in the file waits until it is over. | Import large files when few people are working. |
