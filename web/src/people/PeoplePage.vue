@@ -56,7 +56,12 @@ function added(id: string) {
 </script>
 
 <template>
-  <PageHeader :title="t('people.title')"><AppButton v-if="session.can('employees.add')" variant="primary" @click="adding = true">{{ t('people.add') }}</AppButton></PageHeader>
+  <PageHeader :title="t('people.title')">
+    <template v-if="session.can('employees.add')">
+      <AppButton to="/people/import">{{ t('imports.open') }}</AppButton>
+      <AppButton variant="primary" @click="adding = true">{{ t('people.add') }}</AppButton>
+    </template>
+  </PageHeader>
   <form role="search" class="max-w-3xl" @submit.prevent="list.restart()">
     <FormRow>
       <FormField :label="t('people.search')"><TextInput v-model="name" type="search" autocomplete="off" /></FormField>

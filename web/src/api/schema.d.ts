@@ -1507,6 +1507,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last 100 imports of people from files, newest first. */
+        get: operations["list-imports"];
+        put?: never;
+        /** Adds and changes people from a file, exactly as the preview said. The file isn't kept. */
+        post: operations["import-people"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/imports/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reads the columns of a file, and suggests what they are. */
+        post: operations["read-import-columns"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What importing a file would do. It changes nothing. */
+        post: operations["preview-import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applicant_tracking/hiring_leads": {
         parameters: {
             query?: never;
@@ -3842,6 +3894,92 @@ export interface components {
         };
         NotificationSettings: {
             reminders: boolean;
+        };
+        ImportChoices: {
+            /** @description What each column is matched with: the name of a field, jobDate, payDate, statusDate or manager. Empty leaves it out. */
+            columns: string[];
+            /**
+             * @description How dates are written. Empty is to find out.
+             * @enum {string}
+             */
+            dates?: "" | "ymd" | "dmy" | "mdy";
+            /**
+             * @description What comes before the cents. Empty is to find out.
+             * @enum {string}
+             */
+            decimal?: "" | "." | ",";
+            /** @description When changes to job, pay and status count from if the file doesn't say. Empty is today. */
+            day?: string;
+            /** @description What to do with choices that the company doesn't have, by field and value. */
+            values?: {
+                [key: string]: {
+                    [key: string]: {
+                        /** @description The choice to use instead. */
+                        use?: string;
+                        /** @description Adds it to the list. */
+                        add?: boolean;
+                        /** @description Whoever has this new employment status doesn't work here anymore. */
+                        ends?: boolean;
+                    };
+                };
+            };
+            /** @description Adds new people who have the name of someone who is already here. */
+            sameName?: boolean;
+            /** @description The digest of the preview that the person saw. An import needs it. */
+            seen?: string;
+        };
+        ImportProblem: {
+            field: string;
+            code: string;
+            value: string;
+        };
+        ImportPerson: {
+            line: number;
+            name: string;
+            /** @enum {string} */
+            what: "added" | "changed" | "same" | "leftOut";
+            changes: {
+                field: string;
+                from: string | null;
+                to: string | null;
+            }[];
+            problems: components["schemas"]["ImportProblem"][];
+            /** @description The line of someone who is left out. */
+            cells?: string[];
+        };
+        ImportResult: {
+            added: number;
+            changed: number;
+            same: number;
+            leftOut: number;
+            people: components["schemas"]["ImportPerson"][];
+            unclear: {
+                /** @enum {string} */
+                what: "choice" | "dates" | "decimal";
+                field: string;
+                value: string;
+                people: number;
+            }[];
+            digest: string;
+        };
+        ImportColumns: {
+            columns: {
+                name: string;
+                /** @description Up to three values from the file. */
+                values: string[];
+            }[];
+            suggestions: string[];
+            fields: {
+                name: string;
+                label?: string;
+                type: string;
+                options: string[];
+                /** @description Whether the options are the company's own. */
+                own: boolean;
+            }[];
+            people: number;
+            /** @description Whether the person may add to the company's lists. */
+            canAdd: boolean;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -10335,6 +10473,296 @@ export interface operations {
             };
             /** @description Error */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The imports. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        imports: {
+                            id: string;
+                            /** Format: date-time */
+                            at: string;
+                            by: string | null;
+                            added: number;
+                            changed: number;
+                            same: number;
+                            leftOut: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "import-people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people.
+                     */
+                    file: string;
+                    choices: components["schemas"]["ImportChoices"];
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description The file or a choice is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Another import is running, or something changed since the preview. The new preview is in result. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            message: string;
+                        };
+                        result?: components["schemas"]["ImportResult"];
+                    };
+                };
+            };
+            /** @description The file is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It takes too long. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "read-import-columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The columns. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportColumns"];
+                };
+            };
+            /** @description The file or a choice is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "preview-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people.
+                     */
+                    file: string;
+                    choices: components["schemas"]["ImportChoices"];
+                };
+            };
+        };
+        responses: {
+            /** @description What it would do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description The file or a choice is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Another import is running. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It takes too long. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

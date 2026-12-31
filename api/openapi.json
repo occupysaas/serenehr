@@ -6888,6 +6888,390 @@
         }
       }
     },
+    "/api/serenehr/1/imports": {
+      "get": {
+        "operationId": "list-imports",
+        "summary": "The last 100 imports of people from files, newest first.",
+        "responses": {
+          "200": {
+            "description": "The imports.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "imports"
+                  ],
+                  "properties": {
+                    "imports": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "at",
+                          "by",
+                          "added",
+                          "changed",
+                          "same",
+                          "leftOut"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "added": {
+                            "type": "integer"
+                          },
+                          "changed": {
+                            "type": "integer"
+                          },
+                          "same": {
+                            "type": "integer"
+                          },
+                          "leftOut": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "import-people",
+        "summary": "Adds and changes people from a file, exactly as the preview said. The file isn't kept.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "choices"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people."
+                  },
+                  "choices": {
+                    "$ref": "#/components/schemas/ImportChoices"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The file or a choice is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another import is running, or something changed since the preview. The new preview is in result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "message"
+                      ],
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "result": {
+                      "$ref": "#/components/schemas/ImportResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "It takes too long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/columns": {
+      "post": {
+        "operationId": "read-import-columns",
+        "summary": "Reads the columns of a file, and suggests what they are.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The columns.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportColumns"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The file or a choice is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/preview": {
+      "post": {
+        "operationId": "preview-import",
+        "summary": "What importing a file would do. It changes nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "choices"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people."
+                  },
+                  "choices": {
+                    "$ref": "#/components/schemas/ImportChoices"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it would do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The file or a choice is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another import is running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "It takes too long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/applicant_tracking/hiring_leads": {
       "get": {
         "operationId": "get-hiring-leads",
@@ -19972,6 +20356,309 @@
         "properties": {
           "reminders": {
             "type": "boolean"
+          }
+        }
+      },
+      "ImportChoices": {
+        "type": "object",
+        "required": [
+          "columns"
+        ],
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What each column is matched with: the name of a field, jobDate, payDate, statusDate or manager. Empty leaves it out."
+          },
+          "dates": {
+            "type": "string",
+            "enum": [
+              "",
+              "ymd",
+              "dmy",
+              "mdy"
+            ],
+            "description": "How dates are written. Empty is to find out."
+          },
+          "decimal": {
+            "type": "string",
+            "enum": [
+              "",
+              ".",
+              ","
+            ],
+            "description": "What comes before the cents. Empty is to find out."
+          },
+          "day": {
+            "type": "string",
+            "description": "When changes to job, pay and status count from if the file doesn't say. Empty is today."
+          },
+          "values": {
+            "type": "object",
+            "description": "What to do with choices that the company doesn't have, by field and value.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "use": {
+                    "type": "string",
+                    "description": "The choice to use instead."
+                  },
+                  "add": {
+                    "type": "boolean",
+                    "description": "Adds it to the list."
+                  },
+                  "ends": {
+                    "type": "boolean",
+                    "description": "Whoever has this new employment status doesn't work here anymore."
+                  }
+                }
+              }
+            }
+          },
+          "sameName": {
+            "type": "boolean",
+            "description": "Adds new people who have the name of someone who is already here."
+          },
+          "seen": {
+            "type": "string",
+            "description": "The digest of the preview that the person saw. An import needs it."
+          }
+        }
+      },
+      "ImportProblem": {
+        "type": "object",
+        "required": [
+          "field",
+          "code",
+          "value"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportPerson": {
+        "type": "object",
+        "required": [
+          "line",
+          "name",
+          "what",
+          "changes",
+          "problems"
+        ],
+        "properties": {
+          "line": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string",
+            "enum": [
+              "added",
+              "changed",
+              "same",
+              "leftOut"
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "to": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportProblem"
+            }
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The line of someone who is left out."
+          }
+        }
+      },
+      "ImportResult": {
+        "type": "object",
+        "required": [
+          "added",
+          "changed",
+          "same",
+          "leftOut",
+          "people",
+          "unclear",
+          "digest"
+        ],
+        "properties": {
+          "added": {
+            "type": "integer"
+          },
+          "changed": {
+            "type": "integer"
+          },
+          "same": {
+            "type": "integer"
+          },
+          "leftOut": {
+            "type": "integer"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportPerson"
+            }
+          },
+          "unclear": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "what",
+                "field",
+                "value",
+                "people"
+              ],
+              "properties": {
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "choice",
+                    "dates",
+                    "decimal"
+                  ]
+                },
+                "field": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "digest": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportColumns": {
+        "type": "object",
+        "required": [
+          "columns",
+          "suggestions",
+          "fields",
+          "people",
+          "canAdd"
+        ],
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "values"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Up to three values from the file."
+                }
+              }
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "type",
+                "options",
+                "own"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "own": {
+                  "type": "boolean",
+                  "description": "Whether the options are the company's own."
+                }
+              }
+            }
+          },
+          "people": {
+            "type": "integer"
+          },
+          "canAdd": {
+            "type": "boolean",
+            "description": "Whether the person may add to the company's lists."
           }
         }
       },

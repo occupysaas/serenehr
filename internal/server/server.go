@@ -24,6 +24,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/goals"
 	"github.com/occupysaas/serenehr/internal/history"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/imports"
 	"github.com/occupysaas/serenehr/internal/jobs"
 	"github.com/occupysaas/serenehr/internal/mail"
 	"github.com/occupysaas/serenehr/internal/notifications"
@@ -133,7 +134,9 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&customfields.Service{DB: c.DB}).Routes(mux, as)
 	rows := &history.Service{DB: c.DB, Company: c.Company}
 	rows.Routes(mux, as)
-	(&employees.Service{DB: c.DB, History: rows, Company: c.Company}).Routes(mux, as)
+	staff := &employees.Service{DB: c.DB, History: rows, Company: c.Company}
+	staff.Routes(mux, as)
+	(&imports.Service{DB: c.DB, Employees: staff}).Routes(mux, as)
 	(&audit.Service{DB: c.DB}).Routes(mux, as)
 	(&calendar.Service{DB: c.DB}).Routes(mux, as)
 	(&timeoff.Service{DB: c.DB, Company: c.Company}).Routes(mux, as)

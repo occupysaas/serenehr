@@ -5,7 +5,6 @@ package employees
 import (
 	"context"
 	"errors"
-	"fmt"
 	"maps"
 	"net/http"
 	"slices"
@@ -483,46 +482,11 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	missing := map[string]string{}
-	for _, name := range []string{"firstName", "lastName"} {
-		if value, ok := body[name].(string); !ok || strings.TrimSpace(value) == "" {
-			missing[name] = "It is missing."
-		}
-	}
-	if len(missing) > 0 {
-		return httpapi.Invalid(missing)
-	}
-	// Nobody has this employee in their department or below them yet, so only access to
-	// everyone counts. The name is always needed.
-	c, err := readChange(r.Context(), s.DB, v, s.defaultCurrency(), 0, body, func(f *fields.Field) bool {
-		return f.Required && f.Table == nil && !f.Custom || v.Field(0, f) == access.Edit
-	})
-	if err != nil {
-		return err
-	}
-	places := make([]string, len(c.columns))
-	for i := range places {
-		places[i] = "$" + strconv.Itoa(i+1)
-	}
 	var id int64
-	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		err := tx.QueryRow(r.Context(), fmt.Sprintf("INSERT INTO employees (%s) VALUES (%s) RETURNING id",
-			strings.Join(c.columns, ", "), strings.Join(places, ", ")), c.values...).Scan(&id)
-		if err != nil {
-			return taken(err)
-		}
-		if err := SetCustom(r.Context(), tx, id, c.custom); err != nil {
-			return err
-		}
-		dates := map[string]string{}
-		if c.hireDate != nil {
-			for _, t := range fields.Tables {
-				dates[t.Name] = *c.hireDate
-			}
-		}
-		return s.addRows(r.Context(), tx, id, c, dates, v.Today)
-	})
-	if err != nil {
+	if err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		id, err = s.Add(r.Context(), tx, v, body, nil)
+		return err
+	}); err != nil {
 		return err
 	}
 	text := strconv.FormatInt(id, 10)
@@ -536,34 +500,13 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err != nil {
 		return err
 	}
-	record, err := s.one(r, v, []*fields.Field{v.Catalog.Find("hireDate")})
+	record, err := s.one(r, v, nil)
 	if err != nil {
 		return err
 	}
-	c, err := readChange(r.Context(), s.DB, v, s.defaultCurrency(), record.ID, body, func(f *fields.Field) bool { return record.Can(f) == access.Edit })
-	if err != nil {
-		return err
-	}
-	if len(c.columns) == 0 && len(c.rows) == 0 && len(c.custom) == 0 {
-		return httpapi.Fail(http.StatusBadRequest, "There is nothing to change.")
-	}
-	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		if len(c.columns) > 0 {
-			if err := Set(r.Context(), tx, record.ID, c.columns, c.values); err != nil {
-				return err
-			}
-		}
-		if err := SetCustom(r.Context(), tx, record.ID, c.custom); err != nil {
-			return err
-		}
-		dates := map[string]string{}
-		// The status starts with the hire date only if that changes too.
-		if was := record.Values["hireDate"]; c.hireDate != nil && (was == nil || *was != *c.hireDate) {
-			dates["employmentStatus"] = *c.hireDate
-		}
-		return s.addRows(r.Context(), tx, record.ID, c, dates, v.Today)
-	})
-	if err != nil {
+	if err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		return s.Change(r.Context(), tx, v, record.ID, body, nil)
+	}); err != nil {
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]string{"id": strconv.FormatInt(record.ID, 10)})
