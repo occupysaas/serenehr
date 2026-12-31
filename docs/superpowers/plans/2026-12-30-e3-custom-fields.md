@@ -4,7 +4,7 @@ Based on [2026-12-30-e3-custom-fields-design.md](../specs/2026-12-30-e3-custom-f
 
 ## Steps
 
-1. **Migration (`internal/store/migrations/0015_custom_fields.sql`)**
+1. **Migration (`internal/store/migrations/0019_custom_fields.sql`)**
    - Sequence `custom_field_id_seq START WITH 10000`.
    - Tables `custom_fields`, `custom_field_values`, `custom_tables` (`kind IN ('grid', 'history')`), `custom_table_fields`, `custom_table_rows`.
    - Case-insensitive unique indexes covering archived rows so IDs and `custom_*` names are never reused.

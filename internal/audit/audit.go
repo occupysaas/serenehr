@@ -1,5 +1,5 @@
 // Package audit shows the log of who changed what and who opened sensitive fields. The
-// database writes the changes itself: see migration 0008 and 0015.
+// database writes the changes itself: see migration 0008 and 0019.
 package audit
 
 import (
@@ -38,6 +38,7 @@ var subjects = map[string]string{
 	"employee_files": "employeeFile", "employee_file_categories": "fileCategory",
 	"job_openings": "job", "job_teams": "jobTeam",
 	"custom_fields": "customField", "custom_tables": "customTable", "custom_table_fields": "customTableField",
+	"notification_preferences": "notificationPreferences",
 }
 
 // other are columns that aren't fields of an employee and are worth telling.
@@ -54,6 +55,7 @@ var other = map[string]string{
 	"internal_code": "internalCode", "questions": "questions", "lead_id": "lead", "opening_id": "jobTeam", "active_on": "lastActive", "deleted_at": "deleted",
 	"careers": "careers", "company_name": "companyName", "careers_email": "careersEmail",
 	"position": "order", "sort_direction": "sortOrder", "section_group": "group",
+	"reminders": "reminders", "language": "language",
 }
 
 // names turns columns into the names that the interface knows. Custom field names (custom_*)

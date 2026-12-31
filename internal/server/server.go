@@ -25,6 +25,8 @@ import (
 	"github.com/occupysaas/serenehr/internal/history"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 	"github.com/occupysaas/serenehr/internal/jobs"
+	"github.com/occupysaas/serenehr/internal/mail"
+	"github.com/occupysaas/serenehr/internal/notifications"
 	"github.com/occupysaas/serenehr/internal/reports"
 	"github.com/occupysaas/serenehr/internal/requests"
 	"github.com/occupysaas/serenehr/internal/timeoff"
@@ -43,6 +45,8 @@ type Config struct {
 	Proxies []netip.Prefix
 	// Company has the time zone and currency. Without it they are UTC and USD.
 	Company *company.Company
+	// Mail sends notification emails when SMTP is configured.
+	Mail *mail.Sender
 }
 
 // New returns the handler for the whole site.
@@ -141,6 +145,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&reports.Service{DB: c.DB}).Routes(mux, as)
 	(&goals.Service{DB: c.DB}).Routes(mux, as)
 	(&jobs.Service{DB: c.DB, Company: c.Company, Origin: origin}).Routes(mux, as)
+	(&notifications.Service{DB: c.DB, Company: c.Company, Mail: c.Mail, Site: c.URL}).Routes(mux, as)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}

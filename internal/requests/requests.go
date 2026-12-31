@@ -24,6 +24,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/employees"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/notifications"
 )
 
 // kind is what the approvals call these requests.
@@ -332,6 +333,11 @@ func (s *Service) ask(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee
 		}
 	}
 	if len(wanted) == 0 {
+		if old != nil {
+			if err := notifications.OnApprovalCancelled(ctx, tx, old.id); err != nil {
+				return nil, err
+			}
+		}
 		return asked, nil
 	}
 	id, err := approvals.Start(ctx, tx, kind, employee, v.User.ID)
@@ -342,7 +348,14 @@ func (s *Service) ask(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee
 	if err != nil {
 		return nil, err
 	}
-	_, err = tx.Exec(ctx, "INSERT INTO change_requests (approval_id, employee_id, fields, note) VALUES ($1, $2, $3::text::jsonb, $4)", id, employee, string(text), cmp.Or(note, new(string)))
+	if _, err = tx.Exec(ctx, "INSERT INTO change_requests (approval_id, employee_id, fields, note) VALUES ($1, $2, $3::text::jsonb, $4)", id, employee, string(text), cmp.Or(note, new(string))); err != nil {
+		return nil, err
+	}
+	if old != nil {
+		err = notifications.OnReplaced(ctx, tx, old.id, id, kind, id, "/approvals", v.Today)
+	} else {
+		err = notifications.OnApprovalStarted(ctx, tx, id, kind, id, "/approvals", v.Today)
+	}
 	return asked, err
 }
 
@@ -614,7 +627,10 @@ func (s *Service) decide(w http.ResponseWriter, r *http.Request, v *access.Viewe
 			if employee != v.Employee {
 				return httpapi.Fail(http.StatusForbidden, "Only the person can take this request back.")
 			}
-			return approvals.Cancel(ctx, tx, id)
+			if err := approvals.Cancel(ctx, tx, id); err != nil {
+				return err
+			}
+			return notifications.OnApprovalCancelled(ctx, tx, id)
 		case "refused":
 			if body.Note == "" {
 				return httpapi.Invalid(map[string]string{"note": "Say why it is refused."})
@@ -624,16 +640,21 @@ func (s *Service) decide(w http.ResponseWriter, r *http.Request, v *access.Viewe
 			return httpapi.Invalid(map[string]string{"status": "It must be approved, refused or cancelled."})
 		}
 		state, err := approvals.Decide(ctx, tx, people, id, v.User.ID, body.Status == "approved", body.Note)
-		if err != nil || state != approvals.Approved {
+		if err != nil {
 			return err
 		}
-		err = write(ctx, tx, v.Catalog, employee, all[0].fields)
-		// 409 is for a request that is over. This one still waits.
-		var problem *httpapi.Error
-		if errors.As(err, &problem) && len(problem.Fields) > 0 {
-			return httpapi.Invalid(problem.Fields)
+		if state == approvals.Approved {
+			err = write(ctx, tx, v.Catalog, employee, all[0].fields)
+			// 409 is for a request that is over. This one still waits.
+			var problem *httpapi.Error
+			if errors.As(err, &problem) && len(problem.Fields) > 0 {
+				return httpapi.Invalid(problem.Fields)
+			}
+			if err != nil {
+				return err
+			}
 		}
-		return err
+		return notifications.OnDecisionStep(ctx, tx, id, kind, id, state, employee, "/people?employee="+strconv.FormatInt(employee, 10), "/approvals", v.Today)
 	}); err != nil {
 		return err
 	}

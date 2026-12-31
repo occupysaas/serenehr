@@ -47,6 +47,7 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     ...navigation,
+    { path: '/notifications', meta: { title: 'notifications.title' }, component: () => import('./notifications/NotificationsPage.vue') },
     { path: '/account', meta: { title: 'account.title' }, component: () => import('./pages/AccountPage.vue') },
     { path: '/sign-in', meta: { title: 'signIn.title', public: true }, component: SignInPage },
     { path: '/:path(.*)*', meta: { title: 'notFound.title' }, component: NotFoundPage },

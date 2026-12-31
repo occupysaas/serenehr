@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
+import { api } from '../api/client'
 import { i18n, languages, loadLanguage, matchLocale, type Locale } from '../i18n'
 
 const KEY = 'serenehr.locale'
@@ -39,7 +40,7 @@ export const useLocaleStore = defineStore('locale', () => {
     }
   }
 
-  async function choose(code: Locale) {
+  async function choose(code: Locale, sync = false) {
     const id = ++request
     failed.value = false
     try {
@@ -55,7 +56,18 @@ export const useLocaleStore = defineStore('locale', () => {
     } catch {
       // The choice still holds until the page closes.
     }
+    if (sync) {
+      void api.PUT('/api/serenehr/1/notification-preferences', { body: { language: code } }).catch(() => undefined)
+    }
   }
 
-  return { locale, choose, start, failed }
+  async function syncOnSignIn() {
+    const reply = await api.GET('/api/serenehr/1/notification-preferences').catch(() => undefined)
+    const serverLang = reply?.data?.language
+    if (serverLang && languages.some((l) => l.code === serverLang) && serverLang !== locale.value) {
+      await choose(serverLang as Locale, false)
+    }
+  }
+
+  return { locale, choose, start, failed, syncOnSignIn }
 })

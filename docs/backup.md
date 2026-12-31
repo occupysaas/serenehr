@@ -68,6 +68,8 @@ echo COMPOSE_PROJECT_NAME=serenehr-try >> .env
 echo SERENEHR_PORT=8081 >> .env
 ```
 
+Leave the mail server settings (`SERENEHR_SMTP_*`) out of the copy's `.env`, so a restored copy doesn't send real reminder emails to people.
+
 Then restore as above, and look around at <http://127.0.0.1:8081>. To delete the copy:
 
 ```bash

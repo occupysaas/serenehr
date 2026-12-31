@@ -17,6 +17,7 @@ const paths = {
   up: 'M5 15l7-7 7 7',
   down: 'M5 9l7 7 7-7',
   search: 'M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5',
+  bell: 'M12 3v2M7 10a5 5 0 0 1 10 0v5l2 2H5l2-2zM10 19a2 2 0 0 0 4 0',
 }
 export type IconName = keyof typeof paths
 // These point along the line of text, so they turn around in Hebrew.

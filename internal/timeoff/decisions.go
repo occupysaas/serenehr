@@ -11,6 +11,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/approvals"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/notifications"
 )
 
 // hiddenRequest is the answer about a request that someone has nothing to do with. Only
@@ -124,7 +125,9 @@ func (s *Service) answer(ctx context.Context, tx pgx.Tx, v *access.Viewer, q *Re
 	}
 	switch state {
 	case approvals.Refused:
-		return setState(ctx, tx, q.ID, denied, v.User.ID)
+		if err := setState(ctx, tx, q.ID, denied, v.User.ID); err != nil {
+			return err
+		}
 	case approvals.Approved:
 		if err := s.check(ctx, tx, approving(q)); err != nil {
 			return err
@@ -132,9 +135,11 @@ func (s *Service) answer(ctx context.Context, tx pgx.Tx, v *access.Viewer, q *Re
 		if err := setState(ctx, tx, q.ID, approved, v.User.ID); err != nil {
 			return err
 		}
-		return s.becomeApproved(ctx, tx, q.ID, q.Replaces, v.User.ID)
+		if err := s.becomeApproved(ctx, tx, q.ID, q.Replaces, v.User.ID); err != nil {
+			return err
+		}
 	}
-	return nil
+	return notifications.OnDecisionStep(ctx, tx, *q.Approval, "timeOff", q.ID, state, q.Employee, "/time-off", "/approvals", v.Today)
 }
 
 // approving is the plan of a request that waits. Its days keep what they cost, whatever became
