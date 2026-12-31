@@ -11,6 +11,7 @@ import TabPanel from '../ui/TabPanel.vue'
 import { useTabs } from '../ui/tabs'
 import GoalList from '../goals/GoalList.vue'
 import TimeOffBalances from '../timeoff/TimeOffBalances.vue'
+import EmployeeFiles from '../files/EmployeeFiles.vue'
 import AskedChanges from './AskedChanges.vue'
 import AccountDialog from './AccountDialog.vue'
 import FieldsDialog from './FieldsDialog.vue'
@@ -55,7 +56,13 @@ const work = computed(() => ['jobTitle', 'department', 'location'].map(value).fi
 const groups = { personal: ['name', 'contact', 'address', 'personal'], job: ['employment'] } as const
 const inGroup = (group: string) => profile.value?.fields.filter((f) => f.group === group && f.name !== 'photoUrl') ?? []
 const tab = ref('personal')
-useTabs(() => [{ key: 'personal', label: t('people.personal') }, { key: 'job', label: t('people.job') }, ...(profile.value?.canSeeTimeOff ? [{ key: 'timeOff', label: t('timeOff.title') }] : []), ...(profile.value?.canSeeGoals ? [{ key: 'goals', label: t('goals.title') }] : [])], tab)
+useTabs(() => [
+  { key: 'personal', label: t('people.personal') },
+  { key: 'job', label: t('people.job') },
+  ...(profile.value?.canSeeTimeOff ? [{ key: 'timeOff', label: t('timeOff.title') }] : []),
+  ...(profile.value?.canSeeGoals ? [{ key: 'goals', label: t('goals.title') }] : []),
+  ...(profile.value?.canSeeFiles ? [{ key: 'files', label: t('files.title') }] : []),
+], tab)
 
 const asked = computed(() => (request.value?.state === 'pending' ? Object.fromEntries(request.value.fields.map((f) => [f.name, f.asked])) : {}))
 // That something was approved shows in the values, so it is only news with an answer.
@@ -114,6 +121,7 @@ function saved() {
       </TabPanel>
       <TabPanel v-if="profile.canSeeTimeOff" tab="timeOff" class="pt-4"><TimeOffBalances :employee="profile.id" /></TabPanel>
       <TabPanel v-if="profile.canSeeGoals" tab="goals" class="pt-4"><GoalList :employee="profile.id" /></TabPanel>
+      <TabPanel v-if="profile.canSeeFiles" tab="files" class="pt-4"><EmployeeFiles :employee="profile.id" /></TabPanel>
       <FieldsDialog v-model:open="editing" :title="t(`group.${group}`)" :fields="editable" :employee="profile.id" :asked="asked" :note="request?.state === 'pending' ? request.note : ''" @saved="savedFields" />
       <PhotoDialog v-if="photo?.editable" v-model:open="changingPhoto" :employee="profile.id" :has="!!photo.value" @saved="saved" />
       <AccountDialog v-if="profile.canSetAccount" v-model:open="linking" :employee="profile.id" :email="profile.account?.email ?? ''" :suggested="value('workEmail')" @saved="saved" />

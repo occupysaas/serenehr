@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -35,11 +36,18 @@ const (
 	ManageLists    = "lists.manage"
 	ManageHolidays = "holidays.manage"
 	ManageTimeOff  = "timeoff.manage"
+	ManageFiles    = "files.manage"
 	ViewLog        = "log.view"
 )
 
 // Permissions lists them, for the page about roles.
-var Permissions = []string{AddEmployees, ManageLists, ManageHolidays, ManageTimeOff, ViewLog}
+var Permissions = []string{AddEmployees, ManageLists, ManageHolidays, ManageTimeOff, ManageFiles, ViewLog}
+
+// FileCategoryPrefix marks a role_access field name that grants access to one file category.
+const FileCategoryPrefix = "fileCategory:"
+
+// FileCategoryField is the role_access field key for a file category.
+func FileCategoryField(id int64) string { return FileCategoryPrefix + strconv.FormatInt(id, 10) }
 
 // Scopes are the employees that access can be for: oneself, who reports to the person,
 // everyone below, the person's department, or everyone.
@@ -257,8 +265,101 @@ func (v *Viewer) SeesOthers() bool {
 	return false
 }
 
+// Active says whether the viewer is currently employed (or has no employee record).
+func (v *Viewer) Active() bool { return v.active }
+
 // WorksHere says whether the viewer is one of the people that the directory is for.
 func (v *Viewer) WorksHere() bool { return v.User.Administrator || v.Employee != 0 && v.active }
+
+// FileCategory says what the viewer may do with an employee's files in one category.
+// Medical categories are excluded from wildcard '*' grants and require an explicit
+// grant for that category (or administrator status). People who left or haven't started
+// yet follow the same Away() rule as FieldHere: they see only their own, and change nothing.
+func (v *Viewer) FileCategory(employee, categoryID int64, isMedical bool) Level {
+	if v.User.Administrator {
+		return Edit
+	}
+	if v.Away() && employee != v.Employee {
+		return None
+	}
+	key := FileCategoryField(categoryID)
+	level := None
+	for scope, granted := range v.grants {
+		if !v.in(scope, employee) {
+			continue
+		}
+		level = max(level, granted[key])
+		if !isMedical {
+			level = max(level, granted["*"])
+		}
+	}
+	if level == Ask {
+		level = View
+	}
+	if v.Away() {
+		level = min(View, level)
+	}
+	return level
+}
+
+// HasExplicitFileCategory says whether the viewer has any active role grant naming categoryID directly.
+func (v *Viewer) HasExplicitFileCategory(categoryID int64) bool {
+	if v.User.Administrator {
+		return true
+	}
+	key := FileCategoryField(categoryID)
+	if v.Away() {
+		return v.grants["self"][key] >= View
+	}
+	for _, granted := range v.grants {
+		if granted[key] >= View {
+			return true
+		}
+	}
+	return false
+}
+
+// MedicalCategoryAccess reports which employees' log entries for a medical category the viewer
+// may see: everyone=true allows all employees; otherwise only employees in allowed.
+func (v *Viewer) MedicalCategoryAccess(categoryID int64) (everyone bool, allowed []int64) {
+	if v.User.Administrator {
+		return true, nil
+	}
+	key := FileCategoryField(categoryID)
+	if v.Away() {
+		if v.Employee != 0 && v.FileCategory(v.Employee, categoryID, true) >= View {
+			return false, []int64{v.Employee}
+		}
+		return false, nil
+	}
+	if v.grants["everyone"][key] >= View {
+		return true, nil
+	}
+	seen := map[int64]bool{}
+	for scope, granted := range v.grants {
+		if granted[key] < View {
+			continue
+		}
+		if scope == "self" {
+			if v.Employee != 0 {
+				seen[v.Employee] = true
+			}
+			continue
+		}
+		for id := range v.people[scope] {
+			seen[id] = true
+		}
+	}
+	if len(seen) == 0 {
+		return false, nil
+	}
+	ids := make([]int64, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return false, ids
+}
 
 // May says whether the viewer has a permission that isn't about a field.
 func (v *Viewer) May(permission string) bool {

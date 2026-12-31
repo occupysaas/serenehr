@@ -33,6 +33,7 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/reports', meta: { title: 'reports.title', others: true }, component: () => import('./reports/ReportsPage.vue') },
   { path: '/approvals', meta: { title: 'approvals.title', count: true }, component: () => import('./approvals/ApprovalsPage.vue') },
   { path: '/time-off/policies', meta: { title: 'timeOff.policies', permission: 'timeoff.manage' }, component: () => import('./timeoff/PoliciesPage.vue') },
+  { path: '/file-categories', meta: { title: 'files.categoriesTitle', permission: 'files.manage' }, component: () => import('./files/FileCategoriesPage.vue') },
   { path: '/lists', meta: { title: 'lists.title', permission: 'lists.manage' }, component: () => import('./admin/ListsPage.vue') },
   { path: '/roles', meta: { title: 'roles.title', administrators: true }, component: () => import('./admin/RolesPage.vue') },
   { path: '/log', meta: { title: 'log.title', permission: 'log.view' }, component: () => import('./log/LogPage.vue') },

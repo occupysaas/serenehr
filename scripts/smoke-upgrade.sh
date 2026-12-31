@@ -37,8 +37,9 @@ sign_in() {
 }
 
 people=(ada lena rosa mei)
-# Versions before 0.1.0 have no goals.
+# Versions before 0.1.0 have no goals or employee files.
 goals=
+files=
 # snapshot <folder> keeps what each person gets for the same requests, also what is refused.
 snapshot() {
 	local who id path n
@@ -59,8 +60,10 @@ snapshot() {
 					"/api/v1/employees/$id/tables/"{jobInfo,compensation,employmentStatus} \
 					"/api/v1/employees/$id/time_off/calculator?end=2027-06-30" "/api/v1_1/employees/$id/time_off/policies"
 				[ -z "$goals" ] || printf '%s\n' "/api/serenehr/1/employees/$id/goals" "/api/v1/performance/employees/$id/goals?filter=status-all"
+				[ -z "$files" ] || printf '%s\n' "/api/serenehr/1/employees/$id/files" "/api/v1/employees/$id/files/view"
 			done
 			[ -z "$goals" ] || printf '%s\n' /api/serenehr/1/goals/shared "/api/v1/performance/employees/$mei/goals/$goals/aggregate"
+			[ -z "$files" ] || printf '%s\n' /api/serenehr/1/file-categories
 		} >"$1/$who/paths"
 		n=0
 		while read -r path; do
@@ -93,8 +96,13 @@ compare() {
 				def without_goals: if ($where | endswith("/1/roles")) and .roles then .roles[].access |= map(select(.field != "goals")) | .fields |= map(select(.name != "goals"))
 					elif ($where | contains("/1/log?")) and .results then .results |= map(select(.subject != "roleAccess" or (.fields // [] | length > 0 and all(endswith(".goals")) | not)))
 					else . end;
-				($before[0] | tojson | contains("goals")) as $had |
-				$before[0] | changes($after[0] | if $had then . else without_goals end) | "\($where) \(.)"'
+				# The upgrade adds the files.manage permission.
+				def without_files: if ($where | endswith("/1/roles")) or ($where | endswith("/1/access")) then
+					if .permissions then .permissions |= map(select(. != "files.manage")) else . end
+					else . end;
+				($before[0] | tojson | contains("goals")) as $had_goals |
+				($before[0] | tojson | contains("files.manage")) as $had_files |
+				$before[0] | changes($after[0] | (if $had_goals then . else without_goals end) | (if $had_files then . else without_files end)) | "\($where) \(.)"'
 		done <"$1/$who/paths"
 	done
 }
@@ -177,6 +185,15 @@ set_goal() {
 	api rosa POST "/api/v1/performance/employees/$mei/goals/$goals/comments" '{"text":"Good idea"}' >/dev/null
 }
 [ ! -d "$work/old/internal/goals" ] || set_goal
+set_file() {
+	local cat
+	cat=$(api ada GET /api/serenehr/1/file-categories | jq -r '.categories[] | select(.slug == "onboarding") | .id')
+	printf 'Offer letter for Mei\n' >"$work/offer.txt"
+	files=$(curl -sS --fail-with-body --max-time 60 -b "$work/ada.cookies" -c "$work/ada.cookies" \
+		-F "category=$cat" -F "fileName=Offer.txt" -F "share=yes" -F "file=@$work/offer.txt" \
+		"$site/api/serenehr/1/employees/$mei/files" | jq -r .id)
+}
+[ ! -d "$work/old/internal/files" ] || set_file
 token=$(api mei POST /api/serenehr/1/tokens '{"name":"Script"}' | jq -r .token)
 
 snapshot "$work/before"
@@ -204,6 +221,7 @@ keys=$(docker compose run --rm -T backup backup-key)
 SERENEHR_BACKUP_KEY=$(grep '^age1' <<<"$keys")
 export SERENEHR_BACKUP_KEY
 [ -n "$goals" ] || set_goal
+[ -n "$files" ] || set_file
 # Again, because using the token changed when it was last used.
 snapshot "$work/kept"
 docker compose stop serenehr
@@ -220,6 +238,8 @@ docker compose up -d --no-build
 healthy
 snapshot "$work/restored"
 same "$work/kept" "$work/restored"
+curl -sS --fail --max-time 60 -b "$work/mei.cookies" "$site/api/v1/employees/$mei/files/$files" | cmp -s "$work/offer.txt" - ||
+	{ echo "Restored employee file bytes differ"; exit 1; }
 if sql -c "DELETE FROM log" 2>"$work/refused"; then echo "The log can be changed"; exit 1; fi
 grep -q "can't be changed" "$work/refused"
 api mei POST /api/serenehr/1/tokens '{"name":"After"}' >/dev/null

@@ -1108,6 +1108,7 @@ func (e LogEntryAction) Valid() bool {
 // Defines values for Permission.
 const (
 	EmployeesAdd   Permission = "employees.add"
+	FilesManage    Permission = "files.manage"
 	HolidaysManage Permission = "holidays.manage"
 	ListsManage    Permission = "lists.manage"
 	LogView        Permission = "log.view"
@@ -1118,6 +1119,8 @@ const (
 func (e Permission) Valid() bool {
 	switch e {
 	case EmployeesAdd:
+		return true
+	case FilesManage:
 		return true
 	case HolidaysManage:
 		return true
@@ -2849,6 +2852,38 @@ type EmployeeCursorPaginationQueryObject struct {
 	Limit  *int    `json:"limit,omitempty"`
 }
 
+// EmployeeFileFolder defines model for EmployeeFileFolder.
+type EmployeeFileFolder struct {
+	Archived  bool               `json:"archived"`
+	CanEdit   bool               `json:"canEdit"`
+	CanUpload bool               `json:"canUpload"`
+	Files     []EmployeeFileItem `json:"files"`
+	Id        string             `json:"id"`
+	IsMedical bool               `json:"isMedical"`
+	Name      string             `json:"name"`
+	Slug      string             `json:"slug"`
+}
+
+// EmployeeFileItem defines model for EmployeeFileItem.
+type EmployeeFileItem struct {
+	CanEdit           bool      `json:"canEdit"`
+	CategoryId        string    `json:"categoryId"`
+	CreatedAt         time.Time `json:"createdAt"`
+	CreatedBy         string    `json:"createdBy"`
+	Id                string    `json:"id"`
+	Name              string    `json:"name"`
+	OriginalFileName  string    `json:"originalFileName"`
+	ShareWithEmployee bool      `json:"shareWithEmployee"`
+	Size              int       `json:"size"`
+}
+
+// EmployeeFilePatch defines model for EmployeeFilePatch.
+type EmployeeFilePatch struct {
+	CategoryId        *string `json:"categoryId,omitempty"`
+	Name              *string `json:"name,omitempty"`
+	ShareWithEmployee *bool   `json:"shareWithEmployee,omitempty"`
+}
+
 // EmployeeFileUpdate defines model for EmployeeFileUpdate.
 type EmployeeFileUpdate struct {
 	CategoryId         *int                                  `json:"categoryId,omitempty"`
@@ -2862,6 +2897,22 @@ type EmployeeFileUpdateShareWithEmployee string
 
 // EmployeeFileUpdateShareWithEmployees defines model for EmployeeFileUpdate.ShareWithEmployees.
 type EmployeeFileUpdateShareWithEmployees string
+
+// EmployeeFileUploaded defines model for EmployeeFileUploaded.
+type EmployeeFileUploaded struct {
+	CategoryId        string `json:"categoryId"`
+	Id                string `json:"id"`
+	Name              string `json:"name"`
+	OriginalFileName  string `json:"originalFileName"`
+	ShareWithEmployee bool   `json:"shareWithEmployee"`
+	Size              int    `json:"size"`
+}
+
+// EmployeeFilesResponse defines model for EmployeeFilesResponse.
+type EmployeeFilesResponse struct {
+	Categories []EmployeeFileFolder `json:"categories"`
+	EmployeeId string               `json:"employeeId"`
+}
 
 // EmployeeOptionalField defines model for EmployeeOptionalField.
 type EmployeeOptionalField string
@@ -2883,6 +2934,45 @@ type Error struct {
 		// Message For people, in English.
 		Message string `json:"message"`
 	} `json:"error"`
+}
+
+// FileCategory defines model for FileCategory.
+type FileCategory struct {
+	Archived  bool   `json:"archived"`
+	FileCount int    `json:"fileCount"`
+	Id        string `json:"id"`
+	IsMedical bool   `json:"isMedical"`
+	Name      string `json:"name"`
+	Slug      string `json:"slug"`
+}
+
+// FileCategoryCreate defines model for FileCategoryCreate.
+type FileCategoryCreate struct {
+	IsMedical *bool  `json:"isMedical,omitempty"`
+	Name      string `json:"name"`
+}
+
+// FileCategoryCreated defines model for FileCategoryCreated.
+type FileCategoryCreated struct {
+	Archived  bool   `json:"archived"`
+	Id        string `json:"id"`
+	IsMedical bool   `json:"isMedical"`
+	Name      string `json:"name"`
+	Slug      string `json:"slug"`
+}
+
+// FileCategoryList defines model for FileCategoryList.
+type FileCategoryList struct {
+	CanManage  bool           `json:"canManage"`
+	CanMedical bool           `json:"canMedical"`
+	Categories []FileCategory `json:"categories"`
+}
+
+// FileCategoryUpdate defines model for FileCategoryUpdate.
+type FileCategoryUpdate struct {
+	Archived  bool   `json:"archived"`
+	IsMedical *bool  `json:"isMedical,omitempty"`
+	Name      string `json:"name"`
 }
 
 // GetEmployeeResponse defines model for GetEmployeeResponse.
@@ -3723,6 +3813,7 @@ type PostNewEmployeeFileCategory = []string
 type Profile struct {
 	// Account Null unless the person can set it.
 	Account       *LinkedAccount `json:"account"`
+	CanSeeFiles   bool           `json:"canSeeFiles"`
 	CanSeeGoals   bool           `json:"canSeeGoals"`
 	CanSeeTimeOff bool           `json:"canSeeTimeOff"`
 	CanSetAccount bool           `json:"canSetAccount"`
@@ -3872,6 +3963,14 @@ type RoleField struct {
 	Name     string `json:"name"`
 }
 
+// RoleFileCategory defines model for RoleFileCategory.
+type RoleFileCategory struct {
+	Archived  bool   `json:"archived"`
+	Id        string `json:"id"`
+	IsMedical bool   `json:"isMedical"`
+	Name      string `json:"name"`
+}
+
 // RoleMember defines model for RoleMember.
 type RoleMember struct {
 	Email string `json:"email"`
@@ -3883,9 +3982,10 @@ type RoleMember struct {
 
 // Roles defines model for Roles.
 type Roles struct {
-	Fields      []RoleField  `json:"fields"`
-	Permissions []Permission `json:"permissions"`
-	Roles       []Role       `json:"roles"`
+	Fields         []RoleField        `json:"fields"`
+	FileCategories []RoleFileCategory `json:"fileCategories"`
+	Permissions    []Permission       `json:"permissions"`
+	Roles          []Role             `json:"roles"`
 }
 
 // SavedList defines model for SavedList.
@@ -4633,6 +4733,14 @@ type ChangeDetailsJSONBody struct {
 	Note *string `json:"note,omitempty"`
 }
 
+// UploadOwnEmployeeFileMultipartBody defines body for UploadOwnEmployeeFile for multipart/form-data ContentType.
+type UploadOwnEmployeeFileMultipartBody struct {
+	Category string             `json:"category"`
+	File     openapi_types.File `json:"file"`
+	FileName *string            `json:"fileName,omitempty"`
+	Share    *string            `json:"share,omitempty"`
+}
+
 // ListGoalsOfParams defines parameters for ListGoalsOf.
 type ListGoalsOfParams struct {
 	State *GoalState `form:"state,omitempty" json:"state,omitempty"`
@@ -5303,6 +5411,12 @@ type SetEmployeeAccountJSONRequestBody = AccountChoice
 // ChangeDetailsJSONRequestBody defines body for ChangeDetails for application/json ContentType.
 type ChangeDetailsJSONRequestBody ChangeDetailsJSONBody
 
+// UploadOwnEmployeeFileMultipartRequestBody defines body for UploadOwnEmployeeFile for multipart/form-data ContentType.
+type UploadOwnEmployeeFileMultipartRequestBody UploadOwnEmployeeFileMultipartBody
+
+// PatchEmployeeFileJSONRequestBody defines body for PatchEmployeeFile for application/json ContentType.
+type PatchEmployeeFileJSONRequestBody = EmployeeFilePatch
+
 // PreviewTimeOffJSONRequestBody defines body for PreviewTimeOff for application/json ContentType.
 type PreviewTimeOffJSONRequestBody = TimeOffPreviewRequest
 
@@ -5311,6 +5425,12 @@ type AddTimeOffHoursJSONRequestBody = TimeOffHours
 
 // PreviewTimeOffStartJSONRequestBody defines body for PreviewTimeOffStart for application/json ContentType.
 type PreviewTimeOffStartJSONRequestBody = TimeOffStart
+
+// CreateFileCategoryJSONRequestBody defines body for CreateFileCategory for application/json ContentType.
+type CreateFileCategoryJSONRequestBody = FileCategoryCreate
+
+// UpdateFileCategoryJSONRequestBody defines body for UpdateFileCategory for application/json ContentType.
+type UpdateFileCategoryJSONRequestBody = FileCategoryUpdate
 
 // ExportReportJSONRequestBody defines body for ExportReport for application/json ContentType.
 type ExportReportJSONRequestBody ExportReportJSONBody

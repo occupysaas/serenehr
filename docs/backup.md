@@ -1,8 +1,9 @@
 # Backups
 
-A backup is one encrypted file with the whole database: people, pay, time off, photos, accounts and
-the log. `backup.sh` and `restore.sh` come with each release, and are in `scripts/` here. Put them
-beside `compose.yaml` and run them there. After downloading them: `chmod +x backup.sh restore.sh`.
+A backup is one encrypted file with the whole database: people, pay, time off, photos, employee
+files, accounts and the log. Because employee files are kept in the database, backups grow with the
+files you keep. `backup.sh` and `restore.sh` come with each release, and are in `scripts/` here. Put
+them beside `compose.yaml` and run them there. After downloading them: `chmod +x backup.sh restore.sh`.
 
 ## Once: make a key
 

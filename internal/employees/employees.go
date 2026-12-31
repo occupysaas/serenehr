@@ -457,16 +457,41 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request, v *access.View
 		Required bool     `json:"required"`
 		Options  []string `json:"options"`
 	}
+	canSeeFiles := v.User.Administrator
+	if !canSeeFiles {
+		rows, err := s.DB.Query(r.Context(), `SELECT c.id, c.is_medical
+			FROM employee_file_categories c
+			WHERE NOT c.archived OR EXISTS (SELECT FROM employee_files f WHERE f.employee_id = $1 AND f.category_id = c.id)`, record.ID)
+		if err != nil {
+			return err
+		}
+		var cid int64
+		var isMed bool
+		if _, err := pgx.ForEachRow(rows, []any{&cid, &isMed}, func() error {
+			if v.FileCategory(record.ID, cid, isMed) >= access.View {
+				canSeeFiles = true
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		if !canSeeFiles && record.ID == v.Employee && v.Active() {
+			if err := s.DB.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM employee_files WHERE employee_id = $1 AND share_with_employee)", record.ID).Scan(&canSeeFiles); err != nil {
+				return err
+			}
+		}
+	}
 	answer := struct {
 		ID      string  `json:"id"`
 		Own     bool    `json:"own"`
 		Fields  []field `json:"fields"`
 		TimeOff bool    `json:"canSeeTimeOff"`
 		Goals   bool    `json:"canSeeGoals"`
+		Files   bool    `json:"canSeeFiles"`
 		// Account is only there for administrators, who can change it.
 		CanSetAccount bool     `json:"canSetAccount"`
 		Account       *account `json:"account"`
-	}{ID: strconv.FormatInt(record.ID, 10), Own: record.ID == v.Employee, Fields: []field{}, CanSetAccount: v.User.Administrator, TimeOff: v.Field(record.ID, fields.TimeOff) >= access.View, Goals: v.FieldHere(record.ID, fields.Goals) >= access.View}
+	}{ID: strconv.FormatInt(record.ID, 10), Own: record.ID == v.Employee, Fields: []field{}, CanSetAccount: v.User.Administrator, TimeOff: v.Field(record.ID, fields.TimeOff) >= access.View, Goals: v.FieldHere(record.ID, fields.Goals) >= access.View, Files: canSeeFiles}
 	for _, f := range fields.All {
 		if level := record.Can(f); level >= access.View {
 			answer.Fields = append(answer.Fields, field{f.Name, f.Group, f.Type, record.Values[f.Name], level == access.Edit, level == access.Ask, f.Required, append([]string{}, f.Options...)})
