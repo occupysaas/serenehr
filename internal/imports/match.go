@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -95,9 +96,14 @@ func suggestAmong(all []*fields.Field, header []string, earlier map[string]strin
 			}
 		}
 	}
+	// A name that is there twice, such as "Comment", doesn't say which one was which before.
+	times := map[string]int{}
+	for _, name := range header {
+		times[plain(name)]++
+	}
 	before := map[string]string{}
 	for name, to := range earlier {
-		if targets[to] {
+		if targets[to] && times[plain(name)] == 1 {
 			before[plain(name)] = to
 		}
 	}
@@ -130,3 +136,17 @@ func suggestAmong(all []*fields.Field, header []string, earlier map[string]strin
 	})
 	return found
 }
+
+// choiceNames are what our own reports call a choice that we have words for, in lower case.
+func choiceNames(name string) []string {
+	key := "choice." + notInKeys.ReplaceAllString(name, "")
+	all := []string{strings.ToLower(name)}
+	for _, l := range locales.Languages() {
+		if text := strings.ToLower(mail.Translate(l.Code, key)); text != "" && !slices.Contains(all, text) {
+			all = append(all, text)
+		}
+	}
+	return all
+}
+
+var notInKeys = regexp.MustCompile(`\W`)

@@ -133,7 +133,8 @@ type running struct {
 	// dates and decimal are empty if it isn't clear how they are written.
 	dates, decimal string
 	people         index
-	options        map[string][]option // by list, for those that the company makes itself
+	options        map[string][]option          // by list, for those that the company makes itself
+	choices        map[string]map[string]string // by field, what a choice can be called, in lower case
 	lookup         *fields.ValueLookup
 	opened         access.Opened
 	unclear        map[Unclear]int  // with People 0, to its place in result.Unclear
@@ -155,7 +156,7 @@ func (s *Service) run(ctx context.Context, v *access.Viewer, t *Table, c Choices
 }
 
 func (s *Service) inTransaction(ctx context.Context, v *access.Viewer, t *Table, c Choices, keep bool) (*Result, error) {
-	r := &running{Service: s, v: v, t: t, c: c, unclear: map[Unclear]int{}}
+	r := &running{Service: s, v: v, t: t, c: c, unclear: map[Unclear]int{}, choices: map[string]map[string]string{}}
 	if err := r.check(); err != nil {
 		return nil, err
 	}
@@ -352,19 +353,33 @@ func (c column) isDate() bool {
 
 // find returns the name of a choice as we write it. An archived one can't be chosen.
 func (r *running) find(f *fields.Field, text string) (string, bool) {
-	if !f.List {
-		at := slices.IndexFunc(f.Options, func(o string) bool { return strings.EqualFold(o, text) })
-		if at < 0 {
-			return "", false
+	names, ok := r.choices[f.Name]
+	if !ok {
+		options := f.Options
+		if f.List {
+			options = nil
+			for _, o := range r.options[f.Name] {
+				if !o.archived {
+					options = append(options, o.name)
+				}
+			}
 		}
-		return f.Options[at], true
-	}
-	for _, o := range r.options[f.Name] {
-		if !o.archived && strings.EqualFold(o.name, text) {
-			return o.name, true
+		names = map[string]string{}
+		// Translations come last: they never hide the name of another choice.
+		for _, o := range options {
+			names[strings.ToLower(o)] = o
 		}
+		for _, o := range options {
+			for _, name := range choiceNames(o) {
+				if names[name] == "" {
+					names[name] = o
+				}
+			}
+		}
+		r.choices[f.Name] = names
 	}
-	return "", false
+	name, ok := names[strings.ToLower(text)]
+	return name, ok
 }
 
 // checkValues looks at what was chosen for choices that we don't have.
@@ -416,6 +431,7 @@ func (r *running) addOption(ctx context.Context, f *fields.Field, name string, e
 	}
 	r.options[f.Name] = append(r.options[f.Name], one)
 	r.lookup.Options[id] = one.name
+	delete(r.choices, f.Name)
 	return nil
 }
 

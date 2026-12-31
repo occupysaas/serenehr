@@ -13,9 +13,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/mail"
+	"github.com/occupysaas/serenehr/web/src/locales"
 	"golang.org/x/text/encoding/charmap"
 	"golang.org/x/text/encoding/unicode"
 )
@@ -93,7 +96,39 @@ func ReadTable(data []byte) (*Table, error) {
 	if len(t.Lines) == 0 {
 		return nil, unreadable("empty", 0, "There are no people in this file. The first line has the names of the columns, and each line below it is a person.")
 	}
+	joinCurrencies(&t)
 	return &t, nil
+}
+
+// currencyColumns are the forms of the name that our own reports give a currency, such as
+// "{name}: currency".
+var currencyColumns = sync.OnceValue(func() (all []string) {
+	for _, l := range locales.Languages() {
+		all = append(all, mail.Translate(l.Code, "reports.currency"))
+	}
+	return all
+})
+
+// joinCurrencies puts an amount and its currency into one cell. Our own reports have two
+// columns for them, so that a spreadsheet can add up the amounts.
+func joinCurrencies(t *Table) {
+	for i := len(t.Header) - 1; i > 0; i-- {
+		amount := t.Header[i-1]
+		if amount == "" || !slices.ContainsFunc(currencyColumns(), func(form string) bool {
+			return strings.ReplaceAll(form, "{name}", amount) == t.Header[i]
+		}) {
+			continue
+		}
+		t.Header = slices.Delete(t.Header, i, i+1)
+		for at := range t.Lines {
+			cells := t.Lines[at].Cells
+			// Both say "No access" for someone who may not see them.
+			if cells[i-1] != "" && cells[i] != "" && cells[i] != cells[i-1] {
+				cells[i-1] += " " + cells[i]
+			}
+			t.Lines[at].Cells = slices.Delete(cells, i, i+1)
+		}
+	}
 }
 
 func blank(cells []string) bool {

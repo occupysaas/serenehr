@@ -651,3 +651,79 @@ func TestImportManagers(t *testing.T) {
 	equal(t, "turned round", r.at("changed"), 50.0)
 	equal(t, "without a problem", len(r.at("people", 0, "problems").([]any)), 0)
 }
+
+// A list from our reports is a file that people change and bring back.
+func TestImportOwnExport(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	s.options(ada, "department", "Workshop")
+	s.options(ada, "division", "North, East")
+	s.options(ada, "location", "Haifa")
+	s.options(ada, "jobTitle", "Mechanic")
+	s.options(ada, "compensationChangeReason", "Annual raise")
+	custom := map[string]string{}
+	for label, kind := range map[string]string{"Bonus": "money", "Trained": "checkbox", "Share": "percentage", "Notes": "textarea"} {
+		custom[label] = ada.want(201, "POST", "/api/serenehr/1/custom-fields", fmt.Sprintf(`{"label":%q,"type":%q,"group":"custom"}`, label, kind)).at("name").(string)
+	}
+	rosa := s.hire(ada, "Rosa", "Diaz", `,"employeeNumber":"1","hireDate":"2020-01-01"`)
+	mei := s.hire(ada, "Mei", "Tanaka", fmt.Sprintf(`,"employeeNumber":"007","workEmail":"mei@example.com","middleName":"-","preferredName":"=May","hireDate":"2021-02-03","birthDate":"1990-03-04",
+		"gender":"Female","maritalStatus":"Married","city":"Köln; Süd","workPhone":"+1 555 0100",%q:"100.50 EUR",%q:"true",%q:"12.5",%q:"two\nlines"`, custom["Bonus"], custom["Trained"], custom["Share"], custom["Notes"]))
+	for table, row := range map[string]string{
+		"jobInfo":          fmt.Sprintf(`{"date":"2021-02-03","jobTitle":"Mechanic","department":"Workshop","division":"North, East","location":"Haifa","reportsTo":%q}`, rosa),
+		"compensation":     `{"date":"2021-02-03","rate":"52000.00 EUR","type":"Salary","paidPer":"Year","reason":"Annual raise","comment":"First"}`,
+		"employmentStatus": `{"date":"2021-02-03","employmentStatus":"Full-Time","comment":"Second"}`,
+	} {
+		ada.want(200, "POST", people+"/"+mei+"/tables/"+table, row)
+	}
+	var names []string
+	for _, f := range ada.want(200, "GET", "/api/serenehr/1/reports/fields", "").at("fields").([]any) {
+		names = append(names, f.(map[string]any)["name"].(string))
+	}
+	list, _ := json.Marshal(names)
+	export := func(language string) string {
+		return wantText(t, ada, 200, "POST", "/api/serenehr/1/reports/export", fmt.Sprintf(`{"language":%q,"choices":{"fields":%s,"who":"all","day":"","filters":[],"sort":"displayName","down":true}}`, language, list))
+	}
+	first := ""
+	// After an import, the two columns called "Comment" are still told apart.
+	file := export("en")
+	imported(ada, file, nil, "0+ 0~ 2= 0-; 2 Rosa Diaz same; 3 Mei Tanaka same")
+	for i, language := range []string{"en", "de", "fr", "pt-BR", "he"} {
+		file := export(language)
+		columns := upload(ada, 200, "/columns", file, nil).at("suggestions").([]any)
+		if first == "" {
+			first = fmt.Sprint(columns)
+			for _, to := range []string{"employeeNumber", "manager", "jobDate", "payDate", "statusDate", "payRate", "compensationComment", "employmentStatusComment", custom["Bonus"], custom["Notes"]} {
+				if !slices.Contains(columns, any(to)) {
+					t.Errorf("no column is matched with %s: %v", to, columns)
+				}
+			}
+		}
+		equal(t, "columns in "+language, fmt.Sprint(columns), first)
+		equal(t, "nothing to ask in "+language, unclear(preview(ada, file, nil, "0+ 0~ 2= 0-; 2 Rosa Diaz same; 3 Mei Tanaka same")), "")
+
+		// The same person under another name has all of it too.
+		number := fmt.Sprint(100 + i)
+		copied := strings.NewReplacer("007", number, "mei@", "mei"+number+"@", "Tanaka", "Copy"+number).Replace(file)
+		r := upload(ada, 200, "/preview", copied, matched(ada, copied, nil))
+		equal(t, "nothing to ask about someone new in "+language, unclear(r), "")
+		var changes []string
+		for _, p := range r.at("people").([]any) {
+			if p := p.(map[string]any); p["what"] == "added" {
+				for _, c := range p["changes"].([]any) {
+					c := c.(map[string]any)
+					changes = append(changes, fmt.Sprint(c["field"], ":", c["to"]))
+				}
+			}
+			if problems := p.(map[string]any)["problems"].([]any); len(problems) > 0 {
+				t.Errorf("problems in %s: %v", language, problems)
+			}
+		}
+		all := strings.Join(changes, "|") + "|"
+		for _, want := range []string{"payRate:52000.00 EUR", "payType:Salary", "paidPer:Year", "gender:Female", "division:North, East", "preferredName:=May", "middleName:-", "city:Köln; Süd",
+			"employmentHistoryStatus:Full-Time", "compensationComment:First", "employmentStatusComment:Second", custom["Bonus"] + ":100.50 EUR", custom["Trained"] + ":true", custom["Notes"] + ":two\nlines"} {
+			if !strings.Contains(all, want+"|") {
+				t.Errorf("%s has no %q: %s", language, want, all)
+			}
+		}
+	}
+}
