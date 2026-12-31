@@ -67,21 +67,21 @@ func TestReadTable(t *testing.T) {
 		t.Errorf("200 columns: %v", err)
 	}
 
-	for name, c := range map[string]struct{ data, text string }{
-		"empty":            {"", "people"},
-		"only names":       {"A,B\n", "people"},
-		"only blank":       {"A,B\n,\n\n", "people"},
-		"too many people":  {"A\n" + strings.Repeat("x\n", 5001), "5,000"},
-		"too many columns": {strings.Repeat("A,", 200) + "A\nx\n", "200"},
-		"too many cells":   {"A,B\n1,2\n\n1,2,3\n", "Line 4"},
-		"open quotation":   {"A,B\n1,2\n\"3,4\n5,6\n", "Line 3"},
-		"stray quotation":  {"A,B\n1,2\n3\" x,4\n", "Line 3"},
-		"zero byte":        {"A,B\n1,\x002\n", "zero"},
-		"zero in utf-16":   {string(utf16File("A;B\n1;\x002\n", false)), "zero"},
+	for name, c := range map[string]struct{ data, text, reason, line string }{
+		"empty":            {"", "people", "empty", ""},
+		"only names":       {"A,B\n", "people", "empty", ""},
+		"only blank":       {"A,B\n,\n\n", "people", "empty", ""},
+		"too many people":  {"A\n" + strings.Repeat("x\n", 5001), "5,000", "people", ""},
+		"too many columns": {strings.Repeat("A,", 200) + "A\nx\n", "200", "columns", ""},
+		"too many cells":   {"A,B\n1,2\n\n1,2,3\n", "Line 4", "cells", "4"},
+		"open quotation":   {"A,B\n1,2\n\"3,4\n5,6\n", "Line 3", "quotes", "3"},
+		"stray quotation":  {"A,B\n1,2\n3\" x,4\n", "Line 3", "quotes", "3"},
+		"zero byte":        {"A,B\n1,\x002\n", "zero", "notCsv", ""},
+		"zero in utf-16":   {string(utf16File("A;B\n1;\x002\n", false)), "zero", "notCsv", ""},
 	} {
 		_, err := ReadTable([]byte(c.data))
 		var known *httpapi.Error
-		if !errors.As(err, &known) || known.Status != http.StatusBadRequest || !strings.Contains(known.Message, c.text) {
+		if !errors.As(err, &known) || known.Status != http.StatusBadRequest || !strings.Contains(known.Message, c.text) || known.Fields["reason"] != c.reason || known.Fields["line"] != c.line {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

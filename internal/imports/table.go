@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -37,8 +38,13 @@ type Line struct {
 	Cells  []string
 }
 
-func unreadable(format string, values ...any) error {
-	return httpapi.Fail(http.StatusBadRequest, fmt.Sprintf(format, values...))
+// unreadable is an error about the file. The interface translates it by the reason.
+func unreadable(reason string, line int, format string, values ...any) error {
+	about := map[string]string{"reason": reason}
+	if line > 0 {
+		about["line"] = strconv.Itoa(line)
+	}
+	return &httpapi.Error{Status: http.StatusBadRequest, Message: fmt.Sprintf(format, values...), Fields: about}
 }
 
 // ReadTable reads a CSV file. An error is an *httpapi.Error that says which line is wrong.
@@ -56,7 +62,7 @@ func ReadTable(data []byte) (*Table, error) {
 		}
 		var wrong *csv.ParseError
 		if errors.As(err, &wrong) {
-			return nil, unreadable("Line %d can't be read. A quotation mark is in the wrong place, or one is missing.", wrong.StartLine)
+			return nil, unreadable("quotes", wrong.StartLine, "Line %d can't be read. A quotation mark is in the wrong place, or one is missing.", wrong.StartLine)
 		}
 		if err != nil {
 			return nil, err
@@ -69,23 +75,23 @@ func ReadTable(data []byte) (*Table, error) {
 		}
 		if t.Header == nil {
 			if len(cells) > mostColumns {
-				return nil, unreadable("A file can have at most %d columns.", mostColumns)
+				return nil, unreadable("columns", 0, "A file can have at most %d columns.", mostColumns)
 			}
 			t.Header = cells
 			continue
 		}
 		number, _ := lines.FieldPos(0)
 		if len(cells) > len(t.Header) {
-			return nil, unreadable("Line %d has %d cells, but there are only %d columns.", number, len(cells), len(t.Header))
+			return nil, unreadable("cells", number, "Line %d has %d cells, but there are only %d columns.", number, len(cells), len(t.Header))
 		}
 		if len(t.Lines) == mostPeople {
-			return nil, unreadable("A file can have at most 5,000 people.")
+			return nil, unreadable("people", 0, "A file can have at most 5,000 people.")
 		}
 		cells = append(cells, make([]string, len(t.Header)-len(cells))...)
 		t.Lines = append(t.Lines, Line{number, cells})
 	}
 	if len(t.Lines) == 0 {
-		return nil, unreadable("There are no people in this file. The first line has the names of the columns, and each line below it is a person.")
+		return nil, unreadable("empty", 0, "There are no people in this file. The first line has the names of the columns, and each line below it is a person.")
 	}
 	return &t, nil
 }
@@ -100,7 +106,7 @@ func decode(data []byte) (string, error) {
 	case bytes.HasPrefix(data, []byte("\xff\xfe")), bytes.HasPrefix(data, []byte("\xfe\xff")):
 		decoded, err := unicode.UTF16(unicode.LittleEndian, unicode.UseBOM).NewDecoder().Bytes(data)
 		if err != nil {
-			return "", unreadable("The file isn't a CSV file.")
+			return "", unreadable("notCsv", 0, "The file isn't a CSV file.")
 		}
 		data = decoded
 	case utf8.Valid(data):
@@ -108,12 +114,12 @@ func decode(data []byte) (string, error) {
 	default:
 		decoded, err := charmap.Windows1252.NewDecoder().Bytes(data)
 		if err != nil {
-			return "", unreadable("The file isn't a CSV file.")
+			return "", unreadable("notCsv", 0, "The file isn't a CSV file.")
 		}
 		data = decoded
 	}
 	if bytes.IndexByte(data, 0) >= 0 {
-		return "", unreadable("The file isn't a CSV file: it has zero bytes.")
+		return "", unreadable("notCsv", 0, "The file isn't a CSV file: it has zero bytes.")
 	}
 	return string(data), nil
 }
