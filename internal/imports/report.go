@@ -355,10 +355,25 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if err := may(v); err != nil {
 		return err
 	}
-	snapshot, _, err := readAccount(w, r)
+	snapshot, choices, err := readAccount(w, r)
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, report(v, snapshot, nil))
+	other, err := otherSite(r.Context(), s.DB, snapshot.Site)
+	if err != nil {
+		return err
+	}
+	// Until the person says otherwise, it is the same company under a new name.
+	site := snapshot.Site
+	if other != "" && (choices == nil || choices.SameSite != "-") {
+		site = other
+	}
+	known, err := loadIDs(r.Context(), s.DB, site)
+	if err != nil {
+		return err
+	}
+	answer := report(v, snapshot, known.find)
+	answer.OtherSite = other
+	httpapi.JSON(w, http.StatusOK, answer)
 	return nil
 }

@@ -6891,7 +6891,7 @@
     "/api/serenehr/1/imports": {
       "get": {
         "operationId": "list-imports",
-        "summary": "The last 100 imports of people from files, newest first.",
+        "summary": "The last 100 imports of people, newest first.",
         "responses": {
           "200": {
             "description": "The imports.",
@@ -6914,7 +6914,8 @@
                           "added",
                           "changed",
                           "same",
-                          "leftOut"
+                          "leftOut",
+                          "source"
                         ],
                         "properties": {
                           "id": {
@@ -6941,6 +6942,13 @@
                           },
                           "leftOut": {
                             "type": "integer"
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "file",
+                              "bamboohr"
+                            ]
                           }
                         }
                       }
@@ -7834,6 +7842,14 @@
                 "properties": {
                   "snapshot": {
                     "$ref": "#/components/schemas/AccountSnapshot"
+                  },
+                  "choices": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/AccountChoices"
+                      }
+                    ],
+                    "description": "Only sameSite counts here."
                   }
                 }
               }
@@ -7883,6 +7899,225 @@
           },
           "413": {
             "description": "What was read is larger than 32 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/preview": {
+      "post": {
+        "operationId": "preview-bamboohr-import",
+        "summary": "What importing an account of BambooHR would do. It changes nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "snapshot",
+                  "choices"
+                ],
+                "properties": {
+                  "snapshot": {
+                    "$ref": "#/components/schemas/AccountSnapshot"
+                  },
+                  "choices": {
+                    "$ref": "#/components/schemas/AccountChoices"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it would do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "What was read or a choice is wrong. fields.gaps and fields.sameSite are questions that need an answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "What was read is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another import is running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "It takes too long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr": {
+      "post": {
+        "operationId": "import-bamboohr-account",
+        "summary": "Adds and changes people from an account of BambooHR, exactly as the preview said. What was read isn't kept.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "snapshot",
+                  "choices"
+                ],
+                "properties": {
+                  "snapshot": {
+                    "$ref": "#/components/schemas/AccountSnapshot"
+                  },
+                  "choices": {
+                    "$ref": "#/components/schemas/AccountChoices"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "What was read or a choice is wrong. fields.gaps and fields.sameSite are questions that need an answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "What was read is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another import is running, or something changed since the preview. The new preview is in result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "message"
+                      ],
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "result": {
+                      "$ref": "#/components/schemas/ImportResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "It takes too long.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12677,6 +12912,17 @@
               "type": "string"
             },
             "description": "The line of someone who is left out."
+          },
+          "source": {
+            "type": "string",
+            "description": "The id in BambooHR, if it is from there."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportRow"
+            },
+            "description": "What happens to rows of tables, from BambooHR."
           }
         }
       },
@@ -12743,6 +12989,30 @@
           },
           "digest": {
             "type": "string"
+          },
+          "made": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "label"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "What the result calls it: new: and BambooHR's id."
+                },
+                "label": {
+                  "type": "string"
+                },
+                "table": {
+                  "type": "string",
+                  "description": "The table of a column."
+                }
+              }
+            },
+            "description": "New fields, tables and columns, from BambooHR."
           }
         }
       },
@@ -13297,6 +13567,69 @@
           "otherSite": {
             "type": "string",
             "description": "Another account whose people are here, or nothing."
+          }
+        }
+      },
+      "ImportRow": {
+        "type": "object",
+        "required": [
+          "table",
+          "date",
+          "what",
+          "changes",
+          "problems"
+        ],
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "Empty in a table without days."
+          },
+          "what": {
+            "type": "string",
+            "enum": [
+              "added",
+              "changed",
+              "leftOut",
+              "notReturned",
+              "onlyHere"
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "to": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportProblem"
+            }
           }
         }
       }

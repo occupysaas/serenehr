@@ -1514,7 +1514,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The last 100 imports of people from files, newest first. */
+        /** The last 100 imports of people, newest first. */
         get: operations["list-imports"];
         put?: never;
         /** Adds and changes people from a file, exactly as the preview said. The file isn't kept. */
@@ -1638,6 +1638,40 @@ export interface paths {
         put?: never;
         /** What was read from an account of BambooHR and what is missing, with suggestions. It stores nothing. */
         post: operations["report-bamboohr-account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/imports/bamboohr/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What importing an account of BambooHR would do. It changes nothing. */
+        post: operations["preview-bamboohr-import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/imports/bamboohr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds and changes people from an account of BambooHR, exactly as the preview said. What was read isn't kept. */
+        post: operations["import-bamboohr-account"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4031,6 +4065,10 @@ export interface components {
             problems: components["schemas"]["ImportProblem"][];
             /** @description The line of someone who is left out. */
             cells?: string[];
+            /** @description The id in BambooHR, if it is from there. */
+            source?: string;
+            /** @description What happens to rows of tables, from BambooHR. */
+            rows?: components["schemas"]["ImportRow"][];
         };
         ImportResult: {
             added: number;
@@ -4046,6 +4084,14 @@ export interface components {
                 people: number;
             }[];
             digest: string;
+            /** @description New fields, tables and columns, from BambooHR. */
+            made?: {
+                /** @description What the result calls it: new: and BambooHR's id. */
+                key: string;
+                label: string;
+                /** @description The table of a column. */
+                table?: string;
+            }[];
         };
         ImportColumns: {
             columns: {
@@ -4204,6 +4250,19 @@ export interface components {
             suggested: components["schemas"]["AccountChoices"];
             /** @description Another account whose people are here, or nothing. */
             otherSite: string;
+        };
+        ImportRow: {
+            table: string;
+            /** @description Empty in a table without days. */
+            date: string;
+            /** @enum {string} */
+            what: "added" | "changed" | "leftOut" | "notReturned" | "onlyHere";
+            changes: {
+                field: string;
+                from: string | null;
+                to: string | null;
+            }[];
+            problems: components["schemas"]["ImportProblem"][];
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -10731,6 +10790,8 @@ export interface operations {
                             changed: number;
                             same: number;
                             leftOut: number;
+                            /** @enum {string} */
+                            source: "file" | "bamboohr";
                         }[];
                     };
                 };
@@ -11369,6 +11430,8 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     snapshot: components["schemas"]["AccountSnapshot"];
+                    /** @description Only sameSite counts here. */
+                    choices?: components["schemas"]["AccountChoices"];
                 };
             };
         };
@@ -11411,6 +11474,173 @@ export interface operations {
             };
             /** @description What was read is larger than 32 MB. */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "preview-bamboohr-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    snapshot: components["schemas"]["AccountSnapshot"];
+                    choices: components["schemas"]["AccountChoices"];
+                };
+            };
+        };
+        responses: {
+            /** @description What it would do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description What was read or a choice is wrong. fields.gaps and fields.sameSite are questions that need an answer. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Another import is running. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description What was read is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It takes too long. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "import-bamboohr-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    snapshot: components["schemas"]["AccountSnapshot"];
+                    choices: components["schemas"]["AccountChoices"];
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description What was read or a choice is wrong. fields.gaps and fields.sameSite are questions that need an answer. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Another import is running, or something changed since the preview. The new preview is in result. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            message: string;
+                        };
+                        result?: components["schemas"]["ImportResult"];
+                    };
+                };
+            };
+            /** @description What was read is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It takes too long. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

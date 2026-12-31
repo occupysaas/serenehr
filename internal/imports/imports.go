@@ -42,6 +42,8 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/imports", as(s.create))
 	mux.HandleFunc("GET "+auth.Path+"/imports", as(s.list))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/report", as(s.report))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/preview", as(s.previewAccount))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr", as(s.createFromAccount))
 }
 
 func itoa(id int64) string { return strconv.FormatInt(id, 10) }
@@ -290,7 +292,12 @@ func (s *Service) do(w http.ResponseWriter, r *http.Request, v *access.Viewer, k
 	if choices == nil {
 		return httpapi.Invalid(map[string]string{"choices": "It is missing."})
 	}
-	result, err := s.run(r.Context(), v, table, *choices, keep)
+	return s.answer(w, r, &running{Service: s, v: v, t: table, c: *choices, keep: keep})
+}
+
+// answer does an import and says what it did.
+func (s *Service) answer(w http.ResponseWriter, r *http.Request, what *running) error {
+	result, err := s.run(r.Context(), what)
 	if errors.Is(err, errChanged) {
 		type message struct {
 			Message string `json:"message"`
@@ -320,8 +327,10 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		Changed int       `json:"changed"`
 		Same    int       `json:"same"`
 		LeftOut int       `json:"leftOut"`
+		// Source is file or bamboohr.
+		Source string `json:"source"`
 	}
-	rows, err := s.DB.Query(r.Context(), `SELECT i.id::text, i.at, u.name, i.added, i.changed, i.same, i.left_out
+	rows, err := s.DB.Query(r.Context(), `SELECT i.id::text, i.at, u.name, i.added, i.changed, i.same, i.left_out, i.source
 		FROM imports i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.id DESC LIMIT 100`)
 	if err != nil {
 		return err

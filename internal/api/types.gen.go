@@ -1212,22 +1212,22 @@ func (e ImportChoicesDecimal) Valid() bool {
 
 // Defines values for ImportPersonWhat.
 const (
-	Added   ImportPersonWhat = "added"
-	Changed ImportPersonWhat = "changed"
-	LeftOut ImportPersonWhat = "leftOut"
-	Same    ImportPersonWhat = "same"
+	ImportPersonWhatAdded   ImportPersonWhat = "added"
+	ImportPersonWhatChanged ImportPersonWhat = "changed"
+	ImportPersonWhatLeftOut ImportPersonWhat = "leftOut"
+	ImportPersonWhatSame    ImportPersonWhat = "same"
 )
 
 // Valid indicates whether the value is a known member of the ImportPersonWhat enum.
 func (e ImportPersonWhat) Valid() bool {
 	switch e {
-	case Added:
+	case ImportPersonWhatAdded:
 		return true
-	case Changed:
+	case ImportPersonWhatChanged:
 		return true
-	case LeftOut:
+	case ImportPersonWhatLeftOut:
 		return true
-	case Same:
+	case ImportPersonWhatSame:
 		return true
 	default:
 		return false
@@ -1249,6 +1249,33 @@ func (e ImportResultUnclearWhat) Valid() bool {
 	case Dates:
 		return true
 	case Decimal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportRowWhat.
+const (
+	ImportRowWhatAdded       ImportRowWhat = "added"
+	ImportRowWhatChanged     ImportRowWhat = "changed"
+	ImportRowWhatLeftOut     ImportRowWhat = "leftOut"
+	ImportRowWhatNotReturned ImportRowWhat = "notReturned"
+	ImportRowWhatOnlyHere    ImportRowWhat = "onlyHere"
+)
+
+// Valid indicates whether the value is a known member of the ImportRowWhat enum.
+func (e ImportRowWhat) Valid() bool {
+	switch e {
+	case ImportRowWhatAdded:
+		return true
+	case ImportRowWhatChanged:
+		return true
+	case ImportRowWhatLeftOut:
+		return true
+	case ImportRowWhatNotReturned:
+		return true
+	case ImportRowWhatOnlyHere:
 		return true
 	default:
 		return false
@@ -2110,6 +2137,24 @@ func (e DecideOnChangeJSONBodyStatus) Valid() bool {
 	case DecideOnChangeJSONBodyStatusCancelled:
 		return true
 	case DecideOnChangeJSONBodyStatusRefused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListImports200JSONResponseBodyImportsSource.
+const (
+	Bamboohr ListImports200JSONResponseBodyImportsSource = "bamboohr"
+	File     ListImports200JSONResponseBodyImportsSource = "file"
+)
+
+// Valid indicates whether the value is a known member of the ListImports200JSONResponseBodyImportsSource enum.
+func (e ListImports200JSONResponseBodyImportsSource) Valid() bool {
+	switch e {
+	case Bamboohr:
+		return true
+	case File:
 		return true
 	default:
 		return false
@@ -4781,10 +4826,16 @@ type ImportPerson struct {
 		From  *string `json:"from"`
 		To    *string `json:"to"`
 	} `json:"changes"`
-	Line     int              `json:"line"`
-	Name     string           `json:"name"`
-	Problems []ImportProblem  `json:"problems"`
-	What     ImportPersonWhat `json:"what"`
+	Line     int             `json:"line"`
+	Name     string          `json:"name"`
+	Problems []ImportProblem `json:"problems"`
+
+	// Rows What happens to rows of tables, from BambooHR.
+	Rows *[]ImportRow `json:"rows,omitempty"`
+
+	// Source The id in BambooHR, if it is from there.
+	Source *string          `json:"source,omitempty"`
+	What   ImportPersonWhat `json:"what"`
 }
 
 // ImportPersonWhat defines model for ImportPerson.What.
@@ -4799,10 +4850,20 @@ type ImportProblem struct {
 
 // ImportResult defines model for ImportResult.
 type ImportResult struct {
-	Added   int            `json:"added"`
-	Changed int            `json:"changed"`
-	Digest  string         `json:"digest"`
-	LeftOut int            `json:"leftOut"`
+	Added   int    `json:"added"`
+	Changed int    `json:"changed"`
+	Digest  string `json:"digest"`
+	LeftOut int    `json:"leftOut"`
+
+	// Made New fields, tables and columns, from BambooHR.
+	Made *[]struct {
+		// Key What the result calls it: new: and BambooHR's id.
+		Key   string `json:"key"`
+		Label string `json:"label"`
+
+		// Table The table of a column.
+		Table *string `json:"table,omitempty"`
+	} `json:"made,omitempty"`
 	People  []ImportPerson `json:"people"`
 	Same    int            `json:"same"`
 	Unclear []struct {
@@ -4815,6 +4876,24 @@ type ImportResult struct {
 
 // ImportResultUnclearWhat defines model for ImportResult.Unclear.What.
 type ImportResultUnclearWhat string
+
+// ImportRow defines model for ImportRow.
+type ImportRow struct {
+	Changes []struct {
+		Field string  `json:"field"`
+		From  *string `json:"from"`
+		To    *string `json:"to"`
+	} `json:"changes"`
+
+	// Date Empty in a table without days.
+	Date     string          `json:"date"`
+	Problems []ImportProblem `json:"problems"`
+	Table    string          `json:"table"`
+	What     ImportRowWhat   `json:"what"`
+}
+
+// ImportRowWhat defines model for ImportRow.What.
+type ImportRowWhat string
 
 // JobBlock A paragraph or a list.
 type JobBlock struct {
@@ -6203,12 +6282,21 @@ type GetHolidaysParams struct {
 	Year *int `form:"year,omitempty" json:"year,omitempty"`
 }
 
+// ListImports200JSONResponseBodyImportsSource defines model for ListImports200JSONResponseBody.Imports.Source.
+type ListImports200JSONResponseBodyImportsSource string
+
 // ImportPeopleMultipartBody defines body for ImportPeople for multipart/form-data ContentType.
 type ImportPeopleMultipartBody struct {
 	Choices ImportChoices `json:"choices"`
 
 	// File A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people.
 	File openapi_types.File `json:"file"`
+}
+
+// ImportBamboohrAccountMultipartBody defines body for ImportBamboohrAccount for multipart/form-data ContentType.
+type ImportBamboohrAccountMultipartBody struct {
+	Choices  AccountChoices  `json:"choices"`
+	Snapshot AccountSnapshot `json:"snapshot"`
 }
 
 // ReadBamboohrLayoutJSONBody defines body for ReadBamboohrLayout for application/json ContentType.
@@ -6258,8 +6346,16 @@ type ReadBamboohrPerson200JSONResponseBody_Values_AdditionalProperties struct {
 	union json.RawMessage
 }
 
+// PreviewBamboohrImportMultipartBody defines body for PreviewBamboohrImport for multipart/form-data ContentType.
+type PreviewBamboohrImportMultipartBody struct {
+	Choices  AccountChoices  `json:"choices"`
+	Snapshot AccountSnapshot `json:"snapshot"`
+}
+
 // ReportBamboohrAccountMultipartBody defines body for ReportBamboohrAccount for multipart/form-data ContentType.
 type ReportBamboohrAccountMultipartBody struct {
+	// Choices Only sameSite counts here.
+	Choices  *AccountChoices `json:"choices,omitempty"`
 	Snapshot AccountSnapshot `json:"snapshot"`
 }
 
@@ -7068,6 +7164,9 @@ type UpdateFileCategoryJSONRequestBody = FileCategoryUpdate
 // ImportPeopleMultipartRequestBody defines body for ImportPeople for multipart/form-data ContentType.
 type ImportPeopleMultipartRequestBody ImportPeopleMultipartBody
 
+// ImportBamboohrAccountMultipartRequestBody defines body for ImportBamboohrAccount for multipart/form-data ContentType.
+type ImportBamboohrAccountMultipartRequestBody ImportBamboohrAccountMultipartBody
+
 // ReadBamboohrLayoutJSONRequestBody defines body for ReadBamboohrLayout for application/json ContentType.
 type ReadBamboohrLayoutJSONRequestBody ReadBamboohrLayoutJSONBody
 
@@ -7076,6 +7175,9 @@ type ReadBamboohrPeopleJSONRequestBody ReadBamboohrPeopleJSONBody
 
 // ReadBamboohrPersonJSONRequestBody defines body for ReadBamboohrPerson for application/json ContentType.
 type ReadBamboohrPersonJSONRequestBody ReadBamboohrPersonJSONBody
+
+// PreviewBamboohrImportMultipartRequestBody defines body for PreviewBamboohrImport for multipart/form-data ContentType.
+type PreviewBamboohrImportMultipartRequestBody PreviewBamboohrImportMultipartBody
 
 // ReportBamboohrAccountMultipartRequestBody defines body for ReportBamboohrAccount for multipart/form-data ContentType.
 type ReportBamboohrAccountMultipartRequestBody ReportBamboohrAccountMultipartBody

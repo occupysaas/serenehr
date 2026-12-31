@@ -99,3 +99,19 @@ func (s *Service) CreateTable(ctx context.Context, tx pgx.Tx, label, kind string
 	}
 	return all, nil
 }
+
+// CreateColumn adds a column to a custom table, as CreateField does.
+func (s *Service) CreateColumn(ctx context.Context, tx pgx.Tx, table int, c NewColumn) (Made, error) {
+	if err := lockNames(ctx, tx); err != nil {
+		return Made{}, err
+	}
+	var position int
+	if err := tx.QueryRow(ctx, "SELECT coalesce(max(position), 0) + 1 FROM custom_table_fields WHERE table_id = $1", table).Scan(&position); err != nil {
+		return Made{}, err
+	}
+	made, _, err := s.insertTableColumn(ctx, tx, table, tableColumnSpec{Name: c.Label, Type: c.Type, Values: names(c.Options)}, position, true)
+	if err != nil {
+		return Made{}, err
+	}
+	return Made{made.ID, made.Name, made.Alias}, archive(ctx, tx, made.Name, c.Options)
+}
