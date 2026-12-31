@@ -1065,22 +1065,22 @@ func (e HistoryColumnType) Valid() bool {
 
 // Defines values for HistoryRowState.
 const (
-	Current HistoryRowState = "current"
-	Empty   HistoryRowState = ""
-	Future  HistoryRowState = "future"
-	Past    HistoryRowState = "past"
+	HistoryRowStateCurrent HistoryRowState = "current"
+	HistoryRowStateEmpty   HistoryRowState = ""
+	HistoryRowStateFuture  HistoryRowState = "future"
+	HistoryRowStatePast    HistoryRowState = "past"
 )
 
 // Valid indicates whether the value is a known member of the HistoryRowState enum.
 func (e HistoryRowState) Valid() bool {
 	switch e {
-	case Current:
+	case HistoryRowStateCurrent:
 		return true
-	case Empty:
+	case HistoryRowStateEmpty:
 		return true
-	case Future:
+	case HistoryRowStateFuture:
 		return true
-	case Past:
+	case HistoryRowStatePast:
 		return true
 	default:
 		return false
@@ -1099,6 +1099,96 @@ func (e HistoryTableKind) Valid() bool {
 	case HistoryTableKindGrid:
 		return true
 	case HistoryTableKindHistory:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportChoicesDates.
+const (
+	ImportChoicesDatesDmy   ImportChoicesDates = "dmy"
+	ImportChoicesDatesEmpty ImportChoicesDates = ""
+	ImportChoicesDatesMdy   ImportChoicesDates = "mdy"
+	ImportChoicesDatesYmd   ImportChoicesDates = "ymd"
+)
+
+// Valid indicates whether the value is a known member of the ImportChoicesDates enum.
+func (e ImportChoicesDates) Valid() bool {
+	switch e {
+	case ImportChoicesDatesDmy:
+		return true
+	case ImportChoicesDatesEmpty:
+		return true
+	case ImportChoicesDatesMdy:
+		return true
+	case ImportChoicesDatesYmd:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportChoicesDecimal.
+const (
+	ImportChoicesDecimalDot    ImportChoicesDecimal = "."
+	ImportChoicesDecimalEmpty  ImportChoicesDecimal = ""
+	ImportChoicesDecimalEmpty1 ImportChoicesDecimal = ","
+)
+
+// Valid indicates whether the value is a known member of the ImportChoicesDecimal enum.
+func (e ImportChoicesDecimal) Valid() bool {
+	switch e {
+	case ImportChoicesDecimalDot:
+		return true
+	case ImportChoicesDecimalEmpty:
+		return true
+	case ImportChoicesDecimalEmpty1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportPersonWhat.
+const (
+	Added   ImportPersonWhat = "added"
+	Changed ImportPersonWhat = "changed"
+	LeftOut ImportPersonWhat = "leftOut"
+	Same    ImportPersonWhat = "same"
+)
+
+// Valid indicates whether the value is a known member of the ImportPersonWhat enum.
+func (e ImportPersonWhat) Valid() bool {
+	switch e {
+	case Added:
+		return true
+	case Changed:
+		return true
+	case LeftOut:
+		return true
+	case Same:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportResultUnclearWhat.
+const (
+	Choice  ImportResultUnclearWhat = "choice"
+	Dates   ImportResultUnclearWhat = "dates"
+	Decimal ImportResultUnclearWhat = "decimal"
+)
+
+// Valid indicates whether the value is a known member of the ImportResultUnclearWhat enum.
+func (e ImportResultUnclearWhat) Valid() bool {
+	switch e {
+	case Choice:
+		return true
+	case Dates:
+		return true
+	case Decimal:
 		return true
 	default:
 		return false
@@ -4370,6 +4460,112 @@ type Holidays struct {
 	Year     int    `json:"year"`
 }
 
+// ImportChoices defines model for ImportChoices.
+type ImportChoices struct {
+	// Columns What each column is matched with: the name of a field, jobDate, payDate, statusDate or manager. Empty leaves it out.
+	Columns []string `json:"columns"`
+
+	// Dates How dates are written. Empty is to find out.
+	Dates *ImportChoicesDates `json:"dates,omitempty"`
+
+	// Day When changes to job, pay and status count from if the file doesn't say. Empty is today.
+	Day *string `json:"day,omitempty"`
+
+	// Decimal What comes before the cents. Empty is to find out.
+	Decimal *ImportChoicesDecimal `json:"decimal,omitempty"`
+
+	// SameName Adds new people who have the name of someone who is already here.
+	SameName *bool `json:"sameName,omitempty"`
+
+	// Seen The digest of the preview that the person saw. An import needs it.
+	Seen *string `json:"seen,omitempty"`
+
+	// Values What to do with choices that the company doesn't have, by field and value.
+	Values *map[string]map[string]struct {
+		// Add Adds it to the list.
+		Add *bool `json:"add,omitempty"`
+
+		// Ends Whoever has this new employment status doesn't work here anymore.
+		Ends *bool `json:"ends,omitempty"`
+
+		// Use The choice to use instead.
+		Use *string `json:"use,omitempty"`
+	} `json:"values,omitempty"`
+}
+
+// ImportChoicesDates How dates are written. Empty is to find out.
+type ImportChoicesDates string
+
+// ImportChoicesDecimal What comes before the cents. Empty is to find out.
+type ImportChoicesDecimal string
+
+// ImportColumns defines model for ImportColumns.
+type ImportColumns struct {
+	// CanAdd Whether the person may add to the company's lists.
+	CanAdd  bool `json:"canAdd"`
+	Columns []struct {
+		Name string `json:"name"`
+
+		// Values Up to three values from the file.
+		Values []string `json:"values"`
+	} `json:"columns"`
+	Fields []struct {
+		Label   *string  `json:"label,omitempty"`
+		Name    string   `json:"name"`
+		Options []string `json:"options"`
+
+		// Own Whether the options are the company's own.
+		Own  bool   `json:"own"`
+		Type string `json:"type"`
+	} `json:"fields"`
+	People      int      `json:"people"`
+	Suggestions []string `json:"suggestions"`
+}
+
+// ImportPerson defines model for ImportPerson.
+type ImportPerson struct {
+	// Cells The line of someone who is left out.
+	Cells   *[]string `json:"cells,omitempty"`
+	Changes []struct {
+		Field string  `json:"field"`
+		From  *string `json:"from"`
+		To    *string `json:"to"`
+	} `json:"changes"`
+	Line     int              `json:"line"`
+	Name     string           `json:"name"`
+	Problems []ImportProblem  `json:"problems"`
+	What     ImportPersonWhat `json:"what"`
+}
+
+// ImportPersonWhat defines model for ImportPerson.What.
+type ImportPersonWhat string
+
+// ImportProblem defines model for ImportProblem.
+type ImportProblem struct {
+	Code  string `json:"code"`
+	Field string `json:"field"`
+	Value string `json:"value"`
+}
+
+// ImportResult defines model for ImportResult.
+type ImportResult struct {
+	Added   int            `json:"added"`
+	Changed int            `json:"changed"`
+	Digest  string         `json:"digest"`
+	LeftOut int            `json:"leftOut"`
+	People  []ImportPerson `json:"people"`
+	Same    int            `json:"same"`
+	Unclear []struct {
+		Field  string                  `json:"field"`
+		People int                     `json:"people"`
+		Value  string                  `json:"value"`
+		What   ImportResultUnclearWhat `json:"what"`
+	} `json:"unclear"`
+}
+
+// ImportResultUnclearWhat defines model for ImportResult.Unclear.What.
+type ImportResultUnclearWhat string
+
 // JobBlock A paragraph or a list.
 type JobBlock struct {
 	List *[]string `json:"list,omitempty"`
@@ -5757,6 +5953,28 @@ type GetHolidaysParams struct {
 	Year *int `form:"year,omitempty" json:"year,omitempty"`
 }
 
+// ImportPeopleMultipartBody defines body for ImportPeople for multipart/form-data ContentType.
+type ImportPeopleMultipartBody struct {
+	Choices ImportChoices `json:"choices"`
+
+	// File A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people.
+	File openapi_types.File `json:"file"`
+}
+
+// ReadImportColumnsMultipartBody defines body for ReadImportColumns for multipart/form-data ContentType.
+type ReadImportColumnsMultipartBody struct {
+	// File A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people.
+	File openapi_types.File `json:"file"`
+}
+
+// PreviewImportMultipartBody defines body for PreviewImport for multipart/form-data ContentType.
+type PreviewImportMultipartBody struct {
+	Choices ImportChoices `json:"choices"`
+
+	// File A CSV file of at most 10 MB, with names of columns in the first line and at most 5,000 people.
+	File openapi_types.File `json:"file"`
+}
+
 // ListJobsParams defines parameters for ListJobs.
 type ListJobsParams struct {
 	// Status Without it, all but deleted ones.
@@ -6532,6 +6750,15 @@ type CreateFileCategoryJSONRequestBody = FileCategoryCreate
 
 // UpdateFileCategoryJSONRequestBody defines body for UpdateFileCategory for application/json ContentType.
 type UpdateFileCategoryJSONRequestBody = FileCategoryUpdate
+
+// ImportPeopleMultipartRequestBody defines body for ImportPeople for multipart/form-data ContentType.
+type ImportPeopleMultipartRequestBody ImportPeopleMultipartBody
+
+// ReadImportColumnsMultipartRequestBody defines body for ReadImportColumns for multipart/form-data ContentType.
+type ReadImportColumnsMultipartRequestBody ReadImportColumnsMultipartBody
+
+// PreviewImportMultipartRequestBody defines body for PreviewImport for multipart/form-data ContentType.
+type PreviewImportMultipartRequestBody PreviewImportMultipartBody
 
 // CreateJobJSONRequestBody defines body for CreateJob for application/json ContentType.
 type CreateJobJSONRequestBody = NewJob

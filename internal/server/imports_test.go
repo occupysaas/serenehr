@@ -1,0 +1,474 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"mime/multipart"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/occupysaas/serenehr/internal/company"
+)
+
+const importsPath = "/api/serenehr/1/imports"
+
+// choices are what the page sends beside the file.
+type choices map[string]any
+
+// upload sends a file with choices to one of the steps.
+func upload(c *client, status int, step, file string, with choices) reply {
+	t := c.site.t
+	t.Helper()
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, _ := form.CreateFormFile("file", "secret name.csv")
+	_, _ = io.WriteString(part, file)
+	if with != nil {
+		text, err := json.Marshal(with)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = form.WriteField("choices", string(text))
+	}
+	_ = form.Close()
+	req, err := http.NewRequestWithContext(t.Context(), "POST", c.site.url+importsPath+step, &body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", form.FormDataContentType())
+	answer, err := c.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = answer.Body.Close() }()
+	text, _ := io.ReadAll(answer.Body)
+	if answer.StatusCode != status {
+		t.Fatalf("POST %s = %d %.2000s, want %d", step, answer.StatusCode, text, status)
+	}
+	out := reply{t: t}
+	if err := json.Unmarshal(text, &out.body); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// matched adds the suggested columns to choices that have none.
+func matched(c *client, file string, with choices) choices {
+	c.site.t.Helper()
+	all := choices{}
+	maps.Copy(all, with)
+	if all["columns"] == nil {
+		all["columns"] = upload(c, 200, "/columns", file, nil).at("suggestions")
+	}
+	return all
+}
+
+// told is a result in short: the four numbers, then each person with changes and problems.
+func told(r reply) string {
+	r.t.Helper()
+	text := fmt.Sprintf("%v+ %v~ %v= %v-", r.at("added"), r.at("changed"), r.at("same"), r.at("leftOut"))
+	for _, p := range r.at("people").([]any) {
+		p := p.(map[string]any)
+		text += fmt.Sprintf("; %v %v %v", p["line"], p["name"], p["what"])
+		if p["what"] != "added" {
+			for _, c := range p["changes"].([]any) {
+				c := c.(map[string]any)
+				text += fmt.Sprintf(" %v:%v>%v", c["field"], c["from"], c["to"])
+			}
+		}
+		for _, c := range p["problems"].([]any) {
+			c := c.(map[string]any)
+			text += fmt.Sprintf(" !%v:%v:%v", c["field"], c["code"], c["value"])
+		}
+	}
+	return text
+}
+
+func unclear(r reply) string {
+	r.t.Helper()
+	var all []string
+	for _, u := range r.at("unclear").([]any) {
+		u := u.(map[string]any)
+		all = append(all, fmt.Sprintf("%v %v %v %v", u["what"], u["field"], u["value"], u["people"]))
+	}
+	return strings.Join(all, "; ")
+}
+
+// preview checks what a file would do.
+func preview(c *client, file string, with choices, want string) reply {
+	c.site.t.Helper()
+	r := upload(c, 200, "/preview", file, matched(c, file, with))
+	equal(c.site.t, "preview", told(r), want)
+	return r
+}
+
+// imported previews a file and then imports it, which must do the same.
+func imported(c *client, file string, with choices, want string) reply {
+	c.site.t.Helper()
+	with = matched(c, file, with)
+	with["seen"] = preview(c, file, with, want).at("digest")
+	r := upload(c, 200, "", file, with)
+	equal(c.site.t, "import", told(r), want)
+	return r
+}
+
+// spaced is all with spaces in between.
+func spaced(all ...any) string { return strings.TrimSuffix(fmt.Sprintln(all...), "\n") }
+
+func newImports(t *testing.T) (*site, *client, *clock) {
+	t.Helper()
+	now := &clock{}
+	now.set(t, "2026-06-15T12:00:00Z")
+	s := newSiteOf(t, &company.Company{Now: func() time.Time { return *now.at.Load() }})
+	return s, s.signIn("ada@example.com"), now
+}
+
+// value reads one field of an employee.
+func (s *site) value(ada *client, id, field string) any {
+	s.t.Helper()
+	return ada.want(200, "GET", people+"/"+id+"?fields="+field, "").at(field)
+}
+
+// tables counts the rows of every table and says when employees changed last.
+func (s *site) tables() string {
+	s.t.Helper()
+	rows, err := s.db.Query(s.t.Context(), "SELECT relname FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace ORDER BY relname")
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			s.t.Fatal(err)
+		}
+		names = append(names, name)
+	}
+	var all []string
+	for _, name := range append(names, "(SELECT unnest(array_agg(changed_at::text)) FROM employees GROUP BY changed_at) x") {
+		var n int
+		if err := s.db.QueryRow(s.t.Context(), "SELECT count(*) FROM "+name).Scan(&n); err != nil {
+			s.t.Fatal(err)
+		}
+		all = append(all, fmt.Sprint(name, " ", n))
+	}
+	var last string
+	if err := s.db.QueryRow(s.t.Context(), "SELECT coalesce(max(changed_at)::text, '') FROM employees").Scan(&last); err != nil {
+		s.t.Fatal(err)
+	}
+	return strings.Join(append(all, last), "\n")
+}
+
+func TestImportPeople(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	s.options(ada, "department", "Workshop")
+	jonas := s.hire(ada, "Jonas", "Weber", `,"employeeNumber":"2","workEmail":"jonas@example.com","city":"Bonn"`)
+	s.hire(ada, "Noa", "Levi", `,"employeeNumber":"3","workEmail":"noa@example.com","city":"Haifa"`)
+	const file = "Employee #,First name,Last name,Work email,City,Department,Work phone,Pay,Kind of pay,Paid per\n" +
+		"1,Mei,Tanaka,mei@example.com,Bonn,Workshop,'+1 555 0100,\"52,000.00\",Salary,Year\n" +
+		"2,Jonas,Weber,jonas@example.com,Berlin,,,No access,No access,Kein Zugriff\n" +
+		"3,Noa,Levi,noa@example.com,,,,,,\n" +
+		"4,Rosa,Diaz,rosa@example.com,,,,,,\n"
+	r := imported(ada, file, nil, "2+ 1~ 1= 0-; 2 Mei Tanaka added; 3 Jonas Weber changed city:Bonn>Berlin; 4 Noa Levi same; 5 Rosa Diaz added")
+	equal(t, "unclear", unclear(r), "")
+	var changes []string
+	for _, c := range r.at("people", 0, "changes").([]any) {
+		c := c.(map[string]any)
+		equal(t, "nothing before", c["from"], nil)
+		changes = append(changes, fmt.Sprint(c["field"], ":", c["to"]))
+	}
+	equal(t, "everything about someone new", strings.Join(changes, " "),
+		"employeeNumber:1 firstName:Mei lastName:Tanaka workEmail:mei@example.com city:Bonn department:Workshop workPhone:+1 555 0100 payRate:52000.00 USD payType:Salary paidPer:Year")
+	equal(t, "kept", s.value(ada, jonas, "city"), "Berlin")
+	equal(t, "an account", s.value(ada, jonas, "workEmail"), "jonas@example.com")
+
+	// Again, also with other upper and lower case: nothing changes, and nothing is noted.
+	before := s.tables()
+	for _, again := range []string{file, strings.ReplaceAll(strings.ReplaceAll(file, "@example.com", "@EXAMPLE.com"), "Workshop", "workSHOP")} {
+		preview(ada, again, nil, "0+ 0~ 4= 0-; 2 Mei Tanaka same; 3 Jonas Weber same; 4 Noa Levi same; 5 Rosa Diaz same")
+	}
+	equal(t, "nothing is left of a preview", s.tables(), before)
+	imported(ada, file, nil, "0+ 0~ 4= 0-; 2 Mei Tanaka same; 3 Jonas Weber same; 4 Noa Levi same; 5 Rosa Diaz same")
+	equal(t, "people", len(ada.want(200, "GET", people, "").at("data").([]any)), 4)
+
+	list := ada.want(200, "GET", importsPath, "").at("imports").([]any)
+	equal(t, "imports", len(list), 2)
+	first := list[1].(map[string]any)
+	equal(t, "the first", spaced(first["by"], first["added"], first["changed"], first["same"], first["leftOut"]), "Ada Bello 2 1 1 0")
+	var kept string
+	if err := s.db.QueryRow(t.Context(), "SELECT string_agg(i::text, ' ') FROM imports i").Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	for _, private := range []string{"secret", "Tanaka", "mei@", "Berlin"} {
+		if strings.Contains(kept, private) {
+			t.Errorf("%q is kept: %s", private, kept)
+		}
+	}
+
+	// The next file is matched in the same way.
+	upload(ada, 200, "/preview", "Code,Who\n1,Mei\n", choices{"columns": []string{"employeeNumber", "firstName"}})
+	with := choices{"columns": []string{"employeeNumber", "preferredName"}}
+	imported(ada, "Code,Who\n1,May\n", with, "0+ 1~ 0= 0-; 2 Mei Tanaka changed preferredName:<nil>>May")
+	equal(t, "matched as before", fmt.Sprint(upload(ada, 200, "/columns", "who,code,City\nMay,1,\n", nil).at("suggestions")), "[preferredName employeeNumber city]")
+}
+
+func TestImportWho(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	s.hire(ada, "Mei", "Tanaka", `,"employeeNumber":"007","workEmail":"mei@example.com"`)
+	jonas := s.hire(ada, "Jonas", "Weber", `,"workEmail":"jonas@example.com"`)
+	const head = "Employee #,Work email,First name,Last name,City\n"
+	for name, c := range map[string]struct{ line, want string }{
+		"by number":                      {"007,,,,Bonn", "0+ 1~ 0= 0-; 2 Mei Tanaka changed city:<nil>>Bonn"},
+		"by email without a number":      {",JONAS@example.com,,,Bonn", "0+ 1~ 0= 0-; 2 Jonas Weber changed city:<nil>>Bonn"},
+		"by email, a number nobody has":  {"8,jonas@example.com,,,", "0+ 1~ 0= 0-; 2 Jonas Weber changed employeeNumber:<nil>>8"},
+		"another email":                  {"007,m@example.com,,,", "0+ 1~ 0= 0-; 2 Mei Tanaka changed workEmail:mei@example.com>m@example.com"},
+		"number and email of two people": {"007,jonas@example.com,,,Bonn", "0+ 0~ 0= 1-; 2 Mei Tanaka leftOut !workEmail:twoPeople:jonas@example.com"},
+		"by email, with another number":  {"9,mei@example.com,,,Bonn", "0+ 0~ 0= 1-; 2 Mei Tanaka leftOut !employeeNumber:otherNumber:9"},
+		"neither":                        {",,Rosa,Diaz,Bonn", "0+ 0~ 0= 1-; 2 Rosa Diaz leftOut !employeeNumber:noKey:"},
+		"two lines for one": {"007,,,,Bonn\n,mei@example.com,,,Berlin\n5,r@example.com,Rosa,Diaz,\n5,,Rosa,Diaz,\n6,n@example.com,Noa,Levi,\n7,N@example.com,Noa,Levi,",
+			"0+ 0~ 0= 6-; 2 Mei Tanaka leftOut !employeeNumber:twice:007; 3 Mei Tanaka leftOut !workEmail:twice:mei@example.com; 4 Rosa Diaz leftOut !employeeNumber:twice:5; 5 Rosa Diaz leftOut !employeeNumber:twice:5; 6 Noa Levi leftOut !workEmail:twice:n@example.com; 7 Noa Levi leftOut !workEmail:twice:N@example.com"},
+		"the same name": {"12,,jonas,WEBER,", "0+ 0~ 0= 1-; 2 jonas WEBER leftOut !lastName:sameName:jonas WEBER"},
+		// Excel wrote 007 as 7.
+		"without its zeros":        {"7,,Mei,Tanaka,", "0+ 0~ 0= 1-; 2 Mei Tanaka leftOut !lastName:sameName:Mei Tanaka"},
+		"someone new, no name":     {"12,,Rosa,,", "0+ 0~ 0= 1-; 2 Rosa leftOut !lastName:missing:"},
+		"two new of the same name": {"12,,Rosa,Diaz,\n13,,Rosa,Diaz,", "2+ 0~ 0= 0-; 2 Rosa Diaz added; 3 Rosa Diaz added"},
+	} {
+		t.Log(name)
+		preview(ada, head+c.line+"\n", nil, c.want)
+	}
+	imported(ada, head+"12,,jonas,WEBER,\n", choices{"sameName": true}, "1+ 0~ 0= 0-; 2 jonas WEBER added")
+	equal(t, "the other one", s.value(ada, jonas, "employeeNumber"), nil)
+
+	// Also under the preferred name.
+	ada.want(200, "POST", people+"/"+jonas, `{"preferredName":"Joe"}`)
+	preview(ada, head+"14,,Joe,Weber,\n", nil, "0+ 0~ 0= 1-; 2 Joe Weber leftOut !lastName:sameName:Joe Weber")
+}
+
+func TestImportWrongLine(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	jonas := s.hire(ada, "Jonas", "Weber", `,"employeeNumber":"2","workEmail":"jonas@example.com","city":"Bonn"`)
+	const head = "Employee #,First name,Last name,Work email,City,Date of birth,Pay,Kind of pay,Paid per,Gender\n"
+	r := imported(ada, head+
+		"1,Mei,Tanaka,mei at example.com,Bonn,1990-02-30,,,,\n"+
+		"2,Jonas,Weber,,Berlin,,a lot,Salary,Year,\n"+
+		"3,Noa,Levi,JONAS@example.com,Bonn,1990-02-03,52000,Salary,,\n"+
+		"4,Rosa,Diaz,rosa@example.com,"+strings.Repeat("x", 101)+",,,,,\n"+
+		"5,Lena,Koch,lena@example.com,Bonn,1980-01-02,,,,\n", nil,
+		"1+ 0~ 0= 4-; 2 Mei Tanaka leftOut !workEmail:wrong:mei at example.com !birthDate:date:1990-02-30; 3 Jonas Weber leftOut !payRate:amount:a lot; 4 Noa Levi leftOut !employeeNumber:otherNumber:3; 5 Rosa Diaz leftOut !city:tooLong:"+strings.Repeat("x", 101)+"; 6 Lena Koch added")
+	equal(t, "cells of who is left out", fmt.Sprint(r.at("people", 1, "cells")), "[2 Jonas Weber  Berlin  a lot Salary Year ]")
+	equal(t, "cells of others", r.at("people", 4).(map[string]any)["cells"], nil)
+	equal(t, "nothing of the line", s.value(ada, jonas, "city"), "Bonn")
+	preview(ada, head+"3,Noa,Levi,,,,52000,Salary,,\n", nil, "0+ 0~ 0= 1-; 2 Noa Levi leftOut !paidPer:missing:")
+	// A person from the file has what another line wants.
+	preview(ada, "Employee #,First name,Last name\n8,Rosa,\u0007\n", nil, "0+ 0~ 0= 1-; 2 Rosa \u0007 leftOut !lastName:wrong:\u0007")
+}
+
+func TestImportChoices(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	s.options(ada, "department", "Workshop", "Shop")
+	ada.want(200, "PUT", "/api/v1/meta/lists/51", `{"options":[{"value":"Old","archived":"yes"}]}`)
+	const file = "Employee #,First name,Last name,Department,Gender\n1,Mei,Tanaka,Werkstatt,Female\n2,Jonas,Weber,werkstatt,Männlich?\n3,Noa,Levi,Old,\n4,Rosa,Diaz,SHOP,\n"
+	r := preview(ada, file, nil, "1+ 0~ 0= 3-; 2 Mei Tanaka leftOut !department:unclear:Werkstatt; 3 Jonas Weber leftOut !department:unclear:werkstatt !gender:unclear:Männlich?; 4 Noa Levi leftOut !department:unclear:Old; 5 Rosa Diaz added")
+	equal(t, "unclear", unclear(r), "choice department Old 1; choice department Werkstatt 2; choice gender Männlich? 1")
+
+	type value = map[string]any
+	answers := func(werkstatt, gender value) choices {
+		return choices{"values": value{"department": value{"Werkstatt": werkstatt, "Old": value{}}, "gender": value{"Männlich?": gender}}}
+	}
+	r = preview(ada, file, answers(value{"use": "Workshop"}, value{"use": "Male"}), "4+ 0~ 0= 0-; 2 Mei Tanaka added; 3 Jonas Weber added; 4 Noa Levi added; 5 Rosa Diaz added")
+	equal(t, "replaced", spaced(r.at("people", 0, "changes", 3, "to"), r.at("people", 1, "changes", 4, "to"), len(r.at("people", 2, "changes").([]any))), "Workshop Male 3")
+	equal(t, "clear", unclear(r), "")
+	matchedFile := matched(ada, file, nil)["columns"]
+	for name, values := range map[string]choices{
+		"a choice that we don't have": answers(value{"use": "Nowhere"}, value{}),
+		"an archived one":             answers(value{"use": "Old"}, value{}),
+		"add a fixed choice":          answers(value{}, value{"add": true}),
+	} {
+		t.Log(name)
+		values["columns"] = matchedFile
+		upload(ada, 400, "/preview", file, values)
+	}
+	imported(ada, file, answers(value{"add": true}, value{}), "4+ 0~ 0= 0-; 2 Mei Tanaka added; 3 Jonas Weber added; 4 Noa Levi added; 5 Rosa Diaz added")
+	var names string
+	if err := s.db.QueryRow(t.Context(), "SELECT string_agg(name, ' ' ORDER BY name) FROM list_options WHERE list = 'department'").Scan(&names); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "departments", names, "Old Shop Werkstatt Workshop")
+
+	// Who has an archived one keeps it, and the same file is still the same.
+	ada.want(200, "PUT", "/api/v1/meta/lists/51", `{"options":[{"id":`+s.optionID("department", "Shop")+`,"archived":"yes"}]}`)
+	preview(ada, "Employee #,Department\n4,Shop\n", nil, "0+ 0~ 1= 0-; 2 Rosa Diaz same")
+
+	// Dates and amounts that can be read in two ways.
+	const written = "Employee #,Date of birth,Pay,Kind of pay,Paid per\n1,03/04/1990,,,\n2,,52.000,Salary,Year\n3,04/04/1990,,,\n4,1990-03-04,400,Salary,Year\n"
+	r = preview(ada, written, nil, "0+ 2~ 0= 2-; 2 Mei Tanaka leftOut !birthDate:unclear:03/04/1990; 3 Jonas Weber leftOut !payRate:unclear:52.000; 4 Noa Levi changed birthDate:<nil>>1990-04-04; 5 Rosa Diaz changed birthDate:<nil>>1990-03-04 payRate:<nil>>400.00 USD payType:<nil>>Salary paidPer:<nil>>Year")
+	equal(t, "unclear", unclear(r), "dates  03/04/1990 1; decimal  52.000 1")
+	r = preview(ada, written, choices{"dates": "mdy", "decimal": ","}, "0+ 4~ 0= 0-; 2 Mei Tanaka changed birthDate:<nil>>1990-03-04; 3 Jonas Weber changed payRate:<nil>>52000.00 USD payType:<nil>>Salary paidPer:<nil>>Year; 4 Noa Levi changed birthDate:<nil>>1990-04-04; 5 Rosa Diaz changed birthDate:<nil>>1990-03-04 payRate:<nil>>400.00 USD payType:<nil>>Salary paidPer:<nil>>Year")
+	equal(t, "clear", unclear(r), "")
+}
+
+// optionID is the id of a choice.
+func (s *site) optionID(list, name string) (id string) {
+	s.t.Helper()
+	if err := s.db.QueryRow(s.t.Context(), "SELECT id::text FROM list_options WHERE list = $1 AND name = $2", list, name).Scan(&id); err != nil {
+		s.t.Fatal(err)
+	}
+	return id
+}
+
+func TestImportCustomFields(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	const customFields = "/api/serenehr/1/custom-fields"
+	for _, f := range []string{
+		`{"label":"Skills","type":"multilist","options":["Welding","Paint, lacquer","Sales"]}`,
+		`{"label":"Buddy","type":"employee"}`, `{"label":"Bonus","type":"dollar"}`, `{"label":"Share","type":"percentage"}`, `{"label":"Has a key","type":"checkbox"}`,
+	} {
+		ada.want(201, "POST", customFields, f)
+	}
+	jonas := s.hire(ada, "Jonas", "Weber", `,"employeeNumber":"77"`)
+	const file = "Employee #;First name;Last name;Skills;Buddy;Bonus;Share;Has a key\n1;Mei;Tanaka;Sales, Paint, lacquer;77;1.500,50;12,5;TRUE\n2;Rosa;Diaz;Welding;Weber, Jonas;;;no\n3;Noa;Levi;Sales, Juggling;;;;\n4;Lena;Koch;;Nobody Here;;;\n"
+	r := preview(ada, file, nil, "2+ 0~ 0= 2-; 2 Mei Tanaka added; 3 Rosa Diaz added; 4 Noa Levi leftOut !custom_skills:unclear:Sales, Juggling; 5 Lena Koch leftOut !custom_buddy:nobody:Nobody Here")
+	equal(t, "unclear", unclear(r), "choice custom_skills Juggling 1")
+	r = imported(ada, file, choices{"values": map[string]any{"custom_skills": map[string]any{"Juggling": map[string]any{"add": true}}}},
+		"3+ 0~ 0= 1-; 2 Mei Tanaka added; 3 Rosa Diaz added; 4 Noa Levi added; 5 Lena Koch leftOut !custom_buddy:nobody:Nobody Here")
+	var to []string
+	for _, c := range r.at("people", 0, "changes").([]any)[3:] {
+		to = append(to, fmt.Sprint(c.(map[string]any)["to"]))
+	}
+	equal(t, "values", strings.Join(to, " | "), "Sales, Paint, lacquer | Jonas Weber | 1500.50 USD | 12.5 | true")
+	preview(ada, file, nil, "0+ 0~ 3= 1-; 2 Mei Tanaka same; 3 Rosa Diaz same; 4 Noa Levi same; 5 Lena Koch leftOut !custom_buddy:nobody:Nobody Here")
+	equal(t, "nobody else", s.value(ada, jonas, "custom_buddy"), nil)
+}
+
+func TestImportPreview(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	jonas := s.hire(ada, "Jonas", "Weber", `,"employeeNumber":"2","city":"Bonn","birthDate":"1980-01-02"`)
+	const file = "Employee #,First name,Last name,City,Date of birth,Department\n1,Mei,Tanaka,,,Workshop\n2,Jonas,Weber,Berlin,1980-01-03,\n"
+	with := matched(ada, file, choices{"values": map[string]any{"department": map[string]any{"Workshop": map[string]any{"add": true}}}})
+	const want = "1+ 1~ 0= 0-; 2 Mei Tanaka added; 3 Jonas Weber changed city:Bonn>Berlin birthDate:1980-01-02>1980-01-03"
+	before := s.tables()
+	with["seen"] = preview(ada, file, with, want).at("digest")
+	after := s.tables()
+	// Only that somebody opened something is left.
+	equal(t, "after a preview", strings.Replace(after, "\nlog ", "\nlog +", 1), strings.Replace(bump(t, before, "log"), "\nlog ", "\nlog +", 1))
+	entry := ada.want(200, "GET", logPath, "").at("results", 0).(map[string]any)
+	equal(t, "opened", spaced(entry["by"], entry["action"], entry["fields"]), "Ada Bello view [birthDate city]")
+
+	// Someone changes something in between.
+	ada.want(200, "POST", people+"/"+jonas, `{"city":"Haifa"}`)
+	before = s.tables()
+	r := upload(ada, 409, "", file, with)
+	equal(t, "the new preview", told(reply{t, r.at("result")}), strings.Replace(want, "Bonn", "Haifa", 1))
+	equal(t, "nothing written", s.tables(), bump(t, before, "log"))
+	delete(with, "seen")
+	upload(ada, 409, "", file, with)
+	with["seen"] = r.at("result", "digest")
+	equal(t, "now", told(upload(ada, 200, "", file, with)), strings.Replace(want, "Bonn", "Haifa", 1))
+	equal(t, "written", s.value(ada, jonas, "city"), "Berlin")
+	entry = ada.want(200, "GET", logPath+"?employee="+jonas, "").at("results", 2).(map[string]any)
+	equal(t, "in the log", spaced(entry["by"], entry["action"], entry["subject"]), "Ada Bello change employee")
+
+	// One at a time.
+	tx, err := s.db.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(t.Context(), "SELECT pg_advisory_xact_lock(hashtext('serenehr.import'))"); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "another one", upload(ada, 409, "/preview", file, with).at("error", "message"), "Another import is running.")
+	_ = tx.Rollback(t.Context())
+	upload(ada, 200, "/preview", file, with)
+}
+
+// bump adds one to the rows of a table in what tables says.
+func bump(t *testing.T, text, table string) string {
+	t.Helper()
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		var n int
+		if _, err := fmt.Sscanf(line, table+" %d", &n); err == nil {
+			lines[i] = fmt.Sprint(table, " ", n+1)
+			return strings.Join(lines, "\n")
+		}
+	}
+	t.Fatalf("no table %s", table)
+	return ""
+}
+
+func TestImportAccess(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := newImports(t)
+	for _, one := range [][2]string{{"rosa@example.com", "Rosa Diaz"}, {"lena@example.com", "Lena Koch"}} {
+		s.addUser(one[0], one[1], false)
+	}
+	rosa := s.hire(ada, "Rosa", "Diaz", "")
+	mei := s.hire(ada, "Mei", "Tanaka", `,"employeeNumber":"1","reportsTo":"`+rosa+`","payRate":"100","payType":"Hourly","paidPer":"Hour"`)
+	s.link(ada, rosa, "rosa@example.com")
+	s.link(ada, mei, "mei@example.com")
+	const file = "Employee #,First name,Last name,Pay,City,Department,Manager\n1,Mei,Tanaka,200,Bonn,Workshop,Rosa Diaz\n"
+	all := []string{"employeeNumber", "firstName", "lastName", "payRate", "city", "department", "manager"}
+	for status, someone := range map[int][]*client{403: {s.signIn("mei@example.com"), s.signIn("rosa@example.com"), s.signIn("lena@example.com")}, 401: {s.anonymous()}} {
+		for _, c := range someone {
+			for _, step := range []string{"/columns", "/preview", ""} {
+				upload(c, status, step, file, choices{"columns": all})
+			}
+			c.want(status, "GET", importsPath, "")
+		}
+	}
+
+	grant := func(field string) string { return fmt.Sprintf(`{"scope":"everyone","field":%q,"level":"edit"}`, field) }
+	s.role(ada, "Hiring", s.number(ada, "lena@example.com"), `"employees.add"`,
+		strings.Join([]string{grant("firstName"), grant("lastName"), grant("employeeNumber"), grant("department"), `{"scope":"everyone","field":"city","level":"view"}`, `{"scope":"department","field":"payRate","level":"edit"}`}, ","))
+	lena := s.signIn("lena@example.com")
+	r := upload(lena, 200, "/columns", file, nil)
+	equal(t, "suggested", fmt.Sprintf("%q", r.at("suggestions")), `["employeeNumber" "firstName" "lastName" "" "" "department" ""]`)
+	var names []string
+	for _, f := range r.at("fields").([]any) {
+		names = append(names, f.(map[string]any)["name"].(string))
+	}
+	slices.Sort(names)
+	equal(t, "fields", strings.Join(names, " "), "department employeeNumber firstName jobDate lastName")
+	equal(t, "may add choices", r.at("canAdd"), false)
+	for i, name := range all {
+		only := make([]string, len(all))
+		only[0], only[i] = all[0], name
+		status := 200
+		if slices.Contains([]string{"payRate", "city", "manager"}, name) {
+			status = 403
+		}
+		t.Log(name)
+		upload(lena, status, "/preview", file, choices{"columns": only})
+		if status == 200 {
+			status = 409 // It isn't what was seen.
+		}
+		upload(lena, status, "", file, choices{"columns": only, "seen": "x"})
+	}
+	mayMatch := []string{"employeeNumber", "firstName", "lastName", "", "", "department", ""}
+	add := map[string]any{"department": map[string]any{"Workshop": map[string]any{"add": true}}}
+	upload(lena, 403, "/preview", file, choices{"columns": mayMatch, "values": add})
+	upload(ada, 200, "/preview", file, choices{"columns": mayMatch, "values": add})
+	lena.want(200, "GET", importsPath, "")
+
+	for _, wrong := range []choices{
+		nil, {}, {"columns": all[:3]}, {"columns": []string{"city", "city", "", "", "", "", ""}}, {"columns": []string{"photoUrl", "", "", "", "", "", ""}}, {"columns": []string{"shoeSize", "", "", "", "", "", ""}},
+		{"columns": all, "dates": "x"}, {"columns": all, "decimal": ";"}, {"columns": all, "day": "2026-02-30"}, {"columns": all, "colour": "red"},
+	} {
+		upload(ada, 400, "/preview", file, wrong)
+	}
+	upload(ada, 400, "/columns", "A,B\n", nil)
+	upload(ada, 413, "/columns", "A\n"+strings.Repeat(strings.Repeat("x", 1023)+"\n", 10*1024), nil)
+	ada.want(400, "POST", importsPath+"/columns", `{}`)
+}
