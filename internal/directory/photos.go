@@ -1,7 +1,6 @@
 package directory
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/base64"
 	"errors"
@@ -12,7 +11,6 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
-	"mime"
 	"net/http"
 	"strings"
 
@@ -76,22 +74,11 @@ func resize(file []byte) (map[string][]byte, error) {
 
 // uploaded reads the file from a form or from JSON.
 func uploaded(w http.ResponseWriter, r *http.Request) ([]byte, error) {
-	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if r.Header.Get("Content-Type") == "" {
-		// BambooHR's PHP library sends a form without saying so. Its first line is the boundary.
-		body := bufio.NewReader(r.Body)
-		r.Body = struct {
-			io.Reader
-			io.Closer
-		}{body, r.Body}
-		start, _ := body.Peek(2 + 70 + 2) // dashes, the longest boundary, end of the line
-		line, _, found := bytes.Cut(start, []byte("\r\n"))
-		if boundary, dashes := bytes.CutPrefix(line, []byte("--")); found && dashes {
-			kind = "multipart/form-data"
-			r.Header.Set("Content-Type", mime.FormatMediaType(kind, map[string]string{"boundary": string(boundary)}))
-		}
+	form, err := httpapi.IsForm(r)
+	if err != nil {
+		return nil, httpapi.Fail(http.StatusBadRequest, "The request body can't be read.")
 	}
-	if kind != "multipart/form-data" {
+	if !form {
 		body, err := httpapi.ReadUpTo[struct {
 			File string `json:"fileBase64"`
 		}](w, r, most/3*4+1000)
@@ -105,9 +92,9 @@ func uploaded(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 		return file, nil
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, most+10000)
-	form, err := r.MultipartReader()
+	parts, err := r.MultipartReader()
 	for err == nil {
-		part, next := form.NextPart()
+		part, next := parts.NextPart()
 		if err = next; err != nil {
 			break
 		}

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/employees"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
@@ -21,7 +22,8 @@ import (
 
 // Service answers the operations on openings.
 type Service struct {
-	DB *pgxpool.Pool
+	DB      *pgxpool.Pool
+	Company *company.Company
 	// Origin is the site's public address.
 	Origin func(*http.Request) string
 }
@@ -37,6 +39,15 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/jobs/{id}/restore", as(s.restore))
 	mux.HandleFunc("GET "+auth.Path+"/careers-settings", as(s.settings))
 	mux.HandleFunc("PUT "+auth.Path+"/careers-settings", as(s.setSettings))
+	// The public page, for people without an account.
+	mux.HandleFunc("GET /careers", httpapi.Handle(s.careersList))
+	mux.HandleFunc("GET /careers/{$}", httpapi.Handle(s.careersList))
+	mux.HandleFunc("GET /careers/{id}", httpapi.Handle(s.careersJob))
+	mux.HandleFunc("GET /careers/style.css", careersStyle)
+	mux.HandleFunc("GET /api/v1/applicant_tracking/jobs", as(s.summaries))
+	mux.HandleFunc("POST /api/v1/applicant_tracking/job_opening", as(s.createFromForm))
+	mux.HandleFunc("GET /api/v1/applicant_tracking/hiring_leads", as(s.hiringLeads))
+	mux.HandleFunc("GET /api/v1/applicant_tracking/locations", as(s.locations))
 }
 
 const (

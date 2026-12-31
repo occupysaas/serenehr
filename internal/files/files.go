@@ -3,8 +3,6 @@
 package files
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -12,7 +10,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"mime"
 	"net/http"
 	"os"
 	"strconv"
@@ -763,25 +760,11 @@ func (s *Service) readUpload(w http.ResponseWriter, r *http.Request) (*uploadPay
 		body.EndBy(time.Now().Add(uploadTime))
 	}
 
-	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if r.Header.Get("Content-Type") == "" {
-		// BambooHR's PHP library sends a multipart form without a Content-Type header.
-		body := bufio.NewReader(r.Body)
-		r.Body = struct {
-			io.Reader
-			io.Closer
-		}{body, r.Body}
-		start, err := body.Peek(2 + 70 + 2)
-		if errors.Is(err, os.ErrDeadlineExceeded) {
-			return nil, errTooSlow
-		}
-		line, _, found := bytes.Cut(start, []byte("\r\n"))
-		if boundary, dashes := bytes.CutPrefix(line, []byte("--")); found && dashes {
-			kind = "multipart/form-data"
-			r.Header.Set("Content-Type", mime.FormatMediaType(kind, map[string]string{"boundary": string(boundary)}))
-		}
+	form, err := httpapi.IsForm(r)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return nil, errTooSlow
 	}
-	if kind != "multipart/form-data" {
+	if !form {
 		return nil, httpapi.Fail(http.StatusBadRequest, "Uploads must be multipart/form-data.")
 	}
 

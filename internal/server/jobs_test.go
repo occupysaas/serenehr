@@ -1,7 +1,10 @@
 package server
 
 import (
+	"bytes"
 	"fmt"
+	"mime/multipart"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -210,4 +213,120 @@ func TestCareersSettings(t *testing.T) {
 	ada.want(400, "PUT", path, `{"on":false,"name":"","email":"jobs"}`)
 	ada.want(204, "PUT", path, `{"on":true,"name":" Fjord Bikes ","email":"jobs@example.com"}`)
 	equal(t, "set", asJSON(ada.want(200, "GET", path, "").body), `{"email":"jobs@example.com","name":"Fjord Bikes","on":true}`)
+}
+
+const hiringAPI = "/api/v1/applicant_tracking"
+
+// form sends fields as a form. Without its kind it is what BambooHR's PHP library sends.
+func (c *client) form(status int, path string, named bool, fields ...string) reply {
+	t := c.site.t
+	t.Helper()
+	var body bytes.Buffer
+	w := multipart.NewWriter(&body)
+	for i := 0; i < len(fields); i += 2 {
+		if err := w.WriteField(fields[i], fields[i+1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	was := c.header
+	defer func() { c.header = was }()
+	c.header = was.Clone()
+	if named {
+		c.header.Set("Content-Type", w.FormDataContentType())
+	}
+	return c.want(status, "POST", path, body.String())
+}
+
+func TestJobsCompatible(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	o.role(o.ada, "Recruiting", o.number(o.ada, "lena@example.com"), `"jobs.manage"`, "")
+	o.ada.want(200, "POST", people+"/"+o.ben+"/tables/employmentStatus", `{"date":"2026-06-01","employmentStatus":"Terminated"}`)
+	o.ada.want(200, "PUT", "/api/v1/meta/lists/location", `{"options":[{"value":"Oslo","archived":"yes"}]}`)
+
+	leads := asJSON(o.lena.want(200, "GET", hiringAPI+"/hiring_leads", "").body)
+	equal(t, "a lead", strings.Contains(leads, `{"employeeId":`+o.mei+`,"preferredFullName":"Mei Tanaka"}`), true)
+	equal(t, "who left", strings.Contains(leads, "Ben"), false)
+	towns := o.lena.want(200, "GET", hiringAPI+"/locations", "")
+	equal(t, "locations", len(towns.body.([]any)), 2)
+	equal(t, "by name", fmt.Sprintln(towns.at(0, "name"), towns.at(1, "name"), towns.at(0, "city"), towns.at(0, "state", "id")), "Bergen Porto <nil> <nil>\n")
+	bergen := towns.at(0, "id").(string)
+
+	create := hiringAPI + "/job_opening"
+	base := []string{"postingTitle", "Mechanic", "jobStatus", "Open", "hiringLead", o.mei, "employmentType", "Full-Time", "jobDescription", "<p>Repair <b>bikes</b></p><script>alert(1)</script>"}
+	with := func(more ...string) []string { return append(slices.Clone(base), more...) }
+	made := o.lena.form(200, create, true, with("department", "Workshop", "jobLocation", bergen, "compensation", "$25", "minimumExperience", "Senior Manager/Supervisor'", "internalJobCode", "M-1",
+		"applicationQuestionResume", "Required", "applicationQuestionCollege", "false")...)
+	equal(t, "result", made.at("result"), "success")
+	id := made.at("jobOpeningId").(string)
+	got := o.lena.want(200, "GET", jobsPath+"/"+id, "")
+	equal(t, "kept", fmt.Sprintln(got.at("place"), got.at("location"), got.at("experience"), got.at("internalCode"), got.at("description")), "onSite Bergen Senior Manager/Supervisor M-1 Repair bikes\n")
+	var questions string
+	if err := o.db.QueryRow(t.Context(), "SELECT questions::text FROM job_openings WHERE id::text = $1", id).Scan(&questions); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "questions", questions, `{"resume": "Required"}`)
+	remote := o.lena.form(200, create, false, base...).at("jobOpeningId").(string)
+	equal(t, "remote without a place", o.lena.want(200, "GET", jobsPath+"/"+remote, "").at("place"), "remote")
+	hybrid := o.lena.form(200, create, true, with("jobLocation", bergen, "locationType", "2")...).at("jobOpeningId").(string)
+	equal(t, "hybrid", o.lena.want(200, "GET", jobsPath+"/"+hybrid, "").at("place"), "hybrid")
+
+	for what, fields := range map[string][]string{
+		"nothing": {}, "no lead": {"postingTitle", "X", "jobStatus", "Open", "employmentType", "x", "jobDescription", "x"}, "no description": {"postingTitle", "X", "jobStatus", "Draft", "hiringLead", o.mei, "employmentType", "x"},
+		"a lead who left": append(slices.Clone(base[:4]), "hiringLead", o.ben, "employmentType", "x", "jobDescription", "x"), "status": append([]string{"jobStatus", "New"}, append(slices.Clone(base[:2]), base[4:]...)...),
+		"town": with("jobLocation", "99999"), "remote in town": with("jobLocation", bergen, "locationType", "1"), "on-site nowhere": with("locationType", "0"), "kind of place": with("locationType", "3"),
+		"department": with("department", "Sales"), "experience": with("minimumExperience", "Wizard"), "question": with("applicationQuestionResume", "maybe"), "unknown": with("salary", "1"),
+	} {
+		t.Log(what)
+		o.lena.form(422, create, true, fields...)
+	}
+	o.lena.want(400, "POST", create, `{"postingTitle":"X"}`)
+
+	list := hiringAPI + "/jobs"
+	labels := func(query string) string {
+		t.Helper()
+		all := []string{}
+		for _, one := range o.lena.want(200, "GET", list+query, "").body.([]any) {
+			all = append(all, fmt.Sprint(one.(map[string]any)["id"]))
+		}
+		return strings.Join(all, " ")
+	}
+	one := reply{t, o.lena.want(200, "GET", list+"?statusGroups=Open", "").at(2)}
+	equal(t, "summary", asJSON(map[string]any{"id": one.at("id"), "title": one.at("title"), "location": one.at("location"), "status": one.at("status"), "counts": []any{one.at("newApplicantsCount"), one.at("activeApplicantsCount"), one.at("totalApplicantsCount")}, "url": one.at("postingUrl")}),
+		`{"counts":[0,0,0],"id":`+id+`,"location":{"address":{},"id":`+bergen+`,"label":"Bergen"},"status":{"id":2,"label":"Open"},"title":{"id":null,"label":"Mechanic"},"url":null}`)
+	equal(t, "department", one.at("department", "label"), "Workshop")
+	equal(t, "lead", fmt.Sprintln(one.at("hiringLead", "employeeId"), one.at("hiringLead", "firstName"), one.at("hiringLead", "lastName"), one.at("hiringLead", "avatar"), one.at("hiringLead", "jobTitle")), o.mei+" Mei Tanaka <nil> <nil>\n")
+	equal(t, "posted", strings.HasSuffix(one.at("postedDate").(string), "Z"), true)
+	equal(t, "remote has no location", o.lena.want(200, "GET", list, "").at(1, "location"), nil)
+	o.ada.want(204, "PUT", "/api/serenehr/1/careers-settings", `{"on":true,"name":"Fjord Bikes","email":""}`)
+	equal(t, "public", o.lena.want(200, "GET", list, "").at(2, "postingUrl"), "http://"+strings.TrimPrefix(o.url, "http://")+"/careers/"+id)
+
+	drafted := strings.TrimPrefix(addJob(o.lena, "Assistant", o.other, ""), jobsPath+"/")
+	o.lena.want(204, "PATCH", jobsPath+"/"+hybrid, `{"status":"Filled"}`)
+	o.lena.want(204, "DELETE", jobsPath+"/"+remote, "")
+	equal(t, "a draft wasn't posted", o.lena.want(200, "GET", list, "").at(0).(map[string]any)["postedDate"], nil)
+	for query, want := range map[string]string{
+		"": drafted + " " + hybrid + " " + id, "?statusGroups=ALL": drafted + " " + hybrid + " " + id, "?statusGroups=DRAFT_AND_OPEN": drafted + " " + id, "?statusGroups=Filled,Deleted": hybrid + " " + remote,
+		"?status_ids=4,2": hybrid + " " + id, "?status_ids=4,2&statusGroups=Open": id, "?status_ids=1&statusGroups=Open": "",
+		"?sortBy=title": drafted + " " + hybrid + " " + id, "?sortBy=title&sortOrder=DESC": hybrid + " " + id + " " + drafted, "?sortBy=created&sortOrder=ASC": id + " " + hybrid + " " + drafted,
+		"?sortBy=lead": drafted + " " + hybrid + " " + id, "?sortBy=status": drafted + " " + id + " " + hybrid, "?sortBy=count&sortOrder=DESC": drafted + " " + hybrid + " " + id,
+	} {
+		equal(t, query, labels(query), want)
+	}
+	for _, query := range []string{"?statusGroups=New", "?status_ids=x", "?sortBy=pay", "?sortOrder=up"} {
+		o.lena.want(400, "GET", list+query, "")
+	}
+	o.now.set(t, "2026-09-01T12:00:00Z")
+	old := reply{t, o.lena.want(200, "GET", list+"?statusGroups=On+Hold", "").at(0)}
+	equal(t, "an old one", fmt.Sprintln(old.at("id"), old.at("postingUrl")), id+" <nil>\n")
+
+	for _, c := range []*client{o.meiC, o.noaC} {
+		for _, path := range []string{"/hiring_leads", "/locations", "/jobs"} {
+			c.want(403, "GET", hiringAPI+path, "")
+		}
+		c.form(403, create, true, base...)
+	}
 }

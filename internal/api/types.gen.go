@@ -1843,6 +1843,363 @@ func (e ShowHeadcountParamsBy) Valid() bool {
 	}
 }
 
+// Defines values for CreateJobOpeningMultipartBodyApplicationQuestionAddress.
+const (
+	CreateJobOpeningMultipartBodyApplicationQuestionAddressFalse    CreateJobOpeningMultipartBodyApplicationQuestionAddress = "false"
+	CreateJobOpeningMultipartBodyApplicationQuestionAddressRequired CreateJobOpeningMultipartBodyApplicationQuestionAddress = "Required"
+	CreateJobOpeningMultipartBodyApplicationQuestionAddressTrue     CreateJobOpeningMultipartBodyApplicationQuestionAddress = "true"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyApplicationQuestionAddress enum.
+func (e CreateJobOpeningMultipartBodyApplicationQuestionAddress) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyApplicationQuestionAddressFalse:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionAddressRequired:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionAddressTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyApplicationQuestionCollege.
+const (
+	CreateJobOpeningMultipartBodyApplicationQuestionCollegeFalse    CreateJobOpeningMultipartBodyApplicationQuestionCollege = "false"
+	CreateJobOpeningMultipartBodyApplicationQuestionCollegeRequired CreateJobOpeningMultipartBodyApplicationQuestionCollege = "Required"
+	CreateJobOpeningMultipartBodyApplicationQuestionCollegeTrue     CreateJobOpeningMultipartBodyApplicationQuestionCollege = "true"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyApplicationQuestionCollege enum.
+func (e CreateJobOpeningMultipartBodyApplicationQuestionCollege) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyApplicationQuestionCollegeFalse:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionCollegeRequired:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionCollegeTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyApplicationQuestionCoverLetter.
+const (
+	CreateJobOpeningMultipartBodyApplicationQuestionCoverLetterFalse    CreateJobOpeningMultipartBodyApplicationQuestionCoverLetter = "false"
+	CreateJobOpeningMultipartBodyApplicationQuestionCoverLetterRequired CreateJobOpeningMultipartBodyApplicationQuestionCoverLetter = "Required"
+	CreateJobOpeningMultipartBodyApplicationQuestionCoverLetterTrue     CreateJobOpeningMultipartBodyApplicationQuestionCoverLetter = "true"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyApplicationQuestionCoverLetter enum.
+func (e CreateJobOpeningMultipartBodyApplicationQuestionCoverLetter) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyApplicationQuestionCoverLetterFalse:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionCoverLetterRequired:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionCoverLetterTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyApplicationQuestionDateAvailable.
+const (
+	CreateJobOpeningMultipartBodyApplicationQuestionDateAvailableFalse    CreateJobOpeningMultipartBodyApplicationQuestionDateAvailable = "false"
+	CreateJobOpeningMultipartBodyApplicationQuestionDateAvailableRequired CreateJobOpeningMultipartBodyApplicationQuestionDateAvailable = "Required"
+	CreateJobOpeningMultipartBodyApplicationQuestionDateAvailableTrue     CreateJobOpeningMultipartBodyApplicationQuestionDateAvailable = "true"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyApplicationQuestionDateAvailable enum.
+func (e CreateJobOpeningMultipartBodyApplicationQuestionDateAvailable) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyApplicationQuestionDateAvailableFalse:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionDateAvailableRequired:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionDateAvailableTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalary.
+const (
+	CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalaryFalse    CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalary = "false"
+	CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalaryRequired CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalary = "Required"
+	CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalaryTrue     CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalary = "true"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalary enum.
+func (e CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalary) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalaryFalse:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalaryRequired:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalaryTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyApplicationQuestionHighestEducation.
+const (
+	CreateJobOpeningMultipartBodyApplicationQuestionHighestEducationFalse    CreateJobOpeningMultipartBodyApplicationQuestionHighestEducation = "false"
+	CreateJobOpeningMultipartBodyApplicationQuestionHighestEducationRequired CreateJobOpeningMultipartBodyApplicationQuestionHighestEducation = "Required"
+	CreateJobOpeningMultipartBodyApplicationQuestionHighestEducationTrue     CreateJobOpeningMultipartBodyApplicationQuestionHighestEducation = "true"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyApplicationQuestionHighestEducation enum.
+func (e CreateJobOpeningMultipartBodyApplicationQuestionHighestEducation) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyApplicationQuestionHighestEducationFalse:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionHighestEducationRequired:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionHighestEducationTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrl.
+const (
+	CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrlFalse    CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrl = "false"
+	CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrlRequired CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrl = "Required"
+	CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrlTrue     CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrl = "true"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrl enum.
+func (e CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrl) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrlFalse:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrlRequired:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrlTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyApplicationQuestionReferences.
+const (
+	CreateJobOpeningMultipartBodyApplicationQuestionReferencesFalse    CreateJobOpeningMultipartBodyApplicationQuestionReferences = "false"
+	CreateJobOpeningMultipartBodyApplicationQuestionReferencesRequired CreateJobOpeningMultipartBodyApplicationQuestionReferences = "Required"
+	CreateJobOpeningMultipartBodyApplicationQuestionReferencesTrue     CreateJobOpeningMultipartBodyApplicationQuestionReferences = "true"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyApplicationQuestionReferences enum.
+func (e CreateJobOpeningMultipartBodyApplicationQuestionReferences) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyApplicationQuestionReferencesFalse:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionReferencesRequired:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionReferencesTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyApplicationQuestionReferredBy.
+const (
+	CreateJobOpeningMultipartBodyApplicationQuestionReferredByFalse    CreateJobOpeningMultipartBodyApplicationQuestionReferredBy = "false"
+	CreateJobOpeningMultipartBodyApplicationQuestionReferredByRequired CreateJobOpeningMultipartBodyApplicationQuestionReferredBy = "Required"
+	CreateJobOpeningMultipartBodyApplicationQuestionReferredByTrue     CreateJobOpeningMultipartBodyApplicationQuestionReferredBy = "true"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyApplicationQuestionReferredBy enum.
+func (e CreateJobOpeningMultipartBodyApplicationQuestionReferredBy) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyApplicationQuestionReferredByFalse:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionReferredByRequired:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionReferredByTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyApplicationQuestionResume.
+const (
+	CreateJobOpeningMultipartBodyApplicationQuestionResumeFalse    CreateJobOpeningMultipartBodyApplicationQuestionResume = "false"
+	CreateJobOpeningMultipartBodyApplicationQuestionResumeRequired CreateJobOpeningMultipartBodyApplicationQuestionResume = "Required"
+	CreateJobOpeningMultipartBodyApplicationQuestionResumeTrue     CreateJobOpeningMultipartBodyApplicationQuestionResume = "true"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyApplicationQuestionResume enum.
+func (e CreateJobOpeningMultipartBodyApplicationQuestionResume) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyApplicationQuestionResumeFalse:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionResumeRequired:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionResumeTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrl.
+const (
+	CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrlFalse    CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrl = "false"
+	CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrlRequired CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrl = "Required"
+	CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrlTrue     CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrl = "true"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrl enum.
+func (e CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrl) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrlFalse:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrlRequired:
+		return true
+	case CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrlTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyJobStatus.
+const (
+	CreateJobOpeningMultipartBodyJobStatusCanceled CreateJobOpeningMultipartBodyJobStatus = "Canceled"
+	CreateJobOpeningMultipartBodyJobStatusDraft    CreateJobOpeningMultipartBodyJobStatus = "Draft"
+	CreateJobOpeningMultipartBodyJobStatusFilled   CreateJobOpeningMultipartBodyJobStatus = "Filled"
+	CreateJobOpeningMultipartBodyJobStatusOnHold   CreateJobOpeningMultipartBodyJobStatus = "On Hold"
+	CreateJobOpeningMultipartBodyJobStatusOpen     CreateJobOpeningMultipartBodyJobStatus = "Open"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyJobStatus enum.
+func (e CreateJobOpeningMultipartBodyJobStatus) Valid() bool {
+	switch e {
+	case CreateJobOpeningMultipartBodyJobStatusCanceled:
+		return true
+	case CreateJobOpeningMultipartBodyJobStatusDraft:
+		return true
+	case CreateJobOpeningMultipartBodyJobStatusFilled:
+		return true
+	case CreateJobOpeningMultipartBodyJobStatusOnHold:
+		return true
+	case CreateJobOpeningMultipartBodyJobStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyLocationType.
+const (
+	N0 CreateJobOpeningMultipartBodyLocationType = 0
+	N1 CreateJobOpeningMultipartBodyLocationType = 1
+	N2 CreateJobOpeningMultipartBodyLocationType = 2
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyLocationType enum.
+func (e CreateJobOpeningMultipartBodyLocationType) Valid() bool {
+	switch e {
+	case N0:
+		return true
+	case N1:
+		return true
+	case N2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateJobOpeningMultipartBodyMinimumExperience.
+const (
+	EntryLevel              CreateJobOpeningMultipartBodyMinimumExperience = "Entry-level"
+	Executive               CreateJobOpeningMultipartBodyMinimumExperience = "Executive"
+	Experienced             CreateJobOpeningMultipartBodyMinimumExperience = "Experienced"
+	ManagerSupervisor       CreateJobOpeningMultipartBodyMinimumExperience = "Manager/Supervisor"
+	MidLevel                CreateJobOpeningMultipartBodyMinimumExperience = "Mid-level"
+	SeniorExecutive         CreateJobOpeningMultipartBodyMinimumExperience = "Senior Executive"
+	SeniorManagerSupervisor CreateJobOpeningMultipartBodyMinimumExperience = "Senior Manager/Supervisor'"
+)
+
+// Valid indicates whether the value is a known member of the CreateJobOpeningMultipartBodyMinimumExperience enum.
+func (e CreateJobOpeningMultipartBodyMinimumExperience) Valid() bool {
+	switch e {
+	case EntryLevel:
+		return true
+	case Executive:
+		return true
+	case Experienced:
+		return true
+	case ManagerSupervisor:
+		return true
+	case MidLevel:
+		return true
+	case SeniorExecutive:
+		return true
+	case SeniorManagerSupervisor:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetJobSummariesParamsSortBy.
+const (
+	Count   GetJobSummariesParamsSortBy = "count"
+	Created GetJobSummariesParamsSortBy = "created"
+	Lead    GetJobSummariesParamsSortBy = "lead"
+	Status  GetJobSummariesParamsSortBy = "status"
+	Title   GetJobSummariesParamsSortBy = "title"
+)
+
+// Valid indicates whether the value is a known member of the GetJobSummariesParamsSortBy enum.
+func (e GetJobSummariesParamsSortBy) Valid() bool {
+	switch e {
+	case Count:
+		return true
+	case Created:
+		return true
+	case Lead:
+		return true
+	case Status:
+		return true
+	case Title:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetJobSummariesParamsSortOrder.
+const (
+	ASC  GetJobSummariesParamsSortOrder = "ASC"
+	DESC GetJobSummariesParamsSortOrder = "DESC"
+)
+
+// Valid indicates whether the value is a known member of the GetJobSummariesParamsSortOrder enum.
+func (e GetJobSummariesParamsSortOrder) Valid() bool {
+	switch e {
+	case ASC:
+		return true
+	case DESC:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetChangedEmployeeIdsParamsType.
 const (
 	GetChangedEmployeeIdsParamsTypeAll      GetChangedEmployeeIdsParamsType = "all"
@@ -5066,6 +5423,88 @@ type ListTimeOffWaitingParams struct {
 	Page *int `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// CreateJobOpeningMultipartBody defines body for CreateJobOpening for multipart/form-data ContentType.
+type CreateJobOpeningMultipartBody struct {
+	ApplicationQuestionAddress          *CreateJobOpeningMultipartBodyApplicationQuestionAddress          `json:"applicationQuestionAddress,omitempty"`
+	ApplicationQuestionCollege          *CreateJobOpeningMultipartBodyApplicationQuestionCollege          `json:"applicationQuestionCollege,omitempty"`
+	ApplicationQuestionCoverLetter      *CreateJobOpeningMultipartBodyApplicationQuestionCoverLetter      `json:"applicationQuestionCoverLetter,omitempty"`
+	ApplicationQuestionDateAvailable    *CreateJobOpeningMultipartBodyApplicationQuestionDateAvailable    `json:"applicationQuestionDateAvailable,omitempty"`
+	ApplicationQuestionDesiredSalary    *CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalary    `json:"applicationQuestionDesiredSalary,omitempty"`
+	ApplicationQuestionHighestEducation *CreateJobOpeningMultipartBodyApplicationQuestionHighestEducation `json:"applicationQuestionHighestEducation,omitempty"`
+	ApplicationQuestionLinkedinUrl      *CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrl      `json:"applicationQuestionLinkedinUrl,omitempty"`
+	ApplicationQuestionReferences       *CreateJobOpeningMultipartBodyApplicationQuestionReferences       `json:"applicationQuestionReferences,omitempty"`
+	ApplicationQuestionReferredBy       *CreateJobOpeningMultipartBodyApplicationQuestionReferredBy       `json:"applicationQuestionReferredBy,omitempty"`
+	ApplicationQuestionResume           *CreateJobOpeningMultipartBodyApplicationQuestionResume           `json:"applicationQuestionResume,omitempty"`
+	ApplicationQuestionWebsiteUrl       *CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrl       `json:"applicationQuestionWebsiteUrl,omitempty"`
+	Compensation                        *string                                                           `json:"compensation,omitempty"`
+	Department                          *string                                                           `json:"department,omitempty"`
+	EmploymentType                      string                                                            `json:"employmentType"`
+	HiringLead                          int                                                               `json:"hiringLead"`
+	InternalJobCode                     *string                                                           `json:"internalJobCode,omitempty"`
+	JobDescription                      string                                                            `json:"jobDescription"`
+	JobLocation                         *int                                                              `json:"jobLocation,omitempty"`
+	JobStatus                           CreateJobOpeningMultipartBodyJobStatus                            `json:"jobStatus"`
+	LocationType                        *CreateJobOpeningMultipartBodyLocationType                        `json:"locationType,omitempty"`
+	MinimumExperience                   *CreateJobOpeningMultipartBodyMinimumExperience                   `json:"minimumExperience,omitempty"`
+	PostingTitle                        string                                                            `json:"postingTitle"`
+}
+
+// CreateJobOpeningMultipartBodyApplicationQuestionAddress defines model for CreateJobOpeningMultipartBody.ApplicationQuestionAddress.
+type CreateJobOpeningMultipartBodyApplicationQuestionAddress string
+
+// CreateJobOpeningMultipartBodyApplicationQuestionCollege defines model for CreateJobOpeningMultipartBody.ApplicationQuestionCollege.
+type CreateJobOpeningMultipartBodyApplicationQuestionCollege string
+
+// CreateJobOpeningMultipartBodyApplicationQuestionCoverLetter defines model for CreateJobOpeningMultipartBody.ApplicationQuestionCoverLetter.
+type CreateJobOpeningMultipartBodyApplicationQuestionCoverLetter string
+
+// CreateJobOpeningMultipartBodyApplicationQuestionDateAvailable defines model for CreateJobOpeningMultipartBody.ApplicationQuestionDateAvailable.
+type CreateJobOpeningMultipartBodyApplicationQuestionDateAvailable string
+
+// CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalary defines model for CreateJobOpeningMultipartBody.ApplicationQuestionDesiredSalary.
+type CreateJobOpeningMultipartBodyApplicationQuestionDesiredSalary string
+
+// CreateJobOpeningMultipartBodyApplicationQuestionHighestEducation defines model for CreateJobOpeningMultipartBody.ApplicationQuestionHighestEducation.
+type CreateJobOpeningMultipartBodyApplicationQuestionHighestEducation string
+
+// CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrl defines model for CreateJobOpeningMultipartBody.ApplicationQuestionLinkedinUrl.
+type CreateJobOpeningMultipartBodyApplicationQuestionLinkedinUrl string
+
+// CreateJobOpeningMultipartBodyApplicationQuestionReferences defines model for CreateJobOpeningMultipartBody.ApplicationQuestionReferences.
+type CreateJobOpeningMultipartBodyApplicationQuestionReferences string
+
+// CreateJobOpeningMultipartBodyApplicationQuestionReferredBy defines model for CreateJobOpeningMultipartBody.ApplicationQuestionReferredBy.
+type CreateJobOpeningMultipartBodyApplicationQuestionReferredBy string
+
+// CreateJobOpeningMultipartBodyApplicationQuestionResume defines model for CreateJobOpeningMultipartBody.ApplicationQuestionResume.
+type CreateJobOpeningMultipartBodyApplicationQuestionResume string
+
+// CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrl defines model for CreateJobOpeningMultipartBody.ApplicationQuestionWebsiteUrl.
+type CreateJobOpeningMultipartBodyApplicationQuestionWebsiteUrl string
+
+// CreateJobOpeningMultipartBodyJobStatus defines model for CreateJobOpeningMultipartBody.JobStatus.
+type CreateJobOpeningMultipartBodyJobStatus string
+
+// CreateJobOpeningMultipartBodyLocationType defines model for CreateJobOpeningMultipartBody.LocationType.
+type CreateJobOpeningMultipartBodyLocationType int
+
+// CreateJobOpeningMultipartBodyMinimumExperience defines model for CreateJobOpeningMultipartBody.MinimumExperience.
+type CreateJobOpeningMultipartBodyMinimumExperience string
+
+// GetJobSummariesParams defines parameters for GetJobSummaries.
+type GetJobSummariesParams struct {
+	StatusGroups *string                         `form:"statusGroups,omitempty" json:"statusGroups,omitempty"`
+	StatusIds    *string                         `form:"status_ids,omitempty" json:"status_ids,omitempty"`
+	SortBy       *GetJobSummariesParamsSortBy    `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder    *GetJobSummariesParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+}
+
+// GetJobSummariesParamsSortBy defines parameters for GetJobSummaries.
+type GetJobSummariesParamsSortBy string
+
+// GetJobSummariesParamsSortOrder defines parameters for GetJobSummaries.
+type GetJobSummariesParamsSortOrder string
+
 // ListEmployeesParams defines parameters for ListEmployees.
 type ListEmployeesParams struct {
 	Filter *GetEmployeesFilterRequestObject     `json:"filter,omitempty"`
@@ -5681,6 +6120,9 @@ type CreateTokenJSONRequestBody = TokenDetails
 
 // SetWorkWeekJSONRequestBody defines body for SetWorkWeek for application/json ContentType.
 type SetWorkWeekJSONRequestBody = WorkWeek
+
+// CreateJobOpeningMultipartRequestBody defines body for CreateJobOpening for multipart/form-data ContentType.
+type CreateJobOpeningMultipartRequestBody CreateJobOpeningMultipartBody
 
 // CreateEmployeeJSONRequestBody defines body for CreateEmployee for application/json ContentType.
 type CreateEmployeeJSONRequestBody = PostNewEmployee

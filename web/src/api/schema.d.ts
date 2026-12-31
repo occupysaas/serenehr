@@ -1162,6 +1162,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/applicant_tracking/hiring_leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Hiring Leads */
+        get: operations["get-hiring-leads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applicant_tracking/job_opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Job Opening */
+        post: operations["create-job-opening"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applicant_tracking/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job Summaries */
+        get: operations["get-job-summaries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applicant_tracking/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Company Locations */
+        get: operations["list-company-locations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -8392,6 +8460,307 @@ export interface operations {
             };
             /** @description The person may not do this. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-hiring-leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        employeeId?: number;
+                        preferredFullName?: string;
+                    }[];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-job-opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    postingTitle: string;
+                    /** @enum {string} */
+                    jobStatus: "Draft" | "Open" | "On Hold" | "Filled" | "Canceled";
+                    hiringLead: number;
+                    department?: string;
+                    employmentType: string;
+                    /** @enum {string} */
+                    minimumExperience?: "Entry-level" | "Mid-level" | "Experienced" | "Manager/Supervisor" | "Senior Manager/Supervisor'" | "Executive" | "Senior Executive";
+                    compensation?: string;
+                    jobLocation?: number;
+                    jobDescription: string;
+                    /** @enum {string} */
+                    applicationQuestionResume?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionAddress?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionLinkedinUrl?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionDateAvailable?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionDesiredSalary?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionCoverLetter?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionReferredBy?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionWebsiteUrl?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionHighestEducation?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionCollege?: "true" | "false" | "Required";
+                    /** @enum {string} */
+                    applicationQuestionReferences?: "true" | "false" | "Required";
+                    internalJobCode?: string;
+                    /** @enum {integer} */
+                    locationType?: 0 | 1 | 2;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        result?: string;
+                        jobOpeningId?: string;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-job-summaries": {
+        parameters: {
+            query?: {
+                statusGroups?: string;
+                status_ids?: string;
+                sortBy?: "count" | "title" | "lead" | "created" | "status";
+                sortOrder?: "ASC" | "DESC";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id?: number;
+                        title?: {
+                            id?: number | null;
+                            label?: string;
+                        };
+                        /** Format: date-time */
+                        postedDate?: string;
+                        location?: {
+                            id?: number;
+                            label?: string;
+                            address?: Record<string, never>;
+                        } | null;
+                        department?: {
+                            id?: number;
+                            label?: string;
+                        } | null;
+                        status?: {
+                            id?: number;
+                            label?: string;
+                        };
+                        hiringLead?: {
+                            employeeId?: number;
+                            firstName?: string;
+                            lastName?: string;
+                            avatar?: string | null;
+                            jobTitle?: Record<string, never> | null;
+                        } | null;
+                        newApplicantsCount?: number;
+                        activeApplicantsCount?: number;
+                        totalApplicantsCount?: number;
+                        postingUrl?: string | null;
+                    }[];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-company-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string | null;
+                        description: string | null;
+                        city: string | null;
+                        state: {
+                            id: string | null;
+                            name: string | null;
+                            abbrev: string | null;
+                            iso_code: string | null;
+                        };
+                        country: {
+                            id: string | null;
+                            name: string | null;
+                            iso_code: string | null;
+                        };
+                        zipcode: string | null;
+                        addressLine1: string | null;
+                        addressLine2: string | null;
+                        phone: string | null;
+                    }[];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -138,7 +138,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&files.Service{DB: c.DB}).Routes(mux, as)
 	(&reports.Service{DB: c.DB}).Routes(mux, as)
 	(&goals.Service{DB: c.DB}).Routes(mux, as)
-	(&jobs.Service{DB: c.DB, Origin: origin}).Routes(mux, as)
+	(&jobs.Service{DB: c.DB, Company: c.Company, Origin: origin}).Routes(mux, as)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}
