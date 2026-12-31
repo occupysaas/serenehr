@@ -23,6 +23,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/goals"
 	"github.com/occupysaas/serenehr/internal/history"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/jobs"
 	"github.com/occupysaas/serenehr/internal/reports"
 	"github.com/occupysaas/serenehr/internal/requests"
 	"github.com/occupysaas/serenehr/internal/timeoff"
@@ -101,12 +102,13 @@ func routes(c Config) (*http.ServeMux, error) {
 		httpapi.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 		return nil
 	}))
-	accounts := &auth.Service{DB: c.DB, Proxies: c.Proxies, Origin: func(r *http.Request) string {
+	origin := func(r *http.Request) string {
 		if c.URL != "" {
 			return c.URL
 		}
 		return "http://" + r.Host
-	}}
+	}
+	accounts := &auth.Service{DB: c.DB, Proxies: c.Proxies, Origin: origin}
 	accounts.Routes(mux)
 	if c.Company == nil {
 		c.Company = &company.Company{}
@@ -136,6 +138,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&files.Service{DB: c.DB}).Routes(mux, as)
 	(&reports.Service{DB: c.DB}).Routes(mux, as)
 	(&goals.Service{DB: c.DB}).Routes(mux, as)
+	(&jobs.Service{DB: c.DB, Origin: origin}).Routes(mux, as)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}

@@ -988,6 +988,57 @@ func (e HistoryTableName) Valid() bool {
 	}
 }
 
+// Defines values for JobPlace.
+const (
+	JobPlaceHybrid JobPlace = "hybrid"
+	JobPlaceOnSite JobPlace = "onSite"
+	JobPlaceRemote JobPlace = "remote"
+)
+
+// Valid indicates whether the value is a known member of the JobPlace enum.
+func (e JobPlace) Valid() bool {
+	switch e {
+	case JobPlaceHybrid:
+		return true
+	case JobPlaceOnSite:
+		return true
+	case JobPlaceRemote:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobStatus.
+const (
+	JobStatusCanceled JobStatus = "Canceled"
+	JobStatusDeleted  JobStatus = "Deleted"
+	JobStatusDraft    JobStatus = "Draft"
+	JobStatusFilled   JobStatus = "Filled"
+	JobStatusOnHold   JobStatus = "On Hold"
+	JobStatusOpen     JobStatus = "Open"
+)
+
+// Valid indicates whether the value is a known member of the JobStatus enum.
+func (e JobStatus) Valid() bool {
+	switch e {
+	case JobStatusCanceled:
+		return true
+	case JobStatusDeleted:
+		return true
+	case JobStatusDraft:
+		return true
+	case JobStatusFilled:
+		return true
+	case JobStatusOnHold:
+		return true
+	case JobStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListFieldDetailManageable.
 const (
 	ListFieldDetailManageableNo  ListFieldDetailManageable = "no"
@@ -1110,6 +1161,7 @@ const (
 	EmployeesAdd   Permission = "employees.add"
 	FilesManage    Permission = "files.manage"
 	HolidaysManage Permission = "holidays.manage"
+	JobsManage     Permission = "jobs.manage"
 	ListsManage    Permission = "lists.manage"
 	LogView        Permission = "log.view"
 	TimeoffManage  Permission = "timeoff.manage"
@@ -1123,6 +1175,8 @@ func (e Permission) Valid() bool {
 	case FilesManage:
 		return true
 	case HolidaysManage:
+		return true
+	case JobsManage:
 		return true
 	case ListsManage:
 		return true
@@ -2274,19 +2328,19 @@ func (e ListTimeOffTypesParamsMode) Valid() bool {
 
 // Defines values for ListTimeOffTypes200JSONResponseBodyTimeOffTypesSource.
 const (
-	External ListTimeOffTypes200JSONResponseBodyTimeOffTypesSource = "external"
-	Internal ListTimeOffTypes200JSONResponseBodyTimeOffTypesSource = "internal"
-	Remote   ListTimeOffTypes200JSONResponseBodyTimeOffTypesSource = "remote"
+	ListTimeOffTypes200JSONResponseBodyTimeOffTypesSourceExternal ListTimeOffTypes200JSONResponseBodyTimeOffTypesSource = "external"
+	ListTimeOffTypes200JSONResponseBodyTimeOffTypesSourceInternal ListTimeOffTypes200JSONResponseBodyTimeOffTypesSource = "internal"
+	ListTimeOffTypes200JSONResponseBodyTimeOffTypesSourceRemote   ListTimeOffTypes200JSONResponseBodyTimeOffTypesSource = "remote"
 )
 
 // Valid indicates whether the value is a known member of the ListTimeOffTypes200JSONResponseBodyTimeOffTypesSource enum.
 func (e ListTimeOffTypes200JSONResponseBodyTimeOffTypesSource) Valid() bool {
 	switch e {
-	case External:
+	case ListTimeOffTypes200JSONResponseBodyTimeOffTypesSourceExternal:
 		return true
-	case Internal:
+	case ListTimeOffTypes200JSONResponseBodyTimeOffTypesSourceInternal:
 		return true
-	case Remote:
+	case ListTimeOffTypes200JSONResponseBodyTimeOffTypesSourceRemote:
 		return true
 	default:
 		return false
@@ -2551,6 +2605,16 @@ type AwaySettings struct {
 
 	// Feeds Whether people can read it in their calendar app. Switching it off ends all addresses.
 	Feeds bool `json:"feeds"`
+}
+
+// CareersSettings defines model for CareersSettings.
+type CareersSettings struct {
+	// Email Where people send applications.
+	Email string `json:"email"`
+
+	// Name The company's name.
+	Name string `json:"name"`
+	On   bool   `json:"on"`
 }
 
 // ChangeCustomFieldListValueRequest defines model for ChangeCustomFieldListValueRequest.
@@ -3632,6 +3696,115 @@ type Holidays struct {
 	Year     int    `json:"year"`
 }
 
+// JobChange defines model for JobChange.
+type JobChange struct {
+	Compensation   *string    `json:"compensation,omitempty"`
+	Department     *string    `json:"department,omitempty"`
+	Description    *string    `json:"description,omitempty"`
+	EmploymentType *string    `json:"employmentType,omitempty"`
+	Experience     *string    `json:"experience,omitempty"`
+	InternalCode   *string    `json:"internalCode,omitempty"`
+	Lead           *string    `json:"lead,omitempty"`
+	Location       *string    `json:"location,omitempty"`
+	Place          *JobPlace  `json:"place,omitempty"`
+	Status         *JobStatus `json:"status,omitempty"`
+	Team           *[]string  `json:"team,omitempty"`
+	Title          *string    `json:"title,omitempty"`
+}
+
+// JobDetails defines model for JobDetails.
+type JobDetails struct {
+	ActiveOn       openapi_types.Date `json:"activeOn"`
+	Compensation   string             `json:"compensation"`
+	Department     *string            `json:"department"`
+	Description    string             `json:"description"`
+	EmploymentType string             `json:"employmentType"`
+	Experience     string             `json:"experience"`
+
+	// Expired It is on hold because nobody looked after it.
+	Expired      bool       `json:"expired"`
+	Id           string     `json:"id"`
+	InternalCode string     `json:"internalCode"`
+	Lead         *JobPerson `json:"lead"`
+
+	// LeadMissing There is no lead, or they don't work here anymore.
+	LeadMissing bool    `json:"leadMissing"`
+	Location    *string `json:"location"`
+
+	// OnHoldOn When it goes on hold if nobody looks after it. Only in the last 14 days before.
+	OnHoldOn *openapi_types.Date `json:"onHoldOn"`
+	Place    JobPlace            `json:"place"`
+	Rights   JobRights           `json:"rights"`
+	Status   JobStatus           `json:"status"`
+	Team     []JobPerson         `json:"team"`
+	Title    string              `json:"title"`
+}
+
+// JobId defines model for JobId.
+type JobId struct {
+	Id string `json:"id"`
+}
+
+// JobLine defines model for JobLine.
+type JobLine struct {
+	ActiveOn   openapi_types.Date `json:"activeOn"`
+	Department *string            `json:"department"`
+
+	// Expired It is on hold because nobody looked after it.
+	Expired bool       `json:"expired"`
+	Id      string     `json:"id"`
+	Lead    *JobPerson `json:"lead"`
+
+	// LeadMissing There is no lead, or they don't work here anymore.
+	LeadMissing bool    `json:"leadMissing"`
+	Location    *string `json:"location"`
+
+	// OnHoldOn When it goes on hold if nobody looks after it. Only in the last 14 days before.
+	OnHoldOn *openapi_types.Date `json:"onHoldOn"`
+	Place    JobPlace            `json:"place"`
+	Rights   JobRights           `json:"rights"`
+	Status   JobStatus           `json:"status"`
+	Title    string              `json:"title"`
+}
+
+// JobPage defines model for JobPage.
+type JobPage struct {
+	CanCreate bool `json:"canCreate"`
+	Counts    struct {
+		Canceled int `json:"Canceled"`
+		Deleted  int `json:"Deleted"`
+		Draft    int `json:"Draft"`
+		Filled   int `json:"Filled"`
+		OnHold   int `json:"On Hold"`
+		Open     int `json:"Open"`
+	} `json:"counts"`
+	HasMore bool      `json:"hasMore"`
+	Jobs    []JobLine `json:"jobs"`
+}
+
+// JobPerson defines model for JobPerson.
+type JobPerson struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// JobPlace defines model for JobPlace.
+type JobPlace string
+
+// JobRights defines model for JobRights.
+type JobRights struct {
+	// Confirm May say that the company is still hiring.
+	Confirm bool `json:"confirm"`
+	Edit    bool `json:"edit"`
+	Manage  bool `json:"manage"`
+
+	// Pause May put it on hold or mark it filled.
+	Pause bool `json:"pause"`
+}
+
+// JobStatus defines model for JobStatus.
+type JobStatus string
+
 // LinkedAccount defines model for LinkedAccount.
 type LinkedAccount struct {
 	Email string `json:"email"`
@@ -3747,6 +3920,22 @@ type Moves struct {
 // NewId defines model for NewId.
 type NewId struct {
 	Id string `json:"id"`
+}
+
+// NewJob defines model for NewJob.
+type NewJob struct {
+	Compensation   *string    `json:"compensation,omitempty"`
+	Department     *string    `json:"department,omitempty"`
+	Description    *string    `json:"description,omitempty"`
+	EmploymentType string     `json:"employmentType"`
+	Experience     *string    `json:"experience,omitempty"`
+	InternalCode   *string    `json:"internalCode,omitempty"`
+	Lead           string     `json:"lead"`
+	Location       *string    `json:"location,omitempty"`
+	Place          JobPlace   `json:"place"`
+	Status         *JobStatus `json:"status,omitempty"`
+	Team           *[]string  `json:"team,omitempty"`
+	Title          string     `json:"title"`
 }
 
 // NewStandIn defines model for NewStandIn.
@@ -4785,6 +4974,13 @@ type GetHolidaysParams struct {
 	Year *int `form:"year,omitempty" json:"year,omitempty"`
 }
 
+// ListJobsParams defines parameters for ListJobs.
+type ListJobsParams struct {
+	// Status Without it, all but deleted ones.
+	Status *JobStatus `form:"status,omitempty" json:"status,omitempty"`
+	Page   *int       `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // ListLogParams defines parameters for ListLog.
 type ListLogParams struct {
 	Employee *string            `form:"employee,omitempty" json:"employee,omitempty"`
@@ -5399,6 +5595,9 @@ type CreateAwayFeedJSONRequestBody CreateAwayFeedJSONBody
 // SetAwaySettingsJSONRequestBody defines body for SetAwaySettings for application/json ContentType.
 type SetAwaySettingsJSONRequestBody = AwaySettings
 
+// SetCareersSettingsJSONRequestBody defines body for SetCareersSettings for application/json ContentType.
+type SetCareersSettingsJSONRequestBody = CareersSettings
+
 // DecideOnChangeJSONRequestBody defines body for DecideOnChange for application/json ContentType.
 type DecideOnChangeJSONRequestBody DecideOnChangeJSONBody
 
@@ -5431,6 +5630,12 @@ type CreateFileCategoryJSONRequestBody = FileCategoryCreate
 
 // UpdateFileCategoryJSONRequestBody defines body for UpdateFileCategory for application/json ContentType.
 type UpdateFileCategoryJSONRequestBody = FileCategoryUpdate
+
+// CreateJobJSONRequestBody defines body for CreateJob for application/json ContentType.
+type CreateJobJSONRequestBody = NewJob
+
+// ChangeJobJSONRequestBody defines body for ChangeJob for application/json ContentType.
+type ChangeJobJSONRequestBody = JobChange
 
 // ExportReportJSONRequestBody defines body for ExportReport for application/json ContentType.
 type ExportReportJSONRequestBody ExportReportJSONBody
