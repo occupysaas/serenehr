@@ -18,20 +18,21 @@ async function team(page: Page) {
   return { last, name, noor, ivo, mei, move }
 }
 
+const shortForm = { levels: [{ name: 'Below' }, { name: 'Meets' }, { name: 'Above' }], questions: [{ text: 'What went well?', asks: 'both', kind: 'text', required: true }], overall: true }
+
 /** Makes a round for a department, and returns its id. */
 async function addRound(page: Page, name: string, department: string, start = true, due?: [self: string, manager: string]) {
   const options = (await (await page.request.get(`${rounds}/options`)).json()) as { departments: { id: string; name: string }[] }
   const year = new Date().getUTCFullYear()
-  const form = { levels: [{ name: 'Below' }, { name: 'Meets' }, { name: 'Above' }], questions: [{ text: 'What went well?', asks: 'both', kind: 'text', required: true }], overall: true }
   const reply = await page.request.post(rounds, { data: {
     name, starts: `${year - 1}-01-01`, ends: `${year - 1}-12-31`, selfDue: due?.[0] ?? `${year}-12-15`, managerDue: due?.[1] ?? `${year}-12-29`,
     places: { departments: [options.departments.find((d) => d.name === department)!.id] },
-    ...form,
+    ...shortForm,
   } })
   expect(reply.status()).toBe(201)
   const { id } = (await reply.json()) as { id: string }
   // It has copied the form of another test's round.
-  expect((await page.request.patch(`${rounds}/${id}`, { data: { version: 1, ...form } })).ok()).toBe(true)
+  expect((await page.request.patch(`${rounds}/${id}`, { data: { version: 1, ...shortForm } })).ok()).toBe(true)
   if (start) expect((await page.request.post(`${rounds}/${id}/start`, { data: { version: 2 } })).status()).toBe(204)
   return id
 }
@@ -83,6 +84,11 @@ test('make a round, look at it and start it', async ({ page }) => {
   await expect(round.getByRole('listitem').filter({ hasText: `Mei ${last}` })).toContainText(`Manager’s review: Noor ${last}`)
   await checkPage(page)
 
+  // It has copied the form of whichever round of another test is the latest.
+  const id = new URL(page.url()).searchParams.get('round')
+  const { version } = (await (await page.request.get(`${rounds}/${id}`)).json()) as { version: number }
+  expect((await page.request.patch(`${rounds}/${id}`, { data: { version, ...shortForm } })).ok()).toBe(true)
+  await page.reload()
   await round.getByRole('tab', { name: 'Questions' }).click()
   const questions = round.getByRole('list', { name: 'Questions' }).getByRole('listitem')
   const before = await questions.count()
@@ -97,7 +103,6 @@ test('make a round, look at it and start it', async ({ page }) => {
   await questions.last().getByRole('button', { name: 'Move up' }).click()
   await expect(questions.nth(before - 1)).toContainText(asked)
   await expect(questions.nth(before - 1).getByRole('paragraph').first()).toBeFocused()
-  // Not the new one, also if the round copied a single question from another test's round.
   await questions.last().getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog', { name: 'Delete this question?' }).getByRole('button', { name: 'Delete' }).click()
   await expect(questions).toHaveCount(before)
