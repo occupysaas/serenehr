@@ -71,8 +71,9 @@ test('a balance that grows, and time that is not earned yet', async ({ page }) =
   await panel.getByRole('button', { name: 'Give a policy' }).click()
   const give = page.getByRole('dialog', { name: 'Give a policy' })
   await give.getByLabel('Policy').selectOption(`Vacation ${last}: Grows`)
-  await give.getByLabel('Counts from').fill(`${year}-01-01`)
-  const months = new Date().getUTCMonth()
+  // From December on, so that there is a whole month behind us in January too.
+  await give.getByLabel('Counts from').fill(`${year - 1}-12-01`)
+  const months = new Date().getUTCMonth() + 1
   // On the last day of a month that month is there too.
   await expect(give.getByText(/^Balance today: \d+ days?$/)).toBeVisible()
   await checkPage(page)
@@ -107,7 +108,7 @@ test('a balance that grows, and time that is not earned yet', async ({ page }) =
   await checkPage(page)
   await page.getByRole('button', { name: `Vacation ${last}: entries` }).click()
   const entries = page.getByRole('dialog', { name: `Vacation ${last}: entries` })
-  await expect(entries.getByText(`Earned for Jan 1, ${year} to Jan 31, ${year}`)).toBeVisible()
+  await expect(entries.getByText(`Earned for Dec 1, ${year - 1} to Dec 31, ${year - 1}`)).toBeVisible()
   await checkPage(page)
   await entries.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: `Safe time ${last}: entries` }).click()
