@@ -56,6 +56,7 @@ const nameOf = (one: Request) => ({ type: one.typeName, when: showRange(t, one.s
           <h3 class="flex flex-wrap items-center gap-x-3 font-bold"><bdi>{{ one.typeName }}</bdi><span class="rounded bg-tag px-2 py-0.5 text-sm">{{ t(`requestState.${one.state}`) }}</span></h3>
           <p>{{ showRange(t, one.start, one.end) }} · {{ showAmount(one.total, one.units) }}</p>
           <p v-if="one.waitingFor.length" class="text-muted">{{ t('requests.waitingFor', { names: anyOf(one.waitingFor) }) }}</p>
+          <p v-if="one.imported" class="text-muted">{{ t('requests.imported') }}</p>
           <p v-if="one.note" class="whitespace-pre-line"><bdi>{{ one.note }}</bdi></p>
           <p v-if="one.answer" class="whitespace-pre-line">{{ t('requests.answer') }} <bdi>{{ one.answer }}</bdi></p>
         </div>

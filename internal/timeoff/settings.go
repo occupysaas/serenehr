@@ -206,11 +206,14 @@ func (s *Service) addType(w http.ResponseWriter, r *http.Request, _ *access.View
 	if err != nil {
 		return err
 	}
-	var id string
-	if err := s.DB.QueryRow(r.Context(), "INSERT INTO time_off_types (name, units, archived) VALUES ($1, $2, $3) RETURNING id::text", body.Name, body.Units, body.Archived).Scan(&id); err != nil {
-		return taken(err)
+	var id int64
+	if err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) (err error) {
+		id, err = s.AddType(r.Context(), tx, body.Name, body.Units, body.Archived)
+		return err
+	}); err != nil {
+		return err
 	}
-	httpapi.JSON(w, http.StatusCreated, map[string]string{"id": id})
+	httpapi.JSON(w, http.StatusCreated, map[string]string{"id": strconv.FormatInt(id, 10)})
 	return nil
 }
 

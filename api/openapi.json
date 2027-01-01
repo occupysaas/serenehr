@@ -18545,8 +18545,12 @@
               "used",
               "accrued",
               "expired",
-              "reset"
-            ]
+              "reset",
+              "opening",
+              "matched",
+              "returned"
+            ],
+            "description": "opening is a balance from BambooHR, and matched the difference to it later. returned is time that such a balance had taken already."
           },
           "amount": {
             "type": "string"
@@ -19034,7 +19038,8 @@
           "before",
           "after",
           "createdAt",
-          "away"
+          "away",
+          "imported"
         ],
         "properties": {
           "id": {
@@ -19161,6 +19166,10 @@
               }
             ],
             "description": "Who else is away on these days, of the people whom the approver may see. Only in the list of what waits, and missing if it can't be known for all days."
+          },
+          "imported": {
+            "type": "boolean",
+            "description": "Whether it was made and decided in BambooHR."
           }
         }
       },

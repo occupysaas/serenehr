@@ -51,6 +51,8 @@ type Request struct {
 	Changed   time.Time
 	ChangedBy *int64
 	Days      []Cost
+	// Imported is whether it was made and decided somewhere else.
+	Imported bool
 }
 
 // Total is what the request costs.
@@ -64,7 +66,7 @@ func (q *Request) Total() (sum Amount) {
 // loadRequests reads requests. rest is SQL from WHERE on, where q is the request.
 func loadRequests(ctx context.Context, db approvals.DB, rest string, args ...any) ([]*Request, error) {
 	rows, err := db.Query(ctx, `SELECT q.id, q.employee_id, `+fields.Find("displayName").Select()+`, q.type_id, t.name, t.units, q.approval_id, q.replaces, q.state,
-			q.starts::text, q.ends::text, q.note, q.answer, q.created_at, q.changed_at, u.number,
+			q.starts::text, q.ends::text, q.note, q.answer, q.created_at, q.changed_at, u.number, q.imported,
 			ARRAY(SELECT d.day::text FROM time_off_request_days d WHERE d.request_id = q.id ORDER BY d.day),
 			ARRAY(SELECT (d.amount * 10000)::bigint FROM time_off_request_days d WHERE d.request_id = q.id ORDER BY d.day)
 		FROM time_off_requests q JOIN employees e ON e.id = q.employee_id JOIN time_off_types t ON t.id = q.type_id LEFT JOIN users u ON u.id = q.changed_by `+rest, args...)
@@ -76,7 +78,7 @@ func loadRequests(ctx context.Context, db approvals.DB, rest string, args ...any
 		var days []string
 		var amounts []int64
 		err := row.Scan(&q.ID, &q.Employee, &q.Name, &q.Type, &q.TypeName, &q.Units, &q.Approval, &q.Replaces, &q.State,
-			&q.Start, &q.End, &q.Note, &q.Answer, &q.Created, &q.Changed, &q.ChangedBy, &days, &amounts)
+			&q.Start, &q.End, &q.Note, &q.Answer, &q.Created, &q.Changed, &q.ChangedBy, &q.Imported, &days, &amounts)
 		for i := range days {
 			q.Days = append(q.Days, Cost{days[i], Amount(amounts[i])})
 		}
@@ -273,7 +275,11 @@ func (s *Service) counted(ctx context.Context, tx pgx.Tx, p *plan) ([]Cost, erro
 			SELECT d.day, -d.amount FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id
 				WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'requested' AND NOT q.id = ANY($3) AND NOT $4
 					AND NOT EXISTS (SELECT FROM time_off_requests o WHERE o.id = q.replaces AND o.state = 'approved' AND o.type_id = q.type_id)
-		) x GROUP BY day`, p.Employee, p.Type, p.skip(), p.Approving)
+			UNION ALL
+			-- What an opening balance had taken for those that don't count comes back today.
+			SELECT $5::text::date, d.amount FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id
+				WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'approved' AND q.id = ANY($3) AND d.covered
+		) x GROUP BY day`, p.Employee, p.Type, p.skip(), p.Approving, s.today())
 	if err != nil {
 		return nil, err
 	}
@@ -283,10 +289,10 @@ func (s *Service) counted(ctx context.Context, tx pgx.Tx, p *plan) ([]Cost, erro
 	}
 	// Those that wait to replace approved time of the same category: what they take, and what
 	// comes back for it.
-	rows, err = tx.Query(ctx, `SELECT q.id, d.day::text, (sum(CASE WHEN d.request_id = q.id THEN d.amount ELSE -d.amount END) * 10000)::bigint
+	rows, err = tx.Query(ctx, `SELECT q.id, (CASE WHEN d.covered THEN $4::text::date ELSE d.day END)::text, (sum(CASE WHEN d.request_id = q.id THEN d.amount ELSE -d.amount END) * 10000)::bigint
 		FROM time_off_requests q JOIN time_off_requests o ON o.id = q.replaces AND o.state = 'approved' AND o.type_id = q.type_id
 		JOIN time_off_request_days d ON d.request_id IN (q.id, o.id)
-		WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'requested' AND NOT q.id = ANY($3) GROUP BY q.id, d.day ORDER BY q.id, d.day`, p.Employee, p.Type, p.skip())
+		WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'requested' AND NOT q.id = ANY($3) GROUP BY 1, 2 ORDER BY 1, 2`, p.Employee, p.Type, p.skip(), s.today())
 	if err != nil {
 		return nil, err
 	}
@@ -472,17 +478,18 @@ func setState(ctx context.Context, tx pgx.Tx, id int64, state, user string) erro
 
 // take writes the entries of an approved request.
 func (s *Service) take(ctx context.Context, tx pgx.Tx, request int64, user string) error {
-	return s.enter(ctx, tx, request, user, -1)
-}
-
-// giveBack writes entries that undo those of take.
-func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, request int64, user string) error {
-	return s.enter(ctx, tx, request, user, 1)
-}
-
-func (s *Service) enter(ctx context.Context, tx pgx.Tx, request int64, user string, sign int) error {
 	_, err := tx.Exec(ctx, `INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount, created_by, request_id)
-		SELECT q.employee_id, q.type_id, d.day, 'used', d.amount * $3, $2, q.id FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id WHERE q.id = $1 ORDER BY d.day`, request, user, sign)
+		SELECT q.employee_id, q.type_id, d.day, 'used', -d.amount, $2, q.id FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id
+		WHERE q.id = $1 AND NOT d.covered ORDER BY d.day`, request, user)
+	return err
+}
+
+// giveBack writes entries that undo those of take. Days that an opening balance had taken come back
+// today: on their own days, a cut since then could take them again.
+func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, request int64, user string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount, created_by, request_id)
+		SELECT q.employee_id, q.type_id, CASE WHEN d.covered THEN $3::text::date ELSE d.day END, CASE WHEN d.covered THEN 'returned' ELSE 'used' END, sum(d.amount), $2, q.id
+		FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id WHERE q.id = $1 GROUP BY q.id, 3, 4 ORDER BY 3`, request, user, s.today())
 	return err
 }
 

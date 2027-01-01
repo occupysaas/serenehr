@@ -3240,8 +3240,11 @@ export interface components {
             id: string;
             /** Format: date */
             date: string;
-            /** @enum {string} */
-            kind: "adjustment" | "used" | "accrued" | "expired" | "reset";
+            /**
+             * @description opening is a balance from BambooHR, and matched the difference to it later. returned is time that such a balance had taken already.
+             * @enum {string}
+             */
+            kind: "adjustment" | "used" | "accrued" | "expired" | "reset" | "opening" | "matched" | "returned";
             amount: string;
             /** @description After this entry, exactly. */
             balance: string;
@@ -3397,6 +3400,8 @@ export interface components {
                 names: string[];
                 more: number;
             } | null;
+            /** @description Whether it was made and decided in BambooHR. */
+            imported: boolean;
         };
         TimeOffLevel: {
             /** @description How long after service began the level starts. */

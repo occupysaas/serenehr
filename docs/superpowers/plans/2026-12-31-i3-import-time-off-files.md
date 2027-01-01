@@ -129,15 +129,15 @@ func (s *Service) AddPolicy(ctx context.Context, tx pgx.Tx, kind int64, name, wo
 - **"Used"** in `balances` is the sum of `used` entries plus the covered days of approved requests in that year until that day. `returned` and `opening` don't count.
 - The request in our API has `imported`. The entry dialog shows `entryKind.opening` with the sentence of the spec on the first one and "Matched to BambooHR" on later ones, and `entryKind.returned`. The list shows "Imported from BambooHR".
 
-- [ ] **Step 1: Failing tests** in `internal/timeoff/bring_test.go`, with a fixed day of the company:
+- [x] **Step 1: Failing tests** in `internal/timeoff/bring_test.go`, with a fixed day of the company:
   - `TestGiveFrom`: moved on Mar 1, 15 and 31 with a monthly policy of 2 days that credits early and late, with and without a whole first period: what is earned in March is 2, 2 · 17/31 or 0 by `earning`, never more; a hire on Mar 20 and one on Apr 10; a balance of 15 on Dec 31 with 5 to carry is 5 on Jan 1; on Jan 1 itself it stays 15 until the next year.
   - `TestMatch`: first 12.5, then the same again adds nothing, then 11.25 adds -1.25; below zero; -60000 to 60000; a policy with a highest balance, whose next credit counts the opening.
   - `TestBring`: days before, on and after the day; canceled here afterwards: the covered days are back today in full, though the balance was at its limit at the last cut, and later ones on their days; replaced here; "used" before and after; `Rebring` with other days, other amounts, canceled, and without a change.
   - `TestTimeOffRequests` in `internal/server` gets one imported request: the list names it as imported, and no mail and no notification is there.
-- [ ] **Step 2:** `go test ./internal/timeoff -run 'TestGiveFrom|TestMatch|TestBring'`. Expected: FAIL, undefined.
-- [ ] **Step 3:** The migration, `bring.go`, and the changes to what is there. `addType` and `addPolicy` use the new functions.
-- [ ] **Step 4:** The same, all of `./internal/timeoff`, and `go test ./internal/server -run 'TestTimeOff|TestAccrual|TestLogHasEveryTable|TestContract'`. Expected: PASS.
-- [ ] **Step 5:** Commit `I3: Balances and requests from somewhere else`.
+- [x] **Step 2:** `go test ./internal/timeoff -run 'TestGiveFrom|TestMatch|TestBring'`. Expected: FAIL, undefined.
+- [x] **Step 3:** The migration, `bring.go`, and the changes to what is there. `addType` and `addPolicy` use the new functions.
+- [x] **Step 4:** The same, all of `./internal/timeoff`, and `go test ./internal/server -run 'TestTimeOff|TestAccrual|TestLogHasEveryTable|TestContract'`. Expected: PASS.
+- [x] **Step 5:** Commit `I3: Balances and requests from somewhere else`.
 
 ### Task 3: The report on time off
 

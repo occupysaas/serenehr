@@ -1890,7 +1890,10 @@ const (
 	TimeOffEntryKindAccrued    TimeOffEntryKind = "accrued"
 	TimeOffEntryKindAdjustment TimeOffEntryKind = "adjustment"
 	TimeOffEntryKindExpired    TimeOffEntryKind = "expired"
+	TimeOffEntryKindMatched    TimeOffEntryKind = "matched"
+	TimeOffEntryKindOpening    TimeOffEntryKind = "opening"
 	TimeOffEntryKindReset      TimeOffEntryKind = "reset"
+	TimeOffEntryKindReturned   TimeOffEntryKind = "returned"
 	TimeOffEntryKindUsed       TimeOffEntryKind = "used"
 )
 
@@ -1903,7 +1906,13 @@ func (e TimeOffEntryKind) Valid() bool {
 		return true
 	case TimeOffEntryKindExpired:
 		return true
+	case TimeOffEntryKindMatched:
+		return true
+	case TimeOffEntryKindOpening:
+		return true
 	case TimeOffEntryKindReset:
+		return true
+	case TimeOffEntryKindReturned:
 		return true
 	case TimeOffEntryKindUsed:
 		return true
@@ -5927,6 +5936,9 @@ type TimeOffAsked struct {
 	EmployeeId string             `json:"employeeId"`
 	End        openapi_types.Date `json:"end"`
 	Id         string             `json:"id"`
+
+	// Imported Whether it was made and decided in BambooHR.
+	Imported   bool               `json:"imported"`
 	Name       string             `json:"name"`
 	Note       string             `json:"note"`
 	Start      openapi_types.Date `json:"start"`
@@ -6007,12 +6019,14 @@ type TimeOffEntry struct {
 	From    *string            `json:"from"`
 	Hours   *string            `json:"hours"`
 	Id      string             `json:"id"`
-	Kind    TimeOffEntryKind   `json:"kind"`
-	Note    string             `json:"note"`
-	To      *string            `json:"to"`
+
+	// Kind opening is a balance from BambooHR, and matched the difference to it later. returned is time that such a balance had taken already.
+	Kind TimeOffEntryKind `json:"kind"`
+	Note string           `json:"note"`
+	To   *string          `json:"to"`
 }
 
-// TimeOffEntryKind defines model for TimeOffEntry.Kind.
+// TimeOffEntryKind opening is a balance from BambooHR, and matched the difference to it later. returned is time that such a balance had taken already.
 type TimeOffEntryKind string
 
 // TimeOffExample defines model for TimeOffExample.
