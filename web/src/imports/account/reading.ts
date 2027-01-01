@@ -1,10 +1,10 @@
 import type { Schemas } from '../../api/client'
+import { mostBytes, needsKey, patiently, size, Stopped, type Progress, type Reply } from '../patient'
 
 export type Snapshot = Schemas['AccountSnapshot']
 type Person = Schemas['BambooHRPerson']
 
-/** What our server answers: the data, or why there is none. `wait` is in seconds. */
-export interface Reply { data?: unknown; reason?: string; wait?: number }
+export { Stopped, type Progress, type Reply }
 export type Ask = (route: 'people' | 'table' | 'person', body: object) => Promise<Reply>
 
 /** What to read, and what is there already. */
@@ -28,34 +28,9 @@ interface Done {
   asked: number
   bytes: number
 }
-export interface Progress { done: number; of: number; waiting?: number }
-
-/** Reading ended early. `reason` is why. */
-export class Stopped extends Error {
-  constructor(readonly reason: string) {
-    super(reason)
-  }
-}
-
 const mostPeople = 2000
-/** The server takes 32 MiB, also with what is around the parts. */
-const mostBytes = 32 * 1024 * 1024 - 16 * 1024
 /** How many fields go into one request. */
 const some = 400
-const pauses = [5, 10, 20, 40, 60]
-
-const size = (data: unknown) => new Blob([JSON.stringify(data)]).size
-
-const pause = (seconds: number, signal: AbortSignal) => new Promise<void>((then) => {
-  const end = () => {
-    clearTimeout(timer)
-    signal.removeEventListener('abort', end)
-    then()
-  }
-  const timer = setTimeout(end, seconds * 1000)
-  signal.addEventListener('abort', end)
-})
-
 /** Reads an account, one request at a time. What is done stays in the plan, so that calling it again goes on. */
 export async function read(ask: Ask, plan: Plan, on: (p: Progress) => void, signal: AbortSignal): Promise<Snapshot> {
   const fresh = (): Done => ({ people: new Map(), total: 0, cursors: [], listed: false, rows: {}, more: {}, asked: 0, bytes: size([plan.fields, plan.tables]) })
@@ -77,19 +52,12 @@ export async function read(ask: Ask, plan: Plan, on: (p: Progress) => void, sign
     done.bytes += size(data)
     if (done.bytes > mostBytes) throw new Stopped('tooLarge')
   }
-  async function get<T>(route: Parameters<Ask>[0], body: object): Promise<T> {
-    for (let busy = 0, down = 0; ;) {
-      if (signal.aborted) throw new Stopped('stopped')
-      const { data, reason = 'down', wait } = await ask(route, body)
-      if (signal.aborted) throw new Stopped('stopped')
-      if (data) return data as T
-      // Another key can see other things.
-      if (reason === 'key' || reason === 'forbidden') plan.done = undefined
-      if (reason !== 'busy' && reason !== 'down' || reason === 'down' && ++down === 3) throw new Stopped(reason)
-      const seconds = wait ?? pauses[Math.min(reason === 'busy' ? busy++ : down - 1, pauses.length - 1)]!
-      on({ ...progress(), waiting: seconds })
-      await pause(seconds, signal)
-      if (!signal.aborted) on(progress())
+  async function get<T>(route: Parameters<Ask>[0], body: object) {
+    try {
+      return await patiently<T>(() => ask(route, body), (waiting) => on(waiting ? { ...progress(), waiting } : progress()), signal)
+    } catch (e) {
+      if (needsKey(e)) plan.done = undefined
+      throw e
     }
   }
 

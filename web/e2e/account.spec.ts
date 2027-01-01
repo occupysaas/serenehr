@@ -79,6 +79,7 @@ test('bring a company over, and again', async ({ page }) => {
   await page.getByRole('link', { name: 'Import' }).click()
   await checkPage(page)
   await page.getByRole('link', { name: 'From BambooHR' }).click()
+  await page.getByRole('link', { name: 'Import people', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Import from BambooHR' })).toBeVisible()
   await next(page)
   await expect(page.getByText('Fill this in.')).toHaveCount(2)
@@ -159,7 +160,7 @@ test('bring a company over, and again', async ({ page }) => {
   await page.getByRole('link', { name: 'SERENEHR' }).click()
   await page.getByRole('button', { name: 'Discard' }).click()
   all.rows[all.kit]![0]!.values[all.tables[1]!.columns[0]!.name] = 'Phone'
-  await open(page, '/people/import/bamboohr')
+  await open(page, '/people/import/bamboohr/people')
   await connect(page)
   await next(page)
   await page.getByLabel('Import although something is missing').check()
@@ -172,7 +173,7 @@ test('waiting, stopping and another key', async ({ page }) => {
   const all = company()
   const down = refused(502, 'down')
   const asked = await serve(page, all, { layout: [refused(422, 'key')], people: [refused(429, 'busy', { wait: '2' })], table: [refused(422, 'forbidden')], person: [refused(429, 'busy', { wait: '600' }), down] })
-  await open(page, '/people/import/bamboohr')
+  await open(page, '/people/import/bamboohr/people')
   await connect(page)
   await expect(page.getByText('BambooHR doesn’t accept this key.')).toBeVisible()
   await expect(page.getByLabel('API key')).toBeFocused()
@@ -213,7 +214,7 @@ test('an account that had another name', async ({ page }) => {
     const reply = await route.fetch()
     await route.fulfill({ response: reply, json: { ...((await reply.json()) as object), otherSite: 'old-acme' } })
   })
-  await open(page, '/people/import/bamboohr')
+  await open(page, '/people/import/bamboohr/people')
   await connect(page)
   await next(page)
   await page.getByLabel('Import although something is missing').check()
@@ -233,7 +234,7 @@ test('answers stay, and late ones don’t count', async ({ page }) => {
   status.name = 'kindOfWork'
   for (const row of all.rows.employmentStatus!) row.values.kindOfWork = row.values.employmentStatus!
   await serve(page, all)
-  await open(page, '/people/import/bamboohr')
+  await open(page, '/people/import/bamboohr/people')
   await connect(page)
   const column = page.getByRole('group', { name: 'Table: Employment status' }).getByLabel('Status')
   await expect(column).not.toBeChecked()
@@ -292,7 +293,7 @@ test('people who are here already are only linked', async ({ page }) => {
   all.tables = []
   expect((await page.request.post('/api/v1/employees', { data: { firstName: 'Mei', lastName: all.tag, employeeNumber: all.tag, city: 'Bonn', hireDate: '2024-02-01' } })).ok()).toBe(true)
   await serve(page, all)
-  await open(page, '/people/import/bamboohr')
+  await open(page, '/people/import/bamboohr/people')
   await connect(page)
   await next(page)
   await next(page)
@@ -314,7 +315,7 @@ test('who may add people but isn’t an administrator', async ({ page }) => {
   const made = await page.request.post('/api/serenehr/1/roles', { data: { name: `Office ${letters()}`, permissions: ['employees.add'], members: [user], access: names.map((f) => ({ scope: 'everyone', field: f, level: 'edit' })) } })
   expect(made.ok(), await made.text()).toBe(true)
   await signInAs(page, email)
-  await open(page, '/people/import/bamboohr')
+  await open(page, '/people/import/bamboohr/people')
   await connect(page)
   await expect(page.getByLabel('City')).toBeChecked()
   await expect(page.getByLabel(`Pet ${all.tag}`)).toHaveCount(0)
@@ -330,7 +331,7 @@ test('who may add people but isn’t an administrator', async ({ page }) => {
 test('who may not add people can’t connect', async ({ page }) => {
   const { email } = await hire(page, 'Mei', `Out${letters()}`)
   await signInAs(page, email)
-  for (const path of ['/people/import', '/people/import/file', '/people/import/bamboohr']) {
+  for (const path of ['/people/import', '/people/import/file', '/people/import/bamboohr/people']) {
     await page.goto(path)
     await expect(page.getByText('You can’t import people')).toBeVisible()
     await expect(page.locator('main input')).toHaveCount(0)
@@ -348,6 +349,7 @@ for (const [locale, theme] of [['de', 'dark'], ['he', 'light']] as const) {
     await open(page, '/people/import', locale, theme)
     await checkPage(page)
     await page.locator('main a[href="/people/import/bamboohr"]').click()
+    await page.locator('main a[href="/people/import/bamboohr/people"]').click()
     await page.locator('main input').first().fill('acme')
     await page.locator('main input').last().fill(secret)
     const forward = page.locator('main button[type=submit]')

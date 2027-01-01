@@ -241,11 +241,11 @@ type CategoryChange struct {
 - The key is dropped when reading ends. Steps, late answers, Back, the warning before closing and ids for focus are as in `AccountPage.vue`. `ConnectStep` and `ReadStep` of I2 are used.
 - The choices step names for each policy what it does. "Keep the balance only" has the warning of the spec beside it, and the report after the import has it again with the names of the policies. A link leads to `/time-off/policies` in a new tab.
 
-- [ ] **Step 1: Failing tests** `reading.test.ts` (order, a request in two years, waiting, going on after a break, the size), `away-import.spec.ts` with made-up answers for reading and our real server for the rest: the whole way; a policy that isn't answered; the gaps' tick; midnight; the parts before anybody is there; the entry and the request on the person's page afterwards; Hebrew and dark; someone who isn't allowed.
-- [ ] **Step 2:** `npx vitest run src/imports` and the browser test. Expected: FAIL, no such page.
-- [ ] **Step 3:** The pages and texts.
-- [ ] **Step 4:** The same, with `account.spec.ts` and `imports.spec.ts`, on desktop and phone, `npm run typecheck`, `npm run check:locales`. Expected: PASS.
-- [ ] **Step 5:** Commit `I3: Import time off in the browser`.
+- [x] **Step 1: Failing tests** `reading.test.ts` (order, a request in two years, waiting, going on after a break, the size), `away-import.spec.ts` with made-up answers for reading and our real server for the rest: the whole way; a policy that isn't answered; the gaps' tick; midnight; the parts before anybody is there; the entry and the request on the person's page afterwards; Hebrew and dark; someone who isn't allowed.
+- [x] **Step 2:** `npx vitest run src/imports` and the browser test. Expected: FAIL, no such page.
+- [x] **Step 3:** The pages and texts.
+- [x] **Step 4:** The same, with `account.spec.ts` and `imports.spec.ts`, on desktop and phone, `npm run typecheck`, `npm run check:locales`. Expected: PASS.
+- [x] **Step 5:** Commit `I3: Import time off in the browser`.
 
 ### Task 6: Copying files
 
