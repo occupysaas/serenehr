@@ -4825,6 +4825,24 @@ export interface components {
             name: string;
             files: components["schemas"]["BambooHRFile"][];
         };
+        BambooHRFilesOverview: {
+            /** @description How many were copied and are still here. */
+            here: number;
+            /** @description How many were copied and deleted here. They don't come back. */
+            deleted: number;
+            /** @description The ids of both. */
+            known: string[];
+            /** @description The ids of those that have another size now. */
+            changed: string[];
+            /** @description Our categories by BambooHR's ids. */
+            categories: {
+                [key: string]: string;
+            };
+            /** @description The names of those who are here, by BambooHR's ids. */
+            people: {
+                [key: string]: string;
+            };
+        };
         AdjustTimeOffBalance: {
             /** Format: date */
             date: string;
@@ -12976,24 +12994,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** @description How many were copied and are still here. */
-                        here: number;
-                        /** @description How many were copied and deleted here. They don't come back. */
-                        deleted: number;
-                        /** @description The ids of both. */
-                        known: string[];
-                        /** @description The ids of those that have another size now. */
-                        changed: string[];
-                        /** @description Our categories by BambooHR's ids. */
-                        categories: {
-                            [key: string]: string;
-                        };
-                        /** @description The names of those who are here, by BambooHR's ids. */
-                        people: {
-                            [key: string]: string;
-                        };
-                    };
+                    "application/json": components["schemas"]["BambooHRFilesOverview"];
                 };
             };
             /** @description Something in the request is wrong. */

@@ -51,6 +51,7 @@ export const router = createRouter({
     { path: '/people/import/file', meta: { title: 'imports.title' }, component: () => import('./imports/ImportPage.vue') },
     { path: '/people/import/bamboohr', meta: { title: 'bamboohr.title' }, component: () => import('./imports/PartsPage.vue') },
     { path: '/people/import/bamboohr/people', meta: { title: 'bamboohr.title' }, component: () => import('./imports/account/AccountPage.vue') },
+    { path: '/people/import/bamboohr/files', meta: { title: 'bamboohr.title' }, component: () => import('./imports/files/FilesPage.vue') },
     { path: '/people/import/bamboohr/time-off', meta: { title: 'bamboohr.title' }, component: () => import('./imports/away/AwayPage.vue') },
     { path: '/notifications', meta: { title: 'notifications.title' }, component: () => import('./notifications/NotificationsPage.vue') },
     { path: '/account', meta: { title: 'account.title' }, component: () => import('./pages/AccountPage.vue') },

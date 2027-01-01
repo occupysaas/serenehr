@@ -4159,6 +4159,27 @@ type BambooHRFileCategory struct {
 	Name  string         `json:"name"`
 }
 
+// BambooHRFilesOverview defines model for BambooHRFilesOverview.
+type BambooHRFilesOverview struct {
+	// Categories Our categories by BambooHR's ids.
+	Categories map[string]string `json:"categories"`
+
+	// Changed The ids of those that have another size now.
+	Changed []string `json:"changed"`
+
+	// Deleted How many were copied and deleted here. They don't come back.
+	Deleted int `json:"deleted"`
+
+	// Here How many were copied and are still here.
+	Here int `json:"here"`
+
+	// Known The ids of both.
+	Known []string `json:"known"`
+
+	// People The names of those who are here, by BambooHR's ids.
+	People map[string]string `json:"people"`
+}
+
 // BambooHRHoliday defines model for BambooHRHoliday.
 type BambooHRHoliday struct {
 	Audience struct {

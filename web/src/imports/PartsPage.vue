@@ -28,6 +28,7 @@ const all = computed(() => {
   return [
     { name: 'people', to: '/people/import/bamboohr/people', at: last.people, closed: '' },
     { name: 'timeOff', to: '/people/import/bamboohr/time-off', at: last.timeOff, closed: closed(can.timeOff || can.holidays, t('bamboohrPart.noTimeOff')) },
+    { name: 'files', to: '/people/import/bamboohr/files', at: last.files, closed: closed(can.files, t('bamboohrPart.noFiles')) },
   ]
 })
 </script>

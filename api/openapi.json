@@ -9178,53 +9178,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "here",
-                    "deleted",
-                    "known",
-                    "changed",
-                    "categories",
-                    "people"
-                  ],
-                  "properties": {
-                    "here": {
-                      "type": "integer",
-                      "description": "How many were copied and are still here."
-                    },
-                    "deleted": {
-                      "type": "integer",
-                      "description": "How many were copied and deleted here. They don't come back."
-                    },
-                    "known": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "The ids of both."
-                    },
-                    "changed": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "The ids of those that have another size now."
-                    },
-                    "categories": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "string"
-                      },
-                      "description": "Our categories by BambooHR's ids."
-                    },
-                    "people": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "string"
-                      },
-                      "description": "The names of those who are here, by BambooHR's ids."
-                    }
-                  }
+                  "$ref": "#/components/schemas/BambooHRFilesOverview"
                 }
               }
             }
@@ -24881,6 +24835,55 @@
             "items": {
               "$ref": "#/components/schemas/BambooHRFile"
             }
+          }
+        }
+      },
+      "BambooHRFilesOverview": {
+        "type": "object",
+        "required": [
+          "here",
+          "deleted",
+          "known",
+          "changed",
+          "categories",
+          "people"
+        ],
+        "properties": {
+          "here": {
+            "type": "integer",
+            "description": "How many were copied and are still here."
+          },
+          "deleted": {
+            "type": "integer",
+            "description": "How many were copied and deleted here. They don't come back."
+          },
+          "known": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of both."
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of those that have another size now."
+          },
+          "categories": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Our categories by BambooHR's ids."
+          },
+          "people": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The names of those who are here, by BambooHR's ids."
           }
         }
       },

@@ -284,11 +284,11 @@ type CategoryChange struct {
 - The key is dropped when everything is copied, and when the page is left. Closing the tab while it copies asks first.
 - Megabytes are shown with the numbers of the language. A list of failed files has a pager of 100.
 
-- [ ] **Step 1: Failing tests** `copying.test.ts` (one that fails among three, waiting, stop and go on, a refused key) and `files-import.spec.ts` with a made-up list and answers of `/copy` for the progress, and our real server for categories and overview: the question about medical files, its warning, Stop and Continue, "Try again", nobody but an administrator, Hebrew and dark.
-- [ ] **Step 2:** `npx vitest run src/imports/files` and the browser test. Expected: FAIL.
-- [ ] **Step 3:** The pages and texts.
-- [ ] **Step 4:** The same, `npm run typecheck`, `npm run check:locales`. Expected: PASS.
-- [ ] **Step 5:** Commit `I3: Copy files in the browser`.
+- [x] **Step 1: Failing tests** `copying.test.ts` (one that fails among three, waiting, stop and go on, a refused key) and `files-import.spec.ts` with a made-up list and answers of `/copy` for the progress, and our real server for categories and overview: the question about medical files, its warning, Stop and Continue, "Try again", nobody but an administrator, Hebrew and dark.
+- [x] **Step 2:** `npx vitest run src/imports/files` and the browser test. Expected: FAIL.
+- [x] **Step 3:** The pages and texts.
+- [x] **Step 4:** The same, `npm run typecheck`, `npm run check:locales`. Expected: PASS.
+- [x] **Step 5:** Commit `I3: Copy files in the browser`.
 
 ### Task 8: Documents, timing and the end
 
