@@ -10,6 +10,7 @@ import TabList from '../ui/TabList.vue'
 import TabPanel from '../ui/TabPanel.vue'
 import { useTabs } from '../ui/tabs'
 import GoalList from '../goals/GoalList.vue'
+import PersonReviews from '../reviews/PersonReviews.vue'
 import TimeOffBalances from '../timeoff/TimeOffBalances.vue'
 import EmployeeFiles from '../files/EmployeeFiles.vue'
 import AskedChanges from './AskedChanges.vue'
@@ -61,6 +62,7 @@ useTabs(() => [
   { key: 'job', label: t('people.job') },
   ...(profile.value?.canSeeTimeOff ? [{ key: 'timeOff', label: t('timeOff.title') }] : []),
   ...(profile.value?.canSeeGoals ? [{ key: 'goals', label: t('goals.title') }] : []),
+  ...(profile.value?.canSeeReviews ? [{ key: 'reviews', label: t('reviews.title') }] : []),
   ...(profile.value?.canSeeFiles ? [{ key: 'files', label: t('files.title') }] : []),
 ], tab)
 
@@ -121,6 +123,7 @@ function saved() {
       </TabPanel>
       <TabPanel v-if="profile.canSeeTimeOff" tab="timeOff" class="pt-4"><TimeOffBalances :employee="profile.id" /></TabPanel>
       <TabPanel v-if="profile.canSeeGoals" tab="goals" class="pt-4"><GoalList :employee="profile.id" /></TabPanel>
+      <TabPanel v-if="profile.canSeeReviews" tab="reviews" class="pt-4"><PersonReviews :employee="profile.id" /></TabPanel>
       <TabPanel v-if="profile.canSeeFiles" tab="files" class="pt-4"><EmployeeFiles :employee="profile.id" /></TabPanel>
       <FieldsDialog v-model:open="editing" :title="t(`group.${group}`)" :fields="editable" :employee="profile.id" :asked="asked" :note="request?.state === 'pending' ? request.note : ''" @saved="savedFields" />
       <PhotoDialog v-if="photo?.editable" v-model:open="changingPhoto" :employee="profile.id" :has="!!photo.value" @saved="saved" />

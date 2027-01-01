@@ -45,6 +45,7 @@ async function go() {
 <template>
   <AppDialog v-model:open="open" :title="t(`reviewStep.${step}Title`)">
     <p>{{ t(`reviewStep.${step}Text`) }}</p>
+    <p v-if="step === 'end' && round.unfinished" class="pt-2 font-bold">{{ t('reviews.endMissing', { n: round.unfinished }, round.unfinished) }}</p>
     <div role="alert"><p v-if="failed" class="pt-2 font-bold text-accent">{{ failed }}</p></div>
     <template #footer="{ close }">
       <AppButton @click="close">{{ t('action.cancel') }}</AppButton>
