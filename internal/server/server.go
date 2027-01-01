@@ -139,11 +139,13 @@ func routes(c Config) (*http.ServeMux, error) {
 	rows.Routes(mux, as)
 	staff := &employees.Service{DB: c.DB, History: rows, Company: c.Company}
 	staff.Routes(mux, as)
-	(&imports.Service{DB: c.DB, Employees: staff}).Routes(mux, as)
+	holidays := &calendar.Service{DB: c.DB}
+	holidays.Routes(mux, as)
+	absences := &timeoff.Service{DB: c.DB, Company: c.Company}
+	absences.Routes(mux, as)
+	(&imports.Service{DB: c.DB, Employees: staff, TimeOff: absences, Calendar: holidays}).Routes(mux, as)
 	(&bamboohr.Service{Client: bamboohr.Client{Transport: c.BambooHR}}).Routes(mux, as)
 	(&audit.Service{DB: c.DB}).Routes(mux, as)
-	(&calendar.Service{DB: c.DB}).Routes(mux, as)
-	(&timeoff.Service{DB: c.DB, Company: c.Company}).Routes(mux, as)
 	(&approvals.Service{DB: c.DB}).Routes(mux, as)
 	(&requests.Service{DB: c.DB, Company: c.Company}).Routes(mux, as)
 	(&away.Service{DB: c.DB, Company: c.Company, Accounts: accounts}).Routes(mux, as, browser)

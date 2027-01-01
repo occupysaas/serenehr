@@ -217,18 +217,18 @@ type CategoryChange struct {
 - The digest is over the result, the choices and the snapshot, as in I2.
 - The list of imports says `timeOff`, with people who changed as `changed`.
 
-- [ ] **Step 1: Failing tests** in `away_import_test.go`:
+- [x] **Step 1: Failing tests** in `away_import_test.go`:
   - `TestAway`: an account with four people, hours and days; preview and import say the same; each balance and "used" is BambooHR's through `/api/v1/employees/{id}/time_off/calculator?precision=4`; a second run changes nothing, and the same request sent twice is 409 with a preview in which nothing changes; no mail, no notification.
   - `TestAwayAgain`: a new request, one canceled there, one with other days, another balance, an adjustment here: the end is BambooHR's balance. One canceled only here: its days stay, and it is listed.
   - `TestAwayLeftOut`: each `Problem`, a waiting request, a taken day, a deleted category, somebody who left.
   - `TestAwayDay`: the day is yesterday: 409 `day`, and nothing is written.
   - `TestAwayHolidays`: each mode, pay by status, a department and a person that aren't here, a correction, one that is here by hand.
   - `TestAwayAccess`: no `employees.add`, no time off for everyone, no `timeoff.manage`, no `holidays.manage`, each at the preview and at the import.
-- [ ] **Step 2:** `go test ./internal/server -run TestAway`. Expected: FAIL, 404.
-- [ ] **Step 3:** The import.
-- [ ] **Step 4:** `go test ./internal/server -run 'TestAway|TestHoliday|TestTimeOff|TestAccount|TestContract'`. Expected: PASS.
-- [ ] **Step 5:** Commit `I3: Import time off and holidays`.
-- [ ] **Step 6:** An outside review (Codex, read-only) of Tasks 1 to 4, with the Review Focus. Fix what is important test-first and commit.
+- [x] **Step 2:** `go test ./internal/server -run TestAway`. Expected: FAIL, 404.
+- [x] **Step 3:** The import.
+- [x] **Step 4:** `go test ./internal/server -run 'TestAway|TestHoliday|TestTimeOff|TestAccount|TestContract'`. Expected: PASS.
+- [x] **Step 5:** Commit `I3: Import time off and holidays`.
+- [x] **Step 6:** An outside review (Codex, read-only) of Tasks 1 to 4, with the Review Focus. Fix what is important test-first and commit.
 
 ### Task 5: The pages for time off
 

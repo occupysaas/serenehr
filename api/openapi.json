@@ -6947,7 +6947,9 @@
                             "type": "string",
                             "enum": [
                               "file",
-                              "bamboohr"
+                              "bamboohr",
+                              "timeOff",
+                              "files"
                             ]
                           }
                         }
@@ -8715,6 +8717,225 @@
           },
           "413": {
             "description": "What was read is larger than 32 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/time-off/preview": {
+      "post": {
+        "operationId": "preview-bamboohr-time-off",
+        "summary": "What importing time off and holidays would do. It changes nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "snapshot",
+                  "choices"
+                ],
+                "properties": {
+                  "snapshot": {
+                    "$ref": "#/components/schemas/AwayImportSnapshot"
+                  },
+                  "choices": {
+                    "$ref": "#/components/schemas/AwayImportChoices"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it would do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwayImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "What was read or a choice is wrong. fields.gaps is a question that needs an answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another import is running, or fields.reason is people if nobody came from this account yet, or day if the balances aren't of today.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "What was read is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "It takes too long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/time-off": {
+      "post": {
+        "operationId": "import-bamboohr-time-off",
+        "summary": "Import time off and holidays, if seen is the digest of the preview.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "snapshot",
+                  "choices"
+                ],
+                "properties": {
+                  "snapshot": {
+                    "$ref": "#/components/schemas/AwayImportSnapshot"
+                  },
+                  "choices": {
+                    "$ref": "#/components/schemas/AwayImportChoices"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwayImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "What was read or a choice is wrong. fields.gaps is a question that needs an answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another import is running, or something changed since the preview and result is what it would do now, or fields.reason is people or day as in the preview.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "message"
+                      ],
+                      "properties": {
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "result": {
+                      "$ref": "#/components/schemas/AwayImportResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "What was read is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "It takes too long.",
             "content": {
               "application/json": {
                 "schema": {
@@ -23690,6 +23911,252 @@
                 "description": "Whether the person may add some."
               }
             }
+          }
+        }
+      },
+      "AwayImportCategory": {
+        "type": "object",
+        "required": [
+          "type",
+          "policy",
+          "given",
+          "kept",
+          "before",
+          "added",
+          "after",
+          "next",
+          "problem"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The name here. Empty is every category."
+          },
+          "policy": {
+            "type": "string"
+          },
+          "given": {
+            "type": "boolean",
+            "description": "Whether the policy is new for them."
+          },
+          "kept": {
+            "type": "boolean",
+            "description": "Whether they have another policy already, which stays."
+          },
+          "before": {
+            "type": "string",
+            "description": "The balance. Empty if it stays, as are added and after."
+          },
+          "added": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "date",
+                  "amount"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "amount": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first time that will be credited, with a policy that is given."
+          },
+          "problem": {
+            "type": "string",
+            "enum": [
+              "",
+              "noBalance",
+              "otherKind",
+              "canceledHere"
+            ]
+          }
+        }
+      },
+      "AwayImportRequest": {
+        "type": "object",
+        "required": [
+          "type",
+          "start",
+          "end",
+          "state",
+          "what",
+          "problem",
+          "day"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "type": "string",
+            "description": "BambooHR's."
+          },
+          "what": {
+            "type": "string",
+            "enum": [
+              "added",
+              "changed",
+              "leftOut"
+            ]
+          },
+          "problem": {
+            "type": "string",
+            "enum": [
+              "",
+              "waiting",
+              "noPolicy",
+              "canceledHere",
+              "units",
+              "taken"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "description": "The day that is taken."
+          }
+        }
+      },
+      "AwayImportResult": {
+        "type": "object",
+        "required": [
+          "made",
+          "people",
+          "holidays",
+          "same",
+          "linked",
+          "digest"
+        ],
+        "properties": {
+          "made": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "what",
+                "source",
+                "name"
+              ],
+              "properties": {
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "type",
+                    "policy",
+                    "keep"
+                  ],
+                  "description": "keep is a policy by hand in place of one that accrues."
+                },
+                "source": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "source",
+                "name",
+                "categories",
+                "requests"
+              ],
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "description": "BambooHR's id."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "categories": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AwayImportCategory"
+                  }
+                },
+                "requests": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AwayImportRequest"
+                  }
+                }
+              }
+            },
+            "description": "Those for whom something changes or is left out."
+          },
+          "holidays": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "date",
+                "what",
+                "problem"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "changed",
+                    "leftOut"
+                  ]
+                },
+                "problem": {
+                  "type": "string",
+                  "description": "What can't be, such as audience."
+                }
+              }
+            }
+          },
+          "same": {
+            "type": "integer",
+            "description": "How many people stay as they are."
+          },
+          "linked": {
+            "type": "boolean",
+            "description": "Whether it notes which of BambooHR's things ours are, also if nobody changes."
+          },
+          "digest": {
+            "type": "string",
+            "description": "Send it as seen to import exactly this."
           }
         }
       },

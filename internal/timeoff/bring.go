@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/serenehr/internal/calendar"
 )
 
 // What is here writes time off that somebody had somewhere else, in the transaction of an import.
@@ -80,20 +81,82 @@ func (s *Service) GiveFrom(ctx context.Context, tx pgx.Tx, employee, policy int6
 // Match makes the balance of today the one that somebody has somewhere else, with an entry for the
 // difference. The policy needs a limit.
 func (s *Service) Match(ctx context.Context, tx pgx.Tx, employee, kind int64, theirs Amount, user string) (added Amount, err error) {
-	if err := s.settle(ctx, tx, employee, kind); err != nil {
+	ours, err := s.Has(ctx, tx, employee, kind)
+	if err != nil || theirs == ours {
 		return 0, err
-	}
-	var ours Amount
-	if err := tx.QueryRow(ctx, "SELECT (coalesce(sum(amount), 0) * 10000)::bigint FROM time_off_entries WHERE employee_id = $1 AND type_id = $2 AND day <= $3::text::date", employee, kind, s.today()).Scan(&ours); err != nil {
-		return 0, err
-	}
-	if theirs == ours {
-		return 0, nil
 	}
 	added = theirs - ours
 	_, err = tx.Exec(ctx, "INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount, created_by) VALUES ($1, $2, $3::text::date, 'opening', $4::text::numeric, $5)",
 		employee, kind, s.today(), added.String(), user)
 	return added, err
+}
+
+// Has is the balance of somebody today, after everything that was due is written.
+func (s *Service) Has(ctx context.Context, tx pgx.Tx, employee, kind int64) (sum Amount, err error) {
+	if err := s.settle(ctx, tx, employee, kind); err != nil {
+		return 0, err
+	}
+	err = tx.QueryRow(ctx, "SELECT (coalesce(sum(amount), 0) * 10000)::bigint FROM time_off_entries WHERE employee_id = $1 AND type_id = $2 AND day <= $3::text::date", employee, kind, s.today()).Scan(&sum)
+	return sum, err
+}
+
+// Given are the policies that somebody has, by their categories.
+func (s *Service) Given(ctx context.Context, tx pgx.Tx, employee int64) (map[int64]int64, error) {
+	rows, err := tx.Query(ctx, "SELECT type_id, policy_id FROM time_off_assignments WHERE employee_id = $1", employee)
+	if err != nil {
+		return nil, err
+	}
+	all := map[int64]int64{}
+	var kind, policy int64
+	_, err = pgx.ForEachRow(rows, []any{&kind, &policy}, func() error {
+		all[kind] = policy
+		return nil
+	})
+	return all, err
+}
+
+// RequestsOf are all requests of somebody.
+func (s *Service) RequestsOf(ctx context.Context, tx pgx.Tx, employee int64) ([]*Request, error) {
+	return loadRequests(ctx, tx, "WHERE q.employee_id = $1 ORDER BY q.id", employee)
+}
+
+// Taken is a day after covered that doesn't have enough left for an approved request beside the
+// others here, or "". id is the request itself if it is here. What nobody else takes of a day is
+// enough, whatever the work week here says.
+func (s *Service) Taken(ctx context.Context, tx pgx.Tx, b *Brought, id int64, covered string) (string, error) {
+	later := []string{}
+	for _, day := range b.Days {
+		if day.Day > covered {
+			later = append(later, day.Day)
+		}
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT d.day::text FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id
+		WHERE q.employee_id = $1 AND q.state IN ('requested', 'approved') AND q.id <> $2 AND d.day = ANY ($3::text[]::date[])`, b.Employee, id, later)
+	if err != nil {
+		return "", err
+	}
+	shared, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(shared) == 0 {
+		return "", err
+	}
+	p := &plan{Employee: b.Employee, Type: b.Type, Skip: []int64{id}}
+	for _, day := range b.Days {
+		if slices.Contains(shared, day.Day) {
+			p.Costs, p.Last = append(p.Costs, day), day.Day
+		}
+	}
+	if err := tx.QueryRow(ctx, "SELECT units FROM time_off_types WHERE id = $1", b.Type).Scan(&p.Units); err != nil {
+		return "", err
+	}
+	if p.Days, err = calendar.Days(ctx, s.DB, b.Employee, p.Costs[0].Day, p.Last, s.today()); err != nil {
+		return "", err
+	}
+	for i := range p.Days {
+		if p.Days[i].Hours <= 0 {
+			p.Days[i].Hours = 8 // Somebody worked then, by what the other system says.
+		}
+	}
+	return s.takenDay(ctx, tx, p)
 }
 
 // Next is the first time that somebody will earn in a category within a year, or nil.
@@ -166,14 +229,14 @@ func (s *Service) Rebring(ctx context.Context, tx pgx.Tx, id int64, b *Brought, 
 		return false, errors.New("the request to change isn't there")
 	}
 	old := all[0]
-	// Without the notes there, those of here stay.
-	note, answer := b.Note, b.Answer
-	if note == "" {
-		note = old.Note
+	// Without the notes there, those of here stay. So does what was written here.
+	keeps := func(ours, theirs string) string {
+		if theirs == "" || ours != "" && !old.Imported {
+			return ours
+		}
+		return theirs
 	}
-	if answer == "" {
-		answer = old.Answer
-	}
+	note, answer := keeps(old.Note, b.Note), keeps(old.Answer, b.Answer)
 	if old.Type == b.Type && old.State == b.State && old.Start == b.Start && old.End == b.End && old.Note == note && old.Answer == answer && slices.Equal(old.Days, b.Days) {
 		return false, nil
 	}

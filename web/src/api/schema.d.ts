@@ -1763,6 +1763,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/imports/bamboohr/time-off/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What importing time off and holidays would do. It changes nothing. */
+        post: operations["preview-bamboohr-time-off"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/imports/bamboohr/time-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import time off and holidays, if seen is the digest of the preview. */
+        post: operations["import-bamboohr-time-off"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/serenehr/1/imports/bamboohr/holidays": {
         parameters: {
             query?: never;
@@ -4593,6 +4627,76 @@ export interface components {
                 /** @description Whether the person may add some. */
                 canAdd: boolean;
             };
+        };
+        AwayImportCategory: {
+            /** @description The name here. Empty is every category. */
+            type: string;
+            policy: string;
+            /** @description Whether the policy is new for them. */
+            given: boolean;
+            /** @description Whether they have another policy already, which stays. */
+            kept: boolean;
+            /** @description The balance. Empty if it stays, as are added and after. */
+            before: string;
+            added: string;
+            after: string;
+            /** @description The first time that will be credited, with a policy that is given. */
+            next: {
+                /** Format: date */
+                date: string;
+                amount: string;
+            } | null;
+            /** @enum {string} */
+            problem: "" | "noBalance" | "otherKind" | "canceledHere";
+        };
+        AwayImportRequest: {
+            type: string;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            /** @description BambooHR's. */
+            state: string;
+            /** @enum {string} */
+            what: "added" | "changed" | "leftOut";
+            /** @enum {string} */
+            problem: "" | "waiting" | "noPolicy" | "canceledHere" | "units" | "taken";
+            /** @description The day that is taken. */
+            day: string;
+        };
+        AwayImportResult: {
+            made: {
+                /**
+                 * @description keep is a policy by hand in place of one that accrues.
+                 * @enum {string}
+                 */
+                what: "type" | "policy" | "keep";
+                source: string;
+                name: string;
+            }[];
+            /** @description Those for whom something changes or is left out. */
+            people: {
+                /** @description BambooHR's id. */
+                source: string;
+                name: string;
+                categories: components["schemas"]["AwayImportCategory"][];
+                requests: components["schemas"]["AwayImportRequest"][];
+            }[];
+            holidays: {
+                name: string;
+                /** Format: date */
+                date: string;
+                /** @enum {string} */
+                what: "added" | "changed" | "leftOut";
+                /** @description What can't be, such as audience. */
+                problem: string;
+            }[];
+            /** @description How many people stay as they are. */
+            same: number;
+            /** @description Whether it notes which of BambooHR's things ours are, also if nobody changes. */
+            linked: boolean;
+            /** @description Send it as seen to import exactly this. */
+            digest: string;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -11121,7 +11225,7 @@ export interface operations {
                             same: number;
                             leftOut: number;
                             /** @enum {string} */
-                            source: "file" | "bamboohr";
+                            source: "file" | "bamboohr" | "timeOff" | "files";
                         }[];
                     };
                 };
@@ -12378,6 +12482,173 @@ export interface operations {
             };
             /** @description What was read is larger than 32 MB. */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "preview-bamboohr-time-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    snapshot: components["schemas"]["AwayImportSnapshot"];
+                    choices: components["schemas"]["AwayImportChoices"];
+                };
+            };
+        };
+        responses: {
+            /** @description What it would do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwayImportResult"];
+                };
+            };
+            /** @description What was read or a choice is wrong. fields.gaps is a question that needs an answer. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Another import is running, or fields.reason is people if nobody came from this account yet, or day if the balances aren't of today. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description What was read is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It takes too long. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "import-bamboohr-time-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    snapshot: components["schemas"]["AwayImportSnapshot"];
+                    choices: components["schemas"]["AwayImportChoices"];
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwayImportResult"];
+                };
+            };
+            /** @description What was read or a choice is wrong. fields.gaps is a question that needs an answer. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Another import is running, or something changed since the preview and result is what it would do now, or fields.reason is people or day as in the preview. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            message: string;
+                        };
+                        result?: components["schemas"]["AwayImportResult"];
+                    };
+                };
+            };
+            /** @description What was read is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It takes too long. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

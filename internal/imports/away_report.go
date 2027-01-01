@@ -47,7 +47,7 @@ type AwayReport struct {
 	Policies []PolicyReport `json:"policies"`
 	// Strangers is how many people aren't here.
 	Strangers int `json:"strangers"`
-	// Hidden are people whose balances the key may not see.
+	// Hidden are people whose balances the key may not see, or that weren't read.
 	Hidden []string `json:"hidden"`
 	// Lacking are balances that didn't come although there is a policy.
 	Lacking []AwayOf `json:"lacking"`
@@ -153,9 +153,9 @@ func adds(q *bamboohr.AwayRequest) bool {
 func awayReport(s *AwaySnapshot, known *ids, here *them, ours AwayOurs) *AwayReport {
 	r := &AwayReport{Requests: map[string]int{}, Holidays: len(s.Holidays), Types: s.kinds(), Policies: []PolicyReport{}, Hidden: []string{}, Lacking: []AwayOf{}, Unseen: []AwayOf{}, Waiting: []AwayOf{}, Odd: []AwayOf{},
 		NoNotes: s.Read.TimeOff && !s.Notes, Suggested: AwayChoices{Types: map[string]string{}, Policies: map[string]PolicyChoice{}, Holidays: s.Read.Holidays}, Ours: ours}
-	names := map[string]string{}
+	names, units := map[string]string{}, map[string]string{}
 	for _, t := range r.Types {
-		names[t.ID] = t.Name
+		names[t.ID], units[t.ID] = t.Name, t.Units
 	}
 	type used struct{ person, kind string }
 	away, strangers := map[used]bool{}, map[string]bool{}
@@ -170,14 +170,14 @@ func awayReport(s *AwaySnapshot, known *ids, here *them, ours AwayOurs) *AwayRep
 		one := AwayOf{here.names[id], names[q.Type], q.Start, q.End}
 		if q.State == "requested" {
 			r.Waiting = append(r.Waiting, one)
-		} else if !adds(q) {
+		} else if !adds(q) || q.Units != units[q.Type] {
 			r.Odd = append(r.Odd, one)
 		}
 		if q.State == "approved" && slices.ContainsFunc(q.Days, func(d bamboohr.AwayDay) bool { return d.Day[:4] == s.Day[:4] && d.Day <= s.Day }) {
 			away[used{q.Person, q.Type}] = true
 		}
 	}
-	people, more := map[string]int{}, []bamboohr.AwayPolicy{}
+	people, more, read := map[string]int{}, []bamboohr.AwayPolicy{}, map[string]bool{}
 	for i := range s.People {
 		p := &s.People[i]
 		id, ok := here.ids[p.ID]
@@ -186,6 +186,7 @@ func awayReport(s *AwaySnapshot, known *ids, here *them, ours AwayOurs) *AwayRep
 			continue
 		}
 		r.People++
+		read[p.ID] = true
 		name := here.names[id]
 		if p.Hidden {
 			r.Hidden = append(r.Hidden, name)
@@ -204,6 +205,14 @@ func awayReport(s *AwaySnapshot, known *ids, here *them, ours AwayOurs) *AwayRep
 				r.Unseen = append(r.Unseen, AwayOf{Name: name, Type: names[b.Type]})
 			}
 		}
+	}
+	if s.Read.TimeOff {
+		for source, id := range here.ids {
+			if !read[source] {
+				r.Hidden = append(r.Hidden, here.names[id])
+			}
+		}
+		slices.Sort(r.Hidden)
 	}
 	r.Strangers = len(strangers)
 	r.Gaps = r.Strangers+len(r.Hidden)+len(r.Lacking)+len(r.Unseen)+len(r.Odd) > 0

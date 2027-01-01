@@ -163,6 +163,30 @@ func (e AvailableActionMethod) Valid() bool {
 	}
 }
 
+// Defines values for AwayImportCategoryProblem.
+const (
+	AwayImportCategoryProblemCanceledHere AwayImportCategoryProblem = "canceledHere"
+	AwayImportCategoryProblemEmpty        AwayImportCategoryProblem = ""
+	AwayImportCategoryProblemNoBalance    AwayImportCategoryProblem = "noBalance"
+	AwayImportCategoryProblemOtherKind    AwayImportCategoryProblem = "otherKind"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportCategoryProblem enum.
+func (e AwayImportCategoryProblem) Valid() bool {
+	switch e {
+	case AwayImportCategoryProblemCanceledHere:
+		return true
+	case AwayImportCategoryProblemEmpty:
+		return true
+	case AwayImportCategoryProblemNoBalance:
+		return true
+	case AwayImportCategoryProblemOtherKind:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AwayImportReportOursPoliciesKind.
 const (
 	AwayImportReportOursPoliciesKindAccruing      AwayImportReportOursPoliciesKind = "accruing"
@@ -235,6 +259,99 @@ func (e AwayImportReportTypesUnits) Valid() bool {
 	case AwayImportReportTypesUnitsDays:
 		return true
 	case AwayImportReportTypesUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportRequestProblem.
+const (
+	AwayImportRequestProblemCanceledHere AwayImportRequestProblem = "canceledHere"
+	AwayImportRequestProblemEmpty        AwayImportRequestProblem = ""
+	AwayImportRequestProblemNoPolicy     AwayImportRequestProblem = "noPolicy"
+	AwayImportRequestProblemTaken        AwayImportRequestProblem = "taken"
+	AwayImportRequestProblemUnits        AwayImportRequestProblem = "units"
+	AwayImportRequestProblemWaiting      AwayImportRequestProblem = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportRequestProblem enum.
+func (e AwayImportRequestProblem) Valid() bool {
+	switch e {
+	case AwayImportRequestProblemCanceledHere:
+		return true
+	case AwayImportRequestProblemEmpty:
+		return true
+	case AwayImportRequestProblemNoPolicy:
+		return true
+	case AwayImportRequestProblemTaken:
+		return true
+	case AwayImportRequestProblemUnits:
+		return true
+	case AwayImportRequestProblemWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportRequestWhat.
+const (
+	AwayImportRequestWhatAdded   AwayImportRequestWhat = "added"
+	AwayImportRequestWhatChanged AwayImportRequestWhat = "changed"
+	AwayImportRequestWhatLeftOut AwayImportRequestWhat = "leftOut"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportRequestWhat enum.
+func (e AwayImportRequestWhat) Valid() bool {
+	switch e {
+	case AwayImportRequestWhatAdded:
+		return true
+	case AwayImportRequestWhatChanged:
+		return true
+	case AwayImportRequestWhatLeftOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportResultHolidaysWhat.
+const (
+	AwayImportResultHolidaysWhatAdded   AwayImportResultHolidaysWhat = "added"
+	AwayImportResultHolidaysWhatChanged AwayImportResultHolidaysWhat = "changed"
+	AwayImportResultHolidaysWhatLeftOut AwayImportResultHolidaysWhat = "leftOut"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportResultHolidaysWhat enum.
+func (e AwayImportResultHolidaysWhat) Valid() bool {
+	switch e {
+	case AwayImportResultHolidaysWhatAdded:
+		return true
+	case AwayImportResultHolidaysWhatChanged:
+		return true
+	case AwayImportResultHolidaysWhatLeftOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportResultMadeWhat.
+const (
+	AwayImportResultMadeWhatKeep   AwayImportResultMadeWhat = "keep"
+	AwayImportResultMadeWhatPolicy AwayImportResultMadeWhat = "policy"
+	AwayImportResultMadeWhatType   AwayImportResultMadeWhat = "type"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportResultMadeWhat enum.
+func (e AwayImportResultMadeWhat) Valid() bool {
+	switch e {
+	case AwayImportResultMadeWhatKeep:
+		return true
+	case AwayImportResultMadeWhatPolicy:
+		return true
+	case AwayImportResultMadeWhatType:
 		return true
 	default:
 		return false
@@ -2379,16 +2496,22 @@ func (e DecideOnChangeJSONBodyStatus) Valid() bool {
 
 // Defines values for ListImports200JSONResponseBodyImportsSource.
 const (
-	Bamboohr ListImports200JSONResponseBodyImportsSource = "bamboohr"
-	File     ListImports200JSONResponseBodyImportsSource = "file"
+	ListImports200JSONResponseBodyImportsSourceBamboohr ListImports200JSONResponseBodyImportsSource = "bamboohr"
+	ListImports200JSONResponseBodyImportsSourceFile     ListImports200JSONResponseBodyImportsSource = "file"
+	ListImports200JSONResponseBodyImportsSourceFiles    ListImports200JSONResponseBodyImportsSource = "files"
+	ListImports200JSONResponseBodyImportsSourceTimeOff  ListImports200JSONResponseBodyImportsSource = "timeOff"
 )
 
 // Valid indicates whether the value is a known member of the ListImports200JSONResponseBodyImportsSource enum.
 func (e ListImports200JSONResponseBodyImportsSource) Valid() bool {
 	switch e {
-	case Bamboohr:
+	case ListImports200JSONResponseBodyImportsSourceBamboohr:
 		return true
-	case File:
+	case ListImports200JSONResponseBodyImportsSourceFile:
+		return true
+	case ListImports200JSONResponseBodyImportsSourceFiles:
+		return true
+	case ListImports200JSONResponseBodyImportsSourceTimeOff:
 		return true
 	default:
 		return false
@@ -3685,6 +3808,35 @@ type AwayFeed struct {
 	Team bool `json:"team"`
 }
 
+// AwayImportCategory defines model for AwayImportCategory.
+type AwayImportCategory struct {
+	Added string `json:"added"`
+	After string `json:"after"`
+
+	// Before The balance. Empty if it stays, as are added and after.
+	Before string `json:"before"`
+
+	// Given Whether the policy is new for them.
+	Given bool `json:"given"`
+
+	// Kept Whether they have another policy already, which stays.
+	Kept bool `json:"kept"`
+
+	// Next The first time that will be credited, with a policy that is given.
+	Next *struct {
+		Amount string             `json:"amount"`
+		Date   openapi_types.Date `json:"date"`
+	} `json:"next"`
+	Policy  string                    `json:"policy"`
+	Problem AwayImportCategoryProblem `json:"problem"`
+
+	// Type The name here. Empty is every category.
+	Type string `json:"type"`
+}
+
+// AwayImportCategoryProblem defines model for AwayImportCategory.Problem.
+type AwayImportCategoryProblem string
+
 // AwayImportChoices defines model for AwayImportChoices.
 type AwayImportChoices struct {
 	// Gaps Import although something is missing.
@@ -3799,6 +3951,69 @@ type AwayImportReportPoliciesKind string
 
 // AwayImportReportTypesUnits defines model for AwayImportReport.Types.Units.
 type AwayImportReportTypesUnits string
+
+// AwayImportRequest defines model for AwayImportRequest.
+type AwayImportRequest struct {
+	// Day The day that is taken.
+	Day     string                   `json:"day"`
+	End     openapi_types.Date       `json:"end"`
+	Problem AwayImportRequestProblem `json:"problem"`
+	Start   openapi_types.Date       `json:"start"`
+
+	// State BambooHR's.
+	State string                `json:"state"`
+	Type  string                `json:"type"`
+	What  AwayImportRequestWhat `json:"what"`
+}
+
+// AwayImportRequestProblem defines model for AwayImportRequest.Problem.
+type AwayImportRequestProblem string
+
+// AwayImportRequestWhat defines model for AwayImportRequest.What.
+type AwayImportRequestWhat string
+
+// AwayImportResult defines model for AwayImportResult.
+type AwayImportResult struct {
+	// Digest Send it as seen to import exactly this.
+	Digest   string `json:"digest"`
+	Holidays []struct {
+		Date openapi_types.Date `json:"date"`
+		Name string             `json:"name"`
+
+		// Problem What can't be, such as audience.
+		Problem string                       `json:"problem"`
+		What    AwayImportResultHolidaysWhat `json:"what"`
+	} `json:"holidays"`
+
+	// Linked Whether it notes which of BambooHR's things ours are, also if nobody changes.
+	Linked bool `json:"linked"`
+	Made   []struct {
+		Name   string `json:"name"`
+		Source string `json:"source"`
+
+		// What keep is a policy by hand in place of one that accrues.
+		What AwayImportResultMadeWhat `json:"what"`
+	} `json:"made"`
+
+	// People Those for whom something changes or is left out.
+	People []struct {
+		Categories []AwayImportCategory `json:"categories"`
+		Name       string               `json:"name"`
+		Requests   []AwayImportRequest  `json:"requests"`
+
+		// Source BambooHR's id.
+		Source string `json:"source"`
+	} `json:"people"`
+
+	// Same How many people stay as they are.
+	Same int `json:"same"`
+}
+
+// AwayImportResultHolidaysWhat defines model for AwayImportResult.Holidays.What.
+type AwayImportResultHolidaysWhat string
+
+// AwayImportResultMadeWhat keep is a policy by hand in place of one that accrues.
+type AwayImportResultMadeWhat string
 
 // AwayImportSnapshot defines model for AwayImportSnapshot.
 type AwayImportSnapshot struct {
@@ -6907,6 +7122,12 @@ type ReadBamboohrTableJSONBody struct {
 	Table string `json:"table"`
 }
 
+// ImportBamboohrTimeOffMultipartBody defines body for ImportBamboohrTimeOff for multipart/form-data ContentType.
+type ImportBamboohrTimeOffMultipartBody struct {
+	Choices  AwayImportChoices  `json:"choices"`
+	Snapshot AwayImportSnapshot `json:"snapshot"`
+}
+
 // ReadBamboohrTimeOffJSONBody defines body for ReadBamboohrTimeOff for application/json ContentType.
 type ReadBamboohrTimeOffJSONBody struct {
 	// Key An API key of the account. It is used for this request and not kept.
@@ -6927,6 +7148,12 @@ type ReadBamboohrBalancesJSONBody struct {
 
 	// Site The name of the account, or its address.
 	Site string `json:"site"`
+}
+
+// PreviewBamboohrTimeOffMultipartBody defines body for PreviewBamboohrTimeOff for multipart/form-data ContentType.
+type PreviewBamboohrTimeOffMultipartBody struct {
+	Choices  AwayImportChoices  `json:"choices"`
+	Snapshot AwayImportSnapshot `json:"snapshot"`
 }
 
 // ReportBamboohrTimeOffMultipartBody defines body for ReportBamboohrTimeOff for multipart/form-data ContentType.
@@ -7764,11 +7991,17 @@ type ReportBamboohrAccountMultipartRequestBody ReportBamboohrAccountMultipartBod
 // ReadBamboohrTableJSONRequestBody defines body for ReadBamboohrTable for application/json ContentType.
 type ReadBamboohrTableJSONRequestBody ReadBamboohrTableJSONBody
 
+// ImportBamboohrTimeOffMultipartRequestBody defines body for ImportBamboohrTimeOff for multipart/form-data ContentType.
+type ImportBamboohrTimeOffMultipartRequestBody ImportBamboohrTimeOffMultipartBody
+
 // ReadBamboohrTimeOffJSONRequestBody defines body for ReadBamboohrTimeOff for application/json ContentType.
 type ReadBamboohrTimeOffJSONRequestBody ReadBamboohrTimeOffJSONBody
 
 // ReadBamboohrBalancesJSONRequestBody defines body for ReadBamboohrBalances for application/json ContentType.
 type ReadBamboohrBalancesJSONRequestBody ReadBamboohrBalancesJSONBody
+
+// PreviewBamboohrTimeOffMultipartRequestBody defines body for PreviewBamboohrTimeOff for multipart/form-data ContentType.
+type PreviewBamboohrTimeOffMultipartRequestBody PreviewBamboohrTimeOffMultipartBody
 
 // ReportBamboohrTimeOffMultipartRequestBody defines body for ReportBamboohrTimeOff for multipart/form-data ContentType.
 type ReportBamboohrTimeOffMultipartRequestBody ReportBamboohrTimeOffMultipartBody
