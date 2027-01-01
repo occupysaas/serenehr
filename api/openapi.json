@@ -27472,7 +27472,8 @@
                 "required": [
                   "questions",
                   "answers",
-                  "rating"
+                  "rating",
+                  "levels"
                 ],
                 "properties": {
                   "questions": {
@@ -27496,6 +27497,12 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "levels": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ReviewLevel"
+                    }
                   }
                 }
               },

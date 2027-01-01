@@ -6785,6 +6785,7 @@ type ReviewPaper struct {
 	// EarlierText Beside a note: what the person had written as the manager's review before somebody else got it.
 	EarlierText *struct {
 		Answers   []ReviewAnswer   `json:"answers"`
+		Levels    []ReviewLevel    `json:"levels"`
 		Questions []ReviewQuestion `json:"questions"`
 		Rating    *int             `json:"rating"`
 	} `json:"earlierText"`

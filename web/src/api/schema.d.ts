@@ -5431,6 +5431,7 @@ export interface components {
                 questions: components["schemas"]["ReviewQuestion"][];
                 answers: components["schemas"]["ReviewAnswer"][];
                 rating: number | null;
+                levels: components["schemas"]["ReviewLevel"][];
             } | null;
             /** @description Final notes of earlier managers, for who writes the manager's review. */
             notes: {

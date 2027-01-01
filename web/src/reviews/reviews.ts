@@ -94,3 +94,26 @@ export const suggested = (t: (key: string) => string): { questions: Question[]; 
   ],
   levels: ['below', 'meets', 'above'].map((one) => ({ name: t(`reviewSuggested.${one}`), explanation: '' })),
 })
+
+/** As many characters as an answer may have. They are counted as the server does. */
+export const longAnswer = 10_000
+export const lengthOf = (text: string) => [...text].length
+
+export const answerOf = (answer: Schemas['ReviewAnswer'], levels: Level[]) => answer.text || (answer.level === null ? '' : (levels[answer.level]?.name ?? ''))
+
+/** What has to be answered before a paper can be final. `words` is for what has no question. */
+export function lacking(paper: Schemas['ReviewPaper'], texts: Record<string, string>, levels: Record<string, number | null>): { key: string; label?: string; words?: string }[] {
+  const empty = (key: string, scale: boolean) => (scale ? (levels[key] ?? null) === null : !texts[key]?.trim())
+  if (paper.kind === 'note') return empty('note', false) ? [{ key: 'note', words: 'reviewWrite.note' }] : []
+  const all = paper.questions.filter((q) => q.required && empty(q.id!, q.kind === 'scale')).map((q) => ({ key: q.id!, label: q.text }))
+  if (paper.overall && empty('rating', true)) return [...all, { key: 'rating', words: 'reviews.overall' }]
+  if (!all.length && !paper.overall && paper.questions.every((q) => empty(q.id!, q.kind === 'scale'))) return [{ key: paper.questions[0]?.id ?? '', words: 'reviewWrite.missingAny' }]
+  return all
+}
+
+/** Message keys: who can read a paper and when, before it is final and after. */
+export function finalText({ kind, otherFinal, opened }: Schemas['ReviewPaper']) {
+  if (kind === 'note') return { before: 'reviewFinal.noteText', state: opened ? 'reviewFinal.open' : 'reviewFinal.noteDone' }
+  // Without another side, or if that is final, nothing is waited for.
+  return { before: `reviewFinal.${kind}${otherFinal === false ? 'Later' : 'Now'}`, state: opened ? 'reviewFinal.open' : `reviewFinal.${kind}Done` }
+}

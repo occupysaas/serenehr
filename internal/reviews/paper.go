@@ -320,6 +320,7 @@ func (p *sheet) fill(ctx context.Context, tx pgx.Tx, answers []answer) error {
 // earlierText is what somebody had written as the manager's review before somebody else got it.
 type earlierText struct {
 	Questions []question `json:"questions"`
+	Levels    []level    `json:"levels"`
 	Answers   []answer   `json:"answers"`
 	Rating    *int       `json:"rating"`
 }
@@ -385,7 +386,8 @@ func (s *Service) paper(w http.ResponseWriter, req *http.Request, v *access.View
 				return err
 			}
 			for _, p := range aside {
-				page.Earlier = &earlierText{duty{d.round, at.about, Duty{Kind: Manager}}.form().Questions, p.answers, p.overall}
+				f := duty{d.round, at.about, Duty{Kind: Manager}}.form()
+				page.Earlier = &earlierText{f.Questions, f.Levels, p.answers, p.overall}
 			}
 			return nil
 		}

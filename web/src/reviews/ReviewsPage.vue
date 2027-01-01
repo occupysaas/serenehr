@@ -13,7 +13,6 @@ import TabList from '../ui/TabList.vue'
 import TabPanel from '../ui/TabPanel.vue'
 import { useTabs } from '../ui/tabs'
 import RoundList from './RoundList.vue'
-import WriteDialog from './WriteDialog.vue'
 
 // What the person has to write, who writes about them, and the rounds that they run.
 const { t } = useI18n()
@@ -39,12 +38,6 @@ const { active, tabs } = useTabs(() => [
   ...(mine.value?.about.length ? [{ key: 'about', label: t('reviews.aboutMe') }] : []),
   ...(runs.value ? [{ key: 'rounds', label: t('reviews.rounds') }] : []),
 ], tab)
-const showing = ref(false)
-const chosen = ref<Schemas['ReviewToWrite']>()
-function show(one: Schemas['ReviewToWrite']) {
-  chosen.value = one
-  showing.value = true
-}
 </script>
 
 <template>
@@ -59,11 +52,11 @@ function show(one: Schemas['ReviewToWrite']) {
         <ul class="divide-y divide-hair border-y border-hair" :aria-label="t('reviews.toWrite')">
           <li v-for="one in mine.write" :key="`${one.round.id} ${one.kind} ${one.about.id}`" class="py-3 wrap-anywhere">
             <div class="flex flex-wrap items-center gap-x-3">
-              <button type="button" class="min-h-8 cursor-pointer text-start font-bold underline underline-offset-4 hover:text-accent" @click="show(one)"><bdi>{{ one.about.name }}</bdi></button>
+              <RouterLink :to="`/reviews/${one.round.id}/${one.about.id}/${one.kind}`" class="min-h-8 content-center font-bold underline underline-offset-4 hover:text-accent"><bdi>{{ one.about.name }}</bdi></RouterLink>
               <span class="rounded bg-tag px-2 py-0.5 text-sm font-bold">{{ t(`reviewKind.${one.kind}`) }}</span>
               <span v-if="one.state !== 'open'" class="text-sm font-bold">{{ t(`reviewState.${one.state}`) }}</span>
             </div>
-            <p class="flex flex-wrap gap-x-3 text-muted"><bdi>{{ one.round.name }}</bdi><span>{{ t('reviews.due', { day: showDate(one.due) }) }}</span></p>
+            <p class="flex flex-wrap gap-x-3 text-muted"><bdi>{{ one.round.name }}</bdi><span>{{ t('reviews.due', { day: showDate(one.due) }) }}</span><span v-if="one.state === 'done' && !one.opened && one.otherFinal === false">{{ t(`reviewFinal.${one.kind}Waits`) }}</span></p>
           </li>
         </ul>
       </TabPanel>
@@ -80,6 +73,5 @@ function show(one: Schemas['ReviewToWrite']) {
       </TabPanel>
       <TabPanel v-if="runs" tab="rounds"><RoundList v-if="active === 'rounds'" @changed="again" /></TabPanel>
     </template>
-    <WriteDialog v-if="chosen" v-model:open="showing" :review="chosen" />
   </section>
 </template>

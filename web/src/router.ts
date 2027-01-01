@@ -50,6 +50,7 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     ...navigation,
+    { path: '/reviews/:round(\\d+)/:employee(\\d+)/:kind(self|manager|note)', meta: { title: 'reviews.title' }, component: () => import('./reviews/WritePage.vue') },
     { path: '/people/import', meta: { title: 'imports.title' }, component: () => import('./imports/ImportStart.vue') },
     { path: '/people/import/file', meta: { title: 'imports.title' }, component: () => import('./imports/ImportPage.vue') },
     { path: '/people/import/bamboohr', meta: { title: 'bamboohr.title' }, component: () => import('./imports/PartsPage.vue') },

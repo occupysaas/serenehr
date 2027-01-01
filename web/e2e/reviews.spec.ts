@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, request, test, type Page } from '@playwright/test'
 import { checkPage, hire, open, signInAs, unique } from './helpers'
+import { password } from './setup'
 
 const rounds = '/api/serenehr/1/review-rounds'
 
@@ -36,7 +36,21 @@ async function addRound(page: Page, name: string, department: string, start = tr
   return id
 }
 
-const begin = (...args: string[]) => execFileSync('go', ['run', 'e2e/begin.go', ...args])
+interface Paper { version: number; questions: { id: string }[]; overall: boolean }
+
+/** Writes as somebody else, without the page. With `final` it is finalized. */
+async function writes(page: Page, email: string, paper: string, text: string, final = false) {
+  // Without the cookie of the other tests, whose session signing in would end.
+  const as = await request.newContext({ baseURL: new URL(page.url()).origin, storageState: { cookies: [], origins: [] } })
+  expect((await as.post('/api/serenehr/1/session', { data: { email, password } })).ok()).toBe(true)
+  const path = `/api/serenehr/1/reviews/${paper}`
+  const { version, questions, overall } = (await (await as.get(path)).json()) as Paper
+  const note = paper.endsWith('note')
+  const saved = await as.patch(path, { data: { version, save: unique(), ...(note ? { note: text } : { answers: questions.map((q) => ({ question: q.id, text })) }), ...(overall && { rating: 1 }) } })
+  expect(saved.status()).toBe(200)
+  if (final) expect((await as.post(`${path}/final`, { data: { version: version + 1 } })).status()).toBe(200)
+  await as.dispose()
+}
 
 test('make a round, look at it and start it', async ({ page }) => {
   const { last, name } = await team(page)
@@ -106,7 +120,6 @@ test('make a round, look at it and start it', async ({ page }) => {
 
   await round.getByRole('button', { name: 'Start' }).click()
   const start = page.getByRole('dialog', { name: 'Start this round?' })
-  await expect(start.getByText('Nobody can write yet')).toBeVisible()
   await start.getByRole('button', { name: 'Start' }).click()
   await expect(round.getByText('Running', { exact: true })).toBeVisible()
   await round.getByRole('tab', { name: 'Questions' }).click()
@@ -119,7 +132,8 @@ test('decide after the manager changed and somebody joined', async ({ page }) =>
   const { last, name, noor, ivo, mei, move } = await team(page)
   const title = `Year-end ${last}`
   const id = await addRound(page, title, name)
-  begin(id, mei.id, 'manager', noor.id)
+  await open(page, '/')
+  await writes(page, noor.email, `${id}/${mei.id}/manager`, 'Begun')
   const today = new Date().toISOString().slice(0, 10)
   await move(mei.id, today, ivo.id)
   await move(ivo.id, today, noor.id)
@@ -176,16 +190,27 @@ test('what a manager, an earlier one and the person see', async ({ page }) => {
   await signInAs(page, noor.email)
   await open(page, '/reviews')
   await expect(page.getByRole('tab')).toHaveText(['To write'])
-  await page.getByRole('button', { name: `Mei ${last}` }).click()
-  const note = page.getByRole('dialog', { name: `Mei ${last}` })
-  await expect(note).toContainText('a short note')
-  await expect(note).toContainText('You can’t write here yet.')
+  await page.getByRole('link', { name: `Mei ${last}` }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Note')
+  await expect(page.getByText('a short note about it')).toBeVisible()
+  await page.getByLabel('Your note').fill('She built the depot.')
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   await checkPage(page)
+  await page.getByRole('button', { name: 'Finalize' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Finalize this note?' })
+  await expect(dialog).toContainText(`Mei ${last} isn’t shown it`)
+  await checkPage(page)
+  await dialog.getByRole('button', { name: 'Finalize' }).click()
+  await expect(page.getByText('Whoever writes the manager’s review can read it.')).toBeVisible()
+  await expect(page.getByText('She built the depot.')).toBeVisible()
 
   await signInAs(page, ivo.email)
   await open(page, '/reviews', 'en', 'dark')
-  await page.getByRole('button', { name: `Mei ${last}` }).click()
-  await expect(page.getByRole('dialog', { name: `Mei ${last}` }).getByText('What went well?')).toBeVisible()
+  await page.getByRole('link', { name: `Mei ${last}` }).click()
+  await expect(page.getByLabel('What went well?')).toBeVisible()
+  const notes = page.getByRole('group').filter({ hasText: 'Notes' })
+  if (!(await notes.getByText('She built the depot.').isVisible())) await notes.getByText('Notes').click()
+  await expect(notes.getByText('She built the depot.')).toBeVisible()
   await checkPage(page)
 
   await signInAs(page, mei.email)
@@ -197,6 +222,160 @@ test('what a manager, an earlier one and the person see', async ({ page }) => {
   await expect(about).toContainText(`Noor ${last}`)
   await checkPage(page)
 })
+
+/** A running round in which Mei is at her self-review. */
+async function writing(page: Page, locale = 'en', theme = 'light') {
+  const all = await team(page)
+  const id = await addRound(page, `Year-end ${all.last}`, all.name)
+  const paper = `/reviews/${id}/${all.mei.id}`
+  await signInAs(page, all.mei.email)
+  await open(page, `${paper}/self`, locale, theme)
+  return { ...all, id, paper, field: page.getByLabel('What went well?'), saved: page.getByText('Saved', { exact: true }) }
+}
+
+test('write, find it again, finalize and take it back', async ({ page }) => {
+  const { last, field, saved, noor, id, mei } = await writing(page)
+  await page.getByRole('button', { name: 'Finalize' }).click()
+  const missing = page.getByRole('alert').filter({ hasText: 'Something is missing' })
+  await missing.getByRole('button', { name: 'What went well?' }).click()
+  await expect(field).toBeFocused()
+  await checkPage(page)
+  await field.fill('The move to the new depot')
+  await expect(saved).toBeVisible()
+  await expect(missing).toHaveCount(0)
+  await page.reload()
+  await expect(field).toHaveValue('The move to the new depot')
+
+  // Leaving at once after the last key loses nothing, and doesn't ask.
+  await page.goto('/reviews')
+  const link = page.getByRole('link', { name: `Mei ${last}` })
+  await link.click()
+  await field.fill('The move, and two new colleagues')
+  await page.goBack()
+  await link.click()
+  await expect(field).toHaveValue('The move, and two new colleagues')
+
+  await page.getByRole('button', { name: 'Finalize' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Finalize your self-review?' })
+  await expect(dialog).toContainText('once the manager’s review is final too')
+  await checkPage(page)
+  await dialog.getByRole('button', { name: 'Finalize' }).click()
+  await expect(page.getByText('The manager’s review isn’t final yet')).toBeVisible()
+  await expect(field).toHaveCount(0)
+  await expect(page.getByText('The move, and two new colleagues')).toBeVisible()
+  await checkPage(page)
+  await page.getByRole('button', { name: 'Take it back' }).click()
+  await field.fill('Only the move')
+  await expect(saved).toBeVisible()
+  await writes(page, noor.email, `${id}/${mei.id}/manager`, 'A good year', true)
+  await page.getByRole('button', { name: 'Finalize' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Finalize' }).click()
+  await expect(page.getByText('It is open, so nothing can change any more.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Take it back' })).toHaveCount(0)
+  await page.goto('/reviews')
+  await expect(page.getByRole('listitem').filter({ hasText: `Mei ${last}` }).first()).toContainText('final')
+})
+
+test('two windows never overwrite each other', async ({ page }) => {
+  const { field, saved } = await writing(page)
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await other.getByLabel('What went well?').fill('From the other window')
+  await expect(other.getByText('Saved', { exact: true })).toBeVisible()
+  await field.fill('From this window')
+  await expect(page.getByText('This was changed in another window.')).toBeVisible()
+  await expect(field).toHaveValue('From this window')
+  await checkPage(page)
+  await page.getByRole('button', { name: 'Show how it is now' }).click()
+  await expect(field).toHaveValue('From the other window')
+  await field.fill('From both')
+  await expect(saved).toBeVisible()
+})
+
+test('without a connection nothing is lost', async ({ page }) => {
+  const { field, saved } = await writing(page)
+  const path = '**/api/serenehr/1/reviews/*/*/self'
+  // The server saves it, but its answer never arrives.
+  let lost = 0
+  await page.route(path, async (route) => {
+    if (route.request().method() !== 'PATCH' || lost) return route.fallback()
+    lost++
+    await route.fetch()
+    await route.abort()
+  })
+  await field.fill('The first words')
+  await expect(page.getByText('Not saved yet')).toBeVisible()
+  await field.fill('The first words, and more')
+  await expect(saved).toBeVisible()
+  expect(lost).toBe(1)
+  await page.context().setOffline(true)
+  await field.fill('Written in a tunnel')
+  await expect(page.getByText('Not saved yet')).toBeVisible()
+  await checkPage(page)
+  await page.context().setOffline(false)
+  await expect(saved).toBeVisible()
+  await page.reload()
+  await expect(field).toHaveValue('Written in a tunnel')
+})
+
+test('the sign-in ends in the middle of a sentence', async ({ page }) => {
+  const { field, saved, mei, noor } = await writing(page)
+  await page.context().clearCookies()
+  await field.fill('Written without a session')
+  const again = page.getByRole('link', { name: 'Sign in again' })
+  await expect(again).toBeVisible()
+  await expect(field).toHaveValue('Written without a session')
+  await checkPage(page)
+  const [tab] = await Promise.all([page.waitForEvent('popup'), again.click()])
+  const signIn = async (email: string) => {
+    await tab.getByLabel('Email').fill(email)
+    await tab.getByLabel('Password').fill(password)
+    await tab.getByRole('button', { name: 'Sign in' }).click()
+    await expect(tab.getByRole('heading', { level: 1 })).not.toHaveText('Sign in')
+  }
+  await signIn(noor.email)
+  await expect(page.getByText('You signed in with another account')).toBeVisible()
+  await expect(field).toHaveValue('Written without a session')
+  await tab.context().clearCookies()
+  await tab.goto('/sign-in')
+  await signIn(mei.email)
+  await expect(saved).toBeVisible()
+  await page.reload()
+  await expect(field).toHaveValue('Written without a session')
+})
+
+test('somebody else got the review before the first word', async ({ page }) => {
+  const { name, noor, ivo, mei, move, last } = await team(page)
+  const id = await addRound(page, `Year-end ${last}`, name)
+  const boss = await request.newContext({ baseURL: new URL((await page.request.get('/healthz')).url()).origin, storageState: 'e2e/.session.json' })
+  await signInAs(page, noor.email)
+  await open(page, `/reviews/${id}/${mei.id}/manager`)
+  expect((await boss.post(`/api/v1/employees/${mei.id}/tables/jobInfo`, { data: { date: new Date().toISOString().slice(0, 10), department: name, reportsTo: ivo.id } })).ok()).toBe(true)
+  await boss.dispose()
+  void move
+  await page.getByLabel('What went well?').fill('Too late')
+  await expect(page.getByText('You don’t write this any more')).toBeVisible()
+  await expect(page.getByLabel('What went well?')).toHaveValue('Too late')
+  await checkPage(page)
+  await page.goto(`/reviews/${id}/${ivo.id}/manager`)
+  await expect(page.getByText('There is nothing for you to write here.')).toBeVisible()
+  await checkPage(page)
+})
+
+for (const [locale, theme] of [['de', 'light'], ['he', 'dark']] as const)
+  test(`a long text in ${locale}, ${theme}`, async ({ page }) => {
+    const { field } = await writing(page, locale, theme)
+    await field.fill('ä'.repeat(10_001))
+    await expect(page.getByText(/10[.,]001/)).toBeVisible()
+    await checkPage(page)
+    await field.fill('ä'.repeat(10_000))
+    await expect(page.getByText(locale === 'de' ? 'Gespeichert' : 'נשמר', { exact: true })).toBeVisible()
+    await checkPage(page)
+    await page.getByRole('button', { name: locale === 'de' ? 'Abschließen' : 'סיום' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: locale === 'de' ? 'Abschließen' : 'סיום' }).click()
+    await expect(field).toHaveCount(0)
+    await checkPage(page)
+  })
 
 test('a change that came too late keeps what was typed', async ({ page }) => {
   const { last, name } = await team(page)
@@ -284,7 +463,7 @@ test('several people run a round', async ({ page }) => {
   await page.getByRole('button', { name: 'Discard' }).click()
 
   // A begun review whose writer can't go on is given away with the same explanation.
-  begin(id, mei.id, 'manager', noor.id)
+  await writes(page, noor.email, `${id}/${mei.id}/manager`, 'Begun')
   await move(mei.id, new Date().toISOString().slice(0, 10), ivo.id)
   expect((await page.request.post(`/api/v1/employees/${noor.id}/tables/employmentStatus`, { data: { date: new Date().toISOString().slice(0, 10), employmentStatus: 'Terminated' } })).ok()).toBe(true)
   await round.getByLabel('Show').selectOption('Everyone')
@@ -336,7 +515,8 @@ for (const [locale, theme] of [['de', 'light'], ['he', 'dark']] as const)
     const title = `Jahresgespräche-und-Zielvereinbarungen-${'sehr'.repeat(12)}-${last}`
     expect((await page.request.post(`/api/v1/employees/${ivo.id}`, { data: { firstName: `Maximiliana-Alexandrina-${'Ivo'.repeat(10)}` } })).ok()).toBe(true)
     const id = await addRound(page, title, name)
-    begin(id, mei.id, 'manager', noor.id)
+    await open(page, '/')
+    await writes(page, noor.email, `${id}/${mei.id}/manager`, 'Begun')
     await move(mei.id, new Date().toISOString().slice(0, 10), ivo.id)
     await open(page, `/reviews?round=${id}`, locale, theme)
     const round = page.getByRole('dialog', { name: title })

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api, onRefused, type Schemas, type User } from '../api/client'
+import { keepsPage } from '../app/unsaved'
 import { useLocaleStore } from './locale'
 
 /** Who is signed in. The router loads it before the first page. It only decides
@@ -44,7 +45,13 @@ export const useSessionStore = defineStore('session', () => {
   /** Whether to show what needs a permission. */
   const can = (permission: Schemas['Permission']) => !!access.value?.permissions.includes(permission)
   // The session can end while a page is open. Any refused request shows that.
-  onRefused(() => set(null))
+  onRefused(() => keepsPage() || set(null))
+  /** Whether whoever opened the page is signed in now, perhaps in another window. */
+  async function check(): Promise<'same' | 'other' | 'nobody' | 'unknown'> {
+    const { data } = await api.GET('/api/serenehr/1/session').catch(() => ({ data: undefined }))
+    if (!data) return 'unknown'
+    return !data.user ? 'nobody' : data.user.id === user.value?.id ? 'same' : 'other'
+  }
 
   async function load() {
     const { data } = await api.GET('/api/serenehr/1/session').catch(() => ({ data: undefined }))
@@ -70,5 +77,5 @@ export const useSessionStore = defineStore('session', () => {
     return { done: !!data, url: data?.url }
   }
 
-  return { status, user, access, waiting, unread, countWaiting, countUnread, can, load, signIn, signOut }
+  return { status, user, access, waiting, unread, countWaiting, countUnread, can, check, load, signIn, signOut }
 })

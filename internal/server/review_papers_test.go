@@ -179,7 +179,7 @@ func TestReviewWriteAside(t *testing.T) {
 	o.rosa.want(404, "PATCH", paper, saving(o.rosa, paper, answers(answered(id, "More"))))
 	o.lena.want(404, "GET", note, "")
 	equal(t, "the new writer starts anew", written(o.lena, paper), "open true [] <nil> ")
-	equal(t, "beside the note", asJSON(o.rosa.want(200, "GET", note, "").at("earlierText")), `{"answers":[{"level":null,"question":"`+id+`","text":"A good year"}],"questions":[`+
+	equal(t, "beside the note", asJSON(o.rosa.want(200, "GET", note, "").at("earlierText")), `{"answers":[{"level":null,"question":"`+id+`","text":"A good year"}],"levels":`+asJSON(o.lena.want(200, "GET", paper, "").at("levels"))+`,"questions":[`+
 		strings.TrimSuffix(strings.TrimPrefix(asJSON(o.lena.want(200, "GET", paper, "").at("questions")), "["), "]")+`],"rating":1}`)
 	o.rosa.want(200, "PATCH", note, saving(o.rosa, note, `,"note":"She led the move."`))
 	equal(t, "a note", written(o.rosa, note), "begun true [] <nil> She led the move.")
