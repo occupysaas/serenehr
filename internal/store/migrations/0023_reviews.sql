@@ -96,7 +96,9 @@ CREATE TABLE review_ended (
     round_id    bigint NOT NULL REFERENCES review_rounds ON DELETE CASCADE,
     employee_id bigint NOT NULL REFERENCES employees ON DELETE CASCADE,
     kind        text NOT NULL CHECK (kind IN ('self', 'manager', 'note')),
-    writer_id   bigint REFERENCES employees ON DELETE SET NULL
+    writer_id   bigint REFERENCES employees ON DELETE SET NULL,
+    begun       boolean NOT NULL,
+    done        boolean NOT NULL
 );
 CREATE INDEX review_ended_round ON review_ended (round_id, employee_id);
 CREATE INDEX review_ended_employee ON review_ended (employee_id);
@@ -132,6 +134,11 @@ BEGIN
 END $$;
 CREATE TRIGGER log_change AFTER INSERT OR UPDATE OR DELETE ON review_rounds FOR EACH ROW EXECUTE FUNCTION log_review_round();
 
+-- Who writes the review after a decision that doesn't say it: today's manager, or who keeps it.
+CREATE FUNCTION log_review_writer() RETURNS bigint LANGUAGE sql STABLE AS $$
+    SELECT nullif(current_setting('serenehr.review_writer', true), '')::bigint
+$$;
+
 -- Only what somebody decided. Starting a round has one entry, and not one for each person.
 CREATE FUNCTION log_review_person() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
@@ -154,7 +161,7 @@ BEGIN
         CASE WHEN NEW.kept_for_id <> coalesce(was.kept_for_id, 0) THEN 'keptWriter' END], NULL);
     IF changed <> '{}' THEN
         INSERT INTO log (user_id, action, subject, employees, label, fields)
-        SELECT log_user(), 'change', TG_TABLE_NAME, array_remove(ARRAY[NEW.employee_id, CASE WHEN NEW.writer_id IS DISTINCT FROM was.writer_id THEN NEW.writer_id END], NULL), r.name, changed
+        SELECT log_user(), 'change', TG_TABLE_NAME, array_remove(ARRAY[NEW.employee_id, CASE WHEN changed && '{writer,keptWriter}' THEN coalesce(NEW.writer_id, log_review_writer()) END], NULL), r.name, changed
         FROM review_rounds r WHERE r.id = NEW.round_id;
     END IF;
     RETURN NULL;
@@ -165,7 +172,7 @@ CREATE TRIGGER log_change AFTER INSERT OR UPDATE ON review_people FOR EACH ROW W
 CREATE FUNCTION log_review_paper() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     INSERT INTO log (user_id, action, subject, employees, label, fields)
-    SELECT log_user(), 'change', TG_TABLE_NAME, array_remove(ARRAY[NEW.employee_id, NEW.writer_id], NULL), r.name,
+    SELECT log_user(), 'change', TG_TABLE_NAME, array_remove(ARRAY[NEW.employee_id, NEW.writer_id, CASE WHEN NEW.set_aside_at IS NOT NULL THEN log_review_writer() END], NULL), r.name,
         ARRAY[CASE WHEN NEW.set_aside_at IS NULL THEN 'broughtBack' ELSE 'setAside' END]
     FROM review_rounds r WHERE r.id = NEW.round_id;
     RETURN NULL;

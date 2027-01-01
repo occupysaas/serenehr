@@ -95,7 +95,7 @@ const theirs = (one: 'self' | 'manager') => round.value!.questions.filter((q) =>
       </div>
       <TabList :label="t('reviews.round')" class="mb-6" />
       <TabPanel tab="people"><PeopleTab :round="round" @changed="emit('changed')" @load="changed" /></TabPanel>
-      <TabPanel tab="questions"><QuestionsTab :round="round" @changed="changed" @load="load" /></TabPanel>
+      <TabPanel tab="questions"><QuestionsTab :round="round" :load="load" /></TabPanel>
       <TabPanel tab="dates">
         <dl class="mb-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
           <div v-for="[name, value] in facts" :key="name"><dt class="text-sm text-muted">{{ name }}</dt><dd>{{ value }}</dd></div>
@@ -109,7 +109,7 @@ const theirs = (one: 'self' | 'manager') => round.value!.questions.filter((q) =>
         <p v-if="who.manager" class="text-muted">{{ t('reviews.noteExplained') }}</p>
       </TabPanel>
       <RoundForm v-model:open="editing" :round="round" @saved="changed" @load="load" />
-      <StepDialog v-model:open="stepping" :round="round" :step="step" @done="stepped" />
+      <StepDialog v-model:open="stepping" :round="round" :step="step" @done="stepped" @load="changed" />
     </template>
   </AppDialog>
 </template>

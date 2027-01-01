@@ -168,6 +168,15 @@ func TestWriter(t *testing.T) {
 	check(t, all)
 }
 
+// What somebody began is theirs again, also when the history makes them the manager again.
+func TestWriterComesBack(t *testing.T) {
+	check(t, cases{
+		"by the history":  {year(has(Manager, rosa, "aside")), "self mei, manager rosa begun"},
+		"by a choice":     {year(chose(ada), has(Manager, ada, "aside")), "self mei, manager ada begun, note rosa"},
+		"somebody else's": {year(has(Manager, ivo, "aside")), "self mei, manager rosa, note ivo"},
+	})
+}
+
 func TestChosenWriter(t *testing.T) {
 	check(t, cases{
 		"chosen":                     {year(chose(ada)), "self mei, manager ada, note rosa"},
@@ -307,14 +316,14 @@ func TestChosenPeople(t *testing.T) {
 func TestSeen(t *testing.T) {
 	all := map[string]string{}
 	for name, s := range map[string]*scene{
-		"plain": year(), "chosen": year(chose(ada)), "begun": year(has(Manager, rosa, "begun")), "new manager": year(has(Manager, rosa, "begun"), reports("2027-01-03", ivo)),
+		"plain": year(), "chosen": year(chose(ada)), "chosen the same": year(chose(rosa)), "nobody knows": year(func(s *scene) { s.choice = nil }), "begun": year(has(Manager, rosa, "begun")), "new manager": year(has(Manager, rosa, "begun"), reports("2027-01-03", ivo)),
 		"third": year(has(Manager, rosa, "begun"), reports("2027-01-03", noor)), "omitted": year(reports("2026-12-01", ivo), lacksAccount(rosa)), "without": year(reports("2026-12-01", ivo), gone(rosa, "2026-12-02")),
 	} {
-		got := s.settle().seen()
+		got := s.settle().seen(s.choice)
 		if all[got] != "" {
 			t.Errorf("%s and %s look the same", name, all[got])
 		}
-		if all[got] = name; got != s.settle().seen() {
+		if all[got] = name; got != s.settle().seen(s.choice) {
 			t.Errorf("%s isn't stable", name)
 		}
 	}

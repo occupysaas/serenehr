@@ -82,6 +82,7 @@ test('make a round, look at it and start it', async ({ page }) => {
   await expect(questions).toHaveCount(before + 1)
   await questions.last().getByRole('button', { name: 'Move up' }).click()
   await expect(questions.nth(before - 1)).toContainText(asked)
+  await expect(questions.nth(before - 1).getByRole('paragraph').first()).toBeFocused()
   await questions.first().getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog', { name: 'Delete this question?' }).getByRole('button', { name: 'Delete' }).click()
   await expect(questions).toHaveCount(before)
@@ -212,6 +213,109 @@ test('a change that came too late keeps what was typed', async ({ page }) => {
   await expect(form.getByLabel('Name')).toHaveValue('What I typed')
   await form.getByRole('button', { name: 'Show how it is now' }).click()
   await expect(form.getByLabel('Name')).toHaveValue(`Theirs ${last}`)
+})
+
+test('several people run a round', async ({ page }) => {
+  const { last, name, noor, ivo, mei, move } = await team(page)
+  const title = `Year-end ${last}`
+  const id = await addRound(page, title, name, false)
+  await open(page, `/reviews?round=${id}`)
+  const round = page.getByRole('dialog', { name: title })
+  const change = async (data: object) => {
+    const { version } = (await (await page.request.get(`${rounds}/${id}`)).json()) as { version: number }
+    expect((await page.request.patch(`${rounds}/${id}`, { data: { version, ...data } })).ok()).toBe(true)
+  }
+  const question = (text: string) => ({ text, asks: 'both', kind: 'text', required: true })
+
+  // While a question moves, no other can be opened: it would be replaced when the new ones come.
+  await round.getByRole('tab', { name: 'Questions' }).click()
+  await change({ questions: [question('One?'), question('Two?')] })
+  await page.reload()
+  await round.getByRole('tab', { name: 'Questions' }).click()
+  let go = () => {}
+  const wait = new Promise<void>((done) => (go = done))
+  await page.route(`**${rounds}/${id}`, async (route) => {
+    if (route.request().method() === 'GET') await wait
+    await route.continue()
+  })
+  await round.getByRole('button', { name: 'Move down' }).first().click()
+  await expect(round.getByRole('button', { name: 'Change', exact: true }).first()).toBeDisabled()
+  await expect(round.getByRole('button', { name: 'Add a question' })).toBeDisabled()
+  go()
+  await expect(round.getByRole('list', { name: 'Questions' }).getByRole('listitem').first()).toContainText('Two?')
+  await expect(round.getByRole('button', { name: 'Change', exact: true }).first()).toBeEnabled()
+  await page.unroute(`**${rounds}/${id}`)
+
+  // Somebody else changed the draft since: it isn't deleted or started unseen.
+  for (const [what, dialog] of [['Delete', 'Delete this round?'], ['Start', 'Start this round?']] as const) {
+    if (what === 'Delete') {
+      await round.getByRole('button', { name: 'More for this round' }).click()
+      await page.getByRole('menuitem', { name: 'Delete' }).click()
+    } else await round.getByRole('button', { name: 'Start' }).click()
+    await change({ questions: [question(`After ${what}?`)] })
+    const step = page.getByRole('dialog', { name: dialog })
+    await step.getByRole('button', { name: what }).click()
+    await expect(step.getByText('Somebody else changed the round meanwhile.')).toBeVisible()
+    await expect(round.getByRole('list', { name: 'Questions' })).toContainText(`After ${what}?`)
+    if (what === 'Delete') await step.getByRole('button', { name: 'Cancel' }).click()
+    else await step.getByRole('button', { name: what }).click()
+  }
+  await expect(round.getByText('Running', { exact: true })).toBeVisible()
+
+  // Who was taken out, and isn't on the page now, can be added again.
+  await round.getByRole('tab', { name: 'People' }).click()
+  await round.getByRole('button', { name: `More for Mei ${last}` }).click()
+  await page.getByRole('menuitem', { name: 'Take out' }).click()
+  await expect(round.getByText('Not in the round')).toBeVisible()
+  await round.getByLabel('Show').selectOption('Only those to decide about')
+  await expect(round.getByText('Nobody needs a decision.')).toBeVisible()
+  const add = async () => {
+    await round.getByRole('button', { name: 'Add someone' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Add someone' })
+    await dialog.getByLabel('Person').fill(`mei ${last}`)
+    await dialog.getByRole('option', { name: `Mei ${last}` }).click()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    return dialog
+  }
+  await expect(await add()).toHaveCount(0)
+  const again = await add()
+  await expect(again.getByText('This person is in the round already.')).toBeVisible()
+  await again.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Discard' }).click()
+
+  // A begun review whose writer can't go on is given away with the same explanation.
+  begin(id, mei.id, 'manager', noor.id)
+  await move(mei.id, new Date().toISOString().slice(0, 10), ivo.id)
+  expect((await page.request.post(`/api/v1/employees/${noor.id}/tables/employmentStatus`, { data: { date: new Date().toISOString().slice(0, 10), employmentStatus: 'Terminated' } })).ok()).toBe(true)
+  await round.getByLabel('Show').selectOption('Everyone')
+  await expect(round.getByText(`Noor ${last} had begun to write and can’t go on.`)).toBeVisible()
+  await round.getByRole('button', { name: `Give to Ivo ${last}` }).click()
+  await expect(page.getByRole('dialog', { name: 'Give the review to somebody else?' })).toContainText(`Noor ${last} has begun to write.`)
+})
+
+test('who runs a round that they are in', async ({ page }) => {
+  const { last, name, noor, ivo, move } = await team(page)
+  await move(noor.id, '2020-01-01', ivo.id)
+  const users = (await (await page.request.get('/api/v1/meta/users')).json()) as Record<string, { email: string }>
+  const number = Object.entries(users).find(([, u]) => u.email === noor.email)![0]
+  const access = ['jobTitle', 'department', 'division', 'location', 'supervisor', 'hireDate', 'employmentHistoryStatus'].map((field) => ({ scope: 'everyone', field, level: 'view' }))
+  expect((await page.request.post('/api/serenehr/1/roles', { data: { name: `Reviews ${unique()}`, members: [number], permissions: ['reviews.manage'], access } })).ok()).toBe(true)
+  const id = await addRound(page, `Year-end ${last}`, name, false)
+  await signInAs(page, noor.email)
+  await open(page, `/reviews?round=${id}`)
+  const round = page.getByRole('dialog', { name: `Year-end ${last}` })
+  const own = round.getByRole('listitem').filter({ has: page.getByText(`Noor ${last}`, { exact: true }) })
+  await own.getByRole('button', { name: `More for Noor ${last}` }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Take out'])
+  await page.keyboard.press('Escape')
+  await round.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('dialog', { name: 'Start this round?' }).getByRole('button', { name: 'Start' }).click()
+  await expect(round.getByText('Running', { exact: true })).toBeVisible()
+  await round.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('tab')).toHaveText(['To write', 'About me', 'Rounds'])
+  await expect(page.getByRole('tab', { name: 'Rounds' })).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('tab', { name: 'About me' }).click()
+  await expect(page.getByText(`Ivo ${last} writes about you.`)).toBeVisible()
 })
 
 test('without access to everyone’s job the page says what is missing', async ({ page }) => {

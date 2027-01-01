@@ -11,7 +11,7 @@ export type Step = 'start' | 'withdraw' | 'end' | 'open' | 'delete'
 // what happens.
 const props = defineProps<{ round: Round; step: Step }>()
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{ done: []; load: [] }>()
 const { t } = useI18n()
 const busy = ref(false)
 const failed = ref('')
@@ -19,7 +19,7 @@ watch(open, () => (failed.value = ''))
 function send() {
   const params = { path: { id: props.round.id } }
   const body = { version: props.round.version }
-  if (props.step === 'delete') return api.DELETE('/api/serenehr/1/review-rounds/{id}', { params })
+  if (props.step === 'delete') return api.DELETE('/api/serenehr/1/review-rounds/{id}', { params: { ...params, query: body } })
   if (props.step === 'start') return api.POST('/api/serenehr/1/review-rounds/{id}/start', { params, body })
   if (props.step === 'withdraw') return api.POST('/api/serenehr/1/review-rounds/{id}/withdraw', { params, body })
   if (props.step === 'end') return api.POST('/api/serenehr/1/review-rounds/{id}/end', { params, body })
@@ -36,6 +36,8 @@ async function go() {
     return emit('done')
   }
   const reason = reasonOf(reply?.error)
+  // Behind this dialog, the round is shown as it is now.
+  if (reply?.response.status === 409) emit('load')
   failed.value = ['form', 'empty', 'tooMany', 'decisions', 'begun'].includes(reason) ? t(`reviewRefused.${reason}`) : reply?.response.status === 409 ? t('reviews.meanwhile') : t('error.connection')
 }
 </script>

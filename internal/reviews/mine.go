@@ -18,16 +18,22 @@ type duty struct {
 	Duty
 }
 
+// atOnce is for reading what belongs together. All of it is of the same moment, so that nobody gets
+// the questions of one and the people of another.
+func (s *Service) atOnce(ctx context.Context, read func(pgx.Tx) error) error {
+	return pgx.BeginTxFunc(ctx, s.DB, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, read)
+}
+
 // mine finds what the viewer has to write in rounds that run, and where somebody writes about
 // them. It only works out the standings of people whom the viewer could have something to do with.
-func (s *Service) mine(ctx context.Context, v *access.Viewer) (write []duty, rounds []*round, standings map[int64]*board, err error) {
+func mine(ctx context.Context, db querier, v *access.Viewer) (write []duty, rounds []*round, standings map[int64]*board, err error) {
 	if v.Employee == 0 || v.NotHere() {
 		return nil, nil, nil, nil
 	}
-	if rounds, err = load(ctx, s.DB, "WHERE r.started_at IS NOT NULL AND r.ended_at IS NULL ORDER BY r.id"); err != nil || len(rounds) == 0 {
+	if rounds, err = load(ctx, db, "WHERE r.started_at IS NOT NULL AND r.ended_at IS NULL ORDER BY r.id"); err != nil || len(rounds) == 0 {
 		return nil, nil, nil, err
 	}
-	rows, err := s.DB.Query(ctx, `SELECT $1::bigint UNION SELECT employee_id FROM job_rows WHERE manager_id = $1
+	rows, err := db.Query(ctx, `SELECT $1::bigint UNION SELECT employee_id FROM job_rows WHERE manager_id = $1
 		UNION SELECT employee_id FROM review_people WHERE writer_id = $1 UNION SELECT employee_id FROM review_papers WHERE writer_id = $1`, v.Employee)
 	if err != nil {
 		return nil, nil, nil, err
@@ -36,7 +42,7 @@ func (s *Service) mine(ctx context.Context, v *access.Viewer) (write []duty, rou
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if standings, err = boards(ctx, s.DB, rounds, v.Today, candidates); err != nil {
+	if standings, err = boards(ctx, db, rounds, v.Today, candidates); err != nil {
 		return nil, nil, nil, err
 	}
 	for _, r := range rounds {
@@ -57,11 +63,13 @@ func (s *Service) Has(ctx context.Context, v *access.Viewer) (bool, error) {
 	if v.May(access.ManageReviews) && !v.Away() {
 		return true, nil
 	}
-	write, rounds, standings, err := s.mine(ctx, v)
-	if err != nil || len(write) > 0 {
-		return len(write) > 0, err
-	}
-	return slices.ContainsFunc(rounds, func(r *round) bool { return standings[r.id].standings[v.Employee].In }), nil
+	has := false
+	err := s.atOnce(ctx, func(tx pgx.Tx) error {
+		write, rounds, standings, err := mine(ctx, tx, v)
+		has = len(write) > 0 || slices.ContainsFunc(rounds, func(r *round) bool { return standings[r.id].standings[v.Employee].In })
+		return err
+	})
+	return has, err
 }
 
 func (d duty) due() string {
@@ -124,21 +132,26 @@ func (s *Service) own(w http.ResponseWriter, req *http.Request, v *access.Viewer
 		About []aboutMe `json:"about"`
 	}{[]toWrite{}, []aboutMe{}}
 	ctx := req.Context()
-	write, rounds, standings, err := s.mine(ctx, v)
-	if err != nil {
-		return err
-	}
-	ids := []int64{}
-	for _, d := range write {
-		ids = append(ids, d.about)
-	}
-	for _, r := range rounds {
-		for _, d := range standings[r.id].standings[v.Employee].Duties {
-			ids = append(ids, d.Writer)
+	var write []duty
+	var rounds []*round
+	var standings map[int64]*board
+	var names map[int64]details
+	if err := s.atOnce(ctx, func(tx pgx.Tx) (err error) {
+		if write, rounds, standings, err = mine(ctx, tx, v); err != nil {
+			return err
 		}
-	}
-	names, err := named(ctx, s.DB, v.Today, ids)
-	if err != nil {
+		ids := []int64{}
+		for _, d := range write {
+			ids = append(ids, d.about)
+		}
+		for _, r := range rounds {
+			for _, d := range standings[r.id].standings[v.Employee].Duties {
+				ids = append(ids, d.Writer)
+			}
+		}
+		names, err = named(ctx, tx, v.Today, ids)
+		return err
+	}); err != nil {
 		return err
 	}
 	slices.SortStableFunc(write, func(a, b duty) int {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppButton from '../ui/AppButton.vue'
 import CheckBox from '../ui/CheckBox.vue'
@@ -16,20 +16,19 @@ const props = defineProps<{ round: Round }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ saved: []; load: [] }>()
 const { t } = useI18n()
-const { reason, change, refused } = useSaving(() => props.round)
 const levels = ref<{ name: string; explanation: string }[]>([])
 const overall = ref(true)
 const before = ref('')
 const tried = ref(false)
 const now = () => JSON.stringify([levels.value, overall.value])
-watch([open, () => props.round.version], ([shown]) => {
-  if (!shown) return
+function fill() {
   levels.value = props.round.levels.map((l) => ({ name: l.name, explanation: l.explanation ?? '' }))
   overall.value = props.round.overall
   before.value = now()
   tried.value = false
-  reason.value = ''
-})
+}
+const dirty = () => now() !== before.value
+const { reason, change, refused, want } = useSaving(open, () => props.round, fill, dirty)
 const long = (text: string, most: number) => ([...text.trim()].length > most ? t('goals.tooLong', { n: most }) : undefined)
 const wrong = computed(() => levels.value.map((l) => ({ name: l.name.trim() ? long(l.name, 200) : t('wrong.required'), explanation: long(l.explanation, 2000) })))
 function save() {
@@ -40,7 +39,7 @@ function save() {
 </script>
 
 <template>
-  <FormDialog v-model:open="open" :title="t('reviews.scale')" :dirty="now() !== before" :save="save" :refused="refused" @saved="emit('saved')">
+  <FormDialog v-model:open="open" :title="t('reviews.scale')" :dirty="dirty()" :save="save" :refused="refused" @saved="emit('saved')">
     <p class="mb-4 text-muted">{{ t('reviews.scaleHint') }}</p>
     <FormRow v-for="(l, i) in levels" :key="i">
       <FormField :label="t('reviews.level', { n: i + 1 })" :error="tried ? wrong[i]!.name : undefined"><TextInput v-model="l.name" dir="auto" autocomplete="off" aria-required="true" /></FormField>
@@ -51,6 +50,6 @@ function save() {
       <AppButton :disabled="levels.length <= 3" @click="levels.pop()">{{ t('reviews.removeLevel') }}</AppButton>
     </div>
     <CheckBox v-model="overall" :label="t('reviews.overallOn')" :hint="t('reviews.overallHint')" />
-    <ChangedNote :reason="reason" @load="emit('load')" />
+    <ChangedNote :reason="reason" @load="want(); emit('load')" />
   </FormDialog>
 </template>

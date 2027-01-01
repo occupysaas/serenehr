@@ -72,7 +72,7 @@ func TestReviewDecisions(t *testing.T) {
 	}
 	o.exec("UPDATE employees SET user_id = NULL WHERE id = $1::text::bigint", o.noa)
 	o.ada.want(400, "POST", all+"/people/"+o.mei, `{"do":"choose","seen":"`+seenNow(o.ada, all, "Mei")+`","writer":"`+o.noa+`"}`)
-	o.ada.want(204, "DELETE", all, "")
+	o.ada.want(204, "DELETE", asSeen(o.ada, all), "")
 	o.link(o.ada, o.ben, "ben@example.com")
 
 	round := o.runningRound()
@@ -202,7 +202,7 @@ func TestReviewOwnWriter(t *testing.T) {
 	round := o.runningRound()
 	o.began(round, o.ben, "manager", o.hr, "begun")
 	o.moves(o.ben, "2026-06-18", `"reportsTo":"`+o.boss+`","department":"Workshop"`)
-	for _, do := range []string{"choose", "follow", "keep", "give", "selfOnly"} {
+	for _, do := range []string{"choose", "follow", "keep", "give", "selfOnly", "managerOnly", "both"} {
 		if status := o.benC.status("POST", round+"/people/"+o.ben, `{"do":"`+do+`","seen":"`+seenNow(o.benC, round, "Ben")+`"`+by(o.boss)+`}`); status != 403 {
 			t.Errorf("%s about oneself: %d", do, status)
 		}
@@ -232,6 +232,7 @@ func TestReviewDeleted(t *testing.T) {
 	}
 	remove(o.other)
 	equal(t, "a chosen writer", about(o.ada, round, "Ben"), "self Ben, note Lena | writerGone")
+	equal(t, "only chosen", o.ada.want(200, "GET", round+"/people?search=ben", "").at("people", 0, "goneBegun"), false)
 	equal(t, "without a name", o.ada.want(200, "GET", round+"/people?search=ben", "").at("people", 0, "gone"), nil)
 	remove(o.boss)
 	remove(o.omar)
@@ -245,6 +246,33 @@ func TestReviewDeleted(t *testing.T) {
 	equal(t, "counts", fmt.Sprint(o.ada.want(200, "GET", roundsPath, "").at("rounds", 0, "people")), "1")
 }
 
+func TestReviewDecisionSame(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	round := o.runningRound()
+	// A choice of the one who writes anyway looks the same, and isn't.
+	same := seenNow(o.ada, round, "Ben")
+	o.decides(round, o.ben, "Ben", "choose", by(o.hr))
+	equal(t, "after the same writer was chosen", conflict(o.ada, "POST", round+"/people/"+o.ben, `{"do":"selfOnly","seen":"`+same+`"}`), "changed")
+	o.exec("UPDATE employees SET user_id = NULL WHERE id = $1::text::bigint", o.boss)
+	equal(t, "begun by who can't go on", fmt.Sprint(o.ada.want(200, "GET", round+"/people?search=mei", "").at("people", 0, "goneBegun")), "true")
+}
+
+// Who wrote what stays apart after the writers are deleted.
+func TestReviewEndedDeleted(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	round := o.workshop("Workshop")
+	goes(o.ada, round, "start")
+	o.began(round, o.mei, "note", o.omar, "begun")
+	o.began(round, o.mei, "note", o.other, "done")
+	goes(o.ada, round, "end")
+	before := o.ada.want(200, "GET", roundsPath, "").at("rounds", 0, "done")
+	o.exec("DELETE FROM employees WHERE id = ANY ($1::text[]::bigint[])", []string{o.omar, o.other})
+	equal(t, "done", o.ada.want(200, "GET", roundsPath, "").at("rounds", 0, "done"), before)
+	equal(t, "each", about(o.ada, round, "Mei"), "self Mei, manager Rosa, note - begun, note - done")
+}
+
 func TestReviewDecisionLog(t *testing.T) {
 	t.Parallel()
 	o := newCrew(t)
@@ -253,6 +281,14 @@ func TestReviewDecisionLog(t *testing.T) {
 	o.decides(round, o.mei, "Mei", "choose", by(o.boss))
 	o.decides(round, o.ben, "Ben", "takeOut", "")
 	o.decides(round, o.noa, "Noa", "add", "")
+	o.moves(o.mei, "2026-06-19", `"reportsTo":"`+o.other+`","department":"Workshop"`)
+	o.decides(round, o.mei, "Mei", "follow", "")
+	o.moves(o.mei, "2026-06-20", `"reportsTo":"`+o.boss+`","department":"Workshop"`)
+	o.decides(round, o.mei, "Mei", "choose", by(o.boss))
+	o.decides(round, o.mei, "Mei", "follow", "")
+	o.moves(o.mei, "2026-06-20", `"reportsTo":"`+o.hr+`","department":"Workshop"`)
+	o.decides(round, o.mei, "Mei", "keep", "")
+	o.decides(round, o.mei, "Mei", "give", "")
 	goes(o.ada, round, "end")
 	goes(o.ada, round, "open")
 	all := []string{}
@@ -269,6 +305,13 @@ func TestReviewDecisionLog(t *testing.T) {
 	}
 	equal(t, "entries", strings.Join(all, "\n"), `change reviewRound Workshop ["opened"]
 change reviewRound Workshop ["ended"]
+change reviewPaper Workshop ["setAside"] Mei Tanaka Rosa Diaz Lena Koch
+change reviewPerson Workshop ["keptWriter"] Mei Tanaka Rosa Diaz
+change reviewPerson Workshop ["writer"] Mei Tanaka Rosa Diaz
+change reviewPerson Workshop ["writer"] Mei Tanaka Rosa Diaz
+change reviewPaper Workshop ["broughtBack"] Mei Tanaka Rosa Diaz
+change reviewPerson Workshop ["writer"] Mei Tanaka Jonas Weber
+change reviewPaper Workshop ["setAside"] Mei Tanaka Rosa Diaz Jonas Weber
 change reviewPerson Workshop ["added"] Noa Adler
 change reviewPerson Workshop ["takenOut"] Ben Adler
 change reviewPerson Workshop ["writer"] Mei Tanaka Rosa Diaz

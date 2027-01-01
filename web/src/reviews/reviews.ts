@@ -24,7 +24,7 @@ export const sentencesFor = (m: Member): Words[] => m.asks.map((ask): Words => {
   const manager = m.manager?.name ?? ''
   if (ask === 'newManager') return ['reviewAsk.newManager', { manager, writer: writerOf(m)?.writer?.name ?? '' }]
   if (ask === 'noWriter') return m.manager ? ['reviewAsk.managerCant', { manager }] : ['reviewAsk.noManager', {}]
-  if (ask === 'writerGone') return m.gone ? ['reviewAsk.writerGone', { writer: m.gone.name }] : ['reviewAsk.writerDeleted', {}]
+  if (ask === 'writerGone') return m.gone ? [m.goneBegun ? 'reviewAsk.writerGone' : 'reviewAsk.chosenGone', { writer: m.gone.name }] : ['reviewAsk.writerDeleted', {}]
   return [`reviewAsk.${ask}`, {}]
 })
 
@@ -34,15 +34,37 @@ const answers: Record<Schemas['ReviewAsk'], Do[]> = {
   nothing: ['choose', 'takeOut'], joined: ['add', 'leaveOut'], returned: ['goOn', 'takeOut'],
 }
 
-/** What can be decided about a person, as buttons. `form` says who is asked anything. */
-export function choicesFor(m: Member, form: { self: boolean; manager: boolean }): { do: Do; label: Words }[] {
+/** Who is asked anything in a round, and whether it is about the viewer, who can't decide who
+ * writes about them unless they are an administrator. */
+type Form = { self: boolean; manager: boolean; own?: boolean }
+const notOwn: Do[] = ['choose', 'follow', 'keep', 'give', 'selfOnly', 'managerOnly', 'both']
+
+/** What can be decided about a person, as buttons. */
+export function choicesFor(m: Member, form: Form): { do: Do; label: Words }[] {
   const wanted = new Set(m.asks.flatMap((ask) => answers[ask]))
   if (!form.manager) for (const one of ['choose', 'managerOnly'] as const) wanted.delete(one)
   if (!form.self || m.asks.includes('noAccount')) wanted.delete('selfOnly')
   if (m.asks.includes('noWriter')) wanted.delete('managerOnly')
   if (!m.manager || !m.managerCanWrite) wanted.delete('give')
+  if (form.own) for (const one of notOwn) wanted.delete(one)
   const names: Partial<Record<Do, string>> = { keep: writerOf(m)?.writer?.name ?? '', give: m.manager?.name ?? '' }
   return order.filter((one) => wanted.has(one)).map((one): { do: Do; label: Words } => ({ do: one, label: [`reviewDo.${one}`, one in names ? { name: names[one]! } : {}] }))
+}
+
+/** What else can be done about a person. What is done can't be changed anymore. */
+export function menuFor(m: Member, form: Form): Do[] {
+  const done = (kind: string) => m.duties.some((d) => d.kind === kind && d.state === 'done')
+  const all: [Do, boolean][] = [
+    ['add', !m.in],
+    ['choose', m.in && form.manager && !done('manager')],
+    ['follow', m.in && m.chosen && !done('manager')],
+    ['selfOnly', m.in && form.self && form.manager && m.managerReview && m.selfReview && !done('manager')],
+    ['managerOnly', m.in && form.self && form.manager && m.managerReview && m.selfReview && !done('self')],
+    ['both', m.in && form.self && form.manager && !(m.managerReview && m.selfReview)],
+    ['takeOut', m.in],
+  ]
+  const shown = choicesFor(m, form).map((c) => c.do)
+  return all.filter(([one, may]) => may && !shown.includes(one) && !(form.own && notOwn.includes(one))).map(([one]) => one)
 }
 
 /** A list with one thing moved up (-1) or down (1). */

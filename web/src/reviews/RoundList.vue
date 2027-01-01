@@ -10,10 +10,12 @@ import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import RoundDialog from './RoundDialog.vue'
 import RoundForm from './RoundForm.vue'
 
+// `changed` is emitted when something may be different for the person too.
 // The rounds of the company, for those who run them. The address says which one is open.
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const emit = defineEmits<{ changed: [] }>()
 const page = ref(1)
 const data = ref<Schemas['ReviewRoundPage']>()
 const loading = ref(true)
@@ -68,6 +70,6 @@ function added(id: string) {
       <AppButton :disabled="!data.hasMore" @click="page++">{{ t('pager.next') }}</AppButton>
     </nav>
     <RoundForm v-model:open="adding" @saved="added" />
-    <RoundDialog v-if="last" v-model:open="showing" :id="last" @changed="load(true)" />
+    <RoundDialog v-if="last" v-model:open="showing" :id="last" @changed="load(true); emit('changed')" />
   </template>
 </template>

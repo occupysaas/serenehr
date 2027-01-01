@@ -3,6 +3,7 @@ package reviews
 import (
 	"context"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 	"time"
@@ -206,6 +207,14 @@ func (s *Service) change(w http.ResponseWriter, req *http.Request, v *access.Vie
 }
 
 func (s *Service) remove(w http.ResponseWriter, req *http.Request, _ *access.Viewer) error {
+	q := httpapi.ReadQuery(req)
+	version := q.Int("version", 0, 1, math.MaxInt32)
+	if err := q.Err(); err != nil {
+		return err
+	}
+	if version == 0 {
+		return wrongField("version", "It says which version of the round is deleted.")
+	}
 	if err := pgx.BeginFunc(req.Context(), s.DB, func(tx pgx.Tx) error {
 		r, err := find(req, tx, true)
 		if err != nil {
@@ -213,6 +222,9 @@ func (s *Service) remove(w http.ResponseWriter, req *http.Request, _ *access.Vie
 		}
 		if r.state() != draft {
 			return errStarted
+		}
+		if version != r.version {
+			return errChanged
 		}
 		_, err = tx.Exec(req.Context(), "DELETE FROM review_rounds WHERE id = $1", r.id)
 		return err

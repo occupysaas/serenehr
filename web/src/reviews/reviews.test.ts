@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest'
-import { asks, choicesFor, moved, reasonOf, sentencesFor, suggestedDays, type Member } from './reviews'
+import { asks, choicesFor, menuFor, moved, reasonOf, sentencesFor, suggestedDays, type Member } from './reviews'
 
 const person = (id: string, name: string) => ({ id, name })
 const rosa = person('2', 'Rosa Diaz')
 const ivo = person('3', 'Ivo Marin')
 const member = (more: Partial<Member> = {}): Member => ({
-  id: '1', name: 'Mei Tanaka', jobTitle: '', in: true, stopped: false, duties: [], asks: [], manager: rosa, managerCanWrite: true, gone: null, chosen: false,
+  id: '1', name: 'Mei Tanaka', jobTitle: '', in: true, stopped: false, duties: [], asks: [], manager: rosa, managerCanWrite: true, gone: null, goneBegun: false, chosen: false,
   selfReview: true, managerReview: true, omitted: [], otherRounds: [], seen: 'x', ...more,
 })
 const both = { self: true, manager: true }
@@ -21,7 +21,8 @@ test('each decision has its sentence and its choices', () => {
   expect(dos(member({ asks: ['noWriter'] }))).toEqual(['choose', 'selfOnly', 'takeOut'])
   expect(dos(member({ asks: ['noWriter'] }), { self: false, manager: true })).toEqual(['choose', 'takeOut'])
 
-  expect(sentencesFor(member({ asks: ['writerGone'], gone: rosa }))).toEqual([['reviewAsk.writerGone', { writer: 'Rosa Diaz' }]])
+  expect(sentencesFor(member({ asks: ['writerGone'], gone: rosa, goneBegun: true }))).toEqual([['reviewAsk.writerGone', { writer: 'Rosa Diaz' }]])
+  expect(sentencesFor(member({ asks: ['writerGone'], gone: rosa }))).toEqual([['reviewAsk.chosenGone', { writer: 'Rosa Diaz' }]])
   expect(sentencesFor(member({ asks: ['writerGone'] }))).toEqual([['reviewAsk.writerDeleted', {}]])
   expect(dos(member({ asks: ['writerGone'], manager: ivo }))).toEqual(['give', 'choose', 'selfOnly'])
   expect(dos(member({ asks: ['writerGone'], manager: ivo, managerCanWrite: false }))).toEqual(['choose', 'selfOnly'])
@@ -33,6 +34,20 @@ test('each decision has its sentence and its choices', () => {
   expect(dos(member({ asks: ['joined'], in: false }))).toEqual(['add', 'leaveOut'])
   expect(dos(member({ asks: ['returned'], stopped: true }))).toEqual(['goOn', 'takeOut'])
   expect(dos(member())).toEqual([])
+})
+
+test('nobody is offered what would be refused', () => {
+  const done = (kind: 'self' | 'manager') => member({ duties: [{ kind, writer: rosa, state: 'done' }] })
+  expect(menuFor(member(), both)).toEqual(['choose', 'selfOnly', 'managerOnly', 'takeOut'])
+  expect(menuFor(member({ chosen: true, selfReview: false }), both)).toEqual(['choose', 'follow', 'both', 'takeOut'])
+  expect(menuFor(done('manager'), both)).toEqual(['managerOnly', 'takeOut'])
+  expect(menuFor(done('self'), both)).toEqual(['choose', 'selfOnly', 'takeOut'])
+  expect(menuFor(member({ in: false }), both)).toEqual(['add'])
+  expect(menuFor(member({ asks: ['joined'], in: false }), both)).toEqual([])
+  const own = { self: true, manager: true, own: true }
+  expect(menuFor(member(), own)).toEqual(['takeOut'])
+  expect(choicesFor(member({ asks: ['noWriter'], manager: null }), own).map((c) => c.do)).toEqual(['takeOut'])
+  expect(choicesFor(member({ asks: ['newManager'] }), own)).toEqual([])
 })
 
 test('questions move one place, and not beyond the ends', () => {

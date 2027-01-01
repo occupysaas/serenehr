@@ -66,11 +66,11 @@
 - `GET /review-rounds/{id}` → all of it with `version`. `PATCH` takes any part with `version`, questions always whole. 409 `changed` for another version, 409 `started` for what can't change anymore. `DELETE` only for a draft.
 - `func (f *form) check() map[string]string`, such as `{"questions.3.text": "..."}` with 422.
 
-- [ ] **Step 1: Failing tests** in `reviews_test.go`: `TestReviewRoundDraft` (made, copied from the last one, changed, deleted, each limit at its edge and one over, `selfDue` after `managerDue`, a second change with the old version is 409), `TestReviewRoundsManagedBy` (the names of missing fields and nothing else; administrator, HR after the migration, `reviews.manage` with and without `supervisor` for everyone, a manager, a person, someone who left: 403 or 404 for every route), `TestReviewRoundLog` (the name and the fields, and no word of a question in the whole table).
-- [ ] **Step 2:** `server 'TestReview'`. Expected: FAIL with 404.
-- [ ] **Step 3:** The migration, the package and the API description. The upgrade check leaves out the new permission as it does `jobs.manage`, and compares it with the roles that have `*`.
-- [ ] **Step 4:** The same, `TestRole`, `TestLog`, `TestMigrat`, and the generated files. Expected: PASS.
-- [ ] **Step 5:** Commit `R2: Rounds of reviews as drafts`.
+- [x] **Step 1: Failing tests** in `reviews_test.go`: `TestReviewRoundDraft` (made, copied from the last one, changed, deleted, each limit at its edge and one over, `selfDue` after `managerDue`, a second change with the old version is 409), `TestReviewRoundsManagedBy` (the names of missing fields and nothing else; administrator, HR after the migration, `reviews.manage` with and without `supervisor` for everyone, a manager, a person, someone who left: 403 or 404 for every route), `TestReviewRoundLog` (the name and the fields, and no word of a question in the whole table).
+- [x] **Step 2:** `server 'TestReview'`. Expected: FAIL with 404.
+- [x] **Step 3:** The migration, the package and the API description. The upgrade check leaves out the new permission as it does `jobs.manage`, and compares it with the roles that have `*`.
+- [x] **Step 4:** The same, `TestRole`, `TestLog`, `TestMigrat`, and the generated files. Expected: PASS.
+- [x] **Step 5:** Commit `R2: Rounds of reviews as drafts`.
 
 ### Task 2: Who writes
 
@@ -112,16 +112,16 @@ func settle(r *round, p *choice, papers []paper, f *facts, employee int64, today
 - **Notes:** everyone with 90 days or the last day, and everyone with a set aside manager's paper, without the writer of the review, the person, and whoever can't write. Begun notes always. Without a manager's review for the person only begun ones, and those of set aside reviews.
 - No duties for who is stopped. In a draft every ask stops the start. In an ended round nobody asks `settle`.
 
-- [ ] **Step 1: Failing tests** in `who_test.go`, a table each, with made-up rows and no database:
+- [x] **Step 1: Failing tests** in `who_test.go`, a table each, with made-up rows and no database:
   - `TestWriter`: the manager changed before, on and after the last day of the period; twice; with a later date; back again; a row corrected back in time. Each with nothing begun, begun, and done.
   - `TestChosenWriter`: stays with a new manager and with none, left, without an account, also in a draft.
   - `TestNotes`: 89 and 90 days; 45 and 45 in two parts; one day that is the last; a period that hasn't ended; left; no account; the writer themself; one who began a note and then became the manager; a set aside review, also with only a self-review; who is omitted, and why.
   - `TestAsks`: no manager; a manager without an account; the person without one; neither; a form only for the person, only for the manager; kept for Ivo, and then a third manager; two people who report to each other.
   - `TestStopped`: left, leaves next month, leaving corrected, a correction on the same day, left twice, hired again before and after "go on", taken out.
-- [ ] **Step 2:** `go test ./internal/reviews`. Expected: FAIL to compile, then FAIL.
-- [ ] **Step 3:** `settle`. Days of a manager are the overlap of each row with the period, until the day before the next row. Of rows with one day only the last counts.
-- [ ] **Step 4:** The same. Expected: PASS.
-- [ ] **Step 5:** Commit `R2: Who writes a review`.
+- [x] **Step 2:** `go test ./internal/reviews`. Expected: FAIL to compile, then FAIL.
+- [x] **Step 3:** `settle`. Days of a manager are the overlap of each row with the period, until the day before the next row. Of rows with one day only the last counts.
+- [x] **Step 4:** The same. Expected: PASS.
+- [x] **Step 5:** Commit `R2: Who writes a review`.
 
 ### Task 3: People, preview and start
 
@@ -138,11 +138,11 @@ func settle(r *round, p *choice, papers []paper, f *facts, employee int64, today
 - `joined`: works here, in the places, not taken, and has no row or `since` is after `asked_on`. So someone left out is asked about again only after they moved away and back.
 - `/withdraw` `{version}` needs that no paper exists, set aside ones too, else 409 `begun`. It empties `taken`, `added_on`, `asked_on` and `returned_for`, and deletes rows without a `single` or another choice. Then the rule counts again. `/end` and `/open` write and delete the two tables of an ended round.
 
-- [ ] **Step 1: Failing tests:** `TestReviewPeople` (rule with two departments, department and location, the hiring day itself, single ones in and out, somebody hired tomorrow, pages, search, another round that runs), `TestReviewStart` (each 409, started, someone moved into the department, someone cut by the hiring day isn't asked about, and is after moving away and back), `TestReviewStartTwice` (two at once, and a start against a change of questions, with `-race`: one wins), `TestReviewWithdrawEndOpen` (with a begun paper; back in a draft the rule is changed, and somebody with a chosen writer who came by the rule is out; ended with someone who left and someone without a writer, who are still listed; a manager changes while it is ended, and counts after opening).
-- [ ] **Step 2:** `server 'TestReview'`. Expected: FAIL.
-- [ ] **Step 3:** Loading, the list, and the four changes of state. Counts of the list of rounds come from `standings`.
-- [ ] **Step 4:** The same with `go test ./internal/reviews`. Expected: PASS.
-- [ ] **Step 5:** Commit `R2: Start a round with its people`.
+- [x] **Step 1: Failing tests:** `TestReviewPeople` (rule with two departments, department and location, the hiring day itself, single ones in and out, somebody hired tomorrow, pages, search, another round that runs), `TestReviewStart` (each 409, started, someone moved into the department, someone cut by the hiring day isn't asked about, and is after moving away and back), `TestReviewStartTwice` (two at once, and a start against a change of questions, with `-race`: one wins), `TestReviewWithdrawEndOpen` (with a begun paper; back in a draft the rule is changed, and somebody with a chosen writer who came by the rule is out; ended with someone who left and someone without a writer, who are still listed; a manager changes while it is ended, and counts after opening).
+- [x] **Step 2:** `server 'TestReview'`. Expected: FAIL.
+- [x] **Step 3:** Loading, the list, and the four changes of state. Counts of the list of rounds come from `standings`.
+- [x] **Step 4:** The same with `go test ./internal/reviews`. Expected: PASS.
+- [x] **Step 5:** Commit `R2: Start a round with its people`.
 
 ### Task 4: Decisions
 
@@ -156,11 +156,11 @@ func settle(r *round, p *choice, papers []paper, f *facts, employee int64, today
 - `choose` takes someone who works here, has an account and isn't the person. `choose`, `follow`, `keep`, `give` and `selfOnly` about oneself take an administrator, else 403.
 - All of it works in a draft and a running round, where it makes sense, and never in an ended one: 409 `ended`.
 
-- [ ] **Step 1: Failing tests:** `TestReviewDecisions` (each row of the spec's table with each of its choices, and it isn't asked again; a third manager is), `TestReviewGiveBack` (given away and back: one paper, the same id, and a note is asked for in between), `TestReviewDecisionOld` (the manager changed since the page was read; two people who choose different writers from the same page), `TestReviewKeepsDone` (each `do` with a done self-review and a done manager's review), `TestReviewFull` (adding at 2,000, and two at once for the last place), `TestReviewOwnWriter` (403 for each, an administrator may), `TestReviewDeleted` (the person, the writer, a chosen writer, an earlier manager. The job history names managers without `ON DELETE`, so the test empties those rows first, as erasing will have to), `TestReviewDecisionLog` (who chose whom).
-- [ ] **Step 2:** `server 'TestReview'`. Expected: FAIL.
-- [ ] **Step 3:** One function with a `switch`. It asks `settle` before and after.
-- [ ] **Step 4:** The same. Expected: PASS.
-- [ ] **Step 5:** Commit `R2: Decide who writes`.
+- [x] **Step 1: Failing tests:** `TestReviewDecisions` (each row of the spec's table with each of its choices, and it isn't asked again; a third manager is), `TestReviewGiveBack` (given away and back: one paper, the same id, and a note is asked for in between), `TestReviewDecisionOld` (the manager changed since the page was read; two people who choose different writers from the same page), `TestReviewKeepsDone` (each `do` with a done self-review and a done manager's review), `TestReviewFull` (adding at 2,000, and two at once for the last place), `TestReviewOwnWriter` (403 for each, an administrator may), `TestReviewDeleted` (the person, the writer, a chosen writer, an earlier manager. The job history names managers without `ON DELETE`, so the test empties those rows first, as erasing will have to), `TestReviewDecisionLog` (who chose whom).
+- [x] **Step 2:** `server 'TestReview'`. Expected: FAIL.
+- [x] **Step 3:** One function with a `switch`. It asks `settle` before and after.
+- [x] **Step 4:** The same. Expected: PASS.
+- [x] **Step 5:** Commit `R2: Decide who writes`.
 
 ### Task 5: My reviews
 
@@ -172,11 +172,11 @@ func settle(r *round, p *choice, papers []paper, f *facts, employee int64, today
 - `func (s *Service) Has(ctx context.Context, v *access.Viewer) (bool, error)`: the exact answer for the menu. It first finds candidates with SQL (oneself, whom one ever managed in `job_rows`, `writer_id`, papers) and asks `standings` only for these.
 - `access.Service` gets the field `Reviews func(context.Context, *Viewer) (bool, error)`, and `OwnAccess` gets `reviews`.
 
-- [ ] **Step 1: Failing tests:** `TestMyReviews` (the person, the manager, an earlier one with a note who can't open the person, a chosen writer, a manager of another team, `reviews.manage` alone, someone who left: what each sees, as the whole JSON), `TestReviewsInMenu` (each of them, a draft, an ended round, and a manager of three days who has nothing to write).
-- [ ] **Step 2:** `server 'TestMyReviews|TestReviewsInMenu'`. Expected: FAIL.
-- [ ] **Step 3:** The two functions.
-- [ ] **Step 4:** The same, `TestReview`, `TestOwnAccess`. Expected: PASS.
-- [ ] **Step 5:** Commit `R2: What I have to write`.
+- [x] **Step 1: Failing tests:** `TestMyReviews` (the person, the manager, an earlier one with a note who can't open the person, a chosen writer, a manager of another team, `reviews.manage` alone, someone who left: what each sees, as the whole JSON), `TestReviewsInMenu` (each of them, a draft, an ended round, and a manager of three days who has nothing to write).
+- [x] **Step 2:** `server 'TestMyReviews|TestReviewsInMenu'`. Expected: FAIL.
+- [x] **Step 3:** The two functions.
+- [x] **Step 4:** The same, `TestReview`, `TestOwnAccess`. Expected: PASS.
+- [x] **Step 5:** Commit `R2: What I have to write`.
 
 ### Task 6: The pages
 
@@ -198,15 +198,15 @@ func settle(r *round, p *choice, papers []paper, f *facts, employee int64, today
 - The dialog for giving a begun review away says that the text is kept, that only its writer sees it, and that they are asked for a note if they can still write one. The preview names the notes that are left out, and why.
 - `FormPreview` draws the form from `{questions, levels, overall, kind}` and has no state of a round, so that R3 can use it.
 
-- [ ] **Step 1: Failing tests:** `reviews.test.ts` (sentences and choices for each ask, moving questions, 409 keeps what was typed) and `reviews.spec.ts` with our real server: make, fill, preview and start a round; the decisions of a new manager with a begun paper (made by a new `web/e2e/begin.go` with `//go:build ignore`, which writes one into the database of `SERENEHR_DATABASE_URL` and is run with `go run`); a joiner; the page of a manager and of an earlier one; end and open again; `checkPage` on each tab, desktop and phone, dark, German and Hebrew, with long names.
-- [ ] **Step 2:** `npx vitest run src/reviews` and `browser reviews`. Expected: FAIL.
-- [ ] **Step 3:** The pages and texts. Look at pictures of each tab in light and dark before going on.
-- [ ] **Step 4:** The same, `npm run typecheck`, `npm run check:locales`, and `browser shell roles log`. Expected: PASS.
-- [ ] **Step 5:** Commit `R2: Review rounds in the browser`.
+- [x] **Step 1: Failing tests:** `reviews.test.ts` (sentences and choices for each ask, moving questions, 409 keeps what was typed) and `reviews.spec.ts` with our real server: make, fill, preview and start a round; the decisions of a new manager with a begun paper (made by a new `web/e2e/begin.go` with `//go:build ignore`, which writes one into the database of `SERENEHR_DATABASE_URL` and is run with `go run`); a joiner; the page of a manager and of an earlier one; end and open again; `checkPage` on each tab, desktop and phone, dark, German and Hebrew, with long names.
+- [x] **Step 2:** `npx vitest run src/reviews` and `browser reviews`. Expected: FAIL.
+- [x] **Step 3:** The pages and texts. Look at pictures of each tab in light and dark before going on.
+- [x] **Step 4:** The same, `npm run typecheck`, `npm run check:locales`, and `browser shell roles log`. Expected: PASS.
+- [x] **Step 5:** Commit `R2: Review rounds in the browser`.
 
 ### Task 7: Documents, timing and the end
 
-- [ ] **Step 1:** `docs/compat/decisions.md` from 139: who writes and when it stops moving, 90 days, what the permission opens, hand-over keeps the text, no messages before R3. `docs/known-gaps.md`: nobody can write yet, one form for everyone in a round. `docs/paths/r3-writing-reviews.md` gets a line on `review_papers`, `FOR SHARE`, messages at the start, and the same release. `CHANGELOG.md`, `README.md`.
-- [ ] **Step 2:** By hand on a temporary database with 2,000 made-up people: the list, a start, and `/access` and `/reviews` of a manager. Over 1 second for a page or 5 for the start: look for the slow query. The numbers go into the pull request.
-- [ ] **Step 3:** An outside review (Codex, read-only) of the whole branch with the Review Focus. A second one (Codex on another account, as Grok has no balance left) only for access and the log. One pass of fixes, each test-first.
-- [ ] **Step 4:** Push `r2-review-cycles`, open the pull request with `Closes #22`, wait with `gh run watch`, merge when `gate` is green.
+- [x] **Step 1:** `docs/compat/decisions.md` from 139: who writes and when it stops moving, 90 days, what the permission opens, hand-over keeps the text, no messages before R3. `docs/known-gaps.md`: nobody can write yet, one form for everyone in a round. `docs/paths/r3-writing-reviews.md` gets a line on `review_papers`, `FOR SHARE`, messages at the start, and the same release. `CHANGELOG.md`, `README.md`.
+- [x] **Step 2:** By hand on a temporary database with 2,000 made-up people: the list, a start, and `/access` and `/reviews` of a manager. Over 1 second for a page or 5 for the start: look for the slow query. The numbers go into the pull request.
+- [x] **Step 3:** An outside review (Codex, read-only) of the whole branch with the Review Focus. A second one (Codex on another account, as Grok has no balance left) only for access and the log. One pass of fixes, each test-first.
+- [x] **Step 4:** Push `r2-review-cycles`, open the pull request with `Closes #22`, wait with `gh run watch`, merge when `gate` is green.

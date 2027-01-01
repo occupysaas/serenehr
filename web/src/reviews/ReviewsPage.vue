@@ -25,6 +25,12 @@ async function load() {
   mine.value = (await api.GET('/api/serenehr/1/reviews').catch(() => undefined))?.data
   loading.value = false
 }
+/** After a round changed. The page stays where it is, and keeps what it has if this fails. */
+async function again() {
+  const reply = await api.GET('/api/serenehr/1/reviews').catch(() => undefined)
+  tab.value = active.value
+  if (reply?.data) mine.value = reply.data
+}
 void load()
 const runs = computed(() => session.can('reviews.manage'))
 const tab = ref(useRoute().query.round ? 'rounds' : '')
@@ -72,7 +78,7 @@ function show(one: Schemas['ReviewToWrite']) {
           </li>
         </ul>
       </TabPanel>
-      <TabPanel v-if="runs" tab="rounds"><RoundList v-if="active === 'rounds'" /></TabPanel>
+      <TabPanel v-if="runs" tab="rounds"><RoundList v-if="active === 'rounds'" @changed="again" /></TabPanel>
     </template>
     <WriteDialog v-if="chosen" v-model:open="showing" :review="chosen" />
   </section>

@@ -136,13 +136,13 @@ func end(ctx context.Context, tx pgx.Tx, r *round, today string) error {
 			if d.Writer == 0 {
 				writer = nil
 			}
-			duties = append(duties, []any{r.id, id, string(d.Kind), writer})
+			duties = append(duties, []any{r.id, id, string(d.Kind), writer, d.Begun, d.Done})
 		}
 	}
 	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"review_ended_people"}, []string{"round_id", "employee_id", "stopped"}, pgx.CopyFromRows(people)); err != nil {
 		return err
 	}
-	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"review_ended"}, []string{"round_id", "employee_id", "kind", "writer_id"}, pgx.CopyFromRows(duties)); err != nil {
+	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"review_ended"}, []string{"round_id", "employee_id", "kind", "writer_id", "begun", "done"}, pgx.CopyFromRows(duties)); err != nil {
 		return err
 	}
 	return r.set(ctx, tx, "ended_at = now()")

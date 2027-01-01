@@ -9860,11 +9860,31 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "description": "The version that the person saw.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {
           "204": {
             "description": "Done."
+          },
+          "400": {
+            "description": "The version is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "description": "Nobody is signed in.",
@@ -9897,7 +9917,7 @@
             }
           },
           "409": {
-            "description": "The round has started.",
+            "description": "The round has started, or somebody changed it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26337,7 +26357,8 @@
           "omitted",
           "otherRounds",
           "seen",
-          "managerCanWrite"
+          "managerCanWrite",
+          "goneBegun"
         ],
         "properties": {
           "id": {
@@ -26439,6 +26460,10 @@
           "managerCanWrite": {
             "type": "boolean",
             "description": "Whether today's manager works here and has an account."
+          },
+          "goneBegun": {
+            "type": "boolean",
+            "description": "Whether `gone` had begun to write."
           }
         }
       },

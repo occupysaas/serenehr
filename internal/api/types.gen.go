@@ -6560,10 +6560,13 @@ type ReviewMember struct {
 	Duties []ReviewDuty `json:"duties"`
 
 	// Gone Who should write the review and can't anymore.
-	Gone     *ReviewPerson `json:"gone"`
-	Id       string        `json:"id"`
-	In       bool          `json:"in"`
-	JobTitle string        `json:"jobTitle"`
+	Gone *ReviewPerson `json:"gone"`
+
+	// GoneBegun Whether `gone` had begun to write.
+	GoneBegun bool   `json:"goneBegun"`
+	Id        string `json:"id"`
+	In        bool   `json:"in"`
+	JobTitle  string `json:"jobTitle"`
 
 	// Manager Today's manager.
 	Manager *ReviewPerson `json:"manager"`
@@ -7985,6 +7988,12 @@ type ListReviewRoundsParams struct {
 // FindReviewPeopleParams defines parameters for FindReviewPeople.
 type FindReviewPeopleParams struct {
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// DeleteReviewRoundParams defines parameters for DeleteReviewRound.
+type DeleteReviewRoundParams struct {
+	// Version The version that the person saw.
+	Version int `form:"version" json:"version"`
 }
 
 // ListReviewPeopleParams defines parameters for ListReviewPeople.

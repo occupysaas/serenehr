@@ -88,7 +88,9 @@ type member struct {
 	// ManagerCanWrite is whether they work here and have an account.
 	ManagerCanWrite bool `json:"managerCanWrite"`
 	// Gone is who began the review or was chosen for it, and can't write it anymore.
-	Gone          *person   `json:"gone"`
+	Gone *person `json:"gone"`
+	// GoneBegun is whether they had begun.
+	GoneBegun     bool      `json:"goneBegun"`
 	Chosen        bool      `json:"chosen"`
 	SelfReview    bool      `json:"selfReview"`
 	ManagerReview bool      `json:"managerReview"`
@@ -103,7 +105,7 @@ func (b *board) member(id int64, names map[int64]details, today string) member {
 		c = &choice{self: true, manager: true}
 	}
 	m := member{person: names[id].person, Job: names[id].job, In: s.In, Stopped: s.Stopped, Duties: []dutyLine{}, Asks: append([]Ask{}, s.Asks...), Manager: who(names, s.Manager),
-		ManagerCanWrite: b.facts.unable(s.Manager, today) == "", Chosen: c.chosen, SelfReview: c.self, ManagerReview: c.manager, Omitted: []omitted{}, OtherRounds: []string{}, Seen: s.seen()}
+		ManagerCanWrite: b.facts.unable(s.Manager, today) == "", Chosen: c.chosen, SelfReview: c.self, ManagerReview: c.manager, Omitted: []omitted{}, OtherRounds: []string{}, Seen: s.seen(b.choices[id])}
 	for _, d := range s.Duties {
 		m.Duties = append(m.Duties, dutyLine{d.Kind, who(names, d.Writer), d.state()})
 	}
@@ -114,7 +116,7 @@ func (b *board) member(id int64, names map[int64]details, today string) member {
 		m.Gone = who(names, c.writer)
 		for _, p := range b.papers[id] {
 			if p.kind == Manager && !p.aside {
-				m.Gone = who(names, p.writer)
+				m.Gone, m.GoneBegun = who(names, p.writer), true
 			}
 		}
 	}

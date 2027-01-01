@@ -134,27 +134,21 @@ func boards(ctx context.Context, db querier, rounds []*round, today string, only
 
 // asTheyEnded reads the standings of rounds that ended.
 func asTheyEnded(ctx context.Context, db querier, all map[int64]*board, rounds, only []int64) error {
-	rows, err := db.Query(ctx, `SELECT p.round_id, p.employee_id, p.stopped, d.kind, coalesce(d.writer_id, 0) FROM review_ended_people p
+	rows, err := db.Query(ctx, `SELECT p.round_id, p.employee_id, p.stopped, d.kind, coalesce(d.writer_id, 0), coalesce(d.begun, false), coalesce(d.done, false) FROM review_ended_people p
 		LEFT JOIN review_ended d ON d.round_id = p.round_id AND d.employee_id = p.employee_id
 		WHERE p.round_id = ANY ($1) AND ($2::bigint[] IS NULL OR p.employee_id = ANY ($2)) ORDER BY d.id`, rounds, only)
 	if err != nil {
 		return err
 	}
 	var round, id, writer int64
-	var stopped bool
+	var stopped, begun, done bool
 	var kind *Kind
-	_, err = pgx.ForEachRow(rows, []any{&round, &id, &stopped, &kind, &writer}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&round, &id, &stopped, &kind, &writer, &begun, &done}, func() error {
 		b := all[round]
 		s := b.standings[id]
 		s.In, s.Stopped = true, stopped
 		if kind != nil {
-			d := Duty{Kind: *kind, Writer: writer}
-			for _, p := range b.papers[id] {
-				if p.kind == *kind && p.writer == writer && !p.aside {
-					d.Begun, d.Done = true, p.done
-				}
-			}
-			s.Duties = append(s.Duties, d)
+			s.Duties = append(s.Duties, Duty{*kind, writer, begun, done})
 		}
 		b.standings[id] = s
 		return nil

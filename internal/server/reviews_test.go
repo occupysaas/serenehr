@@ -41,6 +41,12 @@ func changing(c *client, round, fields string) string {
 	return fmt.Sprintf(`{"version":%v%s}`, c.want(200, "GET", round, "").at("version"), fields)
 }
 
+// asSeen is the address for deleting a round as it is now.
+func asSeen(c *client, round string) string {
+	c.site.t.Helper()
+	return fmt.Sprintf("%s?version=%v", round, c.want(200, "GET", round, "").at("version"))
+}
+
 func TestReviewRoundDraft(t *testing.T) {
 	t.Parallel()
 	o := newCrew(t)
@@ -95,14 +101,18 @@ func TestReviewRoundDraft(t *testing.T) {
 		}
 	}
 	o.ada.want(400, "PATCH", next, `{"name":"Without a version"}`)
-	o.ada.want(204, "DELETE", next, "")
+	o.ada.want(400, "DELETE", next, "")
+	stale := asSeen(o.ada, next)
+	o.ada.want(204, "PATCH", next, changing(o.ada, next, `,"name":"Changed"`))
+	equal(t, "deleted after a change", conflict(o.ada, "DELETE", stale, ""), "changed")
+	o.ada.want(204, "DELETE", asSeen(o.ada, next), "")
 	o.ada.want(404, "GET", next, "")
-	o.ada.want(404, "DELETE", next, "")
+	o.ada.want(404, "DELETE", next+"?version=1", "")
 	o.ada.want(404, "GET", roundsPath+"/x", "")
 	o.exec("UPDATE review_rounds SET started_at = now()")
 	equal(t, "questions after the start", conflict(o.ada, "PATCH", round, changing(o.ada, round, `,"questions":[]`)), "started")
 	equal(t, "period after the start", conflict(o.ada, "PATCH", round, changing(o.ada, round, `,"ends":"2026-12-30"`)), "started")
-	equal(t, "deleted after the start", conflict(o.ada, "DELETE", round, ""), "started")
+	equal(t, "deleted after the start", conflict(o.ada, "DELETE", asSeen(o.ada, round), ""), "started")
 	o.ada.want(204, "PATCH", round, changing(o.ada, round, `,"name":"Renamed","selfDue":"2027-01-20"`))
 	o.exec("UPDATE review_rounds SET ended_at = now()")
 	equal(t, "name after the end", conflict(o.ada, "PATCH", round, changing(o.ada, round, `,"name":"X"`)), "ended")
@@ -126,12 +136,12 @@ func TestReviewRoundsManagedBy(t *testing.T) {
 	o.role(o.ada, "Only the job", o.number(o.ada, "jonas@example.com"), "", everyonesJob+everyonesManager)
 	o.lena.want(200, "GET", roundsPath, "")
 	o.lena.want(204, "PATCH", round, changing(o.lena, round, `,"name":"By Lena"`))
-	o.lena.want(204, "DELETE", addRound(o.lena, "Hers", ""), "")
+	o.lena.want(204, "DELETE", asSeen(o.lena, addRound(o.lena, "Hers", "")), "")
 	got := o.omarC.want(200, "GET", roundsPath, "")
 	equal(t, "what is missing", asJSON(got.body), `{"hasMore":false,"manage":false,"missing":["supervisor"],"rounds":[]}`)
 	o.rosa.want(403, "GET", roundsPath, "")
 	for who, c := range map[string]*client{"without the manager field": o.omarC, "a manager": o.rosa, "a person": o.meiC, "who sees all jobs": o.jonas} {
-		for _, call := range [][3]string{{"POST", roundsPath, roundBody("X", form)}, {"GET", round, ""}, {"PATCH", round, `{"version":1,"name":"X"}`}, {"DELETE", round, ""}} {
+		for _, call := range [][3]string{{"POST", roundsPath, roundBody("X", form)}, {"GET", round, ""}, {"PATCH", round, `{"version":1,"name":"X"}`}, {"DELETE", round + "?version=1", ""}} {
 			if status := c.status(call[0], call[1], call[2]); status != 403 {
 				t.Errorf("%s: %s %s = %d", who, call[0], call[1], status)
 			}
@@ -150,7 +160,7 @@ func TestReviewRoundLog(t *testing.T) {
 	o.ada.want(204, "PATCH", round, changing(o.ada, round, `,"selfDue":"2027-01-10"`))
 	o.ada.want(204, "PATCH", round, changing(o.ada, round, `,"questions":[`+question("Hush again", "self", "text")+`]`))
 	o.ada.want(204, "PATCH", round, changing(o.ada, round, `,"name":"Year-end"`))
-	o.ada.want(204, "DELETE", round, "")
+	o.ada.want(204, "DELETE", asSeen(o.ada, round), "")
 	all := []string{}
 	for _, one := range o.ada.want(200, "GET", "/api/serenehr/1/log", "").at("results").([]any) {
 		one := one.(map[string]any)
@@ -245,7 +255,7 @@ Noa: self Noa, manager Mei
 Omar: self Omar, manager Rosa`)
 	got := o.ada.want(200, "GET", round+"/people", "")
 	equal(t, "counts", fmt.Sprint(got.at("count"), got.at("decisions"), got.at("hasMore")), "7 3 false")
-	equal(t, "a person", asJSON(got.at("people", 4)), `{"asks":[],"chosen":false,"duties":[{"kind":"self","state":"open","writer":{"id":"`+o.mei+`","name":"Mei Tanaka"}},{"kind":"manager","state":"open","writer":{"id":"`+o.boss+`","name":"Rosa Diaz"}}],"gone":null,"id":"`+o.mei+`","in":true,"jobTitle":"","manager":{"id":"`+o.boss+`","name":"Rosa Diaz"},"managerCanWrite":true,"managerReview":true,"name":"Mei Tanaka","omitted":[],"otherRounds":[],"seen":"`+got.at("people", 4, "seen").(string)+`","selfReview":true,"stopped":false}`)
+	equal(t, "a person", asJSON(got.at("people", 4)), `{"asks":[],"chosen":false,"duties":[{"kind":"self","state":"open","writer":{"id":"`+o.mei+`","name":"Mei Tanaka"}},{"kind":"manager","state":"open","writer":{"id":"`+o.boss+`","name":"Rosa Diaz"}}],"gone":null,"goneBegun":false,"id":"`+o.mei+`","in":true,"jobTitle":"","manager":{"id":"`+o.boss+`","name":"Rosa Diaz"},"managerCanWrite":true,"managerReview":true,"name":"Mei Tanaka","omitted":[],"otherRounds":[],"seen":"`+got.at("people", 4, "seen").(string)+`","selfReview":true,"stopped":false}`)
 	equal(t, "a manager who can't write", fmt.Sprint(got.at("people", 0, "managerCanWrite")), "false")
 	equal(t, "only decisions", strings.Count(roundPeople(o.ada, round, "?show=decisions"), "\n"), 2)
 	equal(t, "search", roundPeople(o.ada, round, "?search=ADLER&show=all"), "Ben: self Ben, manager Lena\nNoa: self Noa, manager Mei\nOmar: self Omar, manager Rosa")
@@ -377,9 +387,7 @@ func TestReviewWithdrawEndOpen(t *testing.T) {
 	goes(o.ada, round, "end")
 	equal(t, "ended", roundPeople(o.ada, round, ""), before)
 	o.moves(o.mei, "2026-06-19", `"reportsTo":"`+o.hr+`","department":"Workshop"`)
-	o.exec("UPDATE review_papers SET done_at = now()")
-	equal(t, "nothing moves", roundPeople(o.ada, round, ""), "Ben: stopped\nMei: self Mei, manager Rosa done")
-	o.exec("UPDATE review_papers SET done_at = NULL")
+	equal(t, "nothing moves", roundPeople(o.ada, round, ""), before)
 	for _, what := range []string{"withdraw", "end", "start"} {
 		equal(t, what+" an ended one", conflict(o.ada, "POST", round+"/"+what, changing(o.ada, round, "")), "ended")
 	}

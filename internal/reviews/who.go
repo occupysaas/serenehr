@@ -55,10 +55,24 @@ type Standing struct {
 	Omitted []Omission
 }
 
-// seen changes with everything in a standing. A decision that someone made about an old page is
-// found by it.
-func (s Standing) seen() string {
-	text, err := json.Marshal(s)
+// seen changes with everything in a standing, and with what somebody decided. A decision that
+// someone made about an old page is found by it.
+func (s Standing) seen(c *choice) string {
+	type decided struct {
+		Single, Taken        *bool
+		Self, Manager        bool
+		Chosen               bool
+		Writer, KeptFor      int64
+		Added, Asked, Return string
+	}
+	all := struct {
+		Standing
+		Decided *decided
+	}{Standing: s}
+	if c != nil {
+		all.Decided = &decided{c.single, c.taken, c.self, c.manager, c.chosen, c.writer, c.keptFor, c.addedOn, c.askedOn, c.returnedFor}
+	}
+	text, err := json.Marshal(all)
 	if err != nil {
 		panic(err)
 	}
@@ -282,6 +296,10 @@ func settle(r *round, p *choice, papers []paper, f *facts, employee int64, today
 // review finds who writes the manager's review, and what has to be decided about it.
 func review(p *choice, papers []paper, f *facts, manager int64, today string) (*Duty, Ask) {
 	able := func(id int64) bool { return f.unable(id, today) == "" }
+	// What somebody had begun before somebody else got the review is theirs again.
+	by := func(id int64) *Duty {
+		return &Duty{Kind: Manager, Writer: id, Begun: slices.ContainsFunc(papers, func(p paper) bool { return p.kind == Manager && p.writer == id })}
+	}
 	if i := slices.IndexFunc(papers, func(p paper) bool { return p.kind == Manager && !p.aside }); i >= 0 {
 		begun := papers[i]
 		d := &Duty{Manager, begun.writer, true, begun.done}
@@ -299,12 +317,12 @@ func review(p *choice, papers []paper, f *facts, manager int64, today string) (*
 		if !able(p.writer) {
 			return nil, writerGone
 		}
-		return &Duty{Kind: Manager, Writer: p.writer}, ""
+		return by(p.writer), ""
 	}
 	if !able(manager) {
 		return nil, noWriter
 	}
-	return &Duty{Kind: Manager, Writer: manager}, ""
+	return by(manager), ""
 }
 
 // notes adds the notes of earlier managers and of those whose begun review somebody else got.

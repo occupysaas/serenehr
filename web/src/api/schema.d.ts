@@ -5200,6 +5200,8 @@ export interface components {
             seen: string;
             /** @description Whether today's manager works here and has an account. */
             managerCanWrite: boolean;
+            /** @description Whether `gone` had begun to write. */
+            goneBegun: boolean;
         };
         ReviewPeoplePage: {
             people: components["schemas"]["ReviewMember"][];
@@ -13870,7 +13872,10 @@ export interface operations {
     };
     "delete-review-round": {
         parameters: {
-            query?: never;
+            query: {
+                /** @description The version that the person saw. */
+                version: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -13885,6 +13890,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The version is missing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             /** @description Nobody is signed in. */
             401: {
@@ -13913,7 +13927,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The round has started. */
+            /** @description The round has started, or somebody changed it. */
             409: {
                 headers: {
                     [name: string]: unknown;

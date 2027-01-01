@@ -19,7 +19,7 @@ type decision struct {
 }
 
 // ownWriter are the decisions about who writes, which nobody makes about themselves.
-var ownWriter = []string{"choose", "follow", "keep", "give", "selfOnly"}
+var ownWriter = []string{"choose", "follow", "keep", "give", "selfOnly", "managerOnly", "both"}
 
 var (
 	errDone    = conflict("done", "It is written already, so this can't change anymore.")
@@ -63,7 +63,7 @@ func (s *Service) decide(w http.ResponseWriter, req *http.Request, v *access.Vie
 		if _, known := b.facts.account[id]; !known {
 			return none
 		}
-		old = body.Seen != b.standings[id].seen() && (body.Seen != "" || b.listed(r, id))
+		old = body.Seen != b.standings[id].seen(b.choices[id]) && (body.Seen != "" || b.listed(r, id))
 		if !old {
 			if err := b.apply(ctx, tx, r, id, body, v.Today); err != nil {
 				return err
@@ -203,6 +203,23 @@ func (b *board) apply(ctx context.Context, tx pgx.Tx, r *round, id int64, body d
 		default:
 			return wrongField("do", "Nobody can do this.")
 		}
+	}
+	// The log names who writes now, also if the decision only says "today's manager".
+	writes := ""
+	switch body.Do {
+	case "give", "follow":
+		if was.Manager != 0 {
+			writes = text(was.Manager)
+		}
+	case "keep":
+		for _, d := range was.Duties {
+			if d.Kind == Manager {
+				writes = text(d.Writer)
+			}
+		}
+	}
+	if _, err := tx.Exec(ctx, "SELECT set_config('serenehr.review_writer', $1, true)", writes); err != nil {
+		return err
 	}
 	if err := b.move(ctx, tx, id, &c, was.Manager, body.Do); err != nil {
 		return err

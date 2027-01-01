@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import RemoveDialog from '../people/RemoveDialog.vue'
+import { useSessionStore } from '../stores/session'
 import AppButton from '../ui/AppButton.vue'
 import ChoiceMenu from '../ui/ChoiceMenu.vue'
 import EmptyState from '../ui/EmptyState.vue'
@@ -13,7 +14,7 @@ import SelectInput from '../ui/SelectInput.vue'
 import TextInput from '../ui/TextInput.vue'
 import ChooseWriterDialog from './ChooseWriterDialog.vue'
 import PlacesForm from './PlacesForm.vue'
-import { asks, choicesFor, reasonOf, sentencesFor, writerOf, type Do, type Member, type Round } from './reviews'
+import { asks, choicesFor, menuFor, reasonOf, sentencesFor, writerOf, type Do, type Member, type Round } from './reviews'
 
 // Who is in a round, who writes about them, and what somebody has to decide.
 const props = defineProps<{ round: Round }>()
@@ -44,6 +45,9 @@ watch([show, page], () => load())
 watch(() => [props.round.id, props.round.version], () => load(data.value !== undefined), { immediate: true })
 
 const form = computed(() => asks(props.round))
+const session = useSessionStore()
+const own = (m: Member) => m.id === session.access?.employeeId && !session.user?.administrator
+const formOf = (m: Member) => ({ ...form.value, own: own(m) })
 const ended = computed(() => props.round.state === 'ended')
 const line = (m: Member) => {
   const parts = m.duties.flatMap((d) => {
@@ -71,6 +75,15 @@ const send = (m: Pick<Member, 'id' | 'seen'>, what: Do, writer?: string) =>
       return reply
     })
 const refusal = ref('')
+/** Adds somebody whom the search found. They can be on another page of the list, so what the
+ * server answers about them is taken as seen. */
+async function add(id: string) {
+  const reply = await send({ id, seen: '' }, 'add')
+  const now = (reply.error as { person?: Member } | undefined)?.person
+  if (now && !now.in) return send(now, 'add')
+  if (now) refusal.value = t('reviewRefused.in')
+  return reply
+}
 async function settled(id?: string) {
   await load(true)
   emit('changed')
@@ -92,7 +105,7 @@ const what = ref<Do>('give')
 const choosing = ref(false)
 const adding = ref(false)
 const placing = ref(false)
-const begun = (m: Member) => writerOf(m)?.state === 'begun'
+const begun = (m: Member) => m.goneBegun || writerOf(m)?.state === 'begun'
 function decide(m: Member, one: Do) {
   problem.value = ''
   about.value = m
@@ -101,16 +114,8 @@ function decide(m: Member, one: Do) {
   else if (begun(m) && ['give', 'follow', 'selfOnly'].includes(one)) giving.value = true
   else void run(m, one)
 }
-/** Everything that can be done about a person who needs no decision, or besides it. */
-function more(m: Member) {
-  const all: Do[] = !m.in ? ['add'] : [
-    ...(form.value.manager ? ['choose' as const] : []), ...(m.chosen ? ['follow' as const] : []),
-    ...(form.value.self && form.value.manager ? (m.selfReview && m.managerReview ? ['selfOnly' as const, 'managerOnly' as const] : ['both' as const]) : []), 'takeOut',
-  ]
-  const shown = choicesFor(m, form.value).map((c) => c.do)
-  return all.filter((one) => !shown.includes(one)).map((value) => ({ value, label: t(`reviewDo.${value}`) }))
-}
-const kept = (m?: Member) => t('reviews.giveText', { name: (m && writerOf(m)?.writer?.name) ?? '' })
+const more = (m: Member) => menuFor(m, formOf(m)).map((value) => ({ value, label: t(`reviewDo.${value}`) }))
+const kept = (m?: Member) => t('reviews.giveText', { name: (m && (writerOf(m)?.writer ?? m.gone)?.name) || t('reviews.somebodyDeleted') })
 </script>
 
 <template>
@@ -142,8 +147,9 @@ const kept = (m?: Member) => t('reviews.giveText', { name: (m && writerOf(m)?.wr
         <p v-if="m.otherRounds.length" class="text-muted">{{ t('reviews.otherRounds', { names: m.otherRounds.join(', ') }) }}</p>
         <!-- Names of another direction stay apart. -->
         <i18n-t v-for="[key, values] in sentencesFor(m)" :key="key" :keypath="key" tag="p" scope="global" class="font-bold text-accent"><template v-for="(value, name) in values" :key="name" #[name]><bdi>{{ value }}</bdi></template></i18n-t>
+        <p v-if="!ended && m.asks.length && own(m)">{{ t('reviewRefused.own') }}</p>
         <div v-if="!ended && m.asks.length" class="mt-2 flex flex-wrap gap-2">
-          <AppButton v-for="c in choicesFor(m, form)" :key="c.do" :aria-busy="busy === `${m.id} ${c.do}`" @click="decide(m, c.do)">{{ t(...c.label) }}</AppButton>
+          <AppButton v-for="c in choicesFor(m, formOf(m))" :key="c.do" :aria-busy="busy === `${m.id} ${c.do}`" @click="decide(m, c.do)">{{ t(...c.label) }}</AppButton>
         </div>
       </div>
       <ChoiceMenu v-if="!ended && more(m).length" icon="more" :label="t('reviews.more', { name: m.name })" :options="more(m)" @choose="(one) => decide(m, one)" />
@@ -157,7 +163,7 @@ const kept = (m?: Member) => t('reviews.giveText', { name: (m && writerOf(m)?.wr
   <PlacesForm v-if="round.state === 'draft'" v-model:open="placing" :round="round" @saved="emit('load')" @load="emit('load')" />
   <ChooseWriterDialog v-model:open="choosing" writer :title="t('reviewDo.choose')" :label="t('reviews.whoWrites')" :text="about && begun(about) ? kept(about) : undefined" :leave="about?.id" :refusal="refusal"
     :send="(id) => send(about!, 'choose', id)" @saved="settled(about?.id)" />
-  <ChooseWriterDialog v-model:open="adding" :title="t('reviews.addPerson')" :label="t('reviews.person')" :refusal="refusal" :send="(id) => send({ id, seen: data?.people.find((p) => p.id === id)?.seen ?? '' }, 'add')" @saved="settled()" />
+  <ChooseWriterDialog v-model:open="adding" :title="t('reviews.addPerson')" :label="t('reviews.person')" :refusal="refusal" :send="add" @saved="settled()" />
   <RemoveDialog v-if="about" v-model:open="giving" :title="t(what === 'selfOnly' ? 'reviews.stopTitle' : 'reviews.giveTitle')" :text="kept(about)" :action="t(`reviewDo.${what}`, { name: about.manager?.name ?? '' })" :conflict="refusal"
     :remove="() => send(about!, what)" @removed="settled(about?.id)" />
 </template>
