@@ -31,6 +31,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/notifications"
 	"github.com/occupysaas/serenehr/internal/reports"
 	"github.com/occupysaas/serenehr/internal/requests"
+	"github.com/occupysaas/serenehr/internal/reviews"
 	"github.com/occupysaas/serenehr/internal/timeoff"
 )
 
@@ -133,7 +134,9 @@ func routes(c Config) (*http.ServeMux, error) {
 	}
 	as := func(h access.Handler) http.HandlerFunc { return accounts.Require(viewer(h)) }
 	browser := func(h access.Handler) http.HandlerFunc { return accounts.RequireSession(viewer(h)) }
-	(&access.Service{DB: c.DB}).Routes(mux, as)
+	rounds := &reviews.Service{DB: c.DB}
+	rounds.Routes(mux, as)
+	(&access.Service{DB: c.DB, Reviews: rounds.Has}).Routes(mux, as)
 	(&customfields.Service{DB: c.DB}).Routes(mux, as)
 	rows := &history.Service{DB: c.DB, Company: c.Company}
 	rows.Routes(mux, as)

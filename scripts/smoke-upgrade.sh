@@ -116,10 +116,16 @@ compare() {
 						if .roles then .roles[].permissions |= map(select(. != "jobs.manage")) else . end
 					elif ($where | contains("/1/log?")) and .results then .results |= map(select(.subject != "role" or .fields != ["permissions"]))
 					else . end;
+				# The upgrade gives roles that may change everything the reviews.manage permission.
+				def without_reviews: if ($where | endswith("/1/access")) and .permissions then .permissions |= map(select(. != "reviews.manage"))
+					elif ($where | endswith("/1/roles")) then (if .permissions then .permissions |= map(select(. != "reviews.manage")) else . end) |
+						if .roles then .roles[].permissions |= map(select(. != "reviews.manage")) else . end
+					else . end;
+				($before[0] | tojson | contains("reviews.manage")) as $had_reviews |
 				($before[0] | tojson | contains("jobs.manage") or contains("\"fields\":[\"permissions\"]")) as $had_jobs |
 				($before[0] | tojson | contains("goals")) as $had_goals |
 				($before[0] | tojson | contains("files.manage")) as $had_files |
-				$before[0] | changes($after[0] | (if $had_goals then . else without_goals end) | (if $had_files then . else without_files end) | (if $had_jobs then . else without_jobs end)) | "\($where) \(.)"'
+				$before[0] | changes($after[0] | (if $had_goals then . else without_goals end) | (if $had_files then . else without_files end) | (if $had_jobs then . else without_jobs end) | (if $had_reviews then . else without_reviews end)) | "\($where) \(.)"'
 		done <"$1/$who/paths"
 	done
 }
@@ -253,6 +259,8 @@ curl -sS --fail -u "$token:x" -H 'Accept: application/json' "$site/api/v1/employ
 # compare leaves out what an upgrade to the first version with job openings adds.
 api ada GET /api/serenehr/1/roles | jq -e '[.roles[] | select(.permissions | index("jobs.manage")) | .name] == [.roles[] | select(.permissions | index("lists.manage")) | .name]' >/dev/null ||
 	{ echo "Other roles manage job openings than expected"; exit 1; }
+api ada GET /api/serenehr/1/roles | jq -e '[.roles[] | select(.permissions | index("reviews.manage")) | .name] == [.roles[] | select(.access | any(.scope == "everyone" and .field == "*" and .level == "edit")) | .name]' >/dev/null ||
+	{ echo "Other roles manage reviews than expected"; exit 1; }
 echo "Everyone gets the same answers, with the sessions and tokens from before"
 
 echo "Back up and restore into a new installation"

@@ -1899,6 +1899,196 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/review-rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rounds of reviews, newest first, 50 a page. Whoever has the permission without seeing everyone's job gets only what is missing. */
+        get: operations["list-review-rounds"];
+        put?: never;
+        /** Makes a draft of a round. Its questions, levels and overall rating are those of the newest round, and what is sent if there is none. */
+        post: operations["create-review-round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/review-rounds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One round with its form. */
+        get: operations["get-review-round"];
+        put?: never;
+        post?: never;
+        /** Deletes a draft. */
+        delete: operations["delete-review-round"];
+        options?: never;
+        head?: never;
+        /** Changes what is sent. Only the name and the due days change after the start. */
+        patch: operations["change-review-round"];
+        trace?: never;
+    };
+    "/api/serenehr/1/review-rounds/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Departments, divisions and locations that a round can be for. Archived ones are for rounds that have them. */
+        get: operations["list-review-options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/review-rounds/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Up to 20 people who work here, to add to a round or to write a review. */
+        get: operations["find-review-people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/review-rounds/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who is in a round and who writes about them, 100 a page. People about whom somebody has to decide come first. Never what anyone wrote. */
+        get: operations["list-review-people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/review-rounds/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts a round with the people who are in the draft. */
+        post: operations["start-review-round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/review-rounds/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes a round a draft again in which nobody ever began to write. */
+        post: operations["withdraw-review-round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/review-rounds/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends a round. Who writes what stays as it is. */
+        post: operations["end-review-round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/review-rounds/{id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Opens a round again that ended. */
+        post: operations["open-review-round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/review-rounds/{id}/people/{employee}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decides about one person in a draft or a running round. A begun review that somebody else gets stays, for its writer alone. */
+        post: operations["decide-review-person"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the person has to write in rounds that run, and who writes about them. */
+        get: operations["list-my-reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applicant_tracking/hiring_leads": {
         parameters: {
             query?: never;
@@ -3187,9 +3377,11 @@ export interface components {
             reports: boolean;
             /** @description Manages job openings, or is on a hiring team. */
             jobs: boolean;
+            /** @description Has something on the page about reviews. */
+            reviews: boolean;
         };
         /** @enum {string} */
-        Permission: "employees.add" | "lists.manage" | "holidays.manage" | "timeoff.manage" | "files.manage" | "jobs.manage" | "log.view";
+        Permission: "employees.add" | "lists.manage" | "holidays.manage" | "timeoff.manage" | "files.manage" | "jobs.manage" | "reviews.manage" | "log.view";
         Grant: {
             /** @enum {string} */
             scope: "self" | "reports" | "below" | "department" | "everyone";
@@ -4842,6 +5034,237 @@ export interface components {
             people: {
                 [key: string]: string;
             };
+        };
+        /** @enum {string} */
+        ReviewState: "draft" | "running" | "ended";
+        /** @description Ids of options. Several departments are either of them, a department and a location are both. Empty is everyone. */
+        ReviewPlaces: {
+            departments?: string[];
+            divisions?: string[];
+            locations?: string[];
+        };
+        ReviewLevel: {
+            name: string;
+            explanation?: string;
+        };
+        ReviewQuestion: {
+            text: string;
+            explanation?: string;
+            required?: boolean;
+            /** @enum {string} */
+            asks: "self" | "manager" | "both";
+            /** @enum {string} */
+            kind: "text" | "scale";
+        };
+        ReviewRound: {
+            id: string;
+            name: string;
+            state: components["schemas"]["ReviewState"];
+            /** Format: date */
+            starts: string;
+            /** Format: date */
+            ends: string;
+            /** Format: date */
+            selfDue: string;
+            /** Format: date */
+            managerDue: string;
+        };
+        ReviewRoundPage: {
+            rounds: components["schemas"]["ReviewRoundLine"][];
+            hasMore: boolean;
+            manage: boolean;
+            /** @description Names of fields that the person has to see of everyone to manage reviews. */
+            missing: string[];
+        };
+        ReviewRoundId: {
+            id: string;
+        };
+        NewReviewRound: {
+            name: string;
+            /** Format: date */
+            starts: string;
+            /** Format: date */
+            ends: string;
+            /**
+             * Format: date
+             * @description When self-reviews and notes of earlier managers are due.
+             */
+            selfDue: string;
+            /**
+             * Format: date
+             * @description When the managers' reviews are due.
+             */
+            managerDue: string;
+            places?: components["schemas"]["ReviewPlaces"];
+            /** @description Leaves out who was hired after this day. Empty for nobody. */
+            hiredBy?: string;
+            overall?: boolean;
+            levels?: components["schemas"]["ReviewLevel"][];
+            questions?: components["schemas"]["ReviewQuestion"][];
+        };
+        ReviewRoundChange: {
+            /** @description The round's version as it was read. */
+            version: number;
+            name?: string;
+            /** Format: date */
+            starts?: string;
+            /** Format: date */
+            ends?: string;
+            /**
+             * Format: date
+             * @description When self-reviews and notes of earlier managers are due.
+             */
+            selfDue?: string;
+            /**
+             * Format: date
+             * @description When the managers' reviews are due.
+             */
+            managerDue?: string;
+            places?: components["schemas"]["ReviewPlaces"];
+            /** @description Leaves out who was hired after this day. Empty for nobody. */
+            hiredBy?: string;
+            overall?: boolean;
+            levels?: components["schemas"]["ReviewLevel"][];
+            questions?: components["schemas"]["ReviewQuestion"][];
+        };
+        ReviewRoundDetails: components["schemas"]["ReviewRound"] & {
+            places: components["schemas"]["ReviewPlaces"];
+            /** Format: date */
+            hiredBy: string | null;
+            overall: boolean;
+            levels: components["schemas"]["ReviewLevel"][];
+            questions: components["schemas"]["ReviewQuestion"][];
+            version: number;
+        };
+        ReviewVersion: {
+            version: number;
+        };
+        ReviewPerson: {
+            id: string;
+            name: string;
+        };
+        ReviewOption: {
+            id: string;
+            name: string;
+            archived: boolean;
+        };
+        ReviewOptions: {
+            departments: components["schemas"]["ReviewOption"][];
+            divisions: components["schemas"]["ReviewOption"][];
+            locations: components["schemas"]["ReviewOption"][];
+        };
+        ReviewCandidates: {
+            people: {
+                id: string;
+                name: string;
+                account: boolean;
+            }[];
+            more: boolean;
+        };
+        /** @enum {string} */
+        ReviewKind: "self" | "manager" | "note";
+        /** @enum {string} */
+        ReviewProgress: "open" | "begun" | "done";
+        /** @enum {string} */
+        ReviewAsk: "noAccount" | "noWriter" | "writerGone" | "newManager" | "nothing" | "joined" | "returned";
+        ReviewDuty: {
+            kind: components["schemas"]["ReviewKind"];
+            writer: components["schemas"]["ReviewPerson"] | null;
+            state: components["schemas"]["ReviewProgress"];
+        };
+        ReviewMember: {
+            id: string;
+            name: string;
+            jobTitle: string;
+            in: boolean;
+            /** @description They left, so nobody writes about them. */
+            stopped: boolean;
+            duties: components["schemas"]["ReviewDuty"][];
+            asks: components["schemas"]["ReviewAsk"][];
+            /** @description Today's manager. */
+            manager: components["schemas"]["ReviewPerson"] | null;
+            /** @description Who should write the review and can't anymore. */
+            gone: components["schemas"]["ReviewPerson"] | null;
+            chosen: boolean;
+            selfReview: boolean;
+            managerReview: boolean;
+            /** @description Earlier managers who can't write a note. */
+            omitted: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                reason: "notHere" | "noAccount";
+            }[];
+            otherRounds: string[];
+            /** @description Changes with everything above. A decision sends it back. */
+            seen: string;
+            /** @description Whether today's manager works here and has an account. */
+            managerCanWrite: boolean;
+            /** @description Whether `gone` had begun to write. */
+            goneBegun: boolean;
+        };
+        ReviewPeoplePage: {
+            people: components["schemas"]["ReviewMember"][];
+            count: number;
+            decisions: number;
+            hasMore: boolean;
+        };
+        ReviewRoundLine: components["schemas"]["ReviewRound"] & {
+            people: number;
+            duties: number;
+            done: number;
+            decisions: number;
+        };
+        ReviewDecision: {
+            /** @enum {string} */
+            do: "add" | "takeOut" | "leaveOut" | "goOn" | "keep" | "give" | "choose" | "follow" | "selfOnly" | "managerOnly" | "both";
+            /** @description The person's as it was read. Empty for somebody who wasn't in the list. */
+            seen: string;
+            /** @description For choose: who writes the manager's review. */
+            writer?: string;
+        };
+        ReviewDecisionRefused: components["schemas"]["Error"] & {
+            person?: components["schemas"]["ReviewMember"];
+        };
+        ReviewRoundName: {
+            id: string;
+            name: string;
+            /** Format: date */
+            starts: string;
+            /** Format: date */
+            ends: string;
+        };
+        ReviewToWrite: {
+            round: components["schemas"]["ReviewRoundName"];
+            kind: components["schemas"]["ReviewKind"];
+            about: {
+                id: string;
+                name: string;
+                jobTitle: string;
+            };
+            /** Format: date */
+            due: string;
+            state: components["schemas"]["ReviewProgress"];
+            questions: components["schemas"]["ReviewQuestion"][];
+            levels: components["schemas"]["ReviewLevel"][];
+            overall: boolean;
+        };
+        ReviewAboutMe: {
+            round: components["schemas"]["ReviewRoundName"];
+            /** Format: date */
+            selfDue: string;
+            /** Format: date */
+            managerDue: string;
+            /** @description Whether a manager's review is written at all. */
+            managerReview: boolean;
+            /** @description Nobody while somebody has to decide. */
+            writer: components["schemas"]["ReviewPerson"] | null;
+            /** @description Names of earlier managers who are asked for a note. */
+            notes: string[];
+        };
+        MyReviews: {
+            write: components["schemas"]["ReviewToWrite"][];
+            about: components["schemas"]["ReviewAboutMe"][];
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -13289,6 +13712,818 @@ export interface operations {
             };
             /** @description The request is too large. */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-review-rounds": {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewRoundPage"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-review-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewReviewRound"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewRoundId"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-review-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewRoundDetails"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-review-round": {
+        parameters: {
+            query: {
+                /** @description The version that the person saw. */
+                version: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The version is missing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The round has started, or somebody changed it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "change-review-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRoundChange"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not done. fields.reason is changed, started or ended. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-review-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOptions"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "find-review-people": {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewCandidates"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-review-people": {
+        parameters: {
+            query?: {
+                page?: number;
+                search?: string;
+                show?: "all" | "decisions";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPeoplePage"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "start-review-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewVersion"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not done. fields.reason is changed, draft, started or ended, form without a question, empty without people, tooMany over 2,000, or decisions with fields.count. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "withdraw-review-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewVersion"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not done. fields.reason is changed, draft, started or ended, or begun. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "end-review-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewVersion"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not done. fields.reason is changed, draft, started or ended. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "open-review-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewVersion"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not done. fields.reason is changed, draft, started or ended. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "decide-review-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                employee: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDecision"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewMember"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not done. fields.reason is ended, done, tooMany, notHere, or changed with the person as they are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDecisionRefused"];
+                };
+            };
+        };
+    };
+    "list-my-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyReviews"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4,7 +4,8 @@ import { checkPage, hire, open, signInAs, unique } from './helpers'
 // A step that can't be done says so soon.
 test.use({ actionTimeout: 10_000 })
 
-const letters = () => unique().replace(/\d/g, (d) => 'ghijklmnop'[Number(d)]!)
+/** Without an n, or it could have "iban" or "bank" in it, which looks like the number of a document. */
+const letters = () => unique().replace(/\d/g, (d) => 'ghijklmopq'[Number(d)]!)
 /** An id as BambooHR has them, that no other test has. */
 const digits = () => String(Math.floor(Math.random() * 1e12) + 1e6)
 const secret = 'made-up-key-0123456789'
