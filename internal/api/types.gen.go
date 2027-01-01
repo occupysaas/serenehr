@@ -6498,6 +6498,14 @@ type ReviewAboutMe struct {
 	Writer *ReviewPerson `json:"writer"`
 }
 
+// ReviewAnswer defines model for ReviewAnswer.
+type ReviewAnswer struct {
+	// Level From 0 for the lowest.
+	Level    *int   `json:"level"`
+	Question string `json:"question"`
+	Text     string `json:"text"`
+}
+
 // ReviewAsk defines model for ReviewAsk.
 type ReviewAsk string
 
@@ -6609,6 +6617,73 @@ type ReviewOptions struct {
 	Locations   []ReviewOption `json:"locations"`
 }
 
+// ReviewPaper defines model for ReviewPaper.
+type ReviewPaper struct {
+	About struct {
+		Id       string `json:"id"`
+		JobTitle string `json:"jobTitle"`
+		Name     string `json:"name"`
+	} `json:"about"`
+	Answers  []ReviewAnswer     `json:"answers"`
+	CanWrite bool               `json:"canWrite"`
+	Due      openapi_types.Date `json:"due"`
+
+	// EarlierText Beside a note: what the person had written as the manager's review before somebody else got it.
+	EarlierText *struct {
+		Answers   []ReviewAnswer   `json:"answers"`
+		Questions []ReviewQuestion `json:"questions"`
+		Rating    *int             `json:"rating"`
+	} `json:"earlierText"`
+	Goals  []GoalLine    `json:"goals"`
+	Kind   ReviewKind    `json:"kind"`
+	Levels []ReviewLevel `json:"levels"`
+	Note   string        `json:"note"`
+
+	// Notes Final notes of earlier managers, for who writes the manager's review.
+	Notes []struct {
+		Name string `json:"name"`
+		Text string `json:"text"`
+	} `json:"notes"`
+
+	// Opened Both sides can read what is final, and nothing can change anymore.
+	Opened bool `json:"opened"`
+
+	// OtherFinal Whether the other side is final. Nothing if there is none.
+	OtherFinal *bool            `json:"otherFinal"`
+	Overall    bool             `json:"overall"`
+	Questions  []ReviewQuestion `json:"questions"`
+
+	// Rating The overall rating.
+	Rating *int            `json:"rating"`
+	Round  ReviewRoundName `json:"round"`
+	State  ReviewProgress  `json:"state"`
+
+	// Version 0 before the first word.
+	Version int `json:"version"`
+}
+
+// ReviewPaperChange defines model for ReviewPaperChange.
+type ReviewPaperChange struct {
+	Answers *[]struct {
+		// Level Nothing takes it away.
+		Level    *int    `json:"level"`
+		Question string  `json:"question"`
+		Text     *string `json:"text,omitempty"`
+	} `json:"answers,omitempty"`
+	Note   *string `json:"note,omitempty"`
+	Rating *int    `json:"rating"`
+
+	// Save A new id for each save. Sending the same save again is safe.
+	Save    string `json:"save"`
+	Version int    `json:"version"`
+}
+
+// ReviewPaperSaved defines model for ReviewPaperSaved.
+type ReviewPaperSaved struct {
+	State   ReviewProgress `json:"state"`
+	Version int            `json:"version"`
+}
+
 // ReviewPeoplePage defines model for ReviewPeoplePage.
 type ReviewPeoplePage struct {
 	Count     int            `json:"count"`
@@ -6637,9 +6712,12 @@ type ReviewProgress string
 type ReviewQuestion struct {
 	Asks        ReviewQuestionAsks `json:"asks"`
 	Explanation *string            `json:"explanation,omitempty"`
-	Kind        ReviewQuestionKind `json:"kind"`
-	Required    *bool              `json:"required,omitempty"`
-	Text        string             `json:"text"`
+
+	// Id Not in what is sent.
+	Id       *string            `json:"id,omitempty"`
+	Kind     ReviewQuestionKind `json:"kind"`
+	Required *bool              `json:"required,omitempty"`
+	Text     string             `json:"text"`
 }
 
 // ReviewQuestionAsks defines model for ReviewQuestion.Asks.
@@ -8797,6 +8875,9 @@ type StartReviewRoundJSONRequestBody = ReviewVersion
 
 // WithdrawReviewRoundJSONRequestBody defines body for WithdrawReviewRound for application/json ContentType.
 type WithdrawReviewRoundJSONRequestBody = ReviewVersion
+
+// SaveReviewPaperJSONRequestBody defines body for SaveReviewPaper for application/json ContentType.
+type SaveReviewPaperJSONRequestBody = ReviewPaperChange
 
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleChange

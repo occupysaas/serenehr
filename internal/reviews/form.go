@@ -22,6 +22,8 @@ const (
 // question is for the person ("self"), the "manager" or "both", and is answered with "text" or
 // the "scale".
 type question struct {
+	// ID is only in a form that somebody writes in.
+	ID          string `json:"id,omitempty"`
 	Text        string `json:"text"`
 	Explanation string `json:"explanation"`
 	Required    bool   `json:"required"`

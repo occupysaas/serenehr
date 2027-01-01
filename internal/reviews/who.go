@@ -48,6 +48,8 @@ type Omission struct {
 type Standing struct {
 	// In says whether the person is in the round, and Stopped that they left.
 	In, Stopped bool
+	// Opened says that both sides can read what is final. Nothing is written or decided then.
+	Opened bool
 	// Duties are the self-review, the manager's review, and the notes by who managed first.
 	Duties  []Duty
 	Asks    []Ask
@@ -64,13 +66,15 @@ func (s Standing) seen(c *choice) string {
 		Chosen               bool
 		Writer, KeptFor      int64
 		Added, Asked, Return string
+		SelfDue, ManagerDue  string
+		OpenedTo             int64
 	}
 	all := struct {
 		Standing
 		Decided *decided
 	}{Standing: s}
 	if c != nil {
-		all.Decided = &decided{c.single, c.taken, c.self, c.manager, c.chosen, c.writer, c.keptFor, c.addedOn, c.askedOn, c.returnedFor}
+		all.Decided = &decided{c.single, c.taken, c.self, c.manager, c.chosen, c.writer, c.keptFor, c.addedOn, c.askedOn, c.returnedFor, c.selfDue, c.managerDue, c.openedTo}
 	}
 	text, err := json.Marshal(all)
 	if err != nil {
@@ -88,6 +92,10 @@ type choice struct {
 	writer, keptFor  int64
 	addedOn, askedOn string
 	returnedFor      string
+	opened           bool
+	openedTo         int64
+	// selfDue and managerDue are later dates for this person, or empty.
+	selfDue, managerDue string
 }
 
 // paper is what somebody began to write.
@@ -254,6 +262,10 @@ func settle(r *round, p *choice, papers []paper, f *facts, employee int64, today
 		}
 		return s
 	}
+	if p.opened {
+		s.Opened, s.Stopped, s.Duties = true, !here, final(papers)
+		return s
+	}
 	if r.state() != draft {
 		if !here {
 			s.Stopped = true
@@ -291,6 +303,19 @@ func settle(r *round, p *choice, papers []paper, f *facts, employee int64, today
 	}
 	s.notes(r, p, papers, f, employee, writer, jobs, today)
 	return s
+}
+
+// final are the texts that stay when everything is open.
+func final(papers []paper) []Duty {
+	all := []Duty{}
+	for _, kind := range []Kind{Self, Manager, Note} {
+		for _, p := range papers {
+			if p.kind == kind && p.done && !p.aside {
+				all = append(all, Duty{kind, p.writer, true, true})
+			}
+		}
+	}
+	return all
 }
 
 // review finds who writes the manager's review, and what has to be decided about it.

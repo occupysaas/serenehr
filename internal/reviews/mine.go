@@ -85,7 +85,8 @@ func (d duty) form() form {
 	if d.Kind == Note {
 		return f
 	}
-	for _, q := range d.round.Questions {
+	for i, q := range d.round.Questions {
+		q.ID = d.round.questionIDs[i]
 		if q.Asks == string(d.Kind) || q.Asks == "both" {
 			f.Questions = append(f.Questions, q)
 		}
