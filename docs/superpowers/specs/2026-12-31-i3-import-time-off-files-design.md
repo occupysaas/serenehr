@@ -1,6 +1,6 @@
 # I3: Import time off and files
 
-Status: waiting for the maintainer's approval. The opening balance (approach A) was chosen on 2026-12-31.
+Status: approved by the maintainer on 2026-12-31.
 
 ## Goal
 
