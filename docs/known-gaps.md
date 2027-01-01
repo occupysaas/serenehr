@@ -81,7 +81,10 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | I3 | If BambooHR sends a file from another address, by a redirect, it isn't copied. Its description doesn't say that it does, and it wasn't tried with a real account. | The file is listed as not copied. I4 tries it. |
 | I3 | Files over 25 MiB aren't copied, and neither are photos, files of the company and who uploaded a file. | They are listed before copying. Keep them elsewhere. |
 | I3 | The page has to stay open while files are copied. | Open it again, and it goes on with those that are missing. |
-| R2 | Nobody can write a review yet, and nobody gets a message about a round. | R3 adds both. They come in one release. |
 | R2 | Everyone in a round gets the same questions. | Make two rounds. |
 | R2 | The questions and the scale aren't translated. | Write them in the language that everyone reads. |
 | R2 | Rounds don't repeat or end by themselves. | A new round copies the questions of the last one. |
+| R3 | Nothing is finalized by itself after a due date ([#82](https://github.com/occupysaas/serenehr/issues/82)). | Those who run the round get a message, and decide for each person. |
+| R3 | Whoever runs the server can read drafts and reviews in the database and in backups that they can decrypt. | Say so to those who write. |
+| R3 | "Away until" and reminders only know time off that was approved here. | Give more time by hand. |
+| R3 | If a review is changed in two windows, the texts aren't merged. The second window keeps what was typed, to copy it. | Write in one window. |

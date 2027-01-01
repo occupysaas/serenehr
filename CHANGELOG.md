@@ -7,7 +7,8 @@
 - Import people from a CSV file, with a preview of every change before it is saved.
 - Import people, their history, and custom fields and tables from a BambooHR account with an API key. It says what is missing, and can be run again until the day of the move.
 - Import time off balances, requests, holidays, and files from a BambooHR account. It can be run again, and nothing comes twice.
-- Review rounds: who is reviewed, the questions and the rating scale, who writes, and what has to be decided when people join, leave or change managers. Writing reviews comes next, in the same release.
+- Review rounds: who is reviewed, the questions and the rating scale, who writes, and what has to be decided when people join, leave or change managers.
+- Self-reviews, manager's reviews and notes of earlier managers. They are saved while somebody types, and both sides read each other's once both are final. Those who run a round see who is late or away, can give more time, or go on without a text. Messages and reminders, in the app and by email.
 
 ## 0.1.0-rc.1
 
