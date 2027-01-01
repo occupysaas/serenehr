@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -30,6 +31,9 @@ type Fake struct {
 	People []Object
 	// Rows are those of each table. They have "id" and "employeeId".
 	Rows map[string][]Object
+	// Types, Policies, Requests and Holidays are about time off. Balances and Assigned are by person.
+	Types, Policies, Requests, Holidays []Object
+	Balances, Assigned                  map[string][]Object
 	// PageSize is at most this, whatever was asked for.
 	PageSize int
 
@@ -139,6 +143,14 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	query := r.URL.Query()
 	switch path := strings.TrimPrefix(r.URL.Path, "/api/v1/"); path {
+	case "meta/time_off/types":
+		send(w, Object{"timeOffTypes": some(f.Types), "defaultHours": []Object{{"name": "Monday", "amount": "8"}}})
+	case "meta/time_off/policies":
+		send(w, some(f.Policies))
+	case "time_off/requests":
+		f.requests(w, query)
+	case "holidays":
+		f.holidays(w, query)
 	case "meta/fields":
 		send(w, f.Fields)
 	case "meta/tables":
@@ -150,6 +162,10 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	default:
 		parts := strings.Split(path, "/")
 		switch {
+		case len(parts) == 4 && parts[0] == "employees" && parts[2] == "time_off" && parts[3] == "calculator":
+			f.ofPerson(w, parts[1], f.Balances, func(one Object) { one["end"] = query.Get("end") })
+		case len(parts) == 7 && parts[1] == "api" && parts[2] == "v1_1" && parts[3] == "employees" && parts[5] == "time_off" && parts[6] == "policies":
+			f.ofPerson(w, parts[4], f.Assigned, func(Object) {})
 		case len(parts) == 2 && parts[0] == "employees":
 			f.person(w, parts[1], query)
 		case len(parts) == 4 && parts[0] == "employees" && parts[1] == "all" && parts[2] == "tables":
@@ -266,4 +282,46 @@ func (f *Fake) rows(w http.ResponseWriter, table string) {
 	// They come in no particular order.
 	slices.Reverse(rows)
 	send(w, rows)
+}
+
+func some(all []Object) []Object { return append([]Object{}, all...) }
+
+// ofPerson sends what is there about the time off of somebody.
+func (f *Fake) ofPerson(w http.ResponseWriter, id string, from map[string][]Object, change func(Object)) {
+	if f.hides(id, "timeOff") {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	all := []Object{}
+	for _, one := range from[id] {
+		one = maps.Clone(one)
+		change(one)
+		all = append(all, one)
+	}
+	send(w, all)
+}
+
+// requests sends those that have a day in the time that was asked for. What the key may not see is
+// left out without a word.
+func (f *Fake) requests(w http.ResponseWriter, query url.Values) {
+	start, end := query.Get("start"), query.Get("end")
+	if start == "" || end == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	all := []Object{}
+	for _, one := range f.Requests {
+		if one["start"].(string) <= end && one["end"].(string) >= start && !f.hides(one["employeeId"].(string), "requests") {
+			all = append(all, one)
+		}
+	}
+	send(w, all)
+}
+
+func (f *Fake) holidays(w http.ResponseWriter, query url.Values) {
+	page, _ := strconv.Atoi(query.Get("page"))
+	size, _ := strconv.Atoi(query.Get("pageSize"))
+	from := min((page-1)*size, len(f.Holidays))
+	send(w, Object{"data": some(f.Holidays[from:min(from+size, len(f.Holidays))]),
+		"meta": Object{"page": page, "pageSize": size, "totalPages": (len(f.Holidays) + size - 1) / size, "totalItems": len(f.Holidays)}})
 }

@@ -193,14 +193,14 @@ func (d described) field(options map[string][]Option) Field {
 // layout reads what fields and tables there are.
 func (c *Client) layout(ctx context.Context, site, key string) ([]Field, []Table, error) {
 	var fieldList []described
-	if err := c.get(ctx, site, key, "meta/fields", nil, &fieldList); err != nil {
+	if err := c.get(ctx, site, key, "v1/meta/fields", nil, &fieldList); err != nil {
 		return nil, nil, err
 	}
 	var tableList []struct {
 		Alias  string      `json:"alias"`
 		Fields []described `json:"fields"`
 	}
-	if err := c.get(ctx, site, key, "meta/tables", nil, &tableList); err != nil {
+	if err := c.get(ctx, site, key, "v1/meta/tables", nil, &tableList); err != nil {
 		return nil, nil, err
 	}
 	var lists []struct {
@@ -212,7 +212,7 @@ func (c *Client) layout(ctx context.Context, site, key string) ([]Field, []Table
 		} `json:"options"`
 	}
 	// Choices can do without: those that people have are in their values.
-	if err := c.get(ctx, site, key, "meta/lists", nil, &lists); err != nil && reasonOf(err) != "forbidden" && reasonOf(err) != "missing" {
+	if err := c.get(ctx, site, key, "v1/meta/lists", nil, &lists); err != nil && reasonOf(err) != "forbidden" && reasonOf(err) != "missing" {
 		return nil, nil, err
 	}
 	options := map[string][]Option{}
@@ -284,7 +284,7 @@ func (c *Client) people(ctx context.Context, site, key string, names, tables []s
 			} `json:"page"`
 		} `json:"meta"`
 	}
-	if err := c.get(ctx, site, key, "employees", query, &answer); err != nil {
+	if err := c.get(ctx, site, key, "v1/employees", query, &answer); err != nil {
 		return nil, nil, 0, err
 	}
 	if answer.Data == nil {
@@ -340,7 +340,7 @@ func some(from map[string]any, names []string) (map[string]any, error) {
 // person reads fields that aren't in the list. hidden says that the key may not see the person.
 func (c *Client) person(ctx context.Context, site, key, id string, names []string) (values map[string]any, hidden bool, err error) {
 	var answer map[string]any
-	err = c.get(ctx, site, key, "employees/"+id, url.Values{"fields": {strings.Join(names, ",")}}, &answer)
+	err = c.get(ctx, site, key, "v1/employees/"+id, url.Values{"fields": {strings.Join(names, ",")}}, &answer)
 	if reason := reasonOf(err); reason == "forbidden" || reason == "missing" {
 		return map[string]any{}, true, nil
 	}
@@ -356,7 +356,7 @@ func (c *Client) person(ctx context.Context, site, key, id string, names []strin
 func (c *Client) rows(ctx context.Context, site, key, table string, columns []string) (all []Row, more []string, hidden bool, err error) {
 	all, more = []Row{}, []string{}
 	var answer []map[string]any
-	err = c.get(ctx, site, key, "employees/all/tables/"+table, nil, &answer)
+	err = c.get(ctx, site, key, "v1/employees/all/tables/"+table, nil, &answer)
 	if reason := reasonOf(err); reason == "forbidden" || reason == "missing" {
 		return all, more, true, nil
 	}

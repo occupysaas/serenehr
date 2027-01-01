@@ -64,32 +64,46 @@ func reasonOf(err error) string {
 	return ""
 }
 
-// get reads one address. into gets numbers as they were written.
-func (c *Client) get(ctx context.Context, site, key, path string, query url.Values, into any) error {
-	down := func() error {
-		if err := ctx.Err(); err != nil {
-			return err // Whoever asked is gone.
-		}
-		return refused(http.StatusBadGateway, "down", "BambooHR didn't answer.")
-	}
+// open asks for one address, which begins with the version. Whoever gets an answer reads it, closes
+// it and calls cancel.
+func (c *Client) open(ctx context.Context, site, key, path string, query url.Values, accept string, longest time.Duration) (res *http.Response, cancel context.CancelFunc, err error) {
 	limited, cancel := context.WithTimeout(ctx, longest)
-	defer cancel()
-	address := url.URL{Scheme: "https", Host: site + domain, Path: "/api/v1/" + path, RawQuery: query.Encode()}
+	defer func() {
+		if err != nil {
+			cancel()
+		}
+	}()
+	address := url.URL{Scheme: "https", Host: site + domain, Path: "/api/" + path, RawQuery: query.Encode()}
 	req, err := http.NewRequestWithContext(limited, http.MethodGet, address.String(), nil)
 	if err != nil {
-		return err
+		return nil, cancel, err
 	}
 	req.SetBasicAuth(key, "x")
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 	// A redirect could take the key to another server.
 	client := http.Client{Transport: c.Transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	res, err := client.Do(req)
+	res, err = client.Do(req)
 	if err != nil {
-		return down()
+		return nil, cancel, down(ctx)
 	}
-	defer func() { _ = res.Body.Close() }()
+	if err = statusError(ctx, res, query); err != nil {
+		_ = res.Body.Close()
+		return nil, cancel, err
+	}
+	return res, cancel, nil
+}
+
+func down(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err // Whoever asked is gone.
+	}
+	return refused(http.StatusBadGateway, "down", "BambooHR didn't answer.")
+}
+
+func statusError(ctx context.Context, res *http.Response, query url.Values) error {
 	switch {
 	case res.StatusCode == http.StatusOK:
+		return nil
 	case res.StatusCode >= 300 && res.StatusCode < 400:
 		return refused(http.StatusUnprocessableEntity, "moved", "There is no account at this address.")
 	case res.StatusCode == http.StatusUnauthorized:
@@ -106,15 +120,24 @@ func (c *Client) get(ctx context.Context, site, key, path string, query url.Valu
 		return busy
 	case res.StatusCode == http.StatusBadRequest && query.Get("page[after]") != "":
 		return refused(http.StatusUnprocessableEntity, "cursor", "The list has to be read from the start again.")
-	default:
-		return down()
 	}
+	return down(ctx)
+}
+
+// get reads JSON from one address. into gets numbers as they were written.
+func (c *Client) get(ctx context.Context, site, key, path string, query url.Values, into any) error {
+	res, cancel, err := c.open(ctx, site, key, path, query, "application/json", longest)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	defer func() { _ = res.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(res.Body, mostBytes+1))
 	if len(data) > mostBytes {
 		return refused(http.StatusBadGateway, "tooLarge", "BambooHR's answer is too large.")
 	}
 	if err != nil {
-		return down()
+		return down(ctx)
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()

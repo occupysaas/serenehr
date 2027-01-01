@@ -74,11 +74,11 @@
 - `year` is from 1950 to the next five. It asks for `start=<year>-01-01`, `end=<year>-12-31`.
 - The fake gets `Types, Policies, Requests, Holidays []Object`, `Balances, Assigned map[string][]Object` by person, and `Hide(person, "balances")`.
 
-- [ ] **Step 1: Failing tests** `TestBambooHRTimeOff`: all four routes against the fake; numbers as `12.5`, `"12.5000"` and `-3`; `dates` as an object, and as `[]` when it is empty; a day with `0`; 403 for one person is `hidden`; 403 for requests is `forbidden`; notes aren't in the answer unless asked for, also if the fake sends them; 101 holidays on two pages; an unknown state; 401 and 403 of our own for someone without an account and without the permission.
-- [ ] **Step 2:** `go test ./internal/server -run TestBambooHRTimeOff`. Expected: FAIL, 404 for the routes.
-- [ ] **Step 3:** The client, the reading, the routes, `api/own.json`; `npm run generate` in `api`.
-- [ ] **Step 4:** `go test ./internal/server -run 'TestBambooHR|TestContract'`. Expected: PASS.
-- [ ] **Step 5:** Commit `I3: Read time off and holidays from a BambooHR account`.
+- [x] **Step 1: Failing tests** `TestBambooHRTimeOff`: all four routes against the fake; numbers as `12.5`, `"12.5000"` and `-3`; `dates` as an object, and as `[]` when it is empty; a day with `0`; 403 for one person is `hidden`; 403 for requests is `forbidden`; notes aren't in the answer unless asked for, also if the fake sends them; 101 holidays on two pages; an unknown state; 401 and 403 of our own for someone without an account and without the permission.
+- [x] **Step 2:** `go test ./internal/server -run TestBambooHRTimeOff`. Expected: FAIL, 404 for the routes.
+- [x] **Step 3:** The client, the reading, the routes, `api/own.json`; `npm run generate` in `api`.
+- [x] **Step 4:** `go test ./internal/server -run 'TestBambooHR|TestContract'`. Expected: PASS.
+- [x] **Step 5:** Commit `I3: Read time off and holidays from a BambooHR account`.
 
 ### Task 2: Balances from somewhere else
 

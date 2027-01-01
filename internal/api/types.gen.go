@@ -163,6 +163,129 @@ func (e AvailableActionMethod) Valid() bool {
 	}
 }
 
+// Defines values for BambooHRBalanceKind.
+const (
+	BambooHRBalanceKindAccruing      BambooHRBalanceKind = "accruing"
+	BambooHRBalanceKindDiscretionary BambooHRBalanceKind = "discretionary"
+	BambooHRBalanceKindManual        BambooHRBalanceKind = "manual"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRBalanceKind enum.
+func (e BambooHRBalanceKind) Valid() bool {
+	switch e {
+	case BambooHRBalanceKindAccruing:
+		return true
+	case BambooHRBalanceKindDiscretionary:
+		return true
+	case BambooHRBalanceKindManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BambooHRBalanceUnits.
+const (
+	BambooHRBalanceUnitsDays  BambooHRBalanceUnits = "days"
+	BambooHRBalanceUnitsHours BambooHRBalanceUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRBalanceUnits enum.
+func (e BambooHRBalanceUnits) Valid() bool {
+	switch e {
+	case BambooHRBalanceUnitsDays:
+		return true
+	case BambooHRBalanceUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BambooHRRequestState.
+const (
+	BambooHRRequestStateApproved   BambooHRRequestState = "approved"
+	BambooHRRequestStateCanceled   BambooHRRequestState = "canceled"
+	BambooHRRequestStateDenied     BambooHRRequestState = "denied"
+	BambooHRRequestStateRequested  BambooHRRequestState = "requested"
+	BambooHRRequestStateSuperceded BambooHRRequestState = "superceded"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRRequestState enum.
+func (e BambooHRRequestState) Valid() bool {
+	switch e {
+	case BambooHRRequestStateApproved:
+		return true
+	case BambooHRRequestStateCanceled:
+		return true
+	case BambooHRRequestStateDenied:
+		return true
+	case BambooHRRequestStateRequested:
+		return true
+	case BambooHRRequestStateSuperceded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BambooHRRequestUnits.
+const (
+	BambooHRRequestUnitsDays  BambooHRRequestUnits = "days"
+	BambooHRRequestUnitsHours BambooHRRequestUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRRequestUnits enum.
+func (e BambooHRRequestUnits) Valid() bool {
+	switch e {
+	case BambooHRRequestUnitsDays:
+		return true
+	case BambooHRRequestUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BambooHRTimeOffPolicyKind.
+const (
+	BambooHRTimeOffPolicyKindAccruing      BambooHRTimeOffPolicyKind = "accruing"
+	BambooHRTimeOffPolicyKindDiscretionary BambooHRTimeOffPolicyKind = "discretionary"
+	BambooHRTimeOffPolicyKindManual        BambooHRTimeOffPolicyKind = "manual"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRTimeOffPolicyKind enum.
+func (e BambooHRTimeOffPolicyKind) Valid() bool {
+	switch e {
+	case BambooHRTimeOffPolicyKindAccruing:
+		return true
+	case BambooHRTimeOffPolicyKindDiscretionary:
+		return true
+	case BambooHRTimeOffPolicyKindManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BambooHRTimeOffTypeUnits.
+const (
+	BambooHRTimeOffTypeUnitsDays  BambooHRTimeOffTypeUnits = "days"
+	BambooHRTimeOffTypeUnitsHours BambooHRTimeOffTypeUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRTimeOffTypeUnits enum.
+func (e BambooHRTimeOffTypeUnits) Valid() bool {
+	switch e {
+	case BambooHRTimeOffTypeUnitsDays:
+		return true
+	case BambooHRTimeOffTypeUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChangeRequestState.
 const (
 	ChangeRequestStateApproved  ChangeRequestState = "approved"
@@ -3504,6 +3627,30 @@ type AwaySettings struct {
 	Feeds bool `json:"feeds"`
 }
 
+// BambooHRAssigned defines model for BambooHRAssigned.
+type BambooHRAssigned struct {
+	Policy string `json:"policy"`
+	Type   string `json:"type"`
+}
+
+// BambooHRBalance defines model for BambooHRBalance.
+type BambooHRBalance struct {
+	// Amount With at most 4 decimals.
+	Amount string               `json:"amount"`
+	Kind   BambooHRBalanceKind  `json:"kind"`
+	Type   string               `json:"type"`
+	Units  BambooHRBalanceUnits `json:"units"`
+
+	// Used Since the year began.
+	Used string `json:"used"`
+}
+
+// BambooHRBalanceKind defines model for BambooHRBalance.Kind.
+type BambooHRBalanceKind string
+
+// BambooHRBalanceUnits defines model for BambooHRBalance.Units.
+type BambooHRBalanceUnits string
+
 // BambooHRField defines model for BambooHRField.
 type BambooHRField struct {
 	// Key BambooHR's id.
@@ -3528,6 +3675,32 @@ type BambooHRField struct {
 	Type string `json:"type"`
 }
 
+// BambooHRHoliday defines model for BambooHRHoliday.
+type BambooHRHoliday struct {
+	Audience struct {
+		Additional []string `json:"additional"`
+		Exempt     []string `json:"exempt"`
+		Lists      []string `json:"lists"`
+		Mode       string   `json:"mode"`
+		Specific   []string `json:"specific"`
+	} `json:"audience"`
+	Countries []string `json:"countries"`
+	End       *string  `json:"end"`
+	Id        string   `json:"id"`
+	Name      string   `json:"name"`
+	Pay       *struct {
+		Hours      *string `json:"hours"`
+		Mode       string  `json:"mode"`
+		Multiplier *string `json:"multiplier"`
+		Statuses   []struct {
+			Hours  string `json:"hours"`
+			Status string `json:"status"`
+		} `json:"statuses"`
+	} `json:"pay"`
+	Public bool   `json:"public"`
+	Start  string `json:"start"`
+}
+
 // BambooHRPerson defines model for BambooHRPerson.
 type BambooHRPerson struct {
 	// Held What BambooHR says it kept back from this key.
@@ -3548,6 +3721,36 @@ type BambooHRPersonValues1 = []string
 type BambooHRPerson_Values_AdditionalProperties struct {
 	union json.RawMessage
 }
+
+// BambooHRRequest defines model for BambooHRRequest.
+type BambooHRRequest struct {
+	Amount string `json:"amount"`
+
+	// Answer The manager's. Empty if notes weren't asked for.
+	Answer  string `json:"answer"`
+	Created string `json:"created"`
+	Days    []struct {
+		Amount string `json:"amount"`
+		Day    string `json:"day"`
+	} `json:"days"`
+	End string `json:"end"`
+	Id  string `json:"id"`
+
+	// Note The employee's. Empty if notes weren't asked for.
+	Note     string               `json:"note"`
+	Person   string               `json:"person"`
+	Start    string               `json:"start"`
+	State    BambooHRRequestState `json:"state"`
+	Type     string               `json:"type"`
+	TypeName string               `json:"typeName"`
+	Units    BambooHRRequestUnits `json:"units"`
+}
+
+// BambooHRRequestState defines model for BambooHRRequest.State.
+type BambooHRRequestState string
+
+// BambooHRRequestUnits defines model for BambooHRRequest.Units.
+type BambooHRRequestUnits string
 
 // BambooHRRow defines model for BambooHRRow.
 type BambooHRRow struct {
@@ -3579,6 +3782,29 @@ type BambooHRTable struct {
 	Name  string `json:"name"`
 	Never bool   `json:"never"`
 }
+
+// BambooHRTimeOffPolicy defines model for BambooHRTimeOffPolicy.
+type BambooHRTimeOffPolicy struct {
+	Id   string                    `json:"id"`
+	Kind BambooHRTimeOffPolicyKind `json:"kind"`
+	Name string                    `json:"name"`
+
+	// Type The id of its category.
+	Type string `json:"type"`
+}
+
+// BambooHRTimeOffPolicyKind defines model for BambooHRTimeOffPolicy.Kind.
+type BambooHRTimeOffPolicyKind string
+
+// BambooHRTimeOffType defines model for BambooHRTimeOffType.
+type BambooHRTimeOffType struct {
+	Id    string                   `json:"id"`
+	Name  string                   `json:"name"`
+	Units BambooHRTimeOffTypeUnits `json:"units"`
+}
+
+// BambooHRTimeOffTypeUnits defines model for BambooHRTimeOffType.Units.
+type BambooHRTimeOffTypeUnits string
 
 // CareersSettings defines model for CareersSettings.
 type CareersSettings struct {
@@ -6365,6 +6591,16 @@ type ImportBamboohrAccountMultipartBody struct {
 	Snapshot AccountSnapshot `json:"snapshot"`
 }
 
+// ReadBamboohrHolidaysJSONBody defines body for ReadBamboohrHolidays for application/json ContentType.
+type ReadBamboohrHolidaysJSONBody struct {
+	// Key An API key of the account. It is used for this request and not kept.
+	Key  string `json:"key"`
+	Page int    `json:"page"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
 // ReadBamboohrLayoutJSONBody defines body for ReadBamboohrLayout for application/json ContentType.
 type ReadBamboohrLayoutJSONBody struct {
 	// Key An API key of the account. It is used for this request and not kept.
@@ -6435,6 +6671,41 @@ type ReadBamboohrTableJSONBody struct {
 	// Site The name of the account, or its address.
 	Site  string `json:"site"`
 	Table string `json:"table"`
+}
+
+// ReadBamboohrTimeOffJSONBody defines body for ReadBamboohrTimeOff for application/json ContentType.
+type ReadBamboohrTimeOffJSONBody struct {
+	// Key An API key of the account. It is used for this request and not kept.
+	Key string `json:"key"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// ReadBamboohrBalancesJSONBody defines body for ReadBamboohrBalances for application/json ContentType.
+type ReadBamboohrBalancesJSONBody struct {
+	// Day The day at whose end the balances count.
+	Day string `json:"day"`
+
+	// Key An API key of the account. It is used for this request and not kept.
+	Key    string `json:"key"`
+	Person string `json:"person"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// ReadBamboohrRequestsJSONBody defines body for ReadBamboohrRequests for application/json ContentType.
+type ReadBamboohrRequestsJSONBody struct {
+	// Key An API key of the account. It is used for this request and not kept.
+	Key string `json:"key"`
+
+	// Notes Whether to read the notes too.
+	Notes *bool `json:"notes,omitempty"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+	Year int    `json:"year"`
 }
 
 // ReadImportColumnsMultipartBody defines body for ReadImportColumns for multipart/form-data ContentType.
@@ -7233,6 +7504,9 @@ type ImportPeopleMultipartRequestBody ImportPeopleMultipartBody
 // ImportBamboohrAccountMultipartRequestBody defines body for ImportBamboohrAccount for multipart/form-data ContentType.
 type ImportBamboohrAccountMultipartRequestBody ImportBamboohrAccountMultipartBody
 
+// ReadBamboohrHolidaysJSONRequestBody defines body for ReadBamboohrHolidays for application/json ContentType.
+type ReadBamboohrHolidaysJSONRequestBody ReadBamboohrHolidaysJSONBody
+
 // ReadBamboohrLayoutJSONRequestBody defines body for ReadBamboohrLayout for application/json ContentType.
 type ReadBamboohrLayoutJSONRequestBody ReadBamboohrLayoutJSONBody
 
@@ -7250,6 +7524,15 @@ type ReportBamboohrAccountMultipartRequestBody ReportBamboohrAccountMultipartBod
 
 // ReadBamboohrTableJSONRequestBody defines body for ReadBamboohrTable for application/json ContentType.
 type ReadBamboohrTableJSONRequestBody ReadBamboohrTableJSONBody
+
+// ReadBamboohrTimeOffJSONRequestBody defines body for ReadBamboohrTimeOff for application/json ContentType.
+type ReadBamboohrTimeOffJSONRequestBody ReadBamboohrTimeOffJSONBody
+
+// ReadBamboohrBalancesJSONRequestBody defines body for ReadBamboohrBalances for application/json ContentType.
+type ReadBamboohrBalancesJSONRequestBody ReadBamboohrBalancesJSONBody
+
+// ReadBamboohrRequestsJSONRequestBody defines body for ReadBamboohrRequests for application/json ContentType.
+type ReadBamboohrRequestsJSONRequestBody ReadBamboohrRequestsJSONBody
 
 // ReadImportColumnsMultipartRequestBody defines body for ReadImportColumns for multipart/form-data ContentType.
 type ReadImportColumnsMultipartRequestBody ReadImportColumnsMultipartBody

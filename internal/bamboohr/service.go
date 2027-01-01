@@ -4,14 +4,15 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
-// Service answers the page while it reads an account. Each request is one to BambooHR, except
-// for the first, which takes three.
+// Service answers the page while it reads an account. Each request is at most three to BambooHR.
 type Service struct {
 	Client Client
 }
@@ -22,6 +23,10 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/people", as(s.people))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/table", as(s.table))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/person", as(s.person))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off", as(s.timeOff))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/person", as(s.timeOffOf))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/requests", as(s.requests))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/holidays", as(s.holidays))
 }
 
 type request struct {
@@ -33,6 +38,11 @@ type request struct {
 	Table   string   `json:"table"`
 	Columns []string `json:"columns"`
 	Person  string   `json:"person"`
+	// Day, Year, Notes and Page are for time off and holidays.
+	Day   string `json:"day"`
+	Year  int    `json:"year"`
+	Notes bool   `json:"notes"`
+	Page  int    `json:"page"`
 }
 
 var (
@@ -140,5 +150,69 @@ func (s *Service) person(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, map[string]any{"values": values, "hidden": hidden})
+	return nil
+}
+
+func (s *Service) timeOff(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	in, err := read(w, r, v)
+	if err != nil {
+		return err
+	}
+	types, policies, err := s.Client.timeOff(r.Context(), in.Site, in.Key)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"site": in.Site, "types": types, "policies": policies})
+	return nil
+}
+
+func (s *Service) timeOffOf(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	in, err := read(w, r, v)
+	if err != nil {
+		return err
+	}
+	if !personPattern.MatchString(in.Person) {
+		return httpapi.Invalid(map[string]string{"person": "It must be BambooHR's id."})
+	}
+	if !fields.ValidDate(in.Day) {
+		return httpapi.Invalid(map[string]string{"day": "It must be a date such as 2026-12-31."})
+	}
+	balances, policies, hidden, err := s.Client.timeOffOf(r.Context(), in.Site, in.Key, in.Person, in.Day)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"balances": balances, "policies": policies, "hidden": hidden})
+	return nil
+}
+
+func (s *Service) requests(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	in, err := read(w, r, v)
+	if err != nil {
+		return err
+	}
+	if in.Year < 1950 || in.Year > time.Now().Year()+5 {
+		return httpapi.Invalid(map[string]string{"year": "It must be a year from 1950 to the next five."})
+	}
+	all, err := s.Client.requests(r.Context(), in.Site, in.Key, in.Year, in.Notes)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"requests": all})
+	return nil
+}
+
+func (s *Service) holidays(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	in, err := read(w, r, v)
+	if err != nil {
+		return err
+	}
+	if in.Page < 1 || in.Page > 1000 {
+		return httpapi.Invalid(map[string]string{"page": "It must be a number from 1."})
+	}
+	all, pages, err := s.Client.holidays(r.Context(), in.Site, in.Key, in.Page)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"holidays": all, "pages": pages})
 	return nil
 }
