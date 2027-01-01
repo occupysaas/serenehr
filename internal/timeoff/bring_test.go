@@ -334,4 +334,44 @@ func TestBring(t *testing.T) {
 		// If the balance isn't matched, what it had already comes back today.
 		again(denied, "", "", "11", "0", append(days("1", "2026-03-13"), days("0.5", "2026-03-20", "2026-03-24")...), true)
 	})
+
+	t.Run("changed without a match", func(t *testing.T) {
+		t.Parallel()
+		h := start(t)
+		id := bring(h, Brought{State: approved, Days: days("1", "2026-03-12", "2026-03-13")})
+		h.move(0, "", "10")
+		for _, test := range []struct {
+			days             []Cost
+			now, later, used string
+		}{
+			{append(days("1", "2026-03-12"), days("0.5", "2026-03-13")...), "10.5", "10.5", "1.5"},
+			{append(days("1", "2026-03-12"), days("0.5", "2026-03-20")...), "11", "10.5", "1.5"},
+			{days("2", "2026-03-12"), "10", "10", "2"},
+		} {
+			h.do(func(ctx context.Context, tx pgx.Tx) error {
+				_, err := h.Rebring(ctx, tx, id, &Brought{Employee: h.person, Type: h.kind, State: approved, Start: test.days[0].Day, End: test.days[len(test.days)-1].Day, Days: test.days}, "", h.user)
+				return err
+			})
+			all, err := h.Balances(t.Context(), h.person, "2026-03-15")
+			if err != nil || all[0].Amount.String() != test.now {
+				t.Errorf("%v: today it is %v, want %s (%v)", test.days, all, test.now, err)
+			}
+			h.has("2026-03-31", test.later, test.used)
+		}
+	})
+}
+
+func TestNext(t *testing.T) {
+	t.Parallel()
+	h := newHouse(t, "2027-03-01", "2020-01-01")
+	h.do(func(ctx context.Context, tx pgx.Tx) error {
+		if err := h.GiveFrom(ctx, tx, h.person, h.policy(each("year", "24")), "2028-01-01"); err != nil {
+			return err
+		}
+		next, err := h.Next(ctx, tx, h.person, h.kind, "2028-01-01")
+		if err != nil || next == nil || next.Day != "2028-12-31" {
+			t.Errorf("the first is %+v, %v", next, err)
+		}
+		return nil
+	})
 }

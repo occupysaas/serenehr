@@ -148,7 +148,7 @@ func (s *Service) Taken(ctx context.Context, tx pgx.Tx, b *Brought, id int64, co
 	if err := tx.QueryRow(ctx, "SELECT units FROM time_off_types WHERE id = $1", b.Type).Scan(&p.Units); err != nil {
 		return "", err
 	}
-	if p.Days, err = calendar.Days(ctx, s.DB, b.Employee, p.Costs[0].Day, p.Last, s.today()); err != nil {
+	if p.Days, err = calendar.Days(ctx, tx, b.Employee, p.Costs[0].Day, p.Last, s.today()); err != nil {
 		return "", err
 	}
 	for i := range p.Days {
@@ -159,9 +159,10 @@ func (s *Service) Taken(ctx context.Context, tx pgx.Tx, b *Brought, id int64, co
 	return s.takenDay(ctx, tx, p)
 }
 
-// Next is the first time that somebody will earn in a category within a year, or nil.
-func (s *Service) Next(ctx context.Context, tx pgx.Tx, employee, kind int64) (*Entry, error) {
-	all, err := s.ahead(ctx, tx, employee, kind, dayOf(s.today()).addMonths(12).String())
+// Next is the first time that somebody will earn in a category within a year, or nil. The year
+// begins on the day from, if that is later than today.
+func (s *Service) Next(ctx context.Context, tx pgx.Tx, employee, kind int64, from string) (*Entry, error) {
+	all, err := s.ahead(ctx, tx, employee, kind, dayOf(max(s.today(), from)).addMonths(12).String())
 	if err != nil {
 		return nil, err
 	}
@@ -179,6 +180,8 @@ type Brought struct {
 	Created        string // the day, or empty
 	Note, Answer   string
 	Days           []Cost
+	// NoBalance says that there was none that could have taken the days.
+	NoBalance bool
 }
 
 // Bring adds a request. Its days until covered were taken from the balance there, so nothing takes
@@ -194,7 +197,10 @@ func (s *Service) Bring(ctx context.Context, tx pgx.Tx, b *Brought, covered, use
 		b.Employee, b.Type, b.State, b.Start, b.End, b.Note, b.Answer, user, created).Scan(&id); err != nil {
 		return 0, err
 	}
-	if err := s.setDays(ctx, tx, id, b.Days, func(day Cost) bool { return b.State == approved && day.Day <= covered }); err != nil {
+	if err := s.setDays(ctx, tx, id, b.Days, func(day Cost) cover {
+		had := b.State == approved && day.Day <= covered
+		return cover{had, had && !b.NoBalance}
+	}); err != nil {
 		return 0, err
 	}
 	if b.State != approved {
@@ -206,20 +212,42 @@ func (s *Service) Bring(ctx context.Context, tx pgx.Tx, b *Brought, covered, use
 	return id, s.settleFor(ctx, tx, id)
 }
 
-func (s *Service) setDays(ctx context.Context, tx pgx.Tx, id int64, all []Cost, covered func(Cost) bool) error {
-	days, amounts, had := []string{}, []string{}, []bool{}
+// cover says whether a balance from somewhere else has a day already, and whether the day comes back.
+type cover struct{ had, back bool }
+
+func (s *Service) setDays(ctx context.Context, tx pgx.Tx, id int64, all []Cost, covered func(Cost) cover) error {
+	days, amounts, had, back := []string{}, []string{}, []bool{}, []bool{}
 	for _, day := range all {
-		days, amounts, had = append(days, day.Day), append(amounts, day.Amount.String()), append(had, covered(day))
+		c := covered(day)
+		days, amounts, had, back = append(days, day.Day), append(amounts, day.Amount.String()), append(had, c.had), append(back, c.back)
 	}
 	_, err := tx.Exec(ctx, `WITH gone AS (DELETE FROM time_off_request_days WHERE request_id = $1 AND NOT day = ANY($2::text[]::date[]))
-		INSERT INTO time_off_request_days (request_id, day, amount, covered) SELECT $1, d::date, a::numeric, c FROM unnest($2::text[], $3::text[], $4::bool[]) x(d, a, c)
-		ON CONFLICT (request_id, day) DO UPDATE SET amount = excluded.amount, covered = excluded.covered`, id, days, amounts, had)
+		INSERT INTO time_off_request_days (request_id, day, amount, covered, comes_back) SELECT $1, d::date, a::numeric, c, b FROM unnest($2::text[], $3::text[], $4::bool[], $5::bool[]) x(d, a, c, b)
+		ON CONFLICT (request_id, day) DO UPDATE SET amount = excluded.amount, covered = excluded.covered, comes_back = excluded.comes_back`, id, days, amounts, had, back)
 	return err
+}
+
+// with are the note and the answer that a request has after it became b. Without the notes there,
+// those of here stay. So does what was written here.
+func (q *Request) with(b *Brought) (note, answer string) {
+	keeps := func(ours, theirs string) string {
+		if theirs == "" || ours != "" && !q.Imported {
+			return ours
+		}
+		return theirs
+	}
+	return keeps(q.Note, b.Note), keeps(q.Answer, b.Answer)
+}
+
+// Same says whether Rebring would change nothing.
+func (q *Request) Same(b *Brought) bool {
+	note, answer := q.with(b)
+	return q.Type == b.Type && q.State == b.State && q.Start == b.Start && q.End == b.End && q.Note == note && q.Answer == answer && slices.Equal(q.Days, b.Days)
 }
 
 // Rebring makes a request the same as it is somewhere else now. What it took here comes back once,
 // and a day that stays as it was isn't touched. If covered is empty, the balance isn't matched
-// afterwards, so what that had taken comes back too if the request ended.
+// afterwards, so what that had taken comes back too if the request ended, or if the day changed.
 func (s *Service) Rebring(ctx context.Context, tx pgx.Tx, id int64, b *Brought, covered, user string) (changed bool, err error) {
 	all, err := loadRequests(ctx, tx, "WHERE q.id = $1 AND q.employee_id = $2", id, b.Employee)
 	if err != nil {
@@ -229,48 +257,49 @@ func (s *Service) Rebring(ctx context.Context, tx pgx.Tx, id int64, b *Brought, 
 		return false, errors.New("the request to change isn't there")
 	}
 	old := all[0]
-	// Without the notes there, those of here stay. So does what was written here.
-	keeps := func(ours, theirs string) string {
-		if theirs == "" || ours != "" && !old.Imported {
-			return ours
-		}
-		return theirs
-	}
-	note, answer := keeps(old.Note, b.Note), keeps(old.Answer, b.Answer)
-	if old.Type == b.Type && old.State == b.State && old.Start == b.Start && old.End == b.End && old.Note == note && old.Answer == answer && slices.Equal(old.Days, b.Days) {
+	if old.Same(b) {
 		return false, nil
 	}
+	note, answer := old.with(b)
 	if old.State == approved && b.State != approved && covered == "" {
 		if err := s.giveBack(ctx, tx, id, user); err != nil {
 			return false, err
 		}
 	}
-	was := map[string]bool{}
-	rows, err := tx.Query(ctx, "SELECT day::text FROM time_off_request_days WHERE request_id = $1 AND covered", id)
-	if err != nil {
-		return false, err
-	}
-	had, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return false, err
-	}
-	for _, day := range had {
-		was[day] = old.State == approved && old.Type == b.Type
-	}
+	stays := old.State == approved && b.State == approved && old.Type == b.Type
+	was := map[string]cover{}
 	before := map[string]Amount{}
-	for _, day := range old.Days {
-		if old.State == approved && old.Type == b.Type {
+	if stays {
+		rows, err := tx.Query(ctx, "SELECT day::text, comes_back FROM time_off_request_days WHERE request_id = $1 AND covered", id)
+		if err != nil {
+			return false, err
+		}
+		var day string
+		var back bool
+		if _, err := pgx.ForEachRow(rows, []any{&day, &back}, func() error {
+			was[day] = cover{true, back}
+			return nil
+		}); err != nil {
+			return false, err
+		}
+		for _, day := range old.Days {
 			before[day.Day] = day.Amount
 		}
 	}
-	coveredNow := func(day Cost) bool {
-		switch {
-		case b.State != approved:
-			return false
-		case before[day.Day] == day.Amount:
-			return was[day.Day]
+	// Without a match, a day that changed comes back today and is taken like any other.
+	var returned Amount
+	for day, c := range was {
+		if covered == "" && c.back && !slices.Contains(b.Days, Cost{day, before[day]}) {
+			returned += before[day]
+			delete(was, day)
 		}
-		return was[day.Day] || day.Day <= covered
+	}
+	coveredNow := func(day Cost) cover {
+		if c, had := was[day.Day]; had || b.State != approved || before[day.Day] == day.Amount {
+			return c
+		}
+		had := day.Day <= covered
+		return cover{had, had && !b.NoBalance}
 	}
 	if _, err := tx.Exec(ctx, "UPDATE time_off_requests SET type_id = $2, state = $3, starts = $4::text::date, ends = $5::text::date, note = $6, answer = $7, changed_by = $8, changed_at = now() WHERE id = $1",
 		id, b.Type, b.State, b.Start, b.End, note, answer, user); err != nil {
@@ -278,6 +307,12 @@ func (s *Service) Rebring(ctx context.Context, tx pgx.Tx, id int64, b *Brought, 
 	}
 	if err := s.setDays(ctx, tx, id, b.Days, coveredNow); err != nil {
 		return false, err
+	}
+	if returned != 0 {
+		if _, err := tx.Exec(ctx, "INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount, created_by, request_id) VALUES ($1, $2, $3::text::date, 'returned', $4::text::numeric, $5, $6)",
+			b.Employee, old.Type, s.today(), returned.String(), user, id); err != nil {
+			return false, err
+		}
 	}
 	// The difference between what its entries take and what they should.
 	if _, err := tx.Exec(ctx, `INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount, created_by, request_id)

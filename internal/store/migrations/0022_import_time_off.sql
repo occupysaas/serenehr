@@ -14,7 +14,11 @@ CREATE TRIGGER log_change AFTER INSERT ON time_off_entries FOR EACH ROW WHEN (NE
 
 ALTER TABLE time_off_requests ADD COLUMN imported boolean NOT NULL DEFAULT false;
 -- Whether an opening balance had taken the day already, so that no entry takes it.
-ALTER TABLE time_off_request_days ADD COLUMN covered boolean NOT NULL DEFAULT false;
+-- It comes back when the request ends, unless there was no balance that could have taken it.
+ALTER TABLE time_off_request_days
+    ADD COLUMN covered boolean NOT NULL DEFAULT false,
+    ADD COLUMN comes_back boolean NOT NULL DEFAULT false,
+    ADD CHECK (covered OR NOT comes_back);
 
 ALTER TABLE imported_ids
     DROP CONSTRAINT imported_ids_kind_check,

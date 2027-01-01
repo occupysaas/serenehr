@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/bamboohr"
 	"github.com/occupysaas/serenehr/internal/bamboohr/bamboohrtest"
 	"github.com/occupysaas/serenehr/internal/imports"
@@ -96,7 +99,7 @@ func TestAwayParts(t *testing.T) {
 	s, ada, _ := newAccount(t, resting())
 	s.hire(ada, "Lena", "Koch", `,"hireDate":"2001-05-01"`)
 	parts := ada.want(200, "GET", readPath+"/parts?site=acme", "")
-	equal(t, "before", plainJSON(parts.body), `{"can":{"files":true,"holidays":true,"newTypes":true,"timeOff":true},"from":2026,"last":{"files":null,"people":null,"timeOff":null},"people":[]}`)
+	equal(t, "before", plainJSON(parts.body), `{"can":{"files":true,"holidays":true,"newTypes":true,"timeOff":true},"from":2026,"last":{"files":null,"people":null,"timeOff":null},"people":[],"today":"2026-06-15"}`)
 	s, ada, _ = movedIn(t, resting())
 	parts = ada.want(200, "GET", readPath+"/parts?site=https://acme.bamboohr.com", "")
 	equal(t, "after", fmt.Sprint(parts.at("people"), parts.at("from"), parts.at("last", "people") != nil), "[11 12 13] 2019 true")
@@ -149,11 +152,12 @@ func TestAwayReport(t *testing.T) {
 	s.addUser("rosa@example.com", "Rosa Diaz", false)
 	s.role(ada, "Movers", s.number(ada, "rosa@example.com"), `"employees.add"`, `{"scope":"everyone","field":"timeOff","level":"edit"}`)
 	rosa := s.signIn("rosa@example.com")
-	read := readAway(rosa, "2026-06-15")
+	read := readAway(ada, "2026-06-15")
 	account(rosa, 403, "/time-off/report", read, nil)
 	read.Read.Holidays, read.Holidays = false, []bamboohr.Holiday{}
 	r = account(rosa, 200, "/time-off/report", read, nil)
 	equal(t, "nothing new for Rosa", plainJSON([]any{r.at("suggested", "types"), r.at("ours", "canAdd")}), `[{"78":"`+vacation+`","79":"`+ill+`","80":"","81":""},false]`)
+	equal(t, "a name that Rosa may not see", fmt.Sprint(r.at("hidden")), "[#12]")
 	s.role(ada, "Hands", s.number(ada, "mei@example.com"), `"employees.add","holidays.manage"`, "")
 	mei := s.signIn("mei@example.com")
 	account(mei, 403, "/time-off/report", read, nil)
@@ -572,4 +576,120 @@ func TestAwayAccess(t *testing.T) {
 	with.Types["79"], with.Types["80"] = "", ""
 	account(m.signIn("mover@example.com"), 200, "/time-off/preview", &timeOff, with)
 	account(m.anonymous(), 401, "/time-off/preview", read, with)
+}
+
+// Reading asks for the same rights as importing, although the key is the person's own.
+func TestAwayReading(t *testing.T) {
+	t.Parallel()
+	s, ada, _ := movedIn(t, resting())
+	routes := map[string]object{"time-off/layout": nil, "time-off/person": {"person": "11", "day": "2026-06-15"}, "time-off/requests": {"year": 2026, "notes": true}, "holidays": {"page": 1}}
+	for i, one := range []struct {
+		permissions, access string
+		may                 string
+	}{
+		{`"employees.add"`, "", ""},
+		{`"employees.add"`, `{"scope":"everyone","field":"timeOff","level":"view"}`, ""},
+		{`"employees.add"`, `{"scope":"everyone","field":"timeOff","level":"edit"}`, "time-off/layout time-off/person time-off/requests"},
+		{`"employees.add","holidays.manage"`, "", "time-off/layout holidays"},
+	} {
+		email := fmt.Sprintf("reader%d@example.com", i)
+		s.addUser(email, "Somebody Else", false)
+		s.role(ada, "Role "+email, s.number(ada, email), one.permissions, one.access)
+		c := s.signIn(email)
+		for route, with := range routes {
+			want := 403
+			if slices.Contains(strings.Fields(one.may), route) {
+				want = 200
+			}
+			ask(c, want, route, with)
+		}
+	}
+}
+
+func TestAwayOtherCategory(t *testing.T) {
+	t.Parallel()
+	fake := resting()
+	fake.Requests = append(fake.Requests, leave("920", "11", 78, "approved", "days", "2026-08-03", "1"))
+	m := newMoving(t, fake)
+	m.bring(nil)
+	before := m.has(m.noor, "2026-08-31")
+	// It is another category now, and the balance of the earlier one doesn't come.
+	fake.Requests[len(fake.Requests)-1] = leave("920", "11", 80, "approved", "days", "2026-08-03", "1")
+	vacation := fake.Balances["11"]
+	fake.Balances["11"] = vacation[1:]
+	gaps := func(c *imports.AwayChoices) { c.Gaps = true }
+	equal(t, "without the balance", m.bring(gaps), lines("Noor Haddad", "  Vacation !noBalance", "  - Parental 2026-08-03 approved !otherCategory"))
+	equal(t, "it stays", m.has(m.noor, "2026-08-31"), before)
+	fake.Balances["11"] = vacation
+	equal(t, "the category isn't copied", m.bring(func(c *imports.AwayChoices) { c.Types["78"] = "" }), lines("Noor Haddad", "  - Parental 2026-08-03 approved !otherCategory"))
+	equal(t, "it stays again", m.has(m.noor, "2026-08-31"), before)
+	equal(t, "with both", m.bring(nil), lines("Noor Haddad", "  - Parental 2026-08-03 approved changed"))
+	equal(t, "it moved", m.text("SELECT t.name FROM time_off_requests q JOIN time_off_types t ON t.id = q.type_id WHERE q.starts = '2026-08-03'"), "Parental")
+}
+
+func TestAwayWithoutPolicy(t *testing.T) {
+	t.Parallel()
+	fake := resting()
+	fake.Requests = append(fake.Requests, leave("921", "13", 78, "denied", "days", "2026-08-03", "1"))
+	m := newMoving(t, fake)
+	const types = "/api/serenehr/1/time-off/types"
+	byHand := m.ada.want(201, "POST", types+"/"+m.vacation+"/policies", `{"name":"By hand","kind":"manual"}`).at("id").(string)
+	m.ada.want(200, "PUT", "/api/v1_1/employees/"+m.pia+"/time_off/policies", `[{"timeOffPolicyId":`+byHand+`}]`)
+	m.ada.want(201, "PUT", "/api/v1/employees/"+m.pia+"/time_off/balance_adjustment", `{"date":"2026-06-01","timeOffTypeId":`+m.vacation+`,"amount":10,"note":""}`)
+	m.bring(nil)
+	equal(t, "Pia", m.has(m.pia, "2026-06-15"), "Vacation 10.0000 0.0000")
+	// No balance had taken what came as a record, so nothing comes back.
+	m.ada.want(200, "PUT", statusPath(m.text("SELECT id::text FROM time_off_requests WHERE starts = '2022-03-01'")), `{"status":"canceled"}`)
+	equal(t, "after canceling", m.has(m.pia, "2026-06-15"), "Vacation 10.0000 0.0000")
+	fake.Requests[5]["status"] = object{"status": "canceled"}
+	fake.Requests[6]["status"] = object{"status": "approved"}
+	equal(t, "approved without a policy", m.bring(nil), lines("Pia Holm", "  - Vacation 2026-08-03 approved !noPolicy"))
+	equal(t, "nothing is taken", m.has(m.pia, "2026-08-31"), "Vacation 10.0000 0.0000")
+}
+
+func TestAwayUnknown(t *testing.T) {
+	t.Parallel()
+	fake := resting()
+	// A category that isn't in the list, and policies that BambooHR doesn't name.
+	fake.Assigned = nil
+	fake.Balances = map[string][]object{
+		"11": {balance(80, "days", "0", "0", "discretionary"), balance(90, "days", "12", "0", "manual")},
+		"13": {balance(80, "days", "15", "0", "manual"), balance(91, "days", "0", "0", "manual")},
+	}
+	fake.Requests = nil
+	_, ada, _ := movedIn(t, fake)
+	r := account(ada, 200, "/time-off/report", readAway(ada, "2026-06-15"), nil)
+	equal(t, "the category", plainJSON(r.at("types").([]any)[3:]), `[{"deleted":true,"id":"90","name":"","units":"days"}]`)
+	equal(t, "two policies", plainJSON([]any{r.at("suggested", "policies", "t80"), r.at("suggested", "policies", "t80-discretionary"), r.at("suggested", "policies", "t90")}), `[{"earning":"","to":"new"},{"earning":"","to":"new"},{"earning":"","to":"new"}]`)
+}
+
+// An import works when everything else holds the other connections, or it would wait for itself.
+func TestAwayOneConnection(t *testing.T) {
+	t.Parallel()
+	fake := resting()
+	fake.Requests = append(fake.Requests, leave("922", "11", 78, "approved", "days", "2026-08-03", "0.5"), leave("923", "11", 78, "approved", "days", "2026-08-03", "0.5"))
+	m := newMoving(t, fake)
+	var held []*pgxpool.Conn
+	for range m.db.Config().MaxConns - 1 {
+		c, err := m.db.Acquire(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		held = append(held, c)
+	}
+	var once sync.Once
+	release := func() {
+		once.Do(func() {
+			for _, c := range held {
+				c.Release()
+			}
+		})
+	}
+	defer release()
+	stuck := time.AfterFunc(20*time.Second, func() {
+		t.Error("it waits for another connection")
+		release()
+	})
+	defer stuck.Stop()
+	m.bring(nil)
 }

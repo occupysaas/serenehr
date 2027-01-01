@@ -153,7 +153,18 @@ func (s *Service) person(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	return nil
 }
 
+// Time off and holidays are only read by those who may import them.
+var (
+	errTimeOff  = httpapi.Fail(http.StatusForbidden, "You don't have permission to change the time off of everyone.")
+	errHolidays = httpapi.Fail(http.StatusForbidden, "You don't have permission to change holidays.")
+)
+
+func changesTimeOff(v *access.Viewer) bool { return v.Field(0, fields.TimeOff) == access.Edit }
+
 func (s *Service) timeOff(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	if !changesTimeOff(v) && !v.May(access.ManageHolidays) {
+		return errTimeOff
+	}
 	in, err := read(w, r, v)
 	if err != nil {
 		return err
@@ -167,6 +178,9 @@ func (s *Service) timeOff(w http.ResponseWriter, r *http.Request, v *access.View
 }
 
 func (s *Service) timeOffOf(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	if !changesTimeOff(v) {
+		return errTimeOff
+	}
 	in, err := read(w, r, v)
 	if err != nil {
 		return err
@@ -186,6 +200,9 @@ func (s *Service) timeOffOf(w http.ResponseWriter, r *http.Request, v *access.Vi
 }
 
 func (s *Service) requests(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	if !changesTimeOff(v) {
+		return errTimeOff
+	}
 	in, err := read(w, r, v)
 	if err != nil {
 		return err
@@ -202,6 +219,9 @@ func (s *Service) requests(w http.ResponseWriter, r *http.Request, v *access.Vie
 }
 
 func (s *Service) holidays(w http.ResponseWriter, r *http.Request, v *access.Viewer) error {
+	if !v.May(access.ManageHolidays) {
+		return errHolidays
+	}
 	in, err := read(w, r, v)
 	if err != nil {
 		return err

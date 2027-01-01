@@ -102,7 +102,7 @@ func (h *Holiday) on(day string) bool { return h.Start <= day && day <= h.Last()
 const columns = "id, name, starts::text, ends::text, public, countries, audience, pay, NULL::text, created_at, updated_at, deleted_at"
 
 // load finds the holidays that have a day from first to last, in order.
-func load(ctx context.Context, db *pgxpool.Pool, first, last string) ([]Holiday, error) {
+func load(ctx context.Context, db DB, first, last string) ([]Holiday, error) {
 	rows, err := db.Query(ctx, "SELECT "+columns+" FROM holidays WHERE deleted_at IS NULL AND starts <= $2::text::date AND coalesce(ends, starts) >= $1::text::date ORDER BY starts, id", first, last)
 	if err != nil {
 		return nil, err

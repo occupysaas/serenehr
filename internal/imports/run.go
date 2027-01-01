@@ -263,7 +263,7 @@ func (s *Service) inTransaction(ctx context.Context, r *running) (*Result, error
 		r.v.User.ID, r.result.Added, r.result.Changed, r.result.Same, r.result.LeftOut, matched, source); err != nil {
 		return nil, err
 	}
-	if err := r.opened.Save(ctx, s.DB, r.v); err != nil {
+	if err := r.opened.Save(ctx, tx, r.v); err != nil {
 		return nil, err
 	}
 	return &r.result, tx.Commit(ctx)

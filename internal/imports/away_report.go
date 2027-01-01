@@ -281,7 +281,7 @@ func (s *Service) reportAway(w http.ResponseWriter, r *http.Request, v *access.V
 	if err != nil {
 		return err
 	}
-	here, err := loadThem(r.Context(), s.DB, known)
+	here, err := loadThem(r.Context(), s.DB, v, known)
 	if err != nil {
 		return err
 	}

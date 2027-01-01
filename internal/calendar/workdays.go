@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
@@ -50,7 +49,13 @@ type person struct {
 	weeks    []from[fields.Hours]
 }
 
-func loadPerson(ctx context.Context, db *pgxpool.Pool, id int64) (*person, error) {
+// DB is a pool, or the transaction of somebody who reads in between.
+type DB interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func loadPerson(ctx context.Context, db DB, id int64) (*person, error) {
 	all, err := loadPeople(ctx, db, []int64{id})
 	if err != nil {
 		return nil, err
@@ -61,7 +66,7 @@ func loadPerson(ctx context.Context, db *pgxpool.Pool, id int64) (*person, error
 	return all[id], nil
 }
 
-func loadPeople(ctx context.Context, db *pgxpool.Pool, ids []int64) (map[int64]*person, error) {
+func loadPeople(ctx context.Context, db DB, ids []int64) (map[int64]*person, error) {
 	all := map[int64]*person{}
 	rows, err := db.Query(ctx, "SELECT id, coalesce(country, '') FROM employees WHERE id = ANY($1)", ids)
 	if err != nil {
@@ -114,7 +119,7 @@ func loadPeople(ctx context.Context, db *pgxpool.Pool, ids []int64) (map[int64]*
 }
 
 // CompanyWeek is how long people work who have no week of their own.
-func CompanyWeek(ctx context.Context, db *pgxpool.Pool) (fields.Hours, error) {
+func CompanyWeek(ctx context.Context, db DB) (fields.Hours, error) {
 	var text string
 	err := db.QueryRow(ctx, "SELECT work_week FROM company_settings").Scan(&text)
 	week, _ := fields.ParseWeek(text)
@@ -170,7 +175,7 @@ func (h *Holiday) appliesTo(p *person, day string, lists map[int64]string) bool 
 }
 
 // optionLists says which list each option is in.
-func optionLists(ctx context.Context, db *pgxpool.Pool) (map[int64]string, error) {
+func optionLists(ctx context.Context, db DB) (map[int64]string, error) {
 	rows, err := db.Query(ctx, "SELECT id, list FROM list_options")
 	if err != nil {
 		return nil, err
@@ -197,7 +202,7 @@ type Calendar struct {
 // Load reads what decides about the days of employees from first to last. known is the last day
 // that counts for the job and week: whoever may not know what is planned gets today. The caller
 // asks the access rule.
-func Load(ctx context.Context, db *pgxpool.Pool, employees []int64, first, last, known string) (*Calendar, error) {
+func Load(ctx context.Context, db DB, employees []int64, first, last, known string) (*Calendar, error) {
 	c := &Calendar{known: known}
 	var err error
 	if c.people, err = loadPeople(ctx, db, employees); err != nil {
@@ -237,7 +242,7 @@ func (c *Calendar) Day(employee int64, date string) Day {
 }
 
 // Days has each day of an employee from first to last. See Load.
-func Days(ctx context.Context, db *pgxpool.Pool, employee int64, first, last, known string) ([]Day, error) {
+func Days(ctx context.Context, db DB, employee int64, first, last, known string) ([]Day, error) {
 	c, err := Load(ctx, db, []int64{employee}, first, last, known)
 	if err != nil {
 		return nil, err
@@ -300,7 +305,7 @@ func (s *Service) workdays(w http.ResponseWriter, r *http.Request, v *access.Vie
 
 // HolidaysOf has the holidays with a day from first to last that an employee has, with the job
 // of today for what is later. For 0 it has all of them.
-func HolidaysOf(ctx context.Context, db *pgxpool.Pool, employee int64, first, last, today string) ([]Holiday, error) {
+func HolidaysOf(ctx context.Context, db DB, employee int64, first, last, today string) ([]Holiday, error) {
 	all, err := load(ctx, db, first, last)
 	if err != nil || employee == 0 {
 		return all, err

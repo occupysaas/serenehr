@@ -55,6 +55,7 @@ type AwayChange struct {
 // CategoryChange is what happens to a category of somebody. Without a type it is about all.
 type CategoryChange struct {
 	Type   string `json:"type"`
+	Units  string `json:"units"`
 	Policy string `json:"policy"`
 	// Given says that the policy is new for them, and Kept that they have another one already.
 	Given bool `json:"given"`
@@ -82,7 +83,7 @@ type RequestChange struct {
 	End   string `json:"end"`
 	State string `json:"state"`
 	// What is added, changed or leftOut, with the reason in Problem: waiting, noPolicy,
-	// canceledHere, units, or taken on Day.
+	// canceledHere, units, otherCategory, or taken on Day.
 	What    string `json:"what"`
 	Problem string `json:"problem"`
 	Day     string `json:"day"`
@@ -178,7 +179,7 @@ func (a *awayRun) run(ctx context.Context) error {
 	if a.ids, err = loadIDs(ctx, tx, a.s.Site); err != nil {
 		return err
 	}
-	if a.here, err = loadThem(ctx, tx, a.ids); err != nil {
+	if a.here, err = loadThem(ctx, tx, a.v, a.ids); err != nil {
 		return err
 	}
 	if len(a.here.ids) == 0 {
@@ -237,7 +238,7 @@ func (a *awayRun) run(ctx context.Context) error {
 		a.v.User.ID, a.changed, a.result.Same, a.leftOut); err != nil {
 		return err
 	}
-	if err := a.opened.Save(ctx, a.DB, a.v); err != nil {
+	if err := a.opened.Save(ctx, tx, a.v); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -411,10 +412,17 @@ func (a *awayRun) people(ctx context.Context) error {
 		q := &a.s.Requests[i]
 		requests[q.Person] = append(requests[q.Person], q)
 	}
+	known := map[int64][]string{}
+	for what, n := range a.ids.all {
+		if what.kind == "request" {
+			id, _, _ := strings.Cut(n.ours, "/")
+			known[n.employee] = append(known[n.employee], id)
+		}
+	}
 	sources := slices.SortedFunc(maps.Keys(a.here.ids), func(x, y string) int { return cmp.Compare(a.here.ids[x], a.here.ids[y]) })
 	for _, source := range sources {
 		id := a.here.ids[source]
-		one := awayOne{awayRun: a, id: id, person: read[source], change: AwayChange{source, a.here.names[id], []CategoryChange{}, []RequestChange{}}}
+		one := awayOne{awayRun: a, id: id, person: read[source], known: known[id], change: AwayChange{source, a.here.names[id], []CategoryChange{}, []RequestChange{}}}
 		if err := one.bring(ctx, requests[source]); err != nil {
 			return fmt.Errorf("time off of %d: %w", id, err)
 		}
@@ -441,6 +449,8 @@ type awayOne struct {
 	*awayRun
 	id     int64
 	person *AwayPerson // nil if nothing was read
+	// known are our ids of the requests that came before.
+	known  []string
 	change AwayChange
 	// by has what happens to each category, by BambooHR's id.
 	by map[string]*category
@@ -461,7 +471,7 @@ type category struct {
 
 // covered is the last day whose absences the balance from there has already, or "".
 func (one *awayOne) covered(c *category) string {
-	if c.back {
+	if c.back && c.policy != nil && limited(c.policy.Kind) {
 		return ""
 	}
 	return one.s.Day
@@ -498,7 +508,7 @@ func (one *awayOne) bring(ctx context.Context, requests []*bamboohr.AwayRequest)
 			}
 		}
 		if c.change.Given {
-			next, err := one.TimeOff.Next(ctx, one.tx, one.id, c.id)
+			next, err := one.TimeOff.Next(ctx, one.tx, one.id, c.id, one.c.Policies[c.policy.ID].Earning)
 			if err != nil {
 				return err
 			}
@@ -526,7 +536,7 @@ func (one *awayOne) policies(ctx context.Context) error {
 		if ours == nil {
 			continue
 		}
-		c := &category{units: t.Units, change: CategoryChange{Type: ours.Name}}
+		c := &category{units: t.Units, change: CategoryChange{Type: ours.Name, Units: ours.Units}}
 		c.id, _ = strconv.ParseInt(ours.ID, 10, 64)
 		one.by[t.ID] = c
 		at := slices.IndexFunc(has, func(p bamboohr.AwayPolicy) bool { return p.Type == t.ID })
@@ -600,9 +610,16 @@ func (one *awayOne) requests(ctx context.Context, requests []*bamboohr.AwayReque
 	for _, q := range here {
 		byID[itoa(q.ID)] = q
 	}
-	for what, n := range one.ids.all {
-		if id, _, _ := strings.Cut(n.ours, "/"); what.kind == "request" && n.employee == one.id && byID[id] != nil {
+	for _, id := range one.known {
+		if byID[id] != nil {
 			linked[byID[id].ID] = true
+		}
+	}
+	alike := map[string][]*timeoff.Request{}
+	for _, q := range here {
+		if !linked[q.ID] {
+			key := like(q.Type, q.State, q.Days)
+			alike[key] = append(alike[key], q)
 		}
 	}
 	var all []*pair
@@ -612,7 +629,7 @@ func (one *awayOne) requests(ctx context.Context, requests []*bamboohr.AwayReque
 		if c == nil || c.out {
 			continue
 		}
-		p := &pair{theirs: q, c: c, b: timeoff.Brought{Employee: one.id, Type: c.id, State: q.State, Start: q.Start, End: q.End, Created: q.Created, Note: q.Note, Answer: q.Answer}}
+		p := &pair{theirs: q, c: c, b: timeoff.Brought{Employee: one.id, Type: c.id, State: q.State, Start: q.Start, End: q.End, Created: q.Created, Note: q.Note, Answer: q.Answer, NoBalance: c.policy == nil || !limited(c.policy.Kind)}}
 		for _, day := range q.Days {
 			amount, _ := timeoff.ParseAmount(day.Amount)
 			if amount > 0 {
@@ -640,10 +657,8 @@ func (one *awayOne) requests(ctx context.Context, requests []*bamboohr.AwayReque
 			continue
 		}
 		key := like(p.c.id, p.b.State, p.b.Days)
-		same := slices.DeleteFunc(slices.Clone(here), func(q *timeoff.Request) bool { return linked[q.ID] || like(q.Type, q.State, q.Days) != key })
-		if count[key] == 1 && len(same) == 1 && len(p.b.Days) > 0 {
+		if same := alike[key]; count[key] == 1 && len(same) == 1 && len(p.b.Days) > 0 {
 			p.ours, p.was = same[0], p.b.State
-			linked[same[0].ID] = true
 		}
 	}
 	for _, p := range all {
@@ -653,6 +668,17 @@ func (one *awayOne) requests(ctx context.Context, requests []*bamboohr.AwayReque
 	}
 	slices.SortStableFunc(one.change.Requests, func(x, y RequestChange) int { return cmp.Compare(x.Start, y.Start) })
 	return nil
+}
+
+// matches says whether the balance of a category of ours becomes the one there, so that a request
+// can leave it.
+func (one *awayOne) matches(kind int64) bool {
+	for _, c := range one.by {
+		if c.id == kind {
+			return !c.out && !c.back
+		}
+	}
+	return false
 }
 
 func (one *awayOne) request(ctx context.Context, p *pair) error {
@@ -674,8 +700,14 @@ func (one *awayOne) request(ctx context.Context, p *pair) error {
 	case q.State == approvedThere && p.was == approvedThere && p.ours != nil && p.ours.State != approvedThere:
 		tell(leftOut, "canceledHere", "")
 		return nil
-	case q.State == approvedThere && c.policy == nil && q.End > one.s.Day && id == 0:
+	case q.State == approvedThere && c.policy == nil && q.End > one.s.Day && (id == 0 || p.ours.State != approvedThere):
 		tell(leftOut, "noPolicy", "")
+		return nil
+	case id != 0 && p.ours.Type != c.id && (c.back || !one.matches(p.ours.Type)):
+		tell(leftOut, "otherCategory", "")
+		return nil
+	case id != 0 && p.ours.Same(&p.b):
+		one.ids.note("request", q.ID, itoa(id)+"/"+q.State, one.id)
 		return nil
 	}
 	if q.State == approvedThere {

@@ -59,7 +59,8 @@ func (p *AwayPerson) balance(kind string) *bamboohr.AwayBalance {
 }
 
 // has are the policies that somebody has there. A category with a balance has one, also if
-// BambooHR's lists don't say which. That one is called t and the category's id.
+// BambooHR's lists don't say which. That one is called t and the category's id, and its kind too if
+// it isn't by hand, because people can have different ones.
 func (s *AwaySnapshot) has(p *AwayPerson) (all []bamboohr.AwayPolicy) {
 	seen := map[string]bool{}
 	for _, a := range p.Policies {
@@ -77,13 +78,18 @@ func (s *AwaySnapshot) has(p *AwayPerson) (all []bamboohr.AwayPolicy) {
 	for _, b := range p.Balances {
 		if !seen[b.Type] {
 			seen[b.Type] = true
-			all = append(all, bamboohr.AwayPolicy{ID: "t" + b.Type, Type: b.Type, Kind: b.Kind})
+			id := "t" + b.Type
+			if b.Kind != "manual" {
+				id += "-" + b.Kind
+			}
+			all = append(all, bamboohr.AwayPolicy{ID: id, Type: b.Type, Kind: b.Kind})
 		}
 	}
 	return all
 }
 
-// AwayType is a category of the account. Deleted ones are only in requests.
+// AwayType is a category of the account. Deleted ones are only in requests and balances, and a
+// balance doesn't say their name.
 type AwayType struct {
 	bamboohr.AwayType
 	Deleted bool `json:"deleted"`
@@ -101,6 +107,16 @@ func (s *AwaySnapshot) kinds() []AwayType {
 		if !seen[q.Type] {
 			seen[q.Type] = true
 			all = append(all, AwayType{bamboohr.AwayType{ID: q.Type, Name: q.TypeName, Units: q.Units}, true})
+		}
+	}
+	for i := range s.People {
+		for _, b := range s.People[i].Balances {
+			amount, _ := timeoff.ParseAmount(b.Amount)
+			used, _ := timeoff.ParseAmount(b.Used)
+			if !seen[b.Type] && (amount != 0 || used != 0) {
+				seen[b.Type] = true
+				all = append(all, AwayType{bamboohr.AwayType{ID: b.Type, Units: b.Units}, true})
+			}
 		}
 	}
 	return all
@@ -227,16 +243,20 @@ func mayAway(v *access.Viewer, s *AwaySnapshot) error {
 // them are the people of an account who are here.
 type them struct {
 	ids map[string]int64
-	// names are shown ones, by our ids.
+	// names are shown ones, by our ids. Without access to a name it is BambooHR's id.
 	names map[int64]string
 }
 
-func loadThem(ctx context.Context, db querier, known *ids) (*them, error) {
+func loadThem(ctx context.Context, db querier, v *access.Viewer, known *ids) (*them, error) {
 	t := &them{map[string]int64{}, map[int64]string{}}
 	var all []int64
 	for what, n := range known.all {
 		if what.kind == "person" {
 			t.ids[what.source] = n.employee
+			if v.Field(n.employee, v.Catalog.Find("displayName")) < access.View {
+				t.names[n.employee] = "#" + what.source
+				continue
+			}
 			all = append(all, n.employee)
 		}
 	}
@@ -267,6 +287,8 @@ func (s *Service) parts(w http.ResponseWriter, r *http.Request, v *access.Viewer
 	var answer struct {
 		// People are BambooHR's ids of those who came.
 		People []string `json:"people"`
+		// Today is the day for balances, where the company is.
+		Today string `json:"today"`
 		// From is the year of the earliest day that one of them was hired.
 		From int `json:"from"`
 		Last struct {
@@ -281,7 +303,7 @@ func (s *Service) parts(w http.ResponseWriter, r *http.Request, v *access.Viewer
 			Files    bool `json:"files"`
 		} `json:"can"`
 	}
-	answer.People = []string{}
+	answer.People, answer.Today = []string{}, v.Today
 	answer.Can.TimeOff, answer.Can.NewTypes, answer.Can.Holidays, answer.Can.Files = changesTimeOff(v), v.May(access.ManageTimeOff), v.May(access.ManageHolidays), v.User.Administrator
 	answer.From, _ = strconv.Atoi(v.Today[:4])
 	if given := r.URL.Query().Get("site"); given != "" {

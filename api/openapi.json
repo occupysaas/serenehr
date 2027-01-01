@@ -8151,81 +8151,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "people",
-                    "from",
-                    "last",
-                    "can"
-                  ],
-                  "properties": {
-                    "people": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "BambooHR's ids of those who came from the account."
-                    },
-                    "from": {
-                      "type": "integer",
-                      "description": "The year of the earliest day that one of them was hired."
-                    },
-                    "last": {
-                      "type": "object",
-                      "required": [
-                        "people",
-                        "timeOff",
-                        "files"
-                      ],
-                      "properties": {
-                        "people": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "date-time"
-                        },
-                        "timeOff": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "date-time"
-                        },
-                        "files": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "date-time"
-                        }
-                      }
-                    },
-                    "can": {
-                      "type": "object",
-                      "required": [
-                        "timeOff",
-                        "newTypes",
-                        "holidays",
-                        "files"
-                      ],
-                      "properties": {
-                        "timeOff": {
-                          "type": "boolean"
-                        },
-                        "newTypes": {
-                          "type": "boolean"
-                        },
-                        "holidays": {
-                          "type": "boolean"
-                        },
-                        "files": {
-                          "type": "boolean"
-                        }
-                      },
-                      "description": "What the person may import."
-                    }
-                  }
+                  "$ref": "#/components/schemas/BambooHRParts"
                 }
               }
             }
@@ -23918,6 +23844,7 @@
         "type": "object",
         "required": [
           "type",
+          "units",
           "policy",
           "given",
           "kept",
@@ -23985,6 +23912,14 @@
               "otherKind",
               "canceledHere"
             ]
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "",
+              "hours",
+              "days"
+            ]
           }
         }
       },
@@ -24031,7 +23966,8 @@
               "noPolicy",
               "canceledHere",
               "units",
-              "taken"
+              "taken",
+              "otherCategory"
             ]
           },
           "day": {
@@ -24157,6 +24093,89 @@
           "digest": {
             "type": "string",
             "description": "Send it as seen to import exactly this."
+          }
+        }
+      },
+      "BambooHRParts": {
+        "type": "object",
+        "required": [
+          "people",
+          "from",
+          "last",
+          "can",
+          "today"
+        ],
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "BambooHR's ids of those who came from the account."
+          },
+          "from": {
+            "type": "integer",
+            "description": "The year of the earliest day that one of them was hired."
+          },
+          "last": {
+            "type": "object",
+            "required": [
+              "people",
+              "timeOff",
+              "files"
+            ],
+            "properties": {
+              "people": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "timeOff": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "files": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "can": {
+            "type": "object",
+            "required": [
+              "timeOff",
+              "newTypes",
+              "holidays",
+              "files"
+            ],
+            "properties": {
+              "timeOff": {
+                "type": "boolean"
+              },
+              "newTypes": {
+                "type": "boolean"
+              },
+              "holidays": {
+                "type": "boolean"
+              },
+              "files": {
+                "type": "boolean"
+              }
+            },
+            "description": "What the person may import."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "description": "The day for balances, where the company is."
           }
         }
       },

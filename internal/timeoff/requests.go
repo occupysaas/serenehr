@@ -278,7 +278,7 @@ func (s *Service) counted(ctx context.Context, tx pgx.Tx, p *plan) ([]Cost, erro
 			UNION ALL
 			-- What an opening balance had taken for those that don't count comes back today.
 			SELECT $5::text::date, d.amount FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id
-				WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'approved' AND q.id = ANY($3) AND d.covered
+				WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'approved' AND q.id = ANY($3) AND d.comes_back
 		) x GROUP BY day`, p.Employee, p.Type, p.skip(), p.Approving, s.today())
 	if err != nil {
 		return nil, err
@@ -292,7 +292,7 @@ func (s *Service) counted(ctx context.Context, tx pgx.Tx, p *plan) ([]Cost, erro
 	rows, err = tx.Query(ctx, `SELECT q.id, (CASE WHEN d.covered THEN $4::text::date ELSE d.day END)::text, (sum(CASE WHEN d.request_id = q.id THEN d.amount ELSE -d.amount END) * 10000)::bigint
 		FROM time_off_requests q JOIN time_off_requests o ON o.id = q.replaces AND o.state = 'approved' AND o.type_id = q.type_id
 		JOIN time_off_request_days d ON d.request_id IN (q.id, o.id)
-		WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'requested' AND NOT q.id = ANY($3) GROUP BY 1, 2 ORDER BY 1, 2`, p.Employee, p.Type, p.skip(), s.today())
+		WHERE q.employee_id = $1 AND q.type_id = $2 AND q.state = 'requested' AND NOT q.id = ANY($3) AND (NOT d.covered OR d.comes_back) GROUP BY 1, 2 ORDER BY 1, 2`, p.Employee, p.Type, p.skip(), s.today())
 	if err != nil {
 		return nil, err
 	}
@@ -485,11 +485,11 @@ func (s *Service) take(ctx context.Context, tx pgx.Tx, request int64, user strin
 }
 
 // giveBack writes entries that undo those of take. Days that an opening balance had taken come back
-// today: on their own days, a cut since then could take them again.
+// today: on their own days, a cut since then could take them again. Those that no balance had taken don't.
 func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, request int64, user string) error {
 	_, err := tx.Exec(ctx, `INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount, created_by, request_id)
 		SELECT q.employee_id, q.type_id, CASE WHEN d.covered THEN $3::text::date ELSE d.day END, CASE WHEN d.covered THEN 'returned' ELSE 'used' END, sum(d.amount), $2, q.id
-		FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id WHERE q.id = $1 GROUP BY q.id, 3, 4 ORDER BY 3`, request, user, s.today())
+		FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id WHERE q.id = $1 AND (NOT d.covered OR d.comes_back) GROUP BY q.id, 3, 4 ORDER BY 3`, request, user, s.today())
 	return err
 }
 

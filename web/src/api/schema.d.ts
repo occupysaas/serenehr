@@ -4648,6 +4648,8 @@ export interface components {
             } | null;
             /** @enum {string} */
             problem: "" | "noBalance" | "otherKind" | "canceledHere";
+            /** @enum {string} */
+            units: "" | "hours" | "days";
         };
         AwayImportRequest: {
             type: string;
@@ -4660,7 +4662,7 @@ export interface components {
             /** @enum {string} */
             what: "added" | "changed" | "leftOut";
             /** @enum {string} */
-            problem: "" | "waiting" | "noPolicy" | "canceledHere" | "units" | "taken";
+            problem: "" | "waiting" | "noPolicy" | "canceledHere" | "units" | "taken" | "otherCategory";
             /** @description The day that is taken. */
             day: string;
         };
@@ -4697,6 +4699,32 @@ export interface components {
             linked: boolean;
             /** @description Send it as seen to import exactly this. */
             digest: string;
+        };
+        BambooHRParts: {
+            /** @description BambooHR's ids of those who came from the account. */
+            people: string[];
+            /** @description The year of the earliest day that one of them was hired. */
+            from: number;
+            last: {
+                /** Format: date-time */
+                people: string | null;
+                /** Format: date-time */
+                timeOff: string | null;
+                /** Format: date-time */
+                files: string | null;
+            };
+            /** @description What the person may import. */
+            can: {
+                timeOff: boolean;
+                newTypes: boolean;
+                holidays: boolean;
+                files: boolean;
+            };
+            /**
+             * Format: date
+             * @description The day for balances, where the company is.
+             */
+            today: string;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -12102,27 +12130,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** @description BambooHR's ids of those who came from the account. */
-                        people: string[];
-                        /** @description The year of the earliest day that one of them was hired. */
-                        from: number;
-                        last: {
-                            /** Format: date-time */
-                            people: string | null;
-                            /** Format: date-time */
-                            timeOff: string | null;
-                            /** Format: date-time */
-                            files: string | null;
-                        };
-                        /** @description What the person may import. */
-                        can: {
-                            timeOff: boolean;
-                            newTypes: boolean;
-                            holidays: boolean;
-                            files: boolean;
-                        };
-                    };
+                    "application/json": components["schemas"]["BambooHRParts"];
                 };
             };
             /** @description This can't be the name of an account. */

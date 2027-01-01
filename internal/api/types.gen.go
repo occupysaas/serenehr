@@ -187,6 +187,27 @@ func (e AwayImportCategoryProblem) Valid() bool {
 	}
 }
 
+// Defines values for AwayImportCategoryUnits.
+const (
+	AwayImportCategoryUnitsDays  AwayImportCategoryUnits = "days"
+	AwayImportCategoryUnitsEmpty AwayImportCategoryUnits = ""
+	AwayImportCategoryUnitsHours AwayImportCategoryUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportCategoryUnits enum.
+func (e AwayImportCategoryUnits) Valid() bool {
+	switch e {
+	case AwayImportCategoryUnitsDays:
+		return true
+	case AwayImportCategoryUnitsEmpty:
+		return true
+	case AwayImportCategoryUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AwayImportReportOursPoliciesKind.
 const (
 	AwayImportReportOursPoliciesKindAccruing      AwayImportReportOursPoliciesKind = "accruing"
@@ -267,12 +288,13 @@ func (e AwayImportReportTypesUnits) Valid() bool {
 
 // Defines values for AwayImportRequestProblem.
 const (
-	AwayImportRequestProblemCanceledHere AwayImportRequestProblem = "canceledHere"
-	AwayImportRequestProblemEmpty        AwayImportRequestProblem = ""
-	AwayImportRequestProblemNoPolicy     AwayImportRequestProblem = "noPolicy"
-	AwayImportRequestProblemTaken        AwayImportRequestProblem = "taken"
-	AwayImportRequestProblemUnits        AwayImportRequestProblem = "units"
-	AwayImportRequestProblemWaiting      AwayImportRequestProblem = "waiting"
+	AwayImportRequestProblemCanceledHere  AwayImportRequestProblem = "canceledHere"
+	AwayImportRequestProblemEmpty         AwayImportRequestProblem = ""
+	AwayImportRequestProblemNoPolicy      AwayImportRequestProblem = "noPolicy"
+	AwayImportRequestProblemOtherCategory AwayImportRequestProblem = "otherCategory"
+	AwayImportRequestProblemTaken         AwayImportRequestProblem = "taken"
+	AwayImportRequestProblemUnits         AwayImportRequestProblem = "units"
+	AwayImportRequestProblemWaiting       AwayImportRequestProblem = "waiting"
 )
 
 // Valid indicates whether the value is a known member of the AwayImportRequestProblem enum.
@@ -283,6 +305,8 @@ func (e AwayImportRequestProblem) Valid() bool {
 	case AwayImportRequestProblemEmpty:
 		return true
 	case AwayImportRequestProblemNoPolicy:
+		return true
+	case AwayImportRequestProblemOtherCategory:
 		return true
 	case AwayImportRequestProblemTaken:
 		return true
@@ -3831,11 +3855,15 @@ type AwayImportCategory struct {
 	Problem AwayImportCategoryProblem `json:"problem"`
 
 	// Type The name here. Empty is every category.
-	Type string `json:"type"`
+	Type  string                  `json:"type"`
+	Units AwayImportCategoryUnits `json:"units"`
 }
 
 // AwayImportCategoryProblem defines model for AwayImportCategory.Problem.
 type AwayImportCategoryProblem string
+
+// AwayImportCategoryUnits defines model for AwayImportCategory.Units.
+type AwayImportCategoryUnits string
 
 // AwayImportChoices defines model for AwayImportChoices.
 type AwayImportChoices struct {
@@ -4137,6 +4165,31 @@ type BambooHRHoliday struct {
 	} `json:"pay"`
 	Public bool   `json:"public"`
 	Start  string `json:"start"`
+}
+
+// BambooHRParts defines model for BambooHRParts.
+type BambooHRParts struct {
+	// Can What the person may import.
+	Can struct {
+		Files    bool `json:"files"`
+		Holidays bool `json:"holidays"`
+		NewTypes bool `json:"newTypes"`
+		TimeOff  bool `json:"timeOff"`
+	} `json:"can"`
+
+	// From The year of the earliest day that one of them was hired.
+	From int `json:"from"`
+	Last struct {
+		Files   *time.Time `json:"files"`
+		People  *time.Time `json:"people"`
+		TimeOff *time.Time `json:"timeOff"`
+	} `json:"last"`
+
+	// People BambooHR's ids of those who came from the account.
+	People []string `json:"people"`
+
+	// Today The day for balances, where the company is.
+	Today openapi_types.Date `json:"today"`
 }
 
 // BambooHRPerson defines model for BambooHRPerson.
