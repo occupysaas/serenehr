@@ -1960,6 +1960,99 @@ func (e ReportChoicesWho) Valid() bool {
 	}
 }
 
+// Defines values for ReviewAsk.
+const (
+	ReviewAskJoined     ReviewAsk = "joined"
+	ReviewAskNewManager ReviewAsk = "newManager"
+	ReviewAskNoAccount  ReviewAsk = "noAccount"
+	ReviewAskNoWriter   ReviewAsk = "noWriter"
+	ReviewAskNothing    ReviewAsk = "nothing"
+	ReviewAskReturned   ReviewAsk = "returned"
+	ReviewAskWriterGone ReviewAsk = "writerGone"
+)
+
+// Valid indicates whether the value is a known member of the ReviewAsk enum.
+func (e ReviewAsk) Valid() bool {
+	switch e {
+	case ReviewAskJoined:
+		return true
+	case ReviewAskNewManager:
+		return true
+	case ReviewAskNoAccount:
+		return true
+	case ReviewAskNoWriter:
+		return true
+	case ReviewAskNothing:
+		return true
+	case ReviewAskReturned:
+		return true
+	case ReviewAskWriterGone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewKind.
+const (
+	ReviewKindManager ReviewKind = "manager"
+	ReviewKindNote    ReviewKind = "note"
+	ReviewKindSelf    ReviewKind = "self"
+)
+
+// Valid indicates whether the value is a known member of the ReviewKind enum.
+func (e ReviewKind) Valid() bool {
+	switch e {
+	case ReviewKindManager:
+		return true
+	case ReviewKindNote:
+		return true
+	case ReviewKindSelf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewMemberOmittedReason.
+const (
+	ReviewMemberOmittedReasonNoAccount ReviewMemberOmittedReason = "noAccount"
+	ReviewMemberOmittedReasonNotHere   ReviewMemberOmittedReason = "notHere"
+)
+
+// Valid indicates whether the value is a known member of the ReviewMemberOmittedReason enum.
+func (e ReviewMemberOmittedReason) Valid() bool {
+	switch e {
+	case ReviewMemberOmittedReasonNoAccount:
+		return true
+	case ReviewMemberOmittedReasonNotHere:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewProgress.
+const (
+	ReviewProgressBegun ReviewProgress = "begun"
+	ReviewProgressDone  ReviewProgress = "done"
+	ReviewProgressOpen  ReviewProgress = "open"
+)
+
+// Valid indicates whether the value is a known member of the ReviewProgress enum.
+func (e ReviewProgress) Valid() bool {
+	switch e {
+	case ReviewProgressBegun:
+		return true
+	case ReviewProgressDone:
+		return true
+	case ReviewProgressOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReviewQuestionAsks.
 const (
 	ReviewQuestionAsksBoth    ReviewQuestionAsks = "both"
@@ -2644,6 +2737,24 @@ func (e ShowHeadcountParamsBy) Valid() bool {
 	case ShowHeadcountParamsByJobTitle:
 		return true
 	case ShowHeadcountParamsByLocation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListReviewPeopleParamsShow.
+const (
+	ListReviewPeopleParamsShowAll       ListReviewPeopleParamsShow = "all"
+	ListReviewPeopleParamsShowDecisions ListReviewPeopleParamsShow = "decisions"
+)
+
+// Valid indicates whether the value is a known member of the ListReviewPeopleParamsShow enum.
+func (e ListReviewPeopleParamsShow) Valid() bool {
+	switch e {
+	case ListReviewPeopleParamsShowAll:
+		return true
+	case ListReviewPeopleParamsShowDecisions:
 		return true
 	default:
 		return false
@@ -6317,10 +6428,97 @@ type ReportRows struct {
 	Total   int         `json:"total"`
 }
 
+// ReviewAsk defines model for ReviewAsk.
+type ReviewAsk string
+
+// ReviewCandidates defines model for ReviewCandidates.
+type ReviewCandidates struct {
+	More   bool `json:"more"`
+	People []struct {
+		Account bool   `json:"account"`
+		Id      string `json:"id"`
+		Name    string `json:"name"`
+	} `json:"people"`
+}
+
+// ReviewDuty defines model for ReviewDuty.
+type ReviewDuty struct {
+	Kind   ReviewKind     `json:"kind"`
+	State  ReviewProgress `json:"state"`
+	Writer *ReviewPerson  `json:"writer"`
+}
+
+// ReviewKind defines model for ReviewKind.
+type ReviewKind string
+
 // ReviewLevel defines model for ReviewLevel.
 type ReviewLevel struct {
 	Explanation *string `json:"explanation,omitempty"`
 	Name        string  `json:"name"`
+}
+
+// ReviewMember defines model for ReviewMember.
+type ReviewMember struct {
+	Asks   []ReviewAsk  `json:"asks"`
+	Chosen bool         `json:"chosen"`
+	Duties []ReviewDuty `json:"duties"`
+
+	// Gone Who should write the review and can't anymore.
+	Gone     *ReviewPerson `json:"gone"`
+	Id       string        `json:"id"`
+	In       bool          `json:"in"`
+	JobTitle string        `json:"jobTitle"`
+
+	// Manager Today's manager.
+	Manager       *ReviewPerson `json:"manager"`
+	ManagerReview bool          `json:"managerReview"`
+	Name          string        `json:"name"`
+
+	// Omitted Earlier managers who can't write a note.
+	Omitted []struct {
+		Id     string                    `json:"id"`
+		Name   string                    `json:"name"`
+		Reason ReviewMemberOmittedReason `json:"reason"`
+	} `json:"omitted"`
+	OtherRounds []string `json:"otherRounds"`
+
+	// Seen Changes with everything above. A decision sends it back.
+	Seen       string `json:"seen"`
+	SelfReview bool   `json:"selfReview"`
+
+	// Stopped They left, so nobody writes about them.
+	Stopped bool `json:"stopped"`
+}
+
+// ReviewMemberOmittedReason defines model for ReviewMember.Omitted.Reason.
+type ReviewMemberOmittedReason string
+
+// ReviewOption defines model for ReviewOption.
+type ReviewOption struct {
+	Archived bool   `json:"archived"`
+	Id       string `json:"id"`
+	Name     string `json:"name"`
+}
+
+// ReviewOptions defines model for ReviewOptions.
+type ReviewOptions struct {
+	Departments []ReviewOption `json:"departments"`
+	Divisions   []ReviewOption `json:"divisions"`
+	Locations   []ReviewOption `json:"locations"`
+}
+
+// ReviewPeoplePage defines model for ReviewPeoplePage.
+type ReviewPeoplePage struct {
+	Count     int            `json:"count"`
+	Decisions int            `json:"decisions"`
+	HasMore   bool           `json:"hasMore"`
+	People    []ReviewMember `json:"people"`
+}
+
+// ReviewPerson defines model for ReviewPerson.
+type ReviewPerson struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // ReviewPlaces Ids of options. Several departments are either of them, a department and a location are both. Empty is everyone.
@@ -6329,6 +6527,9 @@ type ReviewPlaces struct {
 	Divisions   *[]string `json:"divisions,omitempty"`
 	Locations   *[]string `json:"locations,omitempty"`
 }
+
+// ReviewProgress defines model for ReviewProgress.
+type ReviewProgress string
 
 // ReviewQuestion defines model for ReviewQuestion.
 type ReviewQuestion struct {
@@ -6405,18 +6606,38 @@ type ReviewRoundId struct {
 	Id string `json:"id"`
 }
 
+// ReviewRoundLine defines model for ReviewRoundLine.
+type ReviewRoundLine struct {
+	Decisions  int                `json:"decisions"`
+	Done       int                `json:"done"`
+	Duties     int                `json:"duties"`
+	Ends       openapi_types.Date `json:"ends"`
+	Id         string             `json:"id"`
+	ManagerDue openapi_types.Date `json:"managerDue"`
+	Name       string             `json:"name"`
+	People     int                `json:"people"`
+	SelfDue    openapi_types.Date `json:"selfDue"`
+	Starts     openapi_types.Date `json:"starts"`
+	State      ReviewState        `json:"state"`
+}
+
 // ReviewRoundPage defines model for ReviewRoundPage.
 type ReviewRoundPage struct {
 	HasMore bool `json:"hasMore"`
 	Manage  bool `json:"manage"`
 
 	// Missing Names of fields that the person has to see of everyone to manage reviews.
-	Missing []string      `json:"missing"`
-	Rounds  []ReviewRound `json:"rounds"`
+	Missing []string          `json:"missing"`
+	Rounds  []ReviewRoundLine `json:"rounds"`
 }
 
 // ReviewState defines model for ReviewState.
 type ReviewState string
+
+// ReviewVersion defines model for ReviewVersion.
+type ReviewVersion struct {
+	Version int `json:"version"`
+}
 
 // Role defines model for Role.
 type Role struct {
@@ -7638,6 +7859,21 @@ type ListReviewRoundsParams struct {
 	Page *int `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// FindReviewPeopleParams defines parameters for FindReviewPeople.
+type FindReviewPeopleParams struct {
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// ListReviewPeopleParams defines parameters for ListReviewPeople.
+type ListReviewPeopleParams struct {
+	Page   *int                        `form:"page,omitempty" json:"page,omitempty"`
+	Search *string                     `form:"search,omitempty" json:"search,omitempty"`
+	Show   *ListReviewPeopleParamsShow `form:"show,omitempty" json:"show,omitempty"`
+}
+
+// ListReviewPeopleParamsShow defines parameters for ListReviewPeople.
+type ListReviewPeopleParamsShow string
+
 // ListStandInsParams defines parameters for ListStandIns.
 type ListStandInsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -8414,6 +8650,18 @@ type CreateReviewRoundJSONRequestBody = NewReviewRound
 
 // ChangeReviewRoundJSONRequestBody defines body for ChangeReviewRound for application/json ContentType.
 type ChangeReviewRoundJSONRequestBody = ReviewRoundChange
+
+// EndReviewRoundJSONRequestBody defines body for EndReviewRound for application/json ContentType.
+type EndReviewRoundJSONRequestBody = ReviewVersion
+
+// OpenReviewRoundJSONRequestBody defines body for OpenReviewRound for application/json ContentType.
+type OpenReviewRoundJSONRequestBody = ReviewVersion
+
+// StartReviewRoundJSONRequestBody defines body for StartReviewRound for application/json ContentType.
+type StartReviewRoundJSONRequestBody = ReviewVersion
+
+// WithdrawReviewRoundJSONRequestBody defines body for WithdrawReviewRound for application/json ContentType.
+type WithdrawReviewRoundJSONRequestBody = ReviewVersion
 
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleChange

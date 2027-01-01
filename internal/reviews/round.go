@@ -238,15 +238,21 @@ func asLine(r *round) line {
 	return line{text(r.id), r.name, r.state(), r.starts, r.ends, r.selfDue, r.managerDue}
 }
 
+// counted is a round with how far it is.
+type counted struct {
+	line
+	numbers
+}
+
 // list has the rounds, newest first. Whoever has the permission but can't see everyone's job gets
 // only what is missing.
 func (s *Service) list(w http.ResponseWriter, req *http.Request, v *access.Viewer) error {
 	answer := struct {
-		Rounds  []line   `json:"rounds"`
-		More    bool     `json:"hasMore"`
-		Manage  bool     `json:"manage"`
-		Missing []string `json:"missing"`
-	}{Rounds: []line{}, Manage: manages(v), Missing: missing(v)}
+		Rounds  []counted `json:"rounds"`
+		More    bool      `json:"hasMore"`
+		Manage  bool      `json:"manage"`
+		Missing []string  `json:"missing"`
+	}{Rounds: []counted{}, Manage: manages(v), Missing: missing(v)}
 	if !answer.Manage {
 		if !v.May(access.ManageReviews) || v.Away() {
 			return errForbidden
@@ -264,8 +270,13 @@ func (s *Service) list(w http.ResponseWriter, req *http.Request, v *access.Viewe
 		return err
 	}
 	answer.More = len(all) > pageSize
-	for _, r := range all[:min(len(all), pageSize)] {
-		answer.Rounds = append(answer.Rounds, asLine(r))
+	all = all[:min(len(all), pageSize)]
+	standing, err := boards(req.Context(), s.DB, all, v.Today, nil)
+	if err != nil {
+		return err
+	}
+	for _, r := range all {
+		answer.Rounds = append(answer.Rounds, counted{asLine(r), standing[r.id].count()})
 	}
 	httpapi.JSON(w, http.StatusOK, answer)
 	return nil

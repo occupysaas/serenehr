@@ -24,9 +24,16 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	const rounds = auth.Path + "/review-rounds"
 	mux.HandleFunc("GET "+rounds, as(s.list))
 	mux.HandleFunc("POST "+rounds, as(managers(s.create)))
+	mux.HandleFunc("GET "+rounds+"/options", as(managers(s.options)))
+	mux.HandleFunc("GET "+rounds+"/people", as(managers(s.findPeople)))
 	mux.HandleFunc("GET "+rounds+"/{id}", as(managers(s.details)))
 	mux.HandleFunc("PATCH "+rounds+"/{id}", as(managers(s.change)))
 	mux.HandleFunc("DELETE "+rounds+"/{id}", as(managers(s.remove)))
+	mux.HandleFunc("GET "+rounds+"/{id}/people", as(managers(s.people)))
+	mux.HandleFunc("POST "+rounds+"/{id}/start", as(managers(s.stepping(start))))
+	mux.HandleFunc("POST "+rounds+"/{id}/withdraw", as(managers(s.stepping(withdraw))))
+	mux.HandleFunc("POST "+rounds+"/{id}/end", as(managers(s.stepping(end))))
+	mux.HandleFunc("POST "+rounds+"/{id}/open", as(managers(s.stepping(reopen))))
 }
 
 const (

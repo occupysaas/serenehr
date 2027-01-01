@@ -168,3 +168,226 @@ Ada Bello add Year-end []`)
 	}
 	equal(t, "texts in the log", told, 0)
 }
+
+// roundPeople tells each person of a round: "Mei: self Mei, manager Rosa begun | newManager".
+func roundPeople(c *client, round, query string) string {
+	c.site.t.Helper()
+	first := func(v any) string { return strings.Fields(v.(map[string]any)["name"].(string))[0] }
+	lines := []string{}
+	for _, one := range c.want(200, "GET", round+"/people"+query, "").at("people").([]any) {
+		one := one.(map[string]any)
+		parts := []string{}
+		for _, d := range one["duties"].([]any) {
+			d := d.(map[string]any)
+			who := "-"
+			if d["writer"] != nil {
+				who = first(d["writer"])
+			}
+			parts = append(parts, strings.TrimSuffix(fmt.Sprint(d["kind"], " ", who, " ", d["state"]), " open"))
+		}
+		if one["stopped"] == true {
+			parts = append(parts, "stopped")
+		}
+		if one["in"] == false {
+			parts = append(parts, "out")
+		}
+		line := first(one) + ": " + strings.Join(parts, ", ")
+		for _, a := range one["asks"].([]any) {
+			line += " | " + a.(string)
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// workshop is a draft for Mei and Ben, who both have a manager.
+func (o *crew) workshop(name string) string {
+	o.t.Helper()
+	return addRound(o.ada, name, form+`,"places":{"departments":["`+o.optionID("department", "Workshop")+`"]}`)
+}
+
+// goes starts, withdraws, ends or opens a round.
+func goes(c *client, round, what string) {
+	c.site.t.Helper()
+	c.want(204, "POST", round+"/"+what, changing(c, round, ""))
+}
+
+// began writes down that somebody began, as R3 will.
+func (o *crew) began(round, about, kind, writer, state string) {
+	o.t.Helper()
+	o.exec(`INSERT INTO review_papers (round_id, employee_id, kind, writer_id, done_at) VALUES ($1::text::bigint, $2::text::bigint, $3, $4::text::bigint, CASE WHEN $5 = 'done' THEN now() END)`,
+		strings.TrimPrefix(round, roundsPath+"/"), about, kind, writer, state)
+}
+
+func (o *crew) moves(id, day, more string) {
+	o.t.Helper()
+	o.ada.want(200, "POST", people+"/"+id+"/tables/jobInfo", `{"date":"`+day+`",`+more+`}`)
+}
+
+func TestReviewPeople(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	o.addUser("zoe@example.com", "Zoe", false)
+	zoe := o.hire(o.ada, "Zoe", "Zander", `,"hireDate":"2026-06-16"`)
+	o.link(o.ada, zoe, "zoe@example.com")
+	department := func(name string) string { return `"` + o.optionID("department", name) + `"` }
+	round := addRound(o.ada, "All", form)
+	set := func(more string) {
+		t.Helper()
+		o.ada.want(204, "PATCH", round, changing(o.ada, round, more))
+	}
+	equal(t, "everyone, those to decide first", roundPeople(o.ada, round, ""), `Jonas: self Jonas | noWriter
+Lena: self Lena | noWriter
+Rosa: self Rosa | noWriter
+Ben: self Ben, manager Lena
+Mei: self Mei, manager Rosa
+Noa: self Noa, manager Mei
+Omar: self Omar, manager Rosa`)
+	got := o.ada.want(200, "GET", round+"/people", "")
+	equal(t, "counts", fmt.Sprint(got.at("count"), got.at("decisions"), got.at("hasMore")), "7 3 false")
+	equal(t, "a person", asJSON(got.at("people", 4)), `{"asks":[],"chosen":false,"duties":[{"kind":"self","state":"open","writer":{"id":"`+o.mei+`","name":"Mei Tanaka"}},{"kind":"manager","state":"open","writer":{"id":"`+o.boss+`","name":"Rosa Diaz"}}],"gone":null,"id":"`+o.mei+`","in":true,"jobTitle":"","manager":{"id":"`+o.boss+`","name":"Rosa Diaz"},"managerReview":true,"name":"Mei Tanaka","omitted":[],"otherRounds":[],"seen":"`+got.at("people", 4, "seen").(string)+`","selfReview":true,"stopped":false}`)
+	equal(t, "only decisions", strings.Count(roundPeople(o.ada, round, "?show=decisions"), "\n"), 2)
+	equal(t, "search", roundPeople(o.ada, round, "?search=ADLER&show=all"), "Ben: self Ben, manager Lena\nNoa: self Noa, manager Mei\nOmar: self Omar, manager Rosa")
+	o.ada.want(400, "GET", round+"/people?show=x", "")
+	o.now.set(t, "2026-06-16T12:00:00Z")
+	equal(t, "hired today", roundPeople(o.ada, round, "?search=zoe"), "Zoe: self Zoe | noWriter")
+	set(`,"hiredBy":"2026-06-15"`)
+	equal(t, "hired after the day", roundPeople(o.ada, round, "?search=zoe"), "")
+
+	o.moves(o.omar, "2026-06-01", `"reportsTo":"`+o.boss+`","department":"Shop","location":"Porto"`)
+	set(`,"places":{"departments":[` + department("Workshop") + `,` + department("Shop") + `]}`)
+	equal(t, "either department", roundPeople(o.ada, round, ""), "Ben: self Ben, manager Lena\nMei: self Mei, manager Rosa\nOmar: self Omar, manager Rosa")
+	set(`,"places":{"departments":[` + department("Workshop") + `,` + department("Shop") + `],"locations":["` + o.optionID("location", "Porto") + `"]}`)
+	equal(t, "and a location", roundPeople(o.ada, round, ""), "Omar: self Omar, manager Rosa")
+	o.exec("INSERT INTO review_people (round_id, employee_id, single) SELECT max(id), $1::text::bigint, true FROM review_rounds", o.noa)
+	o.exec("INSERT INTO review_people (round_id, employee_id, single) SELECT max(id), $1::text::bigint, false FROM review_rounds", o.omar)
+	equal(t, "one added, one taken out", roundPeople(o.ada, round, ""), "Noa: self Noa, manager Mei\nOmar: out")
+	equal(t, "count", o.ada.want(200, "GET", round+"/people", "").at("count"), 1.0)
+
+	other := o.workshop("Other")
+	goes(o.ada, other, "start")
+	set(`,"places":{"departments":[` + department("Workshop") + `]}`)
+	equal(t, "in another round", asJSON(o.ada.want(200, "GET", round+"/people?search=mei", "").at("people", 0, "otherRounds")), `["Other"]`)
+	equal(t, "not in this one", asJSON(o.ada.want(200, "GET", other+"/people?search=mei", "").at("people", 0, "otherRounds")), `[]`)
+
+	options := o.ada.want(200, "GET", roundsPath+"/options", "")
+	equal(t, "options", asJSON(options.at("departments", 0)), `{"archived":false,"id":`+department("Shop")+`,"name":"Shop"}`)
+	found := o.ada.want(200, "GET", roundsPath+"/people?search=tanaka", "")
+	equal(t, "found", asJSON(found.body), `{"more":false,"people":[{"account":true,"id":"`+o.mei+`","name":"Mei Tanaka"}]}`)
+	for _, path := range []string{round + "/people", roundsPath + "/options", roundsPath + "/people"} {
+		o.rosa.want(403, "GET", path, "")
+	}
+	o.exec("WITH made AS (INSERT INTO employees (first_name, last_name, user_id) SELECT 'Many', n::text, NULL FROM generate_series(1, 130) n RETURNING id) INSERT INTO review_people (round_id, employee_id, single) SELECT (SELECT max(id) - 1 FROM review_rounds), id, true FROM made")
+	equal(t, "a page", len(o.ada.want(200, "GET", round+"/people", "").at("people").([]any)), 100)
+	got = o.ada.want(200, "GET", round+"/people?page=2", "")
+	equal(t, "the rest", fmt.Sprint(len(got.at("people").([]any)), got.at("hasMore"), got.at("count")), "34 false 133")
+}
+
+func TestReviewStart(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	all := addRound(o.ada, "All", form)
+	refusal := o.ada.want(409, "POST", all+"/start", changing(o.ada, all, ""))
+	equal(t, "decisions", asJSON(refusal.at("error", "fields")), `{"count":"3","reason":"decisions"}`)
+	round := o.workshop("Workshop")
+	equal(t, "old version", conflict(o.ada, "POST", round+"/start", `{"version":0}`), "changed")
+	o.ada.want(400, "POST", round+"/start", `{}`)
+	for what, more := range map[string]string{"no question": `,"questions":[]`, "nobody hired": `,"hiredBy":"2001-01-01"`} {
+		o.ada.want(204, "PATCH", round, changing(o.ada, round, more))
+		equal(t, what, conflict(o.ada, "POST", round+"/start", changing(o.ada, round, "")), map[string]string{"no question": "form", "nobody hired": "empty"}[what])
+		o.ada.want(204, "PATCH", round, changing(o.ada, round, `,"hiredBy":"","questions":[`+question("Q", "both", "text")+`]`))
+	}
+	o.rosa.want(403, "POST", round+"/start", `{"version":1}`)
+
+	// Omar was hired later than the round wants, and is in the department.
+	o.exec("UPDATE employees SET hire_date = '2026-03-01' WHERE id = $1::text::bigint", o.omar)
+	o.moves(o.omar, "2026-03-01", `"reportsTo":"`+o.boss+`","department":"Workshop"`)
+	o.ada.want(204, "PATCH", round, changing(o.ada, round, `,"hiredBy":"2026-01-31"`))
+	goes(o.ada, round, "start")
+	const both = "Ben: self Ben, manager Lena\nMei: self Mei, manager Rosa"
+	equal(t, "started", roundPeople(o.ada, round, ""), both)
+	equal(t, "state", o.ada.want(200, "GET", round, "").at("state"), "running")
+	equal(t, "again", conflict(o.ada, "POST", round+"/start", changing(o.ada, round, "")), "started")
+	for _, one := range o.ada.want(200, "GET", roundsPath, "").at("rounds").([]any) {
+		one := one.(map[string]any)
+		equal(t, one["name"].(string), fmt.Sprint(one["people"], one["duties"], one["done"], one["decisions"]), map[string]string{"All": "7 11 0 3", "Workshop": "2 4 0 0"}[one["name"].(string)])
+	}
+	o.now.set(t, "2026-06-20T12:00:00Z")
+	o.moves(o.omar, "2026-06-16", `"reportsTo":"`+o.boss+`","department":"Shop"`)
+	o.moves(o.omar, "2026-06-18", `"reportsTo":"`+o.boss+`","department":"Workshop"`)
+	o.moves(o.noa, "2026-06-19", `"reportsTo":"`+o.mei+`","department":"Workshop"`)
+	o.moves(o.ben, "2026-06-19", `"reportsTo":"`+o.boss+`","department":"Shop"`)
+	o.ends(o.mei, "2026-06-20", "")
+	equal(t, "after changes", roundPeople(o.ada, round, ""), "Noa: out | joined\nOmar: out | joined\nBen: self Ben, manager Rosa, note Lena\nMei: stopped")
+
+	many := addRound(o.ada, "Many", "")
+	o.exec("UPDATE review_rounds SET places = (SELECT places FROM review_rounds WHERE name = 'Workshop') WHERE name = 'Many'")
+	o.exec("WITH made AS (INSERT INTO employees (first_name, last_name, user_id) SELECT 'Many', n::text, NULL FROM generate_series(1, 2001) n RETURNING id) INSERT INTO review_people (round_id, employee_id, single) SELECT (SELECT max(id) FROM review_rounds), id, true FROM made")
+	equal(t, "too many", conflict(o.ada, "POST", many+"/start", changing(o.ada, many, "")), "tooMany")
+}
+
+func TestReviewStartTwice(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	round := o.workshop("Workshop")
+	body := changing(o.ada, round, "")
+	const lock = "SELECT FROM review_rounds FOR UPDATE"
+	status, text := o.whileWaiting(o.ada, "POST", round+"/start", body, lock, "UPDATE review_rounds SET started_at = now(), version = version + 1")
+	equal(t, "the second start", fmt.Sprint(status, strings.Contains(text, `"changed"`)), "409 true")
+	o.exec("UPDATE review_rounds SET started_at = NULL")
+	status, text = o.whileWaiting(o.ada, "PATCH", round, changing(o.ada, round, `,"questions":[]`), lock, "UPDATE review_rounds SET started_at = now(), version = version + 1")
+	equal(t, "questions against a start", fmt.Sprint(status, strings.Contains(text, `"changed"`)), "409 true")
+	equal(t, "questions", len(o.ada.want(200, "GET", round, "").at("questions").([]any)), 3)
+	statuses := make(chan int, 2)
+	o.exec("UPDATE review_rounds SET started_at = NULL")
+	body = changing(o.ada, round, "")
+	for range 2 {
+		go func() { statuses <- o.ada.status("POST", round+"/start", body) }()
+	}
+	equal(t, "both at once", (<-statuses)+(<-statuses), 204+409)
+}
+
+func TestReviewWithdrawEndOpen(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	round := o.workshop("Workshop")
+	for _, what := range []string{"withdraw", "end", "open"} {
+		equal(t, what+" a draft", conflict(o.ada, "POST", round+"/"+what, changing(o.ada, round, "")), "draft")
+		o.rosa.want(403, "POST", round+"/"+what, `{"version":1}`)
+	}
+	goes(o.ada, round, "start")
+	equal(t, "open a running one", conflict(o.ada, "POST", round+"/open", changing(o.ada, round, "")), "started")
+	o.exec("UPDATE review_people SET chosen = true, writer_id = $1::text::bigint WHERE employee_id = $2::text::bigint", o.other, o.ben)
+	goes(o.ada, round, "withdraw")
+	equal(t, "a draft again", roundPeople(o.ada, round, ""), "Ben: self Ben, manager Jonas, note Lena\nMei: self Mei, manager Rosa")
+	o.ada.want(204, "PATCH", round, changing(o.ada, round, `,"places":{"locations":["`+o.optionID("location", "Bergen")+`"]}`))
+	equal(t, "the rule counts again", roundPeople(o.ada, round, ""), "Mei: self Mei, manager Rosa")
+	o.ada.want(204, "PATCH", round, changing(o.ada, round, `,"places":{"departments":["`+o.optionID("department", "Workshop")+`"]}`))
+	goes(o.ada, round, "start")
+	o.began(round, o.mei, "manager", o.boss, "begun")
+	equal(t, "after someone began", conflict(o.ada, "POST", round+"/withdraw", changing(o.ada, round, "")), "begun")
+
+	o.now.set(t, "2026-06-20T12:00:00Z")
+	o.moves(o.mei, "2026-06-18", `"reportsTo":"`+o.other+`","department":"Workshop"`)
+	o.ends(o.other, "2026-06-19", "")
+	o.ends(o.ben, "2026-06-19", "")
+	before := roundPeople(o.ada, round, "")
+	equal(t, "before the end", before, "Ben: stopped\nMei: self Mei, manager Rosa begun")
+	goes(o.ada, round, "end")
+	equal(t, "ended", roundPeople(o.ada, round, ""), before)
+	o.moves(o.mei, "2026-06-19", `"reportsTo":"`+o.hr+`","department":"Workshop"`)
+	o.exec("UPDATE review_papers SET done_at = now()")
+	equal(t, "nothing moves", roundPeople(o.ada, round, ""), "Ben: stopped\nMei: self Mei, manager Rosa done")
+	o.exec("UPDATE review_papers SET done_at = NULL")
+	for _, what := range []string{"withdraw", "end", "start"} {
+		equal(t, what+" an ended one", conflict(o.ada, "POST", round+"/"+what, changing(o.ada, round, "")), "ended")
+	}
+	goes(o.ada, round, "open")
+	equal(t, "open again", roundPeople(o.ada, round, ""), "Mei: self Mei, manager Rosa begun, note Lena | newManager\nBen: stopped")
+	o.exec("UPDATE review_papers SET set_aside_at = now()")
+	equal(t, "after one was set aside", conflict(o.ada, "POST", round+"/withdraw", changing(o.ada, round, "")), "begun")
+	o.exec("DELETE FROM review_papers")
+	o.exec("DELETE FROM job_rows WHERE employee_id = $1::text::bigint", o.mei)
+	goes(o.ada, round, "end")
+	equal(t, "ended without a writer", roundPeople(o.ada, round, ""), "Ben: stopped\nMei: self Mei")
+}
