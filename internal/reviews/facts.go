@@ -147,7 +147,8 @@ func asTheyEnded(ctx context.Context, db querier, all map[int64]*board, rounds, 
 	_, err = pgx.ForEachRow(rows, []any{&round, &id, &stopped, &kind, &writer, &begun, &done}, func() error {
 		b := all[round]
 		s := b.standings[id]
-		s.In, s.Stopped = true, stopped
+		c := b.choices[id]
+		s.In, s.Stopped, s.Opened = true, stopped, c != nil && c.opened
 		if kind != nil {
 			s.Duties = append(s.Duties, Duty{*kind, writer, begun, done})
 		}

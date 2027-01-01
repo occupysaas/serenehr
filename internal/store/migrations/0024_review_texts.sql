@@ -30,3 +30,20 @@ ALTER TABLE review_people
     ADD COLUMN self_due    date,
     ADD COLUMN manager_due date;
 CREATE INDEX review_people_opened_to ON review_people (opened_to);
+
+-- A begun review that somebody else got or that came back to its writer, and what somebody
+-- finalized or took back. Never that somebody saved a draft.
+CREATE OR REPLACE FUNCTION log_review_paper() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO log (user_id, action, subject, employees, label, fields)
+    SELECT log_user(), 'change', TG_TABLE_NAME,
+        array_remove(ARRAY[NEW.employee_id, nullif(NEW.writer_id, NEW.employee_id), CASE WHEN OLD.set_aside_at IS NULL AND NEW.set_aside_at IS NOT NULL THEN log_review_writer() END], NULL), r.name,
+        array_remove(ARRAY[
+            CASE WHEN OLD.set_aside_at IS NULL AND NEW.set_aside_at IS NOT NULL THEN 'setAside' WHEN OLD.set_aside_at IS NOT NULL AND NEW.set_aside_at IS NULL THEN 'broughtBack' END,
+            CASE WHEN OLD.done_at IS NULL AND NEW.done_at IS NOT NULL THEN 'final' WHEN OLD.done_at IS NOT NULL AND NEW.done_at IS NULL THEN 'takenBack' END], NULL)
+    FROM review_rounds r WHERE r.id = NEW.round_id;
+    RETURN NULL;
+END $$;
+DROP TRIGGER log_change ON review_papers;
+CREATE TRIGGER log_change AFTER UPDATE ON review_papers FOR EACH ROW
+    WHEN ((OLD.set_aside_at IS NULL) <> (NEW.set_aside_at IS NULL) OR (OLD.done_at IS NULL) <> (NEW.done_at IS NULL)) EXECUTE FUNCTION log_review_paper();

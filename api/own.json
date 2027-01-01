@@ -10721,6 +10721,194 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/reviews/{round}/{employee}/{kind}/final": {
+      "post": {
+        "operationId": "finalize-review-paper",
+        "summary": "Says that the person is done with what they write. Both sides can read as soon as both are final.",
+        "parameters": [
+          {
+            "name": "round",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewPaperVersion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPaperFinal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not done. fields.reason is changed, final, opened, ended, or missing with the names of what has to be answered: question.ID, rating, note or answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reviews/{round}/{employee}/{kind}/take-back": {
+      "post": {
+        "operationId": "take-back-review-paper",
+        "summary": "Lets the person go on with what was final, until both sides can read.",
+        "parameters": [
+          {
+            "name": "round",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewPaperVersion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPaperSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not done. fields.reason is changed, opened or ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -17845,7 +18033,8 @@
               "overall",
               "levels",
               "questions",
-              "version"
+              "version",
+              "unfinished"
             ],
             "properties": {
               "places": {
@@ -17875,6 +18064,10 @@
               },
               "version": {
                 "type": "integer"
+              },
+              "unfinished": {
+                "type": "integer",
+                "description": "How many people are still to get a self-review or a manager's review."
               }
             }
           }
@@ -18702,6 +18895,37 @@
           },
           "version": {
             "type": "integer"
+          }
+        }
+      },
+      "ReviewPaperVersion": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer"
+          }
+        }
+      },
+      "ReviewPaperFinal": {
+        "type": "object",
+        "required": [
+          "state",
+          "version",
+          "opened"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ReviewProgress"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "opened": {
+            "type": "boolean",
+            "description": "Both sides can read now."
           }
         }
       }

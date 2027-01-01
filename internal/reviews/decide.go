@@ -68,6 +68,11 @@ func (s *Service) decide(w http.ResponseWriter, req *http.Request, v *access.Vie
 			if err := b.apply(ctx, tx, r, id, body, v.Today); err != nil {
 				return err
 			}
+			if r.state() == running {
+				if _, err := openIfReady(ctx, tx, r, id, v.Today); err != nil {
+					return err
+				}
+			}
 			if b, err = boardFor(ctx, tx, r, v.Today, id); err != nil {
 				return err
 			}
@@ -124,6 +129,9 @@ func (b *board) apply(ctx context.Context, tx pgx.Tx, r *round, id int64, body d
 		c = *known
 	}
 	impossible := wrongField("do", "This isn't possible for this person.")
+	if c.opened && !slices.Contains([]string{"add", "takeOut", "leaveOut"}, body.Do) {
+		return errOpened
+	}
 	yes, no := true, false
 	follow := func() { c.manager, c.chosen, c.writer, c.keptFor = true, false, 0, 0 }
 	_, _, left := b.facts.stay(id, today)

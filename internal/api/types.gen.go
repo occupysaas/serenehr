@@ -6678,10 +6678,23 @@ type ReviewPaperChange struct {
 	Version int    `json:"version"`
 }
 
+// ReviewPaperFinal defines model for ReviewPaperFinal.
+type ReviewPaperFinal struct {
+	// Opened Both sides can read now.
+	Opened  bool           `json:"opened"`
+	State   ReviewProgress `json:"state"`
+	Version int            `json:"version"`
+}
+
 // ReviewPaperSaved defines model for ReviewPaperSaved.
 type ReviewPaperSaved struct {
 	State   ReviewProgress `json:"state"`
 	Version int            `json:"version"`
+}
+
+// ReviewPaperVersion defines model for ReviewPaperVersion.
+type ReviewPaperVersion struct {
+	Version int `json:"version"`
 }
 
 // ReviewPeoplePage defines model for ReviewPeoplePage.
@@ -6778,7 +6791,10 @@ type ReviewRoundDetails struct {
 	SelfDue   openapi_types.Date `json:"selfDue"`
 	Starts    openapi_types.Date `json:"starts"`
 	State     ReviewState        `json:"state"`
-	Version   int                `json:"version"`
+
+	// Unfinished How many people are still to get a self-review or a manager's review.
+	Unfinished int `json:"unfinished"`
+	Version    int `json:"version"`
 }
 
 // ReviewRoundId defines model for ReviewRoundId.
@@ -8878,6 +8894,12 @@ type WithdrawReviewRoundJSONRequestBody = ReviewVersion
 
 // SaveReviewPaperJSONRequestBody defines body for SaveReviewPaper for application/json ContentType.
 type SaveReviewPaperJSONRequestBody = ReviewPaperChange
+
+// FinalizeReviewPaperJSONRequestBody defines body for FinalizeReviewPaper for application/json ContentType.
+type FinalizeReviewPaperJSONRequestBody = ReviewPaperVersion
+
+// TakeBackReviewPaperJSONRequestBody defines body for TakeBackReviewPaper for application/json ContentType.
+type TakeBackReviewPaperJSONRequestBody = ReviewPaperVersion
 
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleChange

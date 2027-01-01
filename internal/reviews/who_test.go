@@ -1,6 +1,7 @@
 package reviews
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -326,5 +327,33 @@ func TestSeen(t *testing.T) {
 		if all[got] = name; got != s.settle().seen(s.choice) {
 			t.Errorf("%s isn't stable", name)
 		}
+	}
+}
+
+func TestSettleOpen(t *testing.T) {
+	t.Parallel()
+	yes := true
+	started := time.Now()
+	r := &round{starts: "2026-01-01", ends: "2026-12-31", startedAt: &started, form: form{Questions: []question{{Asks: "both", Kind: "text"}}}}
+	f := &facts{jobs: map[int64][]jobRow{1: {{starts: "2025-01-01", manager: 2}, {starts: "2026-06-01", manager: 3}}}, status: map[int64][]statusRow{},
+		hired: map[int64]string{1: "2025-01-01", 2: "2020-01-01", 3: "2020-01-01"}, account: map[int64]bool{1: true, 2: true, 3: true}}
+	c := &choice{taken: &yes, self: true, manager: true, opened: true}
+	papers := []paper{{1, Self, 1, true, false}, {2, Manager, 2, true, false}, {3, Manager, 3, false, true}, {4, Note, 5, true, false}, {5, Note, 6, false, false}}
+	want := []Duty{{Self, 1, true, true}, {Manager, 2, true, true}, {Note, 5, true, true}}
+	for what, change := range map[string]func(){
+		"a new manager":     func() {},
+		"a deleted manager": func() { f.jobs[1][1].manager = 0 },
+		"a deleted writer":  func() { papers[1].writer, want[1].Writer = 0, 0 },
+		"no account":        func() { f.account[1] = false },
+	} {
+		change()
+		got := settle(r, c, papers, f, 1, "2026-06-20")
+		if !got.In || !got.Opened || got.Stopped || len(got.Asks) > 0 || !slices.Equal(got.Duties, want) {
+			t.Errorf("%s: %+v, want %v", what, got, want)
+		}
+	}
+	f.status[1] = []statusRow{{"2026-06-19", true}}
+	if got := settle(r, c, papers, f, 1, "2026-06-20"); !got.Stopped || !slices.Equal(got.Duties, want) {
+		t.Errorf("somebody who left: %+v", got)
 	}
 }

@@ -24,6 +24,8 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("GET "+auth.Path+"/reviews", as(s.own))
 	mux.HandleFunc("GET "+auth.Path+"/reviews/{round}/{employee}/{kind}", as(s.paper))
 	mux.HandleFunc("PATCH "+auth.Path+"/reviews/{round}/{employee}/{kind}", as(s.save))
+	mux.HandleFunc("POST "+auth.Path+"/reviews/{round}/{employee}/{kind}/final", as(s.finalize))
+	mux.HandleFunc("POST "+auth.Path+"/reviews/{round}/{employee}/{kind}/take-back", as(s.takeBack))
 	mux.HandleFunc("GET "+auth.Path+"/review-rounds", as(s.list))
 	mux.HandleFunc("POST "+auth.Path+"/review-rounds", as(managers(s.create)))
 	mux.HandleFunc("GET "+auth.Path+"/review-rounds/options", as(managers(s.options)))

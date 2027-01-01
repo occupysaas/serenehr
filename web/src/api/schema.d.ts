@@ -2107,6 +2107,40 @@ export interface paths {
         patch: operations["save-review-paper"];
         trace?: never;
     };
+    "/api/serenehr/1/reviews/{round}/{employee}/{kind}/final": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Says that the person is done with what they write. Both sides can read as soon as both are final. */
+        post: operations["finalize-review-paper"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reviews/{round}/{employee}/{kind}/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lets the person go on with what was final, until both sides can read. */
+        post: operations["take-back-review-paper"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applicant_tracking/hiring_leads": {
         parameters: {
             query?: never;
@@ -5155,6 +5189,8 @@ export interface components {
             levels: components["schemas"]["ReviewLevel"][];
             questions: components["schemas"]["ReviewQuestion"][];
             version: number;
+            /** @description How many people are still to get a self-review or a manager's review. */
+            unfinished: number;
         };
         ReviewVersion: {
             version: number;
@@ -5346,6 +5382,15 @@ export interface components {
         ReviewPaperSaved: {
             state: components["schemas"]["ReviewProgress"];
             version: number;
+        };
+        ReviewPaperVersion: {
+            version: number;
+        };
+        ReviewPaperFinal: {
+            state: components["schemas"]["ReviewProgress"];
+            version: number;
+            /** @description Both sides can read now. */
+            opened: boolean;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -14710,6 +14755,134 @@ export interface operations {
                 };
             };
             /** @description Not saved. fields.reason is changed, final, opened or ended. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "finalize-review-paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round: string;
+                employee: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewPaperVersion"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPaperFinal"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not done. fields.reason is changed, final, opened, ended, or missing with the names of what has to be answered: question.ID, rating, note or answers. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "take-back-review-paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round: string;
+                employee: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewPaperVersion"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPaperSaved"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not done. fields.reason is changed, opened or ended. */
             409: {
                 headers: {
                     [name: string]: unknown;

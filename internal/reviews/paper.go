@@ -183,6 +183,8 @@ func (f *form) levelIn(raw json.RawMessage) (*int, bool) {
 	return level, true
 }
 
+func blank(text string) bool { return strings.TrimSpace(text) == "" }
+
 func badText(text string) string {
 	switch {
 	case utf8.RuneCountInString(text) > longAnswer:
@@ -214,7 +216,7 @@ func (c *change) read(f form, kind Kind) (answers []answer, rating *int, content
 			wrong[name] = "It must be a text."
 		} else if bad := badText(*a.Text); bad != "" {
 			wrong[name] = bad
-		} else if strings.TrimSpace(*a.Text) != "" {
+		} else if !blank(*a.Text) {
 			one.Text = *a.Text
 		}
 		content = content || one.Text != "" || one.Level != nil
@@ -232,7 +234,7 @@ func (c *change) read(f form, kind Kind) (answers []answer, rating *int, content
 		} else if bad != "" {
 			wrong["note"] = bad
 		}
-		content = content || strings.TrimSpace(*c.Note) != ""
+		content = content || !blank(*c.Note)
 	}
 	if c.Version == nil {
 		wrong["version"] = "It is missing."

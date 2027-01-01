@@ -3,6 +3,7 @@ package reviews
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -113,7 +114,7 @@ func withdraw(ctx context.Context, tx pgx.Tx, r *round, _ string) error {
 	return r.set(ctx, tx, "started_at = NULL")
 }
 
-// end keeps who wrote what as it is now.
+// end keeps who wrote what as it is now, and opens what is final.
 func end(ctx context.Context, tx pgx.Tx, r *round, today string) error {
 	switch r.state() {
 	case draft:
@@ -143,6 +144,16 @@ func end(ctx context.Context, tx pgx.Tx, r *round, today string) error {
 		return err
 	}
 	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"review_ended"}, []string{"round_id", "employee_id", "kind", "writer_id", "begun", "done"}, pgx.CopyFromRows(duties)); err != nil {
+		return err
+	}
+	// Nobody waits any longer. What is final can be read, also about those who left.
+	final := []int64{}
+	for id, one := range b.standings {
+		if one.In && !one.Opened && slices.ContainsFunc(b.papers[id], func(p paper) bool { return p.kind != Note && p.done && !p.aside }) {
+			final = append(final, id)
+		}
+	}
+	if err := b.open(ctx, tx, r, final, today); err != nil {
 		return err
 	}
 	return r.set(ctx, tx, "ended_at = now()")
