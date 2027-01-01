@@ -356,7 +356,7 @@ func TestBambooHRTimeOff(t *testing.T) {
 	}
 	fake.Requests = []object{away("901", "2025-12-31", "2026-01-02", "approved", object{"2025-12-31": "1", "2026-01-01": "0", "2026-01-02": 0.5}), away("902", "2024-05-01", "2024-05-01", "denied", []any{})}
 
-	equal(t, "categories", plainJSON(ask(ada, 200, "time-off", nil).body), `{"policies":[{"id":"5","kind":"accruing","name":"Full-time","type":"78"},{"id":"6","kind":"discretionary","name":"Sick","type":"79"}],`+
+	equal(t, "categories", plainJSON(ask(ada, 200, "time-off/layout", nil).body), `{"policies":[{"id":"5","kind":"accruing","name":"Full-time","type":"78"},{"id":"6","kind":"discretionary","name":"Sick","type":"79"}],`+
 		`"site":"acme","types":[{"id":"78","name":"Vacation","units":"days"},{"id":"79","name":"Sick","units":"hours"}]}`)
 	noor := object{"person": "11", "day": "2026-06-15"}
 	equal(t, "a person", plainJSON(ask(ada, 200, "time-off/person", noor).body), `{"balances":[{"amount":"12.5","kind":"accruing","type":"78","units":"days","used":"3"},`+
@@ -400,7 +400,7 @@ func TestBambooHRTimeOff(t *testing.T) {
 		`"id":"1100","name":"Print Day","pay":{"hours":"8.00","mode":"HOURS_BY_STATUS","multiplier":null,"statuses":[{"hours":"4","status":"9"}]},"public":false,"start":"2026-08-03"}`)
 
 	s := ada.site
-	for what, with := range map[string]object{"time-off": nil, "time-off/person": noor, "time-off/requests": {"year": 2026}, "holidays": {"page": 1}} {
+	for what, with := range map[string]object{"time-off/layout": nil, "time-off/person": noor, "time-off/requests": {"year": 2026}, "holidays": {"page": 1}} {
 		ask(s.signIn("mei@example.com"), 403, what, with)
 		ask(s.anonymous(), 401, what, with)
 	}

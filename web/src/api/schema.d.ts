@@ -1678,7 +1678,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/serenehr/1/imports/bamboohr/time-off": {
+    "/api/serenehr/1/imports/bamboohr/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What can be imported from an account of BambooHR, and when it was. */
+        get: operations["list-bamboohr-parts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/imports/bamboohr/time-off/layout": {
         parameters: {
             query?: never;
             header?: never;
@@ -1723,6 +1740,23 @@ export interface paths {
         put?: never;
         /** The requests for time off of an account of BambooHR that have a day in a year. */
         post: operations["read-bamboohr-requests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/imports/bamboohr/time-off/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What was read of time off and holidays and what is missing, with suggestions. It stores nothing. */
+        post: operations["report-bamboohr-time-off"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4445,6 +4479,120 @@ export interface components {
                 }[];
                 multiplier: string | null;
             } | null;
+        };
+        AwayImportPerson: {
+            id: string;
+            balances: components["schemas"]["BambooHRBalance"][];
+            policies: components["schemas"]["BambooHRAssigned"][];
+            /** @description Whether the key may not see it. */
+            hidden: boolean;
+        };
+        AwayImportSnapshot: {
+            site: string;
+            /**
+             * Format: date
+             * @description The day of the balances.
+             */
+            day: string;
+            /** @description Whether notes of requests were asked for. */
+            notes: boolean;
+            types: components["schemas"]["BambooHRTimeOffType"][];
+            policies: components["schemas"]["BambooHRTimeOffPolicy"][];
+            people: components["schemas"]["AwayImportPerson"][];
+            requests: components["schemas"]["BambooHRRequest"][];
+            holidays: components["schemas"]["BambooHRHoliday"][];
+            /** @description What was asked for. */
+            read: {
+                timeOff: boolean;
+                holidays: boolean;
+            };
+        };
+        AwayImportChoices: {
+            /** @description For each of BambooHR's ids one of ours, new, or nothing to leave the category out. */
+            types: {
+                [key: string]: string;
+            };
+            /** @description By BambooHR's ids. */
+            policies: {
+                [key: string]: {
+                    /** @description One of ours, new, keep for a policy by hand in place of one that accrues, or nothing if it isn't answered. */
+                    to: string;
+                    /** @description The first day that time is earned here, for one of ours that accrues. */
+                    earning: string;
+                };
+            };
+            holidays: boolean;
+            /** @description Import although something is missing. */
+            gaps: boolean;
+            /** @description The digest of the preview. */
+            seen?: string;
+        };
+        AwayImportOf: {
+            name: string;
+            type: string;
+            /** Format: date */
+            start?: string;
+            /** Format: date */
+            end?: string;
+        };
+        AwayImportReport: {
+            people: number;
+            /** @description How many there are in each state. */
+            requests: {
+                [key: string]: number;
+            };
+            holidays: number;
+            types: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                units: "hours" | "days";
+                /** @description Only requests have it. */
+                deleted: boolean;
+            }[];
+            /** @description Those that somebody has. One that BambooHR doesn't name is t and the id of its category. */
+            policies: {
+                id: string;
+                type: string;
+                name: string;
+                /** @enum {string} */
+                kind: "accruing" | "discretionary" | "manual";
+                people: number;
+            }[];
+            /** @description How many people aren't here. */
+            strangers: number;
+            /** @description People whose balances the key may not see. */
+            hidden: string[];
+            /** @description Balances that didn't come although there is a policy. */
+            lacking: components["schemas"]["AwayImportOf"][];
+            /** @description Time that was used this year without a request for it. */
+            unseen: components["schemas"]["AwayImportOf"][];
+            /** @description Requests without an answer. They aren't copied. */
+            waiting: components["schemas"]["AwayImportOf"][];
+            /** @description Requests whose days aren't together what they take. */
+            odd: components["schemas"]["AwayImportOf"][];
+            noNotes: boolean;
+            /** @description Whether anything that should have come is missing. */
+            gaps: boolean;
+            suggested: components["schemas"]["AwayImportChoices"];
+            ours: {
+                types: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    units: "hours" | "days";
+                    archived: boolean;
+                }[];
+                policies: {
+                    id: string;
+                    type: string;
+                    name: string;
+                    /** @enum {string} */
+                    kind: "accruing" | "discretionary" | "manual";
+                }[];
+                /** @description Whether the person may add some. */
+                canAdd: boolean;
+            };
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -11832,6 +11980,76 @@ export interface operations {
             };
         };
     };
+    "list-bamboohr-parts": {
+        parameters: {
+            query?: {
+                /** @description The name of the account, or its address. Without it nobody is listed. */
+                site?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The parts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description BambooHR's ids of those who came from the account. */
+                        people: string[];
+                        /** @description The year of the earliest day that one of them was hired. */
+                        from: number;
+                        last: {
+                            /** Format: date-time */
+                            people: string | null;
+                            /** Format: date-time */
+                            timeOff: string | null;
+                            /** Format: date-time */
+                            files: string | null;
+                        };
+                        /** @description What the person may import. */
+                        can: {
+                            timeOff: boolean;
+                            newTypes: boolean;
+                            holidays: boolean;
+                            files: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description This can't be the name of an account. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "read-bamboohr-time-off": {
         parameters: {
             query?: never;
@@ -12089,6 +12307,77 @@ export interface operations {
             };
             /** @description BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "report-bamboohr-time-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    snapshot: components["schemas"]["AwayImportSnapshot"];
+                };
+            };
+        };
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwayImportReport"];
+                };
+            };
+            /** @description What was read can't be used. fields.reason is snapshot or people. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody came from this account yet. fields.reason is people. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description What was read is larger than 32 MB. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

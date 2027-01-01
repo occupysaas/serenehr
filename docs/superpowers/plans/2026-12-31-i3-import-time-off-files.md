@@ -175,11 +175,11 @@ type PolicyChoice struct {
 - A category that only requests have is in the report as deleted there.
 - The snapshot is checked like in `readSnapshot`: ids are digits and there once, days are dates, amounts match `^-?\d{1,5}(\.\d{1,4})?$`, a person is there once. An account without noted people is 409 with the reason `people`.
 
-- [ ] **Step 1: Failing tests** `TestAwayReport` (each gap above with one person, and the suggestions, also after a renaming here), `TestAwaySnapshot` (each refusal), `TestAwayParts` with someone who isn't allowed.
-- [ ] **Step 2:** `go test ./internal/server -run TestAway`. Expected: FAIL, 404.
-- [ ] **Step 3:** Snapshot, report, parts.
-- [ ] **Step 4:** `go test ./internal/server -run 'TestAway|TestContract'`. Expected: PASS.
-- [ ] **Step 5:** Commit `I3: Say what was found of time off`.
+- [x] **Step 1: Failing tests** `TestAwayReport` (each gap above with one person, and the suggestions, also after a renaming here), `TestAwaySnapshot` (each refusal), `TestAwayParts` with someone who isn't allowed.
+- [x] **Step 2:** `go test ./internal/server -run TestAway`. Expected: FAIL, 404.
+- [x] **Step 3:** Snapshot, report, parts.
+- [x] **Step 4:** `go test ./internal/server -run 'TestAway|TestContract'`. Expected: PASS.
+- [x] **Step 5:** Commit `I3: Say what was found of time off`.
 
 ### Task 4: The import of time off and holidays
 

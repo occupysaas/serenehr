@@ -8129,7 +8129,139 @@
         }
       }
     },
-    "/api/serenehr/1/imports/bamboohr/time-off": {
+    "/api/serenehr/1/imports/bamboohr/parts": {
+      "get": {
+        "operationId": "list-bamboohr-parts",
+        "summary": "What can be imported from an account of BambooHR, and when it was.",
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The name of the account, or its address. Without it nobody is listed."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The parts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "people",
+                    "from",
+                    "last",
+                    "can"
+                  ],
+                  "properties": {
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "BambooHR's ids of those who came from the account."
+                    },
+                    "from": {
+                      "type": "integer",
+                      "description": "The year of the earliest day that one of them was hired."
+                    },
+                    "last": {
+                      "type": "object",
+                      "required": [
+                        "people",
+                        "timeOff",
+                        "files"
+                      ],
+                      "properties": {
+                        "people": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "timeOff": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "files": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "can": {
+                      "type": "object",
+                      "required": [
+                        "timeOff",
+                        "newTypes",
+                        "holidays",
+                        "files"
+                      ],
+                      "properties": {
+                        "timeOff": {
+                          "type": "boolean"
+                        },
+                        "newTypes": {
+                          "type": "boolean"
+                        },
+                        "holidays": {
+                          "type": "boolean"
+                        },
+                        "files": {
+                          "type": "boolean"
+                        }
+                      },
+                      "description": "What the person may import."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "This can't be the name of an account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/time-off/layout": {
       "post": {
         "operationId": "read-bamboohr-time-off",
         "summary": "The categories and policies of time off of an account of BambooHR.",
@@ -8497,6 +8629,92 @@
           },
           "502": {
             "description": "BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/time-off/report": {
+      "post": {
+        "operationId": "report-bamboohr-time-off",
+        "summary": "What was read of time off and holidays and what is missing, with suggestions. It stores nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "snapshot"
+                ],
+                "properties": {
+                  "snapshot": {
+                    "$ref": "#/components/schemas/AwayImportSnapshot"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwayImportReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "What was read can't be used. fields.reason is snapshot or people.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nobody came from this account yet. fields.reason is people.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "What was read is larger than 32 MB.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14611,6 +14829,409 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "AwayImportPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "balances",
+          "policies",
+          "hidden"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "balances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BambooHRBalance"
+            }
+          },
+          "policies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BambooHRAssigned"
+            }
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Whether the key may not see it."
+          }
+        }
+      },
+      "AwayImportSnapshot": {
+        "type": "object",
+        "required": [
+          "site",
+          "day",
+          "notes",
+          "types",
+          "policies",
+          "people",
+          "requests",
+          "holidays",
+          "read"
+        ],
+        "properties": {
+          "site": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of the balances."
+          },
+          "notes": {
+            "type": "boolean",
+            "description": "Whether notes of requests were asked for."
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BambooHRTimeOffType"
+            }
+          },
+          "policies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BambooHRTimeOffPolicy"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwayImportPerson"
+            }
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BambooHRRequest"
+            }
+          },
+          "holidays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BambooHRHoliday"
+            }
+          },
+          "read": {
+            "type": "object",
+            "required": [
+              "timeOff",
+              "holidays"
+            ],
+            "properties": {
+              "timeOff": {
+                "type": "boolean"
+              },
+              "holidays": {
+                "type": "boolean"
+              }
+            },
+            "description": "What was asked for."
+          }
+        }
+      },
+      "AwayImportChoices": {
+        "type": "object",
+        "required": [
+          "types",
+          "policies",
+          "holidays",
+          "gaps"
+        ],
+        "properties": {
+          "types": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "For each of BambooHR's ids one of ours, new, or nothing to leave the category out."
+          },
+          "policies": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "to",
+                "earning"
+              ],
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "description": "One of ours, new, keep for a policy by hand in place of one that accrues, or nothing if it isn't answered."
+                },
+                "earning": {
+                  "type": "string",
+                  "description": "The first day that time is earned here, for one of ours that accrues."
+                }
+              }
+            },
+            "description": "By BambooHR's ids."
+          },
+          "holidays": {
+            "type": "boolean"
+          },
+          "gaps": {
+            "type": "boolean",
+            "description": "Import although something is missing."
+          },
+          "seen": {
+            "type": "string",
+            "description": "The digest of the preview."
+          }
+        }
+      },
+      "AwayImportOf": {
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "AwayImportReport": {
+        "type": "object",
+        "required": [
+          "people",
+          "requests",
+          "holidays",
+          "types",
+          "policies",
+          "strangers",
+          "hidden",
+          "lacking",
+          "unseen",
+          "waiting",
+          "odd",
+          "noNotes",
+          "gaps",
+          "suggested",
+          "ours"
+        ],
+        "properties": {
+          "people": {
+            "type": "integer"
+          },
+          "requests": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "How many there are in each state."
+          },
+          "holidays": {
+            "type": "integer"
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "units",
+                "deleted"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "units": {
+                  "type": "string",
+                  "enum": [
+                    "hours",
+                    "days"
+                  ]
+                },
+                "deleted": {
+                  "type": "boolean",
+                  "description": "Only requests have it."
+                }
+              }
+            }
+          },
+          "policies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "type",
+                "name",
+                "kind",
+                "people"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "accruing",
+                    "discretionary",
+                    "manual"
+                  ]
+                },
+                "people": {
+                  "type": "integer"
+                }
+              }
+            },
+            "description": "Those that somebody has. One that BambooHR doesn't name is t and the id of its category."
+          },
+          "strangers": {
+            "type": "integer",
+            "description": "How many people aren't here."
+          },
+          "hidden": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "People whose balances the key may not see."
+          },
+          "lacking": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwayImportOf"
+            },
+            "description": "Balances that didn't come although there is a policy."
+          },
+          "unseen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwayImportOf"
+            },
+            "description": "Time that was used this year without a request for it."
+          },
+          "waiting": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwayImportOf"
+            },
+            "description": "Requests without an answer. They aren't copied."
+          },
+          "odd": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwayImportOf"
+            },
+            "description": "Requests whose days aren't together what they take."
+          },
+          "noNotes": {
+            "type": "boolean"
+          },
+          "gaps": {
+            "type": "boolean",
+            "description": "Whether anything that should have come is missing."
+          },
+          "suggested": {
+            "$ref": "#/components/schemas/AwayImportChoices"
+          },
+          "ours": {
+            "type": "object",
+            "required": [
+              "types",
+              "policies",
+              "canAdd"
+            ],
+            "properties": {
+              "types": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "units",
+                    "archived"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "units": {
+                      "type": "string",
+                      "enum": [
+                        "hours",
+                        "days"
+                      ]
+                    },
+                    "archived": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "policies": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "type",
+                    "name",
+                    "kind"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "accruing",
+                        "discretionary",
+                        "manual"
+                      ]
+                    }
+                  }
+                }
+              },
+              "canAdd": {
+                "type": "boolean",
+                "description": "Whether the person may add some."
+              }
+            }
           }
         }
       }

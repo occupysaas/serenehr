@@ -23,7 +23,7 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/people", as(s.people))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/table", as(s.table))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/person", as(s.person))
-	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off", as(s.timeOff))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/layout", as(s.timeOff))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/person", as(s.timeOffOf))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/requests", as(s.requests))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/holidays", as(s.holidays))

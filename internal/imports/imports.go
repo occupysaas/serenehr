@@ -45,6 +45,8 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/report", as(s.report))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/preview", as(s.previewAccount))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr", as(s.createFromAccount))
+	mux.HandleFunc("GET "+auth.Path+"/imports/bamboohr/parts", as(s.parts))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/report", as(s.reportAway))
 }
 
 func itoa(id int64) string { return strconv.FormatInt(id, 10) }
