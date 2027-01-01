@@ -772,3 +772,25 @@ func TestMovedTimeCountsOnce(t *testing.T) {
 	q.meiC.want(400, "PUT", askPath(q.mei), asked("requested", q.vacation, "2026-09-01", "2026-09-08", ""))
 	q.ask("2026-09-01", "2026-09-07", "")
 }
+
+func TestImportedRequest(t *testing.T) {
+	t.Parallel()
+	o := newOffice(t)
+	if _, err := o.db.Exec(t.Context(), `WITH q AS (INSERT INTO time_off_requests (employee_id, type_id, state, starts, ends, imported) VALUES ($1::text::bigint, $2::text::bigint, 'approved', '2026-02-02', '2026-02-03', true) RETURNING id)
+		INSERT INTO time_off_request_days (request_id, day, amount, covered, comes_back) SELECT q.id, d::date, 1, true, true FROM q, unnest('{2026-02-02,2026-02-03}'::text[]) d`, o.mei, o.vacation); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := o.db.Exec(t.Context(), `INSERT INTO time_off_entries (employee_id, type_id, day, kind, amount) SELECT $1::text::bigint, $2::text::bigint, d::date, 'opening', -1 FROM unnest('{2026-03-01,2026-04-01}'::text[]) d`, o.mei, o.vacation); err != nil {
+		t.Fatal(err)
+	}
+	list := o.meiC.want(200, "GET", ownRequests(o.mei), "")
+	equal(t, "imported", list.at("requests", 0, "imported"), true)
+	equal(t, "balance", o.balance("2026-06-15"), "8.00")
+	o.lena.want(200, "PUT", statusPath(list.at("requests", 0, "id").(string)), `{"status":"canceled"}`)
+	equal(t, "balance after", o.balance("2026-06-15"), "10.00")
+	var kinds []string
+	for _, e := range o.lena.want(200, "GET", "/api/serenehr/1/employees/"+o.mei+"/time-off/"+o.vacation+"/entries", "").at("entries").([]any) {
+		kinds = append(kinds, fmt.Sprint(e.(map[string]any)["kind"], " ", e.(map[string]any)["amount"]))
+	}
+	equal(t, "entries", strings.Join(kinds, ", "), "returned 2, matched -1, opening -1, adjustment 10")
+}

@@ -51,6 +51,7 @@ watch(open, (shown) => {
         <div class="min-w-0 grow">
           <p class="flex flex-wrap items-center gap-x-3 font-bold">{{ showDate(e.date) }}<span v-if="e.date > today" class="rounded bg-tag px-2 py-0.5 text-sm">{{ t('history.future') }}</span></p>
           <p class="text-muted wrap-anywhere">{{ what(e) }}</p>
+          <p v-if="e.kind === 'opening'" class="text-muted">{{ t('timeOff.openingText') }}</p>
           <p v-if="e.note" class="whitespace-pre-line wrap-anywhere"><bdi>{{ e.note }}</bdi></p>
         </div>
         <div class="shrink-0 text-end">

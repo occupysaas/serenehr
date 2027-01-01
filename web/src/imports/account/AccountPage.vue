@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '../../api/client'
 import { focusError } from '../../app/focus'
@@ -8,6 +8,7 @@ import { useSessionStore } from '../../stores/session'
 import AppButton from '../../ui/AppButton.vue'
 import EmptyState from '../../ui/EmptyState.vue'
 import PageHeader from '../../ui/PageHeader.vue'
+import { form, useAccount } from '../bamboohr'
 import type { Result, Unclear, Values } from '../imports'
 import PreviewStep from '../PreviewStep.vue'
 import { send } from '../sending'
@@ -31,11 +32,8 @@ const titles: Record<Step, string> = {
 }
 const steps: Step[] = ['connect', 'what', 'read', 'report', 'match', 'values', 'preview']
 
-const site = ref('')
-/** Only here, and only until everything is read. */
-const secret = ref('')
-const siteError = ref('')
-const keyError = ref('')
+const account = useAccount()
+const { site, secret, siteError, keyError, why } = account
 const busy = ref(false)
 /** Whoever goes back or changes something isn't interested in earlier requests anymore. */
 let turn = 0
@@ -55,7 +53,6 @@ const plan = shallowRef<Plan>()
 const progress = ref<Progress>({ done: 0, of: 1 })
 const reading = ref(false)
 const stopped = ref('')
-let stop = new AbortController()
 
 /** What was read, as it is sent. */
 const text = shallowRef('')
@@ -70,14 +67,8 @@ const decimal = ref('')
 const sameName = ref(false)
 const result = shallowRef<Result>()
 const info = computed(() => report.value && layout.value && infoOf(t, report.value, layout.value, result.value?.made))
-watch(secret, () => (keyError.value = ''))
-watch(site, () => (siteError.value = ''))
 
 useUnsaved(() => step.value !== 'done' && (!!secret.value || !!layout.value))
-onBeforeUnmount(() => {
-  stop.abort()
-  secret.value = ''
-})
 const title = useTemplateRef<HTMLElement>('title')
 watch(step, async () => {
   failed.value = ''
@@ -85,26 +76,11 @@ watch(step, async () => {
   title.value?.focus()
 })
 
-const reasons = ['key', 'forbidden', 'missing', 'moved', 'busy', 'down', 'unreadable', 'tooLarge', 'tooMany', 'cursor', 'stopped']
-const why = (reason: string) => t(reasons.includes(reason) ? `bamboohrProblem.${reason}` : 'error.connection')
+const ask: Ask = account.ask
 
-const ask: Ask = async (route, body) => {
-  const reply = await api.POST(`/api/serenehr/1/imports/bamboohr/${route}` as '/api/serenehr/1/imports/bamboohr/person', { body: { site: site.value, key: secret.value, ...body } as never, signal: stop.signal }).catch(() => undefined)
-  if (reply?.data) return { data: reply.data }
-  const fields = reply?.error?.error?.fields
-  // Without a reason our own server refused it, and trying again wouldn't help.
-  return { reason: fields?.reason ?? (reply && reply.response.status < 500 ? 'refused' : 'down'), wait: Number(fields?.wait) || undefined }
-}
-
-const parts = (snapshot: string, chosen?: Choices) => {
-  const form = new FormData()
-  if (chosen) form.set('choices', JSON.stringify(chosen))
-  form.set('snapshot', snapshot)
-  return { body: {} as never, bodySerializer: () => form }
-}
 const empty = (): Choices => ({ fields: {}, tables: {}, values: {}, sameName: false, gaps: false, sameSite: sameSite.value, seen: '' })
 async function reportOn(snapshot: string) {
-  const reply = await api.POST('/api/serenehr/1/imports/bamboohr/report', parts(snapshot, empty())).catch(() => undefined)
+  const reply = await api.POST('/api/serenehr/1/imports/bamboohr/report', form(snapshot, empty())).catch(() => undefined)
   if (!reply?.data) failed.value = t(reply?.response.status === 403 ? 'imports.forbidden' : reply?.response.status === 413 ? 'bamboohrProblem.tooLarge' : 'error.connection')
   return reply?.data
 }
@@ -130,10 +106,7 @@ async function connect() {
     return
   }
   busy.value = false
-  const about = reply?.error?.error?.fields ?? {}
-  if (about.site || about.reason === 'moved' || about.reason === 'missing') siteError.value = t('bamboohr.wrongSite')
-  else if (about.key || about.reason === 'key' || about.reason === 'forbidden') keyError.value = why(about.reason ?? 'key')
-  else failed.value = reply?.response.status === 403 ? t('imports.forbidden') : why(about.reason ?? '')
+  failed.value = account.refuse(reply?.response.status, reply?.error?.error?.fields ?? {})
   void focusError(document.querySelector<HTMLElement>('main'))
 }
 
@@ -155,11 +128,11 @@ function chosen() {
 async function go() {
   if (reading.value || !plan.value) return
   if (!secret.value) return void (step.value = 'connect')
-  stop = new AbortController()
+  const signal = account.begin()
   reading.value = true
   stopped.value = ''
   try {
-    const snapshot = await read(ask, plan.value, (p) => (progress.value = p), stop.signal)
+    const snapshot = await read(ask, plan.value, (p) => (progress.value = p), signal)
     secret.value = ''
     text.value = JSON.stringify(snapshot)
     // It is all in the text now.
@@ -227,7 +200,7 @@ async function preview() {
   const mine = ++turn
   busy.value = true
   failed.value = ''
-  const { data, fields, message } = await send(() => api.POST('/api/serenehr/1/imports/bamboohr/preview', parts(text.value, sending())))
+  const { data, fields, message } = await send(() => api.POST('/api/serenehr/1/imports/bamboohr/preview', form(text.value, sending())))
   if (mine !== turn) return
   busy.value = false
   if (data) return show(data)
@@ -254,7 +227,7 @@ async function save() {
   if (busy.value || !result.value) return
   busy.value = true
   failed.value = ''
-  const { data, changed, message } = await send(() => api.POST('/api/serenehr/1/imports/bamboohr', parts(text.value, sending(result.value!.digest))))
+  const { data, changed, message } = await send(() => api.POST('/api/serenehr/1/imports/bamboohr', form(text.value, sending(result.value!.digest))))
   busy.value = false
   if (data) {
     result.value = data
@@ -292,7 +265,7 @@ function again() {
     <p v-if="busy && step !== 'connect'" role="status" class="mb-4 text-muted">{{ t('imports.working') }}</p>
     <ConnectStep v-if="step === 'connect'" v-model:site="site" v-model:secret="secret" :busy="busy" :site-error="siteError" :key-error="keyError" @next="connect" />
     <WhatStep v-else-if="step === 'what' && offer" v-model:ticked="ticked" :report="offer" :error="whatError" @back="back" @next="chosen" />
-    <ReadStep v-else-if="step === 'read'" :progress="progress" :reading="reading" :problem="stopped" @stop="stop.abort()" @go="goOn" @back="back" />
+    <ReadStep v-else-if="step === 'read'" :progress="progress" :reading="reading" :problem="stopped" @stop="account.stop()" @go="goOn" @back="back" />
     <ReportStep v-else-if="step === 'report' && report" v-model:gaps="gaps" v-model:same-site="sameSite" :report="report" :busy="busy" @back="back" @next="step = 'match'" />
     <MatchStep v-else-if="step === 'match' && report && choices" v-model:choices="choices" :report="report" :busy="busy" @back="back" @next="matched" />
     <template v-if="info">

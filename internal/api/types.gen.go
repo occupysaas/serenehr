@@ -163,6 +163,348 @@ func (e AvailableActionMethod) Valid() bool {
 	}
 }
 
+// Defines values for AwayImportCategoryProblem.
+const (
+	AwayImportCategoryProblemCanceledHere AwayImportCategoryProblem = "canceledHere"
+	AwayImportCategoryProblemEmpty        AwayImportCategoryProblem = ""
+	AwayImportCategoryProblemNoBalance    AwayImportCategoryProblem = "noBalance"
+	AwayImportCategoryProblemOtherKind    AwayImportCategoryProblem = "otherKind"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportCategoryProblem enum.
+func (e AwayImportCategoryProblem) Valid() bool {
+	switch e {
+	case AwayImportCategoryProblemCanceledHere:
+		return true
+	case AwayImportCategoryProblemEmpty:
+		return true
+	case AwayImportCategoryProblemNoBalance:
+		return true
+	case AwayImportCategoryProblemOtherKind:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportCategoryUnits.
+const (
+	AwayImportCategoryUnitsDays  AwayImportCategoryUnits = "days"
+	AwayImportCategoryUnitsEmpty AwayImportCategoryUnits = ""
+	AwayImportCategoryUnitsHours AwayImportCategoryUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportCategoryUnits enum.
+func (e AwayImportCategoryUnits) Valid() bool {
+	switch e {
+	case AwayImportCategoryUnitsDays:
+		return true
+	case AwayImportCategoryUnitsEmpty:
+		return true
+	case AwayImportCategoryUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportReportOursPoliciesKind.
+const (
+	AwayImportReportOursPoliciesKindAccruing      AwayImportReportOursPoliciesKind = "accruing"
+	AwayImportReportOursPoliciesKindDiscretionary AwayImportReportOursPoliciesKind = "discretionary"
+	AwayImportReportOursPoliciesKindManual        AwayImportReportOursPoliciesKind = "manual"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportReportOursPoliciesKind enum.
+func (e AwayImportReportOursPoliciesKind) Valid() bool {
+	switch e {
+	case AwayImportReportOursPoliciesKindAccruing:
+		return true
+	case AwayImportReportOursPoliciesKindDiscretionary:
+		return true
+	case AwayImportReportOursPoliciesKindManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportReportOursTypesUnits.
+const (
+	AwayImportReportOursTypesUnitsDays  AwayImportReportOursTypesUnits = "days"
+	AwayImportReportOursTypesUnitsHours AwayImportReportOursTypesUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportReportOursTypesUnits enum.
+func (e AwayImportReportOursTypesUnits) Valid() bool {
+	switch e {
+	case AwayImportReportOursTypesUnitsDays:
+		return true
+	case AwayImportReportOursTypesUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportReportPoliciesKind.
+const (
+	AwayImportReportPoliciesKindAccruing      AwayImportReportPoliciesKind = "accruing"
+	AwayImportReportPoliciesKindDiscretionary AwayImportReportPoliciesKind = "discretionary"
+	AwayImportReportPoliciesKindManual        AwayImportReportPoliciesKind = "manual"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportReportPoliciesKind enum.
+func (e AwayImportReportPoliciesKind) Valid() bool {
+	switch e {
+	case AwayImportReportPoliciesKindAccruing:
+		return true
+	case AwayImportReportPoliciesKindDiscretionary:
+		return true
+	case AwayImportReportPoliciesKindManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportReportTypesUnits.
+const (
+	AwayImportReportTypesUnitsDays  AwayImportReportTypesUnits = "days"
+	AwayImportReportTypesUnitsHours AwayImportReportTypesUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportReportTypesUnits enum.
+func (e AwayImportReportTypesUnits) Valid() bool {
+	switch e {
+	case AwayImportReportTypesUnitsDays:
+		return true
+	case AwayImportReportTypesUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportRequestProblem.
+const (
+	AwayImportRequestProblemCanceledHere  AwayImportRequestProblem = "canceledHere"
+	AwayImportRequestProblemEmpty         AwayImportRequestProblem = ""
+	AwayImportRequestProblemNoPolicy      AwayImportRequestProblem = "noPolicy"
+	AwayImportRequestProblemOtherCategory AwayImportRequestProblem = "otherCategory"
+	AwayImportRequestProblemTaken         AwayImportRequestProblem = "taken"
+	AwayImportRequestProblemUnits         AwayImportRequestProblem = "units"
+	AwayImportRequestProblemWaiting       AwayImportRequestProblem = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportRequestProblem enum.
+func (e AwayImportRequestProblem) Valid() bool {
+	switch e {
+	case AwayImportRequestProblemCanceledHere:
+		return true
+	case AwayImportRequestProblemEmpty:
+		return true
+	case AwayImportRequestProblemNoPolicy:
+		return true
+	case AwayImportRequestProblemOtherCategory:
+		return true
+	case AwayImportRequestProblemTaken:
+		return true
+	case AwayImportRequestProblemUnits:
+		return true
+	case AwayImportRequestProblemWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportRequestWhat.
+const (
+	AwayImportRequestWhatAdded   AwayImportRequestWhat = "added"
+	AwayImportRequestWhatChanged AwayImportRequestWhat = "changed"
+	AwayImportRequestWhatLeftOut AwayImportRequestWhat = "leftOut"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportRequestWhat enum.
+func (e AwayImportRequestWhat) Valid() bool {
+	switch e {
+	case AwayImportRequestWhatAdded:
+		return true
+	case AwayImportRequestWhatChanged:
+		return true
+	case AwayImportRequestWhatLeftOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportResultHolidaysWhat.
+const (
+	AwayImportResultHolidaysWhatAdded   AwayImportResultHolidaysWhat = "added"
+	AwayImportResultHolidaysWhatChanged AwayImportResultHolidaysWhat = "changed"
+	AwayImportResultHolidaysWhatLeftOut AwayImportResultHolidaysWhat = "leftOut"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportResultHolidaysWhat enum.
+func (e AwayImportResultHolidaysWhat) Valid() bool {
+	switch e {
+	case AwayImportResultHolidaysWhatAdded:
+		return true
+	case AwayImportResultHolidaysWhatChanged:
+		return true
+	case AwayImportResultHolidaysWhatLeftOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AwayImportResultMadeWhat.
+const (
+	AwayImportResultMadeWhatKeep   AwayImportResultMadeWhat = "keep"
+	AwayImportResultMadeWhatPolicy AwayImportResultMadeWhat = "policy"
+	AwayImportResultMadeWhatType   AwayImportResultMadeWhat = "type"
+)
+
+// Valid indicates whether the value is a known member of the AwayImportResultMadeWhat enum.
+func (e AwayImportResultMadeWhat) Valid() bool {
+	switch e {
+	case AwayImportResultMadeWhatKeep:
+		return true
+	case AwayImportResultMadeWhatPolicy:
+		return true
+	case AwayImportResultMadeWhatType:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BambooHRBalanceKind.
+const (
+	BambooHRBalanceKindAccruing      BambooHRBalanceKind = "accruing"
+	BambooHRBalanceKindDiscretionary BambooHRBalanceKind = "discretionary"
+	BambooHRBalanceKindManual        BambooHRBalanceKind = "manual"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRBalanceKind enum.
+func (e BambooHRBalanceKind) Valid() bool {
+	switch e {
+	case BambooHRBalanceKindAccruing:
+		return true
+	case BambooHRBalanceKindDiscretionary:
+		return true
+	case BambooHRBalanceKindManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BambooHRBalanceUnits.
+const (
+	BambooHRBalanceUnitsDays  BambooHRBalanceUnits = "days"
+	BambooHRBalanceUnitsHours BambooHRBalanceUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRBalanceUnits enum.
+func (e BambooHRBalanceUnits) Valid() bool {
+	switch e {
+	case BambooHRBalanceUnitsDays:
+		return true
+	case BambooHRBalanceUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BambooHRRequestState.
+const (
+	BambooHRRequestStateApproved   BambooHRRequestState = "approved"
+	BambooHRRequestStateCanceled   BambooHRRequestState = "canceled"
+	BambooHRRequestStateDenied     BambooHRRequestState = "denied"
+	BambooHRRequestStateRequested  BambooHRRequestState = "requested"
+	BambooHRRequestStateSuperceded BambooHRRequestState = "superceded"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRRequestState enum.
+func (e BambooHRRequestState) Valid() bool {
+	switch e {
+	case BambooHRRequestStateApproved:
+		return true
+	case BambooHRRequestStateCanceled:
+		return true
+	case BambooHRRequestStateDenied:
+		return true
+	case BambooHRRequestStateRequested:
+		return true
+	case BambooHRRequestStateSuperceded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BambooHRRequestUnits.
+const (
+	BambooHRRequestUnitsDays  BambooHRRequestUnits = "days"
+	BambooHRRequestUnitsHours BambooHRRequestUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRRequestUnits enum.
+func (e BambooHRRequestUnits) Valid() bool {
+	switch e {
+	case BambooHRRequestUnitsDays:
+		return true
+	case BambooHRRequestUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BambooHRTimeOffPolicyKind.
+const (
+	BambooHRTimeOffPolicyKindAccruing      BambooHRTimeOffPolicyKind = "accruing"
+	BambooHRTimeOffPolicyKindDiscretionary BambooHRTimeOffPolicyKind = "discretionary"
+	BambooHRTimeOffPolicyKindManual        BambooHRTimeOffPolicyKind = "manual"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRTimeOffPolicyKind enum.
+func (e BambooHRTimeOffPolicyKind) Valid() bool {
+	switch e {
+	case BambooHRTimeOffPolicyKindAccruing:
+		return true
+	case BambooHRTimeOffPolicyKindDiscretionary:
+		return true
+	case BambooHRTimeOffPolicyKindManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BambooHRTimeOffTypeUnits.
+const (
+	BambooHRTimeOffTypeUnitsDays  BambooHRTimeOffTypeUnits = "days"
+	BambooHRTimeOffTypeUnitsHours BambooHRTimeOffTypeUnits = "hours"
+)
+
+// Valid indicates whether the value is a known member of the BambooHRTimeOffTypeUnits enum.
+func (e BambooHRTimeOffTypeUnits) Valid() bool {
+	switch e {
+	case BambooHRTimeOffTypeUnitsDays:
+		return true
+	case BambooHRTimeOffTypeUnitsHours:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChangeRequestState.
 const (
 	ChangeRequestStateApproved  ChangeRequestState = "approved"
@@ -1767,7 +2109,10 @@ const (
 	TimeOffEntryKindAccrued    TimeOffEntryKind = "accrued"
 	TimeOffEntryKindAdjustment TimeOffEntryKind = "adjustment"
 	TimeOffEntryKindExpired    TimeOffEntryKind = "expired"
+	TimeOffEntryKindMatched    TimeOffEntryKind = "matched"
+	TimeOffEntryKindOpening    TimeOffEntryKind = "opening"
 	TimeOffEntryKindReset      TimeOffEntryKind = "reset"
+	TimeOffEntryKindReturned   TimeOffEntryKind = "returned"
 	TimeOffEntryKindUsed       TimeOffEntryKind = "used"
 )
 
@@ -1780,7 +2125,13 @@ func (e TimeOffEntryKind) Valid() bool {
 		return true
 	case TimeOffEntryKindExpired:
 		return true
+	case TimeOffEntryKindMatched:
+		return true
+	case TimeOffEntryKindOpening:
+		return true
 	case TimeOffEntryKindReset:
+		return true
+	case TimeOffEntryKindReturned:
 		return true
 	case TimeOffEntryKindUsed:
 		return true
@@ -2169,16 +2520,22 @@ func (e DecideOnChangeJSONBodyStatus) Valid() bool {
 
 // Defines values for ListImports200JSONResponseBodyImportsSource.
 const (
-	Bamboohr ListImports200JSONResponseBodyImportsSource = "bamboohr"
-	File     ListImports200JSONResponseBodyImportsSource = "file"
+	ListImports200JSONResponseBodyImportsSourceBamboohr ListImports200JSONResponseBodyImportsSource = "bamboohr"
+	ListImports200JSONResponseBodyImportsSourceFile     ListImports200JSONResponseBodyImportsSource = "file"
+	ListImports200JSONResponseBodyImportsSourceFiles    ListImports200JSONResponseBodyImportsSource = "files"
+	ListImports200JSONResponseBodyImportsSourceTimeOff  ListImports200JSONResponseBodyImportsSource = "timeOff"
 )
 
 // Valid indicates whether the value is a known member of the ListImports200JSONResponseBodyImportsSource enum.
 func (e ListImports200JSONResponseBodyImportsSource) Valid() bool {
 	switch e {
-	case Bamboohr:
+	case ListImports200JSONResponseBodyImportsSourceBamboohr:
 		return true
-	case File:
+	case ListImports200JSONResponseBodyImportsSourceFile:
+		return true
+	case ListImports200JSONResponseBodyImportsSourceFiles:
+		return true
+	case ListImports200JSONResponseBodyImportsSourceTimeOff:
 		return true
 	default:
 		return false
@@ -3475,6 +3832,238 @@ type AwayFeed struct {
 	Team bool `json:"team"`
 }
 
+// AwayImportCategory defines model for AwayImportCategory.
+type AwayImportCategory struct {
+	Added string `json:"added"`
+	After string `json:"after"`
+
+	// Before The balance. Empty if it stays, as are added and after.
+	Before string `json:"before"`
+
+	// Given Whether the policy is new for them.
+	Given bool `json:"given"`
+
+	// Kept Whether they have another policy already, which stays.
+	Kept bool `json:"kept"`
+
+	// Next The first time that will be credited, with a policy that is given.
+	Next *struct {
+		Amount string             `json:"amount"`
+		Date   openapi_types.Date `json:"date"`
+	} `json:"next"`
+	Policy  string                    `json:"policy"`
+	Problem AwayImportCategoryProblem `json:"problem"`
+
+	// Type The name here. Empty is every category.
+	Type  string                  `json:"type"`
+	Units AwayImportCategoryUnits `json:"units"`
+}
+
+// AwayImportCategoryProblem defines model for AwayImportCategory.Problem.
+type AwayImportCategoryProblem string
+
+// AwayImportCategoryUnits defines model for AwayImportCategory.Units.
+type AwayImportCategoryUnits string
+
+// AwayImportChoices defines model for AwayImportChoices.
+type AwayImportChoices struct {
+	// Gaps Import although something is missing.
+	Gaps     bool `json:"gaps"`
+	Holidays bool `json:"holidays"`
+
+	// Policies By BambooHR's ids.
+	Policies map[string]struct {
+		// Earning The first day that time is earned here, for one of ours that accrues.
+		Earning string `json:"earning"`
+
+		// To One of ours, new, keep for a policy by hand in place of one that accrues, or nothing if it isn't answered.
+		To string `json:"to"`
+	} `json:"policies"`
+
+	// Seen The digest of the preview.
+	Seen *string `json:"seen,omitempty"`
+
+	// Types For each of BambooHR's ids one of ours, new, or nothing to leave the category out.
+	Types map[string]string `json:"types"`
+}
+
+// AwayImportOf defines model for AwayImportOf.
+type AwayImportOf struct {
+	End   *openapi_types.Date `json:"end,omitempty"`
+	Name  string              `json:"name"`
+	Start *openapi_types.Date `json:"start,omitempty"`
+	Type  string              `json:"type"`
+}
+
+// AwayImportPerson defines model for AwayImportPerson.
+type AwayImportPerson struct {
+	Balances []BambooHRBalance `json:"balances"`
+
+	// Hidden Whether the key may not see it.
+	Hidden   bool               `json:"hidden"`
+	Id       string             `json:"id"`
+	Policies []BambooHRAssigned `json:"policies"`
+}
+
+// AwayImportReport defines model for AwayImportReport.
+type AwayImportReport struct {
+	// Gaps Whether anything that should have come is missing.
+	Gaps bool `json:"gaps"`
+
+	// Hidden People whose balances the key may not see.
+	Hidden   []string `json:"hidden"`
+	Holidays int      `json:"holidays"`
+
+	// Lacking Balances that didn't come although there is a policy.
+	Lacking []AwayImportOf `json:"lacking"`
+	NoNotes bool           `json:"noNotes"`
+
+	// Odd Requests whose days aren't together what they take.
+	Odd  []AwayImportOf `json:"odd"`
+	Ours struct {
+		// CanAdd Whether the person may add some.
+		CanAdd   bool `json:"canAdd"`
+		Policies []struct {
+			Id   string                           `json:"id"`
+			Kind AwayImportReportOursPoliciesKind `json:"kind"`
+			Name string                           `json:"name"`
+			Type string                           `json:"type"`
+		} `json:"policies"`
+		Types []struct {
+			Archived bool                           `json:"archived"`
+			Id       string                         `json:"id"`
+			Name     string                         `json:"name"`
+			Units    AwayImportReportOursTypesUnits `json:"units"`
+		} `json:"types"`
+	} `json:"ours"`
+	People int `json:"people"`
+
+	// Policies Those that somebody has. One that BambooHR doesn't name is t and the id of its category.
+	Policies []struct {
+		Id     string                       `json:"id"`
+		Kind   AwayImportReportPoliciesKind `json:"kind"`
+		Name   string                       `json:"name"`
+		People int                          `json:"people"`
+		Type   string                       `json:"type"`
+	} `json:"policies"`
+
+	// Requests How many there are in each state.
+	Requests map[string]int `json:"requests"`
+
+	// Strangers How many people aren't here.
+	Strangers int               `json:"strangers"`
+	Suggested AwayImportChoices `json:"suggested"`
+	Types     []struct {
+		// Deleted Only requests have it.
+		Deleted bool                       `json:"deleted"`
+		Id      string                     `json:"id"`
+		Name    string                     `json:"name"`
+		Units   AwayImportReportTypesUnits `json:"units"`
+	} `json:"types"`
+
+	// Unseen Time that was used this year without a request for it.
+	Unseen []AwayImportOf `json:"unseen"`
+
+	// Waiting Requests without an answer. They aren't copied.
+	Waiting []AwayImportOf `json:"waiting"`
+}
+
+// AwayImportReportOursPoliciesKind defines model for AwayImportReport.Ours.Policies.Kind.
+type AwayImportReportOursPoliciesKind string
+
+// AwayImportReportOursTypesUnits defines model for AwayImportReport.Ours.Types.Units.
+type AwayImportReportOursTypesUnits string
+
+// AwayImportReportPoliciesKind defines model for AwayImportReport.Policies.Kind.
+type AwayImportReportPoliciesKind string
+
+// AwayImportReportTypesUnits defines model for AwayImportReport.Types.Units.
+type AwayImportReportTypesUnits string
+
+// AwayImportRequest defines model for AwayImportRequest.
+type AwayImportRequest struct {
+	// Day The day that is taken.
+	Day     string                   `json:"day"`
+	End     openapi_types.Date       `json:"end"`
+	Problem AwayImportRequestProblem `json:"problem"`
+	Start   openapi_types.Date       `json:"start"`
+
+	// State BambooHR's.
+	State string                `json:"state"`
+	Type  string                `json:"type"`
+	What  AwayImportRequestWhat `json:"what"`
+}
+
+// AwayImportRequestProblem defines model for AwayImportRequest.Problem.
+type AwayImportRequestProblem string
+
+// AwayImportRequestWhat defines model for AwayImportRequest.What.
+type AwayImportRequestWhat string
+
+// AwayImportResult defines model for AwayImportResult.
+type AwayImportResult struct {
+	// Digest Send it as seen to import exactly this.
+	Digest   string `json:"digest"`
+	Holidays []struct {
+		Date openapi_types.Date `json:"date"`
+		Name string             `json:"name"`
+
+		// Problem What can't be, such as audience.
+		Problem string                       `json:"problem"`
+		What    AwayImportResultHolidaysWhat `json:"what"`
+	} `json:"holidays"`
+
+	// Linked Whether it notes which of BambooHR's things ours are, also if nobody changes.
+	Linked bool `json:"linked"`
+	Made   []struct {
+		Name   string `json:"name"`
+		Source string `json:"source"`
+
+		// What keep is a policy by hand in place of one that accrues.
+		What AwayImportResultMadeWhat `json:"what"`
+	} `json:"made"`
+
+	// People Those for whom something changes or is left out.
+	People []struct {
+		Categories []AwayImportCategory `json:"categories"`
+		Name       string               `json:"name"`
+		Requests   []AwayImportRequest  `json:"requests"`
+
+		// Source BambooHR's id.
+		Source string `json:"source"`
+	} `json:"people"`
+
+	// Same How many people stay as they are.
+	Same int `json:"same"`
+}
+
+// AwayImportResultHolidaysWhat defines model for AwayImportResult.Holidays.What.
+type AwayImportResultHolidaysWhat string
+
+// AwayImportResultMadeWhat keep is a policy by hand in place of one that accrues.
+type AwayImportResultMadeWhat string
+
+// AwayImportSnapshot defines model for AwayImportSnapshot.
+type AwayImportSnapshot struct {
+	// Day The day of the balances.
+	Day      openapi_types.Date `json:"day"`
+	Holidays []BambooHRHoliday  `json:"holidays"`
+
+	// Notes Whether notes of requests were asked for.
+	Notes    bool                    `json:"notes"`
+	People   []AwayImportPerson      `json:"people"`
+	Policies []BambooHRTimeOffPolicy `json:"policies"`
+
+	// Read What was asked for.
+	Read struct {
+		Holidays bool `json:"holidays"`
+		TimeOff  bool `json:"timeOff"`
+	} `json:"read"`
+	Requests []BambooHRRequest     `json:"requests"`
+	Site     string                `json:"site"`
+	Types    []BambooHRTimeOffType `json:"types"`
+}
+
 // AwayOption defines model for AwayOption.
 type AwayOption struct {
 	Id   string `json:"id"`
@@ -3504,6 +4093,30 @@ type AwaySettings struct {
 	Feeds bool `json:"feeds"`
 }
 
+// BambooHRAssigned defines model for BambooHRAssigned.
+type BambooHRAssigned struct {
+	Policy string `json:"policy"`
+	Type   string `json:"type"`
+}
+
+// BambooHRBalance defines model for BambooHRBalance.
+type BambooHRBalance struct {
+	// Amount With at most 4 decimals.
+	Amount string               `json:"amount"`
+	Kind   BambooHRBalanceKind  `json:"kind"`
+	Type   string               `json:"type"`
+	Units  BambooHRBalanceUnits `json:"units"`
+
+	// Used Since the year began.
+	Used string `json:"used"`
+}
+
+// BambooHRBalanceKind defines model for BambooHRBalance.Kind.
+type BambooHRBalanceKind string
+
+// BambooHRBalanceUnits defines model for BambooHRBalance.Units.
+type BambooHRBalanceUnits string
+
 // BambooHRField defines model for BambooHRField.
 type BambooHRField struct {
 	// Key BambooHR's id.
@@ -3528,6 +4141,96 @@ type BambooHRField struct {
 	Type string `json:"type"`
 }
 
+// BambooHRFile defines model for BambooHRFile.
+type BambooHRFile struct {
+	// Created A time as in RFC 3339, or empty.
+	Created      string `json:"created"`
+	Id           string `json:"id"`
+	Name         string `json:"name"`
+	OriginalName string `json:"originalName"`
+	Shared       bool   `json:"shared"`
+	Size         int    `json:"size"`
+}
+
+// BambooHRFileCategory defines model for BambooHRFileCategory.
+type BambooHRFileCategory struct {
+	Files []BambooHRFile `json:"files"`
+	Id    string         `json:"id"`
+	Name  string         `json:"name"`
+}
+
+// BambooHRFilesOverview defines model for BambooHRFilesOverview.
+type BambooHRFilesOverview struct {
+	// Categories Our categories by BambooHR's ids.
+	Categories map[string]string `json:"categories"`
+
+	// Changed The ids of those that have another size now.
+	Changed []string `json:"changed"`
+
+	// Deleted How many were copied and deleted here. They don't come back.
+	Deleted int `json:"deleted"`
+
+	// Here How many were copied and are still here.
+	Here int `json:"here"`
+
+	// Known The ids of both.
+	Known []string `json:"known"`
+
+	// People The names of those who are here, by BambooHR's ids.
+	People map[string]string `json:"people"`
+}
+
+// BambooHRHoliday defines model for BambooHRHoliday.
+type BambooHRHoliday struct {
+	Audience struct {
+		Additional []string `json:"additional"`
+		Exempt     []string `json:"exempt"`
+		Lists      []string `json:"lists"`
+		Mode       string   `json:"mode"`
+		Specific   []string `json:"specific"`
+	} `json:"audience"`
+	Countries []string `json:"countries"`
+	End       *string  `json:"end"`
+	Id        string   `json:"id"`
+	Name      string   `json:"name"`
+	Pay       *struct {
+		Hours      *string `json:"hours"`
+		Mode       string  `json:"mode"`
+		Multiplier *string `json:"multiplier"`
+		Statuses   []struct {
+			Hours  string `json:"hours"`
+			Status string `json:"status"`
+		} `json:"statuses"`
+	} `json:"pay"`
+	Public bool   `json:"public"`
+	Start  string `json:"start"`
+}
+
+// BambooHRParts defines model for BambooHRParts.
+type BambooHRParts struct {
+	// Can What the person may import.
+	Can struct {
+		Files    bool `json:"files"`
+		Holidays bool `json:"holidays"`
+		NewTypes bool `json:"newTypes"`
+		TimeOff  bool `json:"timeOff"`
+	} `json:"can"`
+
+	// From The year of the earliest day that one of them was hired.
+	From int `json:"from"`
+	Last struct {
+		Files   *time.Time `json:"files"`
+		People  *time.Time `json:"people"`
+		TimeOff *time.Time `json:"timeOff"`
+	} `json:"last"`
+
+	// People BambooHR's ids of those who came from the account.
+	People []string `json:"people"`
+
+	// Today The day for balances, where the company is.
+	Today openapi_types.Date `json:"today"`
+}
+
 // BambooHRPerson defines model for BambooHRPerson.
 type BambooHRPerson struct {
 	// Held What BambooHR says it kept back from this key.
@@ -3548,6 +4251,36 @@ type BambooHRPersonValues1 = []string
 type BambooHRPerson_Values_AdditionalProperties struct {
 	union json.RawMessage
 }
+
+// BambooHRRequest defines model for BambooHRRequest.
+type BambooHRRequest struct {
+	Amount string `json:"amount"`
+
+	// Answer The manager's. Empty if notes weren't asked for.
+	Answer  string `json:"answer"`
+	Created string `json:"created"`
+	Days    []struct {
+		Amount string `json:"amount"`
+		Day    string `json:"day"`
+	} `json:"days"`
+	End string `json:"end"`
+	Id  string `json:"id"`
+
+	// Note The employee's. Empty if notes weren't asked for.
+	Note     string               `json:"note"`
+	Person   string               `json:"person"`
+	Start    string               `json:"start"`
+	State    BambooHRRequestState `json:"state"`
+	Type     string               `json:"type"`
+	TypeName string               `json:"typeName"`
+	Units    BambooHRRequestUnits `json:"units"`
+}
+
+// BambooHRRequestState defines model for BambooHRRequest.State.
+type BambooHRRequestState string
+
+// BambooHRRequestUnits defines model for BambooHRRequest.Units.
+type BambooHRRequestUnits string
 
 // BambooHRRow defines model for BambooHRRow.
 type BambooHRRow struct {
@@ -3579,6 +4312,29 @@ type BambooHRTable struct {
 	Name  string `json:"name"`
 	Never bool   `json:"never"`
 }
+
+// BambooHRTimeOffPolicy defines model for BambooHRTimeOffPolicy.
+type BambooHRTimeOffPolicy struct {
+	Id   string                    `json:"id"`
+	Kind BambooHRTimeOffPolicyKind `json:"kind"`
+	Name string                    `json:"name"`
+
+	// Type The id of its category.
+	Type string `json:"type"`
+}
+
+// BambooHRTimeOffPolicyKind defines model for BambooHRTimeOffPolicy.Kind.
+type BambooHRTimeOffPolicyKind string
+
+// BambooHRTimeOffType defines model for BambooHRTimeOffType.
+type BambooHRTimeOffType struct {
+	Id    string                   `json:"id"`
+	Name  string                   `json:"name"`
+	Units BambooHRTimeOffTypeUnits `json:"units"`
+}
+
+// BambooHRTimeOffTypeUnits defines model for BambooHRTimeOffType.Units.
+type BambooHRTimeOffTypeUnits string
 
 // CareersSettings defines model for CareersSettings.
 type CareersSettings struct {
@@ -5701,6 +6457,9 @@ type TimeOffAsked struct {
 	EmployeeId string             `json:"employeeId"`
 	End        openapi_types.Date `json:"end"`
 	Id         string             `json:"id"`
+
+	// Imported Whether it was made and decided in BambooHR.
+	Imported   bool               `json:"imported"`
 	Name       string             `json:"name"`
 	Note       string             `json:"note"`
 	Start      openapi_types.Date `json:"start"`
@@ -5781,12 +6540,14 @@ type TimeOffEntry struct {
 	From    *string            `json:"from"`
 	Hours   *string            `json:"hours"`
 	Id      string             `json:"id"`
-	Kind    TimeOffEntryKind   `json:"kind"`
-	Note    string             `json:"note"`
-	To      *string            `json:"to"`
+
+	// Kind opening is a balance from BambooHR, and matched the difference to it later. returned is time that such a balance had taken already.
+	Kind TimeOffEntryKind `json:"kind"`
+	Note string           `json:"note"`
+	To   *string          `json:"to"`
 }
 
-// TimeOffEntryKind defines model for TimeOffEntry.Kind.
+// TimeOffEntryKind opening is a balance from BambooHR, and matched the difference to it later. returned is time that such a balance had taken already.
 type TimeOffEntryKind string
 
 // TimeOffExample defines model for TimeOffExample.
@@ -6365,6 +7126,85 @@ type ImportBamboohrAccountMultipartBody struct {
 	Snapshot AccountSnapshot `json:"snapshot"`
 }
 
+// MatchBamboohrFileCategoriesJSONBody defines body for MatchBamboohrFileCategories for application/json ContentType.
+type MatchBamboohrFileCategoriesJSONBody struct {
+	Categories map[string]struct {
+		// Medical Whether it has medical files. They only go to a medical category.
+		Medical bool   `json:"medical"`
+		Name    string `json:"name"`
+
+		// To One of ours, or new.
+		To string `json:"to"`
+	} `json:"categories"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// CopyBamboohrFileJSONBody defines body for CopyBamboohrFile for application/json ContentType.
+type CopyBamboohrFileJSONBody struct {
+	File struct {
+		// Category BambooHR's id of its category.
+		Category string `json:"category"`
+
+		// Created A time as in RFC 3339, or empty.
+		Created      string `json:"created"`
+		Id           string `json:"id"`
+		Name         string `json:"name"`
+		OriginalName string `json:"originalName"`
+		Shared       bool   `json:"shared"`
+		Size         int    `json:"size"`
+	} `json:"file"`
+
+	// Key An API key of the account. It is used for this request and not kept.
+	Key    string `json:"key"`
+	Person string `json:"person"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// FinishBamboohrFilesJSONBody defines body for FinishBamboohrFiles for application/json ContentType.
+type FinishBamboohrFilesJSONBody struct {
+	Copied  int `json:"copied"`
+	LeftOut int `json:"leftOut"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// ListBamboohrFilesJSONBody defines body for ListBamboohrFiles for application/json ContentType.
+type ListBamboohrFilesJSONBody struct {
+	// Key An API key of the account. It is used for this request and not kept.
+	Key    string `json:"key"`
+	Person string `json:"person"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// CompareBamboohrFilesJSONBody defines body for CompareBamboohrFiles for application/json ContentType.
+type CompareBamboohrFilesJSONBody struct {
+	Files []struct {
+		Category string `json:"category"`
+		Id       string `json:"id"`
+		Size     int    `json:"size"`
+	} `json:"files"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// ReadBamboohrHolidaysJSONBody defines body for ReadBamboohrHolidays for application/json ContentType.
+type ReadBamboohrHolidaysJSONBody struct {
+	// Key An API key of the account. It is used for this request and not kept.
+	Key  string `json:"key"`
+	Page int    `json:"page"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
 // ReadBamboohrLayoutJSONBody defines body for ReadBamboohrLayout for application/json ContentType.
 type ReadBamboohrLayoutJSONBody struct {
 	// Key An API key of the account. It is used for this request and not kept.
@@ -6372,6 +7212,12 @@ type ReadBamboohrLayoutJSONBody struct {
 
 	// Site The name of the account, or its address.
 	Site string `json:"site"`
+}
+
+// ListBamboohrPartsParams defines parameters for ListBamboohrParts.
+type ListBamboohrPartsParams struct {
+	// Site The name of the account, or its address. Without it nobody is listed.
+	Site *string `form:"site,omitempty" json:"site,omitempty"`
 }
 
 // ReadBamboohrPeopleJSONBody defines body for ReadBamboohrPeople for application/json ContentType.
@@ -6435,6 +7281,58 @@ type ReadBamboohrTableJSONBody struct {
 	// Site The name of the account, or its address.
 	Site  string `json:"site"`
 	Table string `json:"table"`
+}
+
+// ImportBamboohrTimeOffMultipartBody defines body for ImportBamboohrTimeOff for multipart/form-data ContentType.
+type ImportBamboohrTimeOffMultipartBody struct {
+	Choices  AwayImportChoices  `json:"choices"`
+	Snapshot AwayImportSnapshot `json:"snapshot"`
+}
+
+// ReadBamboohrTimeOffJSONBody defines body for ReadBamboohrTimeOff for application/json ContentType.
+type ReadBamboohrTimeOffJSONBody struct {
+	// Key An API key of the account. It is used for this request and not kept.
+	Key string `json:"key"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// ReadBamboohrBalancesJSONBody defines body for ReadBamboohrBalances for application/json ContentType.
+type ReadBamboohrBalancesJSONBody struct {
+	// Day The day at whose end the balances count.
+	Day string `json:"day"`
+
+	// Key An API key of the account. It is used for this request and not kept.
+	Key    string `json:"key"`
+	Person string `json:"person"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// PreviewBamboohrTimeOffMultipartBody defines body for PreviewBamboohrTimeOff for multipart/form-data ContentType.
+type PreviewBamboohrTimeOffMultipartBody struct {
+	Choices  AwayImportChoices  `json:"choices"`
+	Snapshot AwayImportSnapshot `json:"snapshot"`
+}
+
+// ReportBamboohrTimeOffMultipartBody defines body for ReportBamboohrTimeOff for multipart/form-data ContentType.
+type ReportBamboohrTimeOffMultipartBody struct {
+	Snapshot AwayImportSnapshot `json:"snapshot"`
+}
+
+// ReadBamboohrRequestsJSONBody defines body for ReadBamboohrRequests for application/json ContentType.
+type ReadBamboohrRequestsJSONBody struct {
+	// Key An API key of the account. It is used for this request and not kept.
+	Key string `json:"key"`
+
+	// Notes Whether to read the notes too.
+	Notes *bool `json:"notes,omitempty"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+	Year int    `json:"year"`
 }
 
 // ReadImportColumnsMultipartBody defines body for ReadImportColumns for multipart/form-data ContentType.
@@ -7233,6 +8131,24 @@ type ImportPeopleMultipartRequestBody ImportPeopleMultipartBody
 // ImportBamboohrAccountMultipartRequestBody defines body for ImportBamboohrAccount for multipart/form-data ContentType.
 type ImportBamboohrAccountMultipartRequestBody ImportBamboohrAccountMultipartBody
 
+// MatchBamboohrFileCategoriesJSONRequestBody defines body for MatchBamboohrFileCategories for application/json ContentType.
+type MatchBamboohrFileCategoriesJSONRequestBody MatchBamboohrFileCategoriesJSONBody
+
+// CopyBamboohrFileJSONRequestBody defines body for CopyBamboohrFile for application/json ContentType.
+type CopyBamboohrFileJSONRequestBody CopyBamboohrFileJSONBody
+
+// FinishBamboohrFilesJSONRequestBody defines body for FinishBamboohrFiles for application/json ContentType.
+type FinishBamboohrFilesJSONRequestBody FinishBamboohrFilesJSONBody
+
+// ListBamboohrFilesJSONRequestBody defines body for ListBamboohrFiles for application/json ContentType.
+type ListBamboohrFilesJSONRequestBody ListBamboohrFilesJSONBody
+
+// CompareBamboohrFilesJSONRequestBody defines body for CompareBamboohrFiles for application/json ContentType.
+type CompareBamboohrFilesJSONRequestBody CompareBamboohrFilesJSONBody
+
+// ReadBamboohrHolidaysJSONRequestBody defines body for ReadBamboohrHolidays for application/json ContentType.
+type ReadBamboohrHolidaysJSONRequestBody ReadBamboohrHolidaysJSONBody
+
 // ReadBamboohrLayoutJSONRequestBody defines body for ReadBamboohrLayout for application/json ContentType.
 type ReadBamboohrLayoutJSONRequestBody ReadBamboohrLayoutJSONBody
 
@@ -7250,6 +8166,24 @@ type ReportBamboohrAccountMultipartRequestBody ReportBamboohrAccountMultipartBod
 
 // ReadBamboohrTableJSONRequestBody defines body for ReadBamboohrTable for application/json ContentType.
 type ReadBamboohrTableJSONRequestBody ReadBamboohrTableJSONBody
+
+// ImportBamboohrTimeOffMultipartRequestBody defines body for ImportBamboohrTimeOff for multipart/form-data ContentType.
+type ImportBamboohrTimeOffMultipartRequestBody ImportBamboohrTimeOffMultipartBody
+
+// ReadBamboohrTimeOffJSONRequestBody defines body for ReadBamboohrTimeOff for application/json ContentType.
+type ReadBamboohrTimeOffJSONRequestBody ReadBamboohrTimeOffJSONBody
+
+// ReadBamboohrBalancesJSONRequestBody defines body for ReadBamboohrBalances for application/json ContentType.
+type ReadBamboohrBalancesJSONRequestBody ReadBamboohrBalancesJSONBody
+
+// PreviewBamboohrTimeOffMultipartRequestBody defines body for PreviewBamboohrTimeOff for multipart/form-data ContentType.
+type PreviewBamboohrTimeOffMultipartRequestBody PreviewBamboohrTimeOffMultipartBody
+
+// ReportBamboohrTimeOffMultipartRequestBody defines body for ReportBamboohrTimeOff for multipart/form-data ContentType.
+type ReportBamboohrTimeOffMultipartRequestBody ReportBamboohrTimeOffMultipartBody
+
+// ReadBamboohrRequestsJSONRequestBody defines body for ReadBamboohrRequests for application/json ContentType.
+type ReadBamboohrRequestsJSONRequestBody ReadBamboohrRequestsJSONBody
 
 // ReadImportColumnsMultipartRequestBody defines body for ReadImportColumns for multipart/form-data ContentType.
 type ReadImportColumnsMultipartRequestBody ReadImportColumnsMultipartBody

@@ -17,10 +17,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/bamboohr"
+	"github.com/occupysaas/serenehr/internal/calendar"
 	"github.com/occupysaas/serenehr/internal/employees"
 	"github.com/occupysaas/serenehr/internal/fields"
+	"github.com/occupysaas/serenehr/internal/files"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 	"github.com/occupysaas/serenehr/internal/mail"
+	"github.com/occupysaas/serenehr/internal/timeoff"
 	"github.com/occupysaas/serenehr/web/src/locales"
 )
 
@@ -34,6 +38,12 @@ type Service struct {
 	DB *pgxpool.Pool
 	// Employees adds and changes people.
 	Employees *employees.Service
+	// TimeOff and Calendar write what comes with time off and holidays.
+	TimeOff  *timeoff.Service
+	Calendar *calendar.Service
+	// Files stores those that BambooHR has.
+	Files    *files.Service
+	BambooHR *bamboohr.Client
 }
 
 // Routes adds the operations.
@@ -45,6 +55,14 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/report", as(s.report))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/preview", as(s.previewAccount))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr", as(s.createFromAccount))
+	mux.HandleFunc("GET "+auth.Path+"/imports/bamboohr/parts", as(s.parts))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/report", as(s.reportAway))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/preview", as(s.previewAway))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off", as(s.createAway))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/files/overview", as(s.overviewFiles))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/files/categories", as(s.matchFiles))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/files/copy", as(s.copyFile))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/files/done", as(s.doneFiles))
 }
 
 func itoa(id int64) string { return strconv.FormatInt(id, 10) }
@@ -310,13 +328,18 @@ func (s *Service) do(w http.ResponseWriter, r *http.Request, v *access.Viewer, k
 // answer does an import and says what it did.
 func (s *Service) answer(w http.ResponseWriter, r *http.Request, what *running) error {
 	result, err := s.run(r.Context(), what)
+	return respond(w, result, err)
+}
+
+// respond says what an import did, or why it did nothing.
+func respond[T any](w http.ResponseWriter, result *T, err error) error {
 	if errors.Is(err, errChanged) {
 		type message struct {
 			Message string `json:"message"`
 		}
 		httpapi.JSON(w, http.StatusConflict, struct {
 			Error  message `json:"error"`
-			Result *Result `json:"result"`
+			Result *T      `json:"result"`
 		}{message{"Something changed since the preview. Nothing was imported."}, result})
 		return nil
 	}
@@ -339,7 +362,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		Changed int       `json:"changed"`
 		Same    int       `json:"same"`
 		LeftOut int       `json:"leftOut"`
-		// Source is file or bamboohr.
+		// Source is file, bamboohr, timeOff or files.
 		Source string `json:"source"`
 	}
 	rows, err := s.DB.Query(r.Context(), `SELECT i.id::text, i.at, u.name, i.added, i.changed, i.same, i.left_out, i.source

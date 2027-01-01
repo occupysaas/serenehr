@@ -60,13 +60,16 @@ func (s *Service) Balances(ctx context.Context, employee int64, end string) ([]B
 
 func (s *Service) balances(ctx context.Context, tx pgx.Tx, employee int64, end string) ([]Balance, error) {
 	rows, err := tx.Query(ctx, `SELECT t.id, t.name, t.units, p.id, p.name, p.kind, t.archived,
-			CASE WHEN p.kind = 'discretionary' THEN 0 ELSE (coalesce(e.amount, 0) * 10000)::bigint END, (coalesce(e.used, 0) * 10000)::bigint
+			CASE WHEN p.kind = 'discretionary' THEN 0 ELSE (coalesce(e.amount, 0) * 10000)::bigint END, ((coalesce(e.used, 0) + coalesce(c.used, 0)) * 10000)::bigint
 		FROM time_off_types t
 		LEFT JOIN time_off_assignments a ON a.type_id = t.id AND a.employee_id = $1
 		LEFT JOIN time_off_policies p ON p.id = a.policy_id
 		LEFT JOIN (SELECT type_id, sum(amount) FILTER (WHERE day <= $2::text::date) AS amount,
 				-sum(amount) FILTER (WHERE kind = 'used' AND day BETWEEN date_trunc('year', $2::text::date)::date AND $2::text::date) AS used
 			FROM time_off_entries WHERE employee_id = $1 GROUP BY type_id) e ON e.type_id = t.id
+		-- What an opening balance had taken has no entry.
+		LEFT JOIN (SELECT q.type_id, sum(d.amount) AS used FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id
+			WHERE q.employee_id = $1 AND q.state = 'approved' AND d.covered AND d.day BETWEEN date_trunc('year', $2::text::date)::date AND $2::text::date GROUP BY q.type_id) c ON c.type_id = t.id
 		WHERE a.type_id IS NOT NULL OR e.type_id IS NOT NULL
 		ORDER BY a.type_id IS NULL, lower(t.name)`, employee, end)
 	if err != nil {
@@ -350,7 +353,9 @@ func (s *Service) entries(w http.ResponseWriter, r *http.Request, v *access.View
 		Hours *string   `json:"hours"`
 		At    time.Time `json:"at"`
 	}
-	rows, err := s.DB.Query(r.Context(), `SELECT e.id::text, e.day::text, e.kind, trim_scale(e.amount)::text, trim_scale(sum(e.amount) OVER (ORDER BY e.day, e.id))::text, e.note, u.name, e.from_day::text, e.to_day::text, trim_scale(e.hours)::text, e.created_at
+	rows, err := s.DB.Query(r.Context(), `SELECT e.id::text, e.day::text,
+			-- Only the first is the balance itself. The others match it again.
+			CASE WHEN e.kind = 'opening' AND EXISTS (SELECT FROM time_off_entries o WHERE o.employee_id = $1 AND o.type_id = $2 AND o.kind = 'opening' AND (o.day, o.id) < (e.day, e.id)) THEN 'matched' ELSE e.kind END, trim_scale(e.amount)::text, trim_scale(sum(e.amount) OVER (ORDER BY e.day, e.id))::text, e.note, u.name, e.from_day::text, e.to_day::text, trim_scale(e.hours)::text, e.created_at
 		FROM time_off_entries e LEFT JOIN users u ON u.id = e.created_by WHERE e.employee_id = $1 AND e.type_id = $2
 		ORDER BY e.day DESC, e.id DESC LIMIT $3 OFFSET $4`, id, kind, pageSize+1, (page-1)*pageSize)
 	if err != nil {

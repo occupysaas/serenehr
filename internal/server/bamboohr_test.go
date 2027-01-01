@@ -340,3 +340,68 @@ func TestBambooHRAccess(t *testing.T) {
 		t.Errorf("asked for %v", here)
 	}
 }
+
+func TestBambooHRTimeOff(t *testing.T) {
+	t.Parallel()
+	fake := acme()
+	_, ada, _ := newAccount(t, fake)
+	fake.Types = []object{{"id": "78", "name": "Vacation", "units": "days", "color": nil, "icon": "palm"}, {"id": 79, "name": "Sick", "units": "hours"}}
+	fake.Policies = []object{{"id": 5, "timeOffTypeId": 78, "name": "Full-time", "effectiveDate": nil, "type": "accruing"}, {"id": 6, "timeOffTypeId": "79", "name": "Sick", "type": "discretionary"}}
+	fake.Balances = map[string][]object{"11": {{"timeOffType": "78", "name": "Vacation", "units": "days", "balance": "12.5000", "policyType": "accruing", "usedYearToDate": "3"},
+		{"timeOffType": "79", "name": "Sick", "units": "hours", "balance": -3, "policyType": "discretionary", "usedYearToDate": json.Number("2.66667")}}}
+	fake.Assigned = map[string][]object{"11": {{"timeOffPolicyId": "5", "timeOffTypeId": 78, "accrualStartDate": "2020-01-06"}, {"timeOffPolicyId": "6", "timeOffTypeId": 79, "accrualStartDate": nil}}}
+	away := func(id, start, end, state string, dates any) object {
+		return object{"id": id, "employeeId": "11", "name": "Noor Haddad", "start": start, "end": end, "created": "2026-01-02", "status": object{"status": state, "lastChanged": "2026-01-03", "lastChangedByUserId": "9"},
+			"type": object{"id": "78", "name": "Vacation", "icon": "palm"}, "amount": object{"unit": "days", "amount": "1.5"}, "dates": dates, "notes": object{"employee": "my knee", "manager": "fine"}}
+	}
+	fake.Requests = []object{away("901", "2025-12-31", "2026-01-02", "approved", object{"2025-12-31": "1", "2026-01-01": "0", "2026-01-02": 0.5}), away("902", "2024-05-01", "2024-05-01", "denied", []any{})}
+
+	equal(t, "categories", plainJSON(ask(ada, 200, "time-off/layout", nil).body), `{"policies":[{"id":"5","kind":"accruing","name":"Full-time","type":"78"},{"id":"6","kind":"discretionary","name":"Sick","type":"79"}],`+
+		`"site":"acme","types":[{"id":"78","name":"Vacation","units":"days"},{"id":"79","name":"Sick","units":"hours"}]}`)
+	noor := object{"person": "11", "day": "2026-06-15"}
+	equal(t, "a person", plainJSON(ask(ada, 200, "time-off/person", noor).body), `{"balances":[{"amount":"12.5","kind":"accruing","type":"78","units":"days","used":"3"},`+
+		`{"amount":"-3","kind":"discretionary","type":"79","units":"hours","used":"2.6667"}],"hidden":false,"policies":[{"policy":"5","type":"78"},{"policy":"6","type":"79"}]}`)
+	here, _ := fake.Asked()
+	equal(t, "asked", strings.Join(here[len(here)-2:], " "), "/api/v1/employees/11/time_off/calculator?end=2026-06-15&precision=4 /api/v1_1/employees/11/time_off/policies")
+	fake.Hide("11", "timeOff")
+	equal(t, "a refused person", plainJSON(ask(ada, 200, "time-off/person", noor).body), `{"balances":[],"hidden":true,"policies":[]}`)
+
+	const one = `{"amount":"1.5","answer":"%s","created":"2026-01-02","days":[{"amount":"1","day":"2025-12-31"},{"amount":"0.5","day":"2026-01-02"}],"end":"2026-01-02","id":"901","note":"%s","person":"11","start":"2025-12-31","state":"approved","type":"78","typeName":"Vacation","units":"days"}`
+	equal(t, "requests", plainJSON(ask(ada, 200, "time-off/requests", object{"year": 2026, "notes": true}).body), `{"requests":[`+fmt.Sprintf(one, "fine", "my knee")+`]}`)
+	equal(t, "without notes", plainJSON(ask(ada, 200, "time-off/requests", object{"year": 2026}).body), `{"requests":[`+fmt.Sprintf(one, "", "")+`]}`)
+	here, _ = fake.Asked()
+	equal(t, "asked without notes", here[len(here)-1], "/api/v1/time_off/requests?end=2026-12-31&excludeNote=1&start=2026-01-01")
+	equal(t, "no days", plainJSON(ask(ada, 200, "time-off/requests", object{"year": 2024}).at("requests", 0, "days")), `[]`)
+	equal(t, "nothing", plainJSON(ask(ada, 200, "time-off/requests", object{"year": 2020}).body), `{"requests":[]}`)
+	fake.Requests = []object{away("903", "2026-02-02", "2026-02-02", "pondered", object{})}
+	equal(t, "an unknown state", ask(ada, 502, "time-off/requests", object{"year": 2026}).at("error", "fields", "reason"), "unreadable")
+	fake.Next(bamboohrtest.Says(403, ""))
+	equal(t, "requests that are refused", ask(ada, 422, "time-off/requests", object{"year": 2026}).at("error", "fields", "reason"), "forbidden")
+	for name, with := range map[string]object{"year": {"year": 1900}, "day": {"person": "11", "day": "2026-02-30"}, "person": {"person": "../1", "day": "2026-06-15"}} {
+		step := "time-off/person"
+		if name == "year" {
+			step = "time-off/requests"
+		}
+		if ask(ada, 400, step, with).at("error", "fields", name) == nil {
+			t.Errorf("%v isn't refused for its %s", with, name)
+		}
+	}
+
+	everyone := object{"mode": "ALL_EMPLOYEES", "filterListValueIds": []int{}, "specificEmployeeIds": []int{}, "additionalEmployeeIds": []int{}, "exemptEmployeeIds": []int{}}
+	for i := range 101 {
+		fake.Holidays = append(fake.Holidays, object{"id": 1000 + i, "name": fmt.Sprint("Day ", i), "startDate": "2026-07-03", "endDate": nil, "isPublic": true, "countryCodes": []string{}, "audience": everyone, "holidayPay": nil})
+	}
+	fake.Holidays[100] = object{"id": "1100", "name": "Print Day", "startDate": "2026-08-03", "endDate": "2026-08-04", "isPublic": false, "countryCodes": []string{"US"},
+		"audience":   object{"mode": "FILTERED", "filterListValueIds": []int{81}, "specificEmployeeIds": nil, "additionalEmployeeIds": []any{12}, "exemptEmployeeIds": []any{}},
+		"holidayPay": object{"mode": "HOURS_BY_STATUS", "defaultHours": "8.00", "hoursByEmploymentStatus": []object{{"employmentStatusListValueId": 9, "hours": 4}}, "multiplier": nil}}
+	days := ask(ada, 200, "holidays", object{"page": 1})
+	equal(t, "pages", fmt.Sprint(days.at("pages"), len(days.at("holidays").([]any))), "2 100")
+	equal(t, "a holiday", plainJSON(ask(ada, 200, "holidays", object{"page": 2}).at("holidays", 0)), `{"audience":{"additional":["12"],"exempt":[],"lists":["81"],"mode":"FILTERED","specific":[]},"countries":["US"],"end":"2026-08-04",`+
+		`"id":"1100","name":"Print Day","pay":{"hours":"8.00","mode":"HOURS_BY_STATUS","multiplier":null,"statuses":[{"hours":"4","status":"9"}]},"public":false,"start":"2026-08-03"}`)
+
+	s := ada.site
+	for what, with := range map[string]object{"time-off/layout": nil, "time-off/person": noor, "time-off/requests": {"year": 2026}, "holidays": {"page": 1}} {
+		ask(s.signIn("mei@example.com"), 403, what, with)
+		ask(s.anonymous(), 401, what, with)
+	}
+}

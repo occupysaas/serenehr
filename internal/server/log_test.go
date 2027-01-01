@@ -210,6 +210,7 @@ func TestLogHasEveryTable(t *testing.T) {
 		"notification_deliveries": "is the server's email outbox for requests and decisions already in the log",
 		"imports":                 "is itself the list of who imported what, and each change is in the log",
 		"imported_ids":            "only has ids, and each change is in the log",
+		"imported_files":          "only has ids and sizes, and each file is in the log",
 		"notification_sent":       "tracks per-recipient email message ids for the outbox",
 	}
 	rows, err := s.db.Query(t.Context(), `SELECT c.relname FROM pg_class c WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace

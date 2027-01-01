@@ -65,6 +65,7 @@ function saveLeftOut() {
     <template v-if="done">
       <AppButton v-if="result.leftOut && !account" variant="primary" @click="saveLeftOut">{{ t('imports.saveLeftOut') }}</AppButton>
       <AppButton @click="emit('again')">{{ t(account ? 'bamboohr.again' : 'imports.another') }}</AppButton>
+      <AppButton v-if="account" to="/people/import/bamboohr">{{ t('bamboohr.otherParts') }}</AppButton>
       <AppButton to="/people">{{ t('people.title') }}</AppButton>
     </template>
     <template v-else>

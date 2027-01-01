@@ -22,7 +22,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | A1 | Someone who may change a field for everyone may also change it for themselves, such as their own pay or time off. | Every correction keeps what was there. A2 brings approvals. |
 | E4 | A photo that a program uploads isn't turned the right way up, if the camera only noted how it was held. | The web app turns it. |
 | E4 | The directory and chart are sent as a whole, which is fine for some thousands of people. | |
-| T2 | Holidays are entered by hand, each year again. There is no catalog, so `globalHolidayUuid` answers 404. | |
+| T2 | Holidays are entered by hand, each year again, or come from a BambooHR account. There is no catalog, so `globalHolidayUuid` answers 404. | |
 | T2 | The country of an address must be a code or the English name to match a holiday. | Choose by location instead. |
 | T2 | A change to the company's usual week also changes how the past counts. | Give people their own week from the day it changes. |
 | T1 | The log says that someone's time off policy changed, not from which to which. | |
@@ -62,7 +62,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | H1 | When someone joins or leaves a hiring team, the log names them, but not the opening. | The opening shows who is on its team now. |
 | E3 | Custom table rows aren't columns in single-row employee reports yet; standalone custom fields are. | Read custom tables on the employee profile or via `/api/v1/employees/{id}/tables/{table}`. |
 | I1 | Excel files can't be imported. | Save the sheet as CSV. |
-| I1 | A file has one line for each person. Earlier jobs and pay, custom tables, time off and files can't be imported. | Import from the BambooHR account, or add earlier rows on the profile or with the API. I3 adds time off and files. |
+| I1 | A file has one line for each person. Earlier jobs and pay, custom tables, time off and files can't be imported from a file. | Import from the BambooHR account, or add earlier rows on the profile or with the API. |
 | I1 | The import wasn't tried with a real export from BambooHR. | Look at the preview. I4 tries it. |
 | I1 | An import can't be undone, and it can't empty a field. | Make a [backup](backup.md) before, and correct people on their profile. |
 | I1 | While an import runs, saving someone who is in the file waits until it is over. | Import large files when few people are working. |
@@ -74,3 +74,10 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | I2 | At most 2,000 people and 32 MB in one import. | |
 | I2 | If the page is closed, everything has to be read again. | Keep the page open until the import is done. |
 | I2 | Someone who was deleted in BambooHR, or a row that was, stays here. The preview lists the rows. | Remove them by hand. |
+| I3 | Schedules of time off policies aren't copied from BambooHR. | Set up a policy that accrues before the import, and choose it there. |
+| I3 | Requests that still wait in BambooHR aren't copied, only listed. | Decide them there, and import again. |
+| I3 | How a balance came about before the day of the import can't be seen here, nor who approved a request. | Keep a report from BambooHR. |
+| I3 | Time off of a category that isn't in BambooHR's list anymore has no name there, if only balances have it. | Rename it here, or leave it out. |
+| I3 | If BambooHR sends a file from another address, by a redirect, it isn't copied. Its description doesn't say that it does, and it wasn't tried with a real account. | The file is listed as not copied. I4 tries it. |
+| I3 | Files over 25 MiB aren't copied, and neither are photos, files of the company and who uploaded a file. | They are listed before copying. Keep them elsewhere. |
+| I3 | The page has to stay open while files are copied. | Open it again, and it goes on with those that are missing. |

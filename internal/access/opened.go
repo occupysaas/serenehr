@@ -5,7 +5,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/occupysaas/serenehr/internal/fields"
 )
 
@@ -26,8 +26,11 @@ func (o *Opened) Add(v *Viewer, employee int64, f *fields.Field) {
 	o.employees[employee], o.fields[f.Name] = true, true
 }
 
-// Save writes the entry. Without it there must be no answer: call it before.
-func (o *Opened) Save(ctx context.Context, db *pgxpool.Pool, v *Viewer) error {
+// Save writes the entry. Without it there must be no answer: call it before. In a transaction it is
+// only there if that is committed.
+func (o *Opened) Save(ctx context.Context, db interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}, v *Viewer) error {
 	if len(o.employees) == 0 {
 		return nil
 	}

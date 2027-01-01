@@ -141,6 +141,8 @@ type shownRequest struct {
 	Before  *string   `json:"before"`
 	After   *string   `json:"after"`
 	Created time.Time `json:"createdAt"`
+	// Imported is whether it was made and decided in BambooHR.
+	Imported bool `json:"imported"`
 	// Away is who else is away then. It is only there for whoever has to decide.
 	Away *alsoAway `json:"away"`
 }
@@ -211,7 +213,7 @@ func (s *Service) forInterface(ctx context.Context, v *access.Viewer, all []*Req
 			change := canChange(v, q)
 			one := shownRequest{ID: strconv.FormatInt(q.ID, 10), Employee: strconv.FormatInt(q.Employee, 10), Name: q.Name, Type: strconv.FormatInt(q.Type, 10), TypeName: q.TypeName,
 				Units: q.Units, Start: q.Start, End: q.End, Total: q.Total().String(), Days: []costDay{}, State: q.State, Note: q.Note, Answer: q.Answer, WaitingFor: []string{},
-				CanCancel: change, CanChange: change, CanDecide: waitsFor(v, deciders[q.ID]), Created: q.Created}
+				CanCancel: change, CanChange: change, CanDecide: waitsFor(v, deciders[q.ID]), Created: q.Created, Imported: q.Imported}
 			for _, day := range q.Days {
 				one.Days = append(one.Days, costDay{day.Day, day.Amount.String()})
 			}
