@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -37,6 +38,7 @@ type answer struct {
 type sheet struct {
 	paper
 	version  int
+	finalAt  *time.Time
 	lastSave string
 	note     string
 	overall  *int
@@ -47,7 +49,7 @@ func (p *sheet) state() string { return Duty{Begun: p != nil, Done: p != nil && 
 
 // sheets reads papers with their texts. Whoever calls it has to ask who may read them.
 func sheets(ctx context.Context, db querier, where string, args ...any) ([]*sheet, error) {
-	rows, err := db.Query(ctx, `SELECT p.id, p.kind, coalesce(p.writer_id, 0), p.done_at IS NOT NULL, p.set_aside_at IS NOT NULL, p.version, p.last_save, p.note, p.overall,
+	rows, err := db.Query(ctx, `SELECT p.id, p.kind, coalesce(p.writer_id, 0), p.done_at IS NOT NULL, p.set_aside_at IS NOT NULL, p.version, p.done_at, p.last_save, p.note, p.overall,
 		(SELECT coalesce(jsonb_agg(jsonb_build_object('question', a.question_id::text, 'text', a.text, 'level', a.level) ORDER BY q.position), '[]')
 			FROM review_answers a JOIN review_questions q ON q.id = a.question_id WHERE a.paper_id = p.id) FROM review_papers p `+where, args...)
 	if err != nil {
@@ -55,7 +57,7 @@ func sheets(ctx context.Context, db querier, where string, args ...any) ([]*shee
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (*sheet, error) {
 		p := &sheet{}
-		return p, row.Scan(&p.id, &p.kind, &p.writer, &p.done, &p.aside, &p.version, &p.lastSave, &p.note, &p.overall, &p.answers)
+		return p, row.Scan(&p.id, &p.kind, &p.writer, &p.done, &p.aside, &p.version, &p.finalAt, &p.lastSave, &p.note, &p.overall, &p.answers)
 	})
 }
 
@@ -388,12 +390,14 @@ func (s *Service) paper(w http.ResponseWriter, req *http.Request, v *access.View
 			return nil
 		}
 		if at.kind == Manager && d.has {
-			notes, err := sheets(ctx, tx, "WHERE p.round_id = $1 AND p.employee_id = $2 AND p.kind = 'note' AND p.done_at IS NOT NULL ORDER BY p.id", at.round, at.about)
+			found, err := d.board.readable(ctx, tx, v, at.round, at.about)
 			if err != nil {
 				return err
 			}
-			for _, p := range notes {
-				page.Notes = append(page.Notes, noteText{names[p.writer].Name, p.note})
+			for _, p := range found {
+				if p.kind == Note {
+					page.Notes = append(page.Notes, noteText{names[p.writer].Name, p.note})
+				}
 			}
 		}
 		if d.has {
@@ -414,6 +418,6 @@ func (d *desk) otherFinal() *bool {
 	if other == "" || !d.round.asks(string(other)) || c != nil && (other == Self && !c.self || other == Manager && !c.manager) {
 		return nil
 	}
-	done := slices.ContainsFunc(d.board.papers[d.duty.about], func(p paper) bool { return p.kind == other && p.done && !p.aside })
+	done := d.board.final(d.duty.about, other)
 	return &done
 }

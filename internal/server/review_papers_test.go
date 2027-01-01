@@ -99,6 +99,7 @@ func TestReviewWrite(t *testing.T) {
 func TestReviewWriteNotAllowed(t *testing.T) {
 	t.Parallel()
 	o := newCrew(t)
+	o.exec("INSERT INTO role_members SELECT r.id, u.id FROM roles r, users u WHERE r.name = 'HR' AND u.email = 'lena@example.com'")
 	o.role(o.ada, "Reviews", o.number(o.ada, "jonas@example.com"), `"reviews.manage"`, everyonesJob+everyonesManager)
 	round := o.workshop("Workshop")
 	goes(o.ada, round, "start")

@@ -56,7 +56,7 @@ func TestMyReviews(t *testing.T) {
 	// The whole answer, so that nothing else of Mei gets out.
 	id := strings.TrimPrefix(round, roundsPath+"/")
 	equal(t, "an earlier manager", asJSON(o.rosa.want(200, "GET", myReviews, "").body),
-		`{"about":[],"write":[{"about":{"id":"`+o.mei+`","jobTitle":"Mechanic","name":"Mei Tanaka"},"due":"2027-01-15","kind":"note","levels":[],"overall":false,"questions":[],"round":{"ends":"2026-12-31","id":"`+id+`","name":"Workshop","starts":"2026-01-01"},"state":"open"}]}`)
+		`{"about":[],"earlier":[],"write":[{"about":{"id":"`+o.mei+`","jobTitle":"Mechanic","name":"Mei Tanaka"},"due":"2027-01-15","kind":"note","levels":[],"opened":false,"otherFinal":null,"overall":false,"questions":[],"round":{"ends":"2026-12-31","id":"`+id+`","name":"Workshop","starts":"2026-01-01"},"state":"open"}]}`)
 	questions := func(c *client, n int) string {
 		all := []string{}
 		for _, q := range c.want(200, "GET", myReviews, "").at("write", n, "questions").([]any) {

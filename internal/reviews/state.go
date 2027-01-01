@@ -3,7 +3,6 @@ package reviews
 import (
 	"context"
 	"net/http"
-	"slices"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -149,7 +148,7 @@ func end(ctx context.Context, tx pgx.Tx, r *round, today string) error {
 	// Nobody waits any longer. What is final can be read, also about those who left.
 	final := []int64{}
 	for id, one := range b.standings {
-		if one.In && !one.Opened && slices.ContainsFunc(b.papers[id], func(p paper) bool { return p.kind != Note && p.done && !p.aside }) {
+		if one.In && !one.Opened && (b.final(id, Self) || b.final(id, Manager)) {
 			final = append(final, id)
 		}
 	}

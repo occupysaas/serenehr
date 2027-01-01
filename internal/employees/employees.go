@@ -601,10 +601,13 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request, v *access.View
 		TimeOff bool    `json:"canSeeTimeOff"`
 		Goals   bool    `json:"canSeeGoals"`
 		Files   bool    `json:"canSeeFiles"`
+		// Reviews is about other people. One's own are on the page about reviews.
+		Reviews bool `json:"canSeeReviews"`
 		// Account is only there for administrators, who can change it.
 		CanSetAccount bool     `json:"canSetAccount"`
 		Account       *account `json:"account"`
-	}{ID: strconv.FormatInt(record.ID, 10), Own: record.ID == v.Employee, Fields: []field{}, CanSetAccount: v.User.Administrator, TimeOff: v.Field(record.ID, fields.TimeOff) >= access.View, Goals: v.FieldHere(record.ID, fields.Goals) >= access.View, Files: canSeeFiles}
+	}{ID: strconv.FormatInt(record.ID, 10), Own: record.ID == v.Employee, Fields: []field{}, CanSetAccount: v.User.Administrator, TimeOff: v.Field(record.ID, fields.TimeOff) >= access.View, Goals: v.FieldHere(record.ID, fields.Goals) >= access.View, Files: canSeeFiles,
+		Reviews: record.ID != v.Employee && !v.Away() && v.Field(record.ID, fields.Reviews) >= access.View}
 	for _, f := range allFields {
 		if level := record.Can(f); level >= access.View {
 			opts := append([]string{}, f.Options...)

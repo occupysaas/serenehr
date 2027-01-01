@@ -2077,6 +2077,24 @@ func (e ReviewMemberOmittedReason) Valid() bool {
 	}
 }
 
+// Defines values for ReviewMissing.
+const (
+	NotAsked    ReviewMissing = "notAsked"
+	NotFinished ReviewMissing = "notFinished"
+)
+
+// Valid indicates whether the value is a known member of the ReviewMissing enum.
+func (e ReviewMissing) Valid() bool {
+	switch e {
+	case NotAsked:
+		return true
+	case NotFinished:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReviewProgress.
 const (
 	ReviewProgressBegun ReviewProgress = "begun"
@@ -4924,6 +4942,17 @@ type DirectoryPerson struct {
 	Values  HistoryValues `json:"values"`
 }
 
+// EarlierReview defines model for EarlierReview.
+type EarlierReview struct {
+	About ReviewPerson `json:"about"`
+	Kind  ReviewKind   `json:"kind"`
+
+	// Readable Both sides are open. Otherwise it is only the person's own text.
+	Readable bool            `json:"readable"`
+	Round    ReviewRoundName `json:"round"`
+	State    ReviewProgress  `json:"state"`
+}
+
 // Employee defines model for Employee.
 type Employee struct {
 	Address1                *string                                   `json:"address1,omitempty"`
@@ -6193,8 +6222,9 @@ type Moves struct {
 
 // MyReviews defines model for MyReviews.
 type MyReviews struct {
-	About []ReviewAboutMe `json:"about"`
-	Write []ReviewToWrite `json:"write"`
+	About   []ReviewAboutMe `json:"about"`
+	Earlier []EarlierReview `json:"earlier"`
+	Write   []ReviewToWrite `json:"write"`
 }
 
 // NewId defines model for NewId.
@@ -6300,6 +6330,34 @@ type NotificationSettings struct {
 	Reminders bool `json:"reminders"`
 }
 
+// OpenReview defines model for OpenReview.
+type OpenReview struct {
+	About          ReviewPerson   `json:"about"`
+	Levels         []ReviewLevel  `json:"levels"`
+	Manager        *ReviewSide    `json:"manager"`
+	ManagerMissing *ReviewMissing `json:"managerMissing"`
+
+	// Notes Empty for the person, who isn't shown notes.
+	Notes []struct {
+		Name string `json:"name"`
+		Text string `json:"text"`
+	} `json:"notes"`
+	Overall     bool             `json:"overall"`
+	Questions   []ReviewQuestion `json:"questions"`
+	Round       ReviewRoundName  `json:"round"`
+	Self        *ReviewSide      `json:"self"`
+	SelfMissing *ReviewMissing   `json:"selfMissing"`
+}
+
+// OpenReviewPage defines model for OpenReviewPage.
+type OpenReviewPage struct {
+	HasMore bool `json:"hasMore"`
+	Reviews []struct {
+		OpenedAt time.Time       `json:"openedAt"`
+		Round    ReviewRoundName `json:"round"`
+	} `json:"reviews"`
+}
+
 // OwnAccess defines model for OwnAccess.
 type OwnAccess struct {
 	// EmployeeId The person's own employee record.
@@ -6349,11 +6407,14 @@ type PostNewEmployeeFileCategory = []string
 // Profile defines model for Profile.
 type Profile struct {
 	// Account Null unless the person can set it.
-	Account       *LinkedAccount `json:"account"`
-	CanSeeFiles   bool           `json:"canSeeFiles"`
-	CanSeeGoals   bool           `json:"canSeeGoals"`
-	CanSeeTimeOff bool           `json:"canSeeTimeOff"`
-	CanSetAccount bool           `json:"canSetAccount"`
+	Account     *LinkedAccount `json:"account"`
+	CanSeeFiles bool           `json:"canSeeFiles"`
+	CanSeeGoals bool           `json:"canSeeGoals"`
+
+	// CanSeeReviews Whether a role lets the viewer read this person's open reviews.
+	CanSeeReviews bool `json:"canSeeReviews"`
+	CanSeeTimeOff bool `json:"canSeeTimeOff"`
+	CanSetAccount bool `json:"canSetAccount"`
 
 	// Fields Only those that the person may see.
 	Fields []ProfileField `json:"fields"`
@@ -6484,15 +6545,20 @@ type ReportRows struct {
 
 // ReviewAboutMe defines model for ReviewAboutMe.
 type ReviewAboutMe struct {
-	ManagerDue openapi_types.Date `json:"managerDue"`
+	ManagerDue   openapi_types.Date `json:"managerDue"`
+	ManagerFinal bool               `json:"managerFinal"`
 
 	// ManagerReview Whether a manager's review is written at all.
 	ManagerReview bool `json:"managerReview"`
 
 	// Notes Names of earlier managers who are asked for a note.
-	Notes   []string           `json:"notes"`
-	Round   ReviewRoundName    `json:"round"`
-	SelfDue openapi_types.Date `json:"selfDue"`
+	Notes []string `json:"notes"`
+
+	// Opened Both sides can read.
+	Opened    bool               `json:"opened"`
+	Round     ReviewRoundName    `json:"round"`
+	SelfDue   openapi_types.Date `json:"selfDue"`
+	SelfFinal bool               `json:"selfFinal"`
 
 	// Writer Nobody while somebody has to decide.
 	Writer *ReviewPerson `json:"writer"`
@@ -6602,6 +6668,9 @@ type ReviewMember struct {
 
 // ReviewMemberOmittedReason defines model for ReviewMember.Omitted.Reason.
 type ReviewMemberOmittedReason string
+
+// ReviewMissing defines model for ReviewMissing.
+type ReviewMissing string
 
 // ReviewOption defines model for ReviewOption.
 type ReviewOption struct {
@@ -6835,6 +6904,16 @@ type ReviewRoundPage struct {
 	Rounds  []ReviewRoundLine `json:"rounds"`
 }
 
+// ReviewSide defines model for ReviewSide.
+type ReviewSide struct {
+	Answers []ReviewAnswer `json:"answers"`
+	FinalAt time.Time      `json:"finalAt"`
+	Rating  *int           `json:"rating"`
+
+	// Writer Empty if they were deleted.
+	Writer string `json:"writer"`
+}
+
 // ReviewState defines model for ReviewState.
 type ReviewState string
 
@@ -6845,13 +6924,19 @@ type ReviewToWrite struct {
 		JobTitle string `json:"jobTitle"`
 		Name     string `json:"name"`
 	} `json:"about"`
-	Due       openapi_types.Date `json:"due"`
-	Kind      ReviewKind         `json:"kind"`
-	Levels    []ReviewLevel      `json:"levels"`
-	Overall   bool               `json:"overall"`
-	Questions []ReviewQuestion   `json:"questions"`
-	Round     ReviewRoundName    `json:"round"`
-	State     ReviewProgress     `json:"state"`
+	Due    openapi_types.Date `json:"due"`
+	Kind   ReviewKind         `json:"kind"`
+	Levels []ReviewLevel      `json:"levels"`
+
+	// Opened Both sides can read.
+	Opened bool `json:"opened"`
+
+	// OtherFinal Whether the other side is final. Nothing if there is none.
+	OtherFinal *bool            `json:"otherFinal"`
+	Overall    bool             `json:"overall"`
+	Questions  []ReviewQuestion `json:"questions"`
+	Round      ReviewRoundName  `json:"round"`
+	State      ReviewProgress   `json:"state"`
 }
 
 // ReviewVersion defines model for ReviewVersion.
@@ -7696,6 +7781,11 @@ type UploadOwnEmployeeFileMultipartBody struct {
 type ListGoalsOfParams struct {
 	State *GoalState `form:"state,omitempty" json:"state,omitempty"`
 	Page  *int       `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListOpenReviewsParams defines parameters for ListOpenReviews.
+type ListOpenReviewsParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // GetTimeOffParams defines parameters for GetTimeOff.

@@ -110,6 +110,11 @@ func (s *Service) turn(w http.ResponseWriter, req *http.Request, v *access.Viewe
 	})
 }
 
+// final says whether a self-review or manager's review about somebody is final.
+func (b *board) final(id int64, kind Kind) bool {
+	return slices.ContainsFunc(b.papers[id], func(p paper) bool { return p.kind == kind && p.done && !p.aside })
+}
+
 // unfinished are the self-review and the manager's review that somebody is still to get, also if
 // nobody can write them now. Nobody waits for a note.
 func (b *board) unfinished(r *round, id int64) []Kind {
@@ -122,7 +127,7 @@ func (b *board) unfinished(r *round, id int64) []Kind {
 		if !r.asks(string(kind)) || c != nil && !(kind == Self && c.self || kind == Manager && c.manager) {
 			continue
 		}
-		if !slices.ContainsFunc(b.papers[id], func(p paper) bool { return p.kind == kind && p.done && !p.aside }) {
+		if !b.final(id, kind) {
 			all = append(all, kind)
 		}
 	}
