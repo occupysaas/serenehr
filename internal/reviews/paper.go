@@ -24,6 +24,7 @@ const (
 
 var (
 	errNoPaper = httpapi.Fail(http.StatusNotFound, "There is nothing to write here.")
+	errAccount = conflict("account", "This was opened by somebody else.")
 	errFinal   = conflict("final", "This is final. Take it back first.")
 	errOpened  = conflict("opened", "Both sides can read this, so it can't change anymore.")
 )
@@ -136,11 +137,15 @@ func (d *desk) canWrite() bool {
 }
 
 // writing is a transaction in which the viewer changes what they write. Nobody ends the round,
-// decides about the person, or writes about them in it.
-func (s *Service) writing(req *http.Request, v *access.Viewer, do func(pgx.Tx, *desk) error) error {
+// decides about the person, or writes about them in it. writer is who opened the page, if it says
+// so: another account may have signed in since, whose text this isn't.
+func (s *Service) writing(req *http.Request, v *access.Viewer, writer string, do func(pgx.Tx, *desk) error) error {
 	at, err := placeOf(req)
 	if err != nil {
 		return err
+	}
+	if writer != "" && writer != text(v.Employee) {
+		return errAccount
 	}
 	return pgx.BeginFunc(req.Context(), s.DB, func(tx pgx.Tx) error {
 		d, err := deskOf(req.Context(), tx, v, at, " FOR SHARE")
@@ -162,6 +167,7 @@ func (s *Service) writing(req *http.Request, v *access.Viewer, do func(pgx.Tx, *
 type change struct {
 	Version *int   `json:"version"`
 	Save    string `json:"save"`
+	Writer  string `json:"writer"`
 	Answers []struct {
 		Question string          `json:"question"`
 		Text     *string         `json:"text"`
@@ -258,7 +264,7 @@ func (s *Service) save(w http.ResponseWriter, req *http.Request, v *access.Viewe
 	}
 	ctx := req.Context()
 	var done saved
-	if err := s.writing(req, v, func(tx pgx.Tx, d *desk) error {
+	if err := s.writing(req, v, body.Writer, func(tx pgx.Tx, d *desk) error {
 		p := d.sheet
 		if p != nil && p.done {
 			return errFinal
@@ -341,12 +347,14 @@ func (s *Service) paper(w http.ResponseWriter, req *http.Request, v *access.View
 		Job string `json:"jobTitle"`
 	}
 	page := struct {
-		Round    roundName `json:"round"`
-		Kind     Kind      `json:"kind"`
-		About    subject   `json:"about"`
-		Due      string    `json:"due"`
-		State    string    `json:"state"`
-		CanWrite bool      `json:"canWrite"`
+		Round roundName `json:"round"`
+		Kind  Kind      `json:"kind"`
+		About subject   `json:"about"`
+		Due   string    `json:"due"`
+		// Writer is the viewer, whom a save then names.
+		Writer   string `json:"writer"`
+		State    string `json:"state"`
+		CanWrite bool   `json:"canWrite"`
 		form
 		Version int      `json:"version"`
 		Answers []answer `json:"answers"`
@@ -376,7 +384,7 @@ func (s *Service) paper(w http.ResponseWriter, req *http.Request, v *access.View
 		}
 		page.Round, page.Kind, page.About, page.Due = nameOf(d.round), at.kind, subject{names[at.about].person, names[at.about].job}, d.round.due(d.board.choices[at.about], at.kind)
 		page.form, page.CanWrite, page.State = d.duty.form(), d.canWrite(), d.sheet.state()
-		page.OtherFinal, page.Opened = d.otherFinal(), d.opened()
+		page.Writer, page.OtherFinal, page.Opened = text(v.Employee), d.otherFinal(), d.opened()
 		if p := d.sheet; p != nil {
 			page.Version, page.Answers, page.Rating, page.Note = p.version, p.answers, p.overall, p.note
 		}
@@ -413,11 +421,12 @@ func (s *Service) paper(w http.ResponseWriter, req *http.Request, v *access.View
 	return nil
 }
 
-// otherFinal says whether the other side is done, if there is one.
+// otherFinal says whether the other side is done, if there is one. Who doesn't write anymore isn't
+// a side.
 func (d *desk) otherFinal() *bool {
 	other := map[Kind]Kind{Self: Manager, Manager: Self}[d.duty.Kind]
 	c := d.board.choices[d.duty.about]
-	if other == "" || !d.round.asks(string(other)) || c != nil && (other == Self && !c.self || other == Manager && !c.manager) {
+	if !d.has || other == "" || !d.round.asks(string(other)) || c != nil && (other == Self && !c.self || other == Manager && !c.manager) {
 		return nil
 	}
 	done := d.board.final(d.duty.about, other)

@@ -99,6 +99,8 @@ CREATE TABLE review_told (
     -- The date that a reminder is about, and how many days before it.
     due      date,
     days     integer NOT NULL DEFAULT 0,
+    -- The date of the message that said this too, if it got none of its own.
+    told_with date,
     UNIQUE NULLS NOT DISTINCT (round_id, user_id, what, due, days)
 );
 CREATE INDEX review_told_user ON review_told (user_id);

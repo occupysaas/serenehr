@@ -3,6 +3,7 @@ package goals
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/serenehr/internal/access"
@@ -98,18 +99,16 @@ func (s *Service) page(w http.ResponseWriter, r *http.Request, v *access.Viewer,
 	return nil
 }
 
-// Of has the goals of somebody that matter for a time, as far as the viewer may see all of their
-// goals: those still open, and those that were due, reached or closed then.
+// Of has the goals of somebody that matter for a time, as far as the viewer may see
+// them: those still open, and those that were due, reached or closed then.
 func Of(ctx context.Context, db querier, v *access.Viewer, employee int64, first, last string) ([]Line, error) {
-	if v.Field(employee, fields.Goals) < access.View {
-		return []Line{}, nil
-	}
-	all, err := load(ctx, db, v, "WHERE "+ofOne+` AND (`+stateSQL+` = 'in_progress' OR g.due BETWEEN $2::text::date AND $3::text::date
-		OR g.completed_on BETWEEN $2::text::date AND $3::text::date OR g.closed_at::date BETWEEN $2::text::date AND $3::text::date) ORDER BY g.due, g.id LIMIT $4`, employee, first, last, most)
+	all := v.Field(employee, fields.Goals) >= access.View
+	found, err := load(ctx, db, v, "WHERE "+ofOne+` AND ($5 OR EXISTS (SELECT FROM goal_shares x WHERE x.goal_id = g.id AND x.shared_with = $6)) AND (`+stateSQL+` = 'in_progress' OR g.due BETWEEN $2::text::date AND $3::text::date
+		OR g.completed_on BETWEEN $2::text::date AND $3::text::date OR g.closed_at::date BETWEEN $2::text::date AND $3::text::date) ORDER BY g.due, g.id LIMIT $4`, employee, first, last, most, all, v.Employee)
 	if err != nil {
 		return nil, err
 	}
-	return asLines(ctx, db, v, all)
+	return asLines(ctx, db, v, slices.DeleteFunc(found, func(g *goal) bool { return !all && !may(v, g).See }))
 }
 
 const ofOne = "g.employee_id = $1"

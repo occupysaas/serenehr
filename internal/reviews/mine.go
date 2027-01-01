@@ -221,7 +221,7 @@ func (s *Service) own(w http.ResponseWriter, req *http.Request, v *access.Viewer
 	for _, d := range write {
 		b := standings[d.round.id]
 		answer.Write = append(answer.Write, toWrite{nameOf(d.round), d.Kind, subject{names[d.about].person, names[d.about].job}, due(d), d.state(),
-			(&desk{round: d.round, board: b, duty: d}).otherFinal(), b.standings[d.about].Opened, d.form()})
+			(&desk{round: d.round, board: b, duty: d, has: true}).otherFinal(), b.standings[d.about].Opened, d.form()})
 	}
 	for _, r := range rounds {
 		b := standings[r.id]

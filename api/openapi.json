@@ -10758,7 +10758,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReviewPaperVersion"
+                "$ref": "#/components/schemas/ReviewPaperFinalize"
               }
             }
           }
@@ -26624,7 +26624,8 @@
               "levels",
               "questions",
               "version",
-              "unfinished"
+              "unfinished",
+              "opens"
             ],
             "properties": {
               "places": {
@@ -26658,6 +26659,10 @@
               "unfinished": {
                 "type": "integer",
                 "description": "How many people are still to get a self-review or a manager's review."
+              },
+              "opens": {
+                "type": "integer",
+                "description": "About how many people something final opens when the round ends."
               }
             }
           }
@@ -27388,7 +27393,8 @@
           "notes",
           "goals",
           "otherFinal",
-          "opened"
+          "opened",
+          "writer"
         ],
         "properties": {
           "round": {
@@ -27551,6 +27557,10 @@
           "opened": {
             "type": "boolean",
             "description": "Both sides can read what is final, and nothing can change anymore."
+          },
+          "writer": {
+            "type": "string",
+            "description": "The signed-in person."
           }
         }
       },
@@ -27608,6 +27618,10 @@
           },
           "note": {
             "type": "string"
+          },
+          "writer": {
+            "type": "string",
+            "description": "Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done."
           }
         }
       },
@@ -27634,6 +27648,10 @@
         "properties": {
           "version": {
             "type": "integer"
+          },
+          "writer": {
+            "type": "string",
+            "description": "Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done."
           }
         }
       },
@@ -27852,6 +27870,25 @@
           "readable": {
             "type": "boolean",
             "description": "Both sides are open. Otherwise it is only the person's own text."
+          }
+        }
+      },
+      "ReviewPaperFinalize": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "writer": {
+            "type": "string",
+            "description": "Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done."
+          },
+          "opens": {
+            "type": "boolean",
+            "description": "Whether the person was told that it opens at once. With false, nothing is done if it would."
           }
         }
       },

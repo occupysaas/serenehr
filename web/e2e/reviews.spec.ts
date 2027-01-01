@@ -274,8 +274,15 @@ test('write, find it again, finalize and take it back', async ({ page }) => {
   await field.fill('Only the move')
   await expect(saved).toBeVisible()
   await writes(page, noor.email, `${id}/${mei.id}/manager`, 'A good year', true)
+  // The page doesn't know that yet, and says that it can be taken back.
   await page.getByRole('button', { name: 'Finalize' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Finalize' }).click()
+  await expect(dialog).toContainText('Until then you can take it back')
+  await dialog.getByRole('button', { name: 'Finalize' }).click()
+  await expect(dialog.getByText('The other side is final now')).toBeVisible()
+  await expect(dialog).toContainText('It is open at once')
+  await expect(dialog).not.toContainText('Until then you can take it back')
+  await checkPage(page)
+  await dialog.getByRole('button', { name: 'Finalize' }).click()
   await expect(page.getByText('It is open, so nothing can change any more.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Take it back' })).toHaveCount(0)
   await page.goto('/reviews')
@@ -489,6 +496,45 @@ test('more time for somebody who is away, and then on without it', async ({ page
   await expect(round.getByText('Everyone has finished.')).toBeVisible()
 })
 
+test('words never go into the paper of who signed in meanwhile', async ({ page, browser }) => {
+  const { last, name, noor, ivo, mei, move } = await team(page)
+  const id = await addRound(page, `Year-end ${last}`, name)
+  const path = `/reviews/${id}/${mei.id}/manager`
+  const window = await windowOf(browser, noor.email, path)
+  const field = window.getByLabel('What went well?')
+  await expect(field).toBeEditable()
+  await move(mei.id, day(0), ivo.id)
+  await signInAs(window, ivo.email)
+  await field.fill('Written by Noor')
+  await expect(window.getByText('You signed in with another account')).toBeVisible()
+  await expect(field).toHaveValue('Written by Noor')
+  const paper = (await (await window.request.get(`/api/serenehr/1${path}`)).json()) as { version: number; answers: unknown[] }
+  expect([paper.version, paper.answers]).toEqual([0, []])
+})
+
+test('while it is being finalized, nothing can be typed or closed', async ({ page }) => {
+  const { field, saved } = await writing(page)
+  await field.fill('The move')
+  await expect(saved).toBeVisible()
+  let go = () => {}
+  const waits = new Promise<void>((done) => (go = done))
+  await page.route('**/self/final', async (route) => {
+    await waits
+    await route.fallback()
+  })
+  await page.getByRole('button', { name: 'Finalize' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Finalize your self-review?' })
+  await dialog.getByRole('button', { name: 'Finalize' }).click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await expect(page.locator('textarea')).not.toBeEditable()
+  go()
+  await expect(page.getByText('The manager’s review isn’t final yet')).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+})
+
 test('end a round in which somebody hasn’t finished', async ({ page, browser }) => {
   const { last, name, noor, mei } = await team(page)
   const title = `Year-end ${last}`
@@ -500,6 +546,7 @@ test('end a round in which somebody hasn’t finished', async ({ page, browser }
   await round.getByRole('button', { name: 'End' }).click()
   const end = page.getByRole('dialog', { name: 'End this round?' })
   await expect(end).toContainText('1 person hasn’t finished.')
+  await expect(end).toContainText('Something about 1 person is final and opens now')
   await checkPage(page)
   await end.getByRole('button', { name: 'End' }).click()
   await expect(round.getByText('Ended', { exact: true })).toBeVisible()

@@ -38,9 +38,12 @@ export function useAutosave({ send, who }: { send: (changes: Changes, save: stri
   async function once() {
     clearTimeout(timer)
     if (over || autosave.state === 'stopped') return false
-    if (['signedOut', 'otherAccount'].includes(autosave.state) && !(await same())) return false
+    if (elsewhere() && !(await same())) return false
     if (!sending) {
-      if (!typed.size) return true
+      if (!typed.size) {
+        autosave.state = 'saved'
+        return true
+      }
       sending = { changes: typed, save: newId() }
       typed = new Map()
       since = 0
@@ -57,7 +60,7 @@ export function useAutosave({ send, who }: { send: (changes: Changes, save: stri
     if (reply.status === 401) {
       autosave.state = 'signedOut'
       plan(ask)
-    } else if (reply.status === 404 && (await who()) === 'other') {
+    } else if (reply.reason === 'account' || (reply.status === 404 && (await who()) === 'other')) {
       autosave.state = 'otherAccount'
       plan(ask)
     } else if ([400, 404, 409, 413].includes(reply.status)) {
@@ -77,6 +80,8 @@ export function useAutosave({ send, who }: { send: (changes: Changes, save: stri
     return false
   }
 
+  const elsewhere = () => ['signedOut', 'otherAccount'].includes(autosave.state)
+
   const autosave = reactive({
     state: 'saved' as SaveState,
     /** Why it stopped: changed, final, opened, ended, gone or wrong. */
@@ -90,10 +95,15 @@ export function useAutosave({ send, who }: { send: (changes: Changes, save: stri
       since ||= Date.now()
       plan(Math.max(0, Math.min(pause, longest - (Date.now() - since) / 1000)))
     },
+    /** Something else than a save was refused, because another account is signed in. */
+    otherAccount() {
+      autosave.state = 'otherAccount'
+      plan(ask)
+    },
     /** Saves everything now. Says whether that worked. */
     async flush(): Promise<boolean> {
       if (running) await running
-      while (sending || typed.size) if (!(await run())) return false
+      while (sending || typed.size || elsewhere()) if (!(await run())) return false
       return true
     },
   })

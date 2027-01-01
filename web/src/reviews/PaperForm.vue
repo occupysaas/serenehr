@@ -36,7 +36,7 @@ async function send(changes: Changes, save: string) {
   const answers = [...changes].filter(([key]) => key !== 'note' && key !== 'rating')
     .map(([question, value]) => (typeof value === 'string' ? { question, text: value } : { question, level: value as number | null }))
   const reply = await api.PATCH(address, { params, body: {
-    version, save, ...(answers.length && { answers }),
+    version, save, writer: props.paper.writer, ...(answers.length && { answers }),
     ...(changes.has('note') && { note: changes.get('note') as string }), ...(changes.has('rating') && { rating: changes.get('rating') as number | null }),
   } })
   if (reply.data) version = reply.data.version
@@ -77,8 +77,14 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', hides)
 })
 
-const asking = ref(false)
 const busy = ref(false)
+// While something is being finalized, nothing changes, and the dialog stays.
+const turning = ref(false)
+const asks = ref(false)
+const asking = computed({ get: () => asks.value, set: (open) => void (turning.value || (asks.value = open)) })
+// The other side became final after this page was opened.
+const opensNow = ref(false)
+const known = computed(() => ({ ...props.paper, ...(opensNow.value && { otherFinal: true }) }))
 const failed = ref(false)
 const looked = ref(false)
 const lacks = computed(() => (looked.value ? lacking(props.paper, texts, levels) : []))
@@ -98,16 +104,23 @@ async function finalize() {
 }
 async function turn(what: 'final' | 'take-back') {
   if (busy.value) return
-  busy.value = true
+  busy.value = turning.value = true
   failed.value = false
-  const call = { params, body: { version } }
-  const reply = await (what === 'final' ? api.POST(`${address}/final`, call) : api.POST(`${address}/take-back`, call)).catch(() => undefined)
-  busy.value = false
+  const body = { version, writer: props.paper.writer }
+  const reply = await (what === 'final'
+    ? api.POST(`${address}/final`, { params, body: { ...body, opens: known.value.otherFinal !== false } })
+    : api.POST(`${address}/take-back`, { params, body })).catch(() => undefined)
+  busy.value = turning.value = false
   // Whatever else happened meanwhile, the page then shows it as it is.
   if (reply?.response.ok || (what === 'take-back' && reply?.response.status === 409)) return emit('load')
-  if (reply && [404, 409].includes(reply.response.status)) {
+  const why = reasonOf(reply?.error)
+  if (why === 'opens') opensNow.value = true
+  else if (why === 'account') {
     asking.value = false
-    refused.value = reply.response.status === 404 ? 'gone' : reasonOf(reply.error)
+    autosave.otherAccount()
+  } else if (reply && [404, 409].includes(reply.response.status)) {
+    asking.value = false
+    refused.value = reply.response.status === 404 ? 'gone' : why
   } else failed.value = true
 }
 function go(key: string) {
@@ -115,7 +128,7 @@ function go(key: string) {
 }
 const status = computed(() => (autosave.state === 'typing' ? 'saving' : autosave.state))
 const has = (key: string) => lacks.value.some((one) => one.key === key)
-const words = computed(() => finalText(props.paper))
+const words = computed(() => finalText(known.value))
 </script>
 
 <template>
@@ -135,16 +148,16 @@ const words = computed(() => finalText(props.paper))
       </div>
       <div class="grid gap-8">
         <AnswerField
-          v-if="paper.kind === 'note'" id="answer-note" :label="t('reviewWrite.note')" :text="texts.note" :locked="!!reason" :final="!writing" :missing="has('note')"
+          v-if="paper.kind === 'note'" id="answer-note" :label="t('reviewWrite.note')" :text="texts.note" :locked="!!reason || turning" :final="!writing" :missing="has('note')"
           @update:text="type('note', $event)"
         />
         <AnswerField
           v-for="q in paper.questions" :id="`answer-${q.id}`" :key="q.id" :label="q.text" :explanation="q.explanation" :optional="!q.required" :levels="q.kind === 'scale' ? paper.levels : undefined"
-          :text="texts[q.id!]" :level="levels[q.id!]" :locked="!!reason" :final="!writing" :missing="has(q.id!)"
+          :text="texts[q.id!]" :level="levels[q.id!]" :locked="!!reason || turning" :final="!writing" :missing="has(q.id!)"
           @update:text="type(q.id!, $event)" @update:level="choose(q.id!, $event)"
         />
         <AnswerField
-          v-if="paper.overall" id="answer-rating" :label="t('reviews.overall')" :levels="paper.levels" :level="levels.rating" :locked="!!reason" :final="!writing" :missing="has('rating')"
+          v-if="paper.overall" id="answer-rating" :label="t('reviews.overall')" :levels="paper.levels" :level="levels.rating" :locked="!!reason || turning" :final="!writing" :missing="has('rating')"
           @update:level="choose('rating', $event)"
         />
       </div>
@@ -170,6 +183,7 @@ const words = computed(() => finalText(props.paper))
       </div>
     </div>
     <AppDialog v-model:open="asking" :title="t(`reviewFinal.${paper.kind}Title`)">
+      <div role="alert"><p v-if="opensNow" class="pb-2 font-bold text-accent">{{ t('reviewFinal.meanwhile') }}</p></div>
       <p>{{ t(words.before, { name }) }}</p>
       <div role="alert"><p v-if="failed" class="pt-2 font-bold text-accent">{{ t('error.connection') }}</p></div>
       <template #footer="{ close }">

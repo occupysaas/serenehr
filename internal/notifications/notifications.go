@@ -715,14 +715,19 @@ func (s *Service) handleDelivery(ctx context.Context, d delivery, now time.Time)
 		}
 		recipients = people.Deciders(activeApproval)
 		for _, uid := range recipients {
-			_ = insertInApp(ctx, s.DB, d.id, uid, d.kind, d.entityKind, d.entityID, d.approvalID, d.link, d.dueAt)
+			// Without it, the delivery is tried again when its claim is over.
+			if err := insertInApp(ctx, s.DB, d.id, uid, d.kind, d.entityKind, d.entityID, d.approvalID, d.link, d.dueAt); err != nil {
+				return err
+			}
 		}
 	} else {
 		if d.userID != "" {
 			recipients = []string{d.userID}
 		}
 		if (d.kind == KindDeadline || about) && d.userID != "" {
-			_ = insertInApp(ctx, s.DB, d.id, d.userID, d.kind, d.entityKind, d.entityID, nil, d.link, d.dueAt)
+			if err := insertInApp(ctx, s.DB, d.id, d.userID, d.kind, d.entityKind, d.entityID, nil, d.link, d.dueAt); err != nil {
+				return err
+			}
 		}
 	}
 

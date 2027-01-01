@@ -6815,6 +6815,9 @@ type ReviewPaper struct {
 
 	// Version 0 before the first word.
 	Version int `json:"version"`
+
+	// Writer The signed-in person.
+	Writer string `json:"writer"`
 }
 
 // ReviewPaperChange defines model for ReviewPaperChange.
@@ -6831,6 +6834,9 @@ type ReviewPaperChange struct {
 	// Save A new id for each save. Sending the same save again is safe.
 	Save    string `json:"save"`
 	Version int    `json:"version"`
+
+	// Writer Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done.
+	Writer *string `json:"writer,omitempty"`
 }
 
 // ReviewPaperFinal defines model for ReviewPaperFinal.
@@ -6839,6 +6845,16 @@ type ReviewPaperFinal struct {
 	Opened  bool           `json:"opened"`
 	State   ReviewProgress `json:"state"`
 	Version int            `json:"version"`
+}
+
+// ReviewPaperFinalize defines model for ReviewPaperFinalize.
+type ReviewPaperFinalize struct {
+	// Opens Whether the person was told that it opens at once. With false, nothing is done if it would.
+	Opens   *bool `json:"opens,omitempty"`
+	Version int   `json:"version"`
+
+	// Writer Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done.
+	Writer *string `json:"writer,omitempty"`
 }
 
 // ReviewPaperSaved defines model for ReviewPaperSaved.
@@ -6850,6 +6866,9 @@ type ReviewPaperSaved struct {
 // ReviewPaperVersion defines model for ReviewPaperVersion.
 type ReviewPaperVersion struct {
 	Version int `json:"version"`
+
+	// Writer Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done.
+	Writer *string `json:"writer,omitempty"`
 }
 
 // ReviewPeoplePage defines model for ReviewPeoplePage.
@@ -6944,7 +6963,10 @@ type ReviewRoundDetails struct {
 	Levels     []ReviewLevel       `json:"levels"`
 	ManagerDue openapi_types.Date  `json:"managerDue"`
 	Name       string              `json:"name"`
-	Overall    bool                `json:"overall"`
+
+	// Opens About how many people something final opens when the round ends.
+	Opens   int  `json:"opens"`
+	Overall bool `json:"overall"`
 
 	// Places Ids of options. Several departments are either of them, a department and a location are both. Empty is everyone.
 	Places    ReviewPlaces       `json:"places"`
@@ -9078,7 +9100,7 @@ type WithdrawReviewRoundJSONRequestBody = ReviewVersion
 type SaveReviewPaperJSONRequestBody = ReviewPaperChange
 
 // FinalizeReviewPaperJSONRequestBody defines body for FinalizeReviewPaper for application/json ContentType.
-type FinalizeReviewPaperJSONRequestBody = ReviewPaperVersion
+type FinalizeReviewPaperJSONRequestBody = ReviewPaperFinalize
 
 // TakeBackReviewPaperJSONRequestBody defines body for TakeBackReviewPaper for application/json ContentType.
 type TakeBackReviewPaperJSONRequestBody = ReviewPaperVersion

@@ -45,6 +45,8 @@ type news struct {
 	known map[told]bool
 	all   []told
 	send  map[told]bool
+	// with is the date of the message that says it too, if it has none of its own.
+	with map[told]string
 }
 
 func (n *news) add(t told, send bool) {
@@ -58,7 +60,7 @@ func (n *news) add(t told, send bool) {
 func (s *Service) Tell(ctx context.Context) error {
 	now := s.Company.Time()
 	today, morning := now.Format(time.DateOnly), now.Hour() >= reminderHour
-	n := &news{map[told]bool{}, nil, map[told]bool{}}
+	n := &news{known: map[told]bool{}, send: map[told]bool{}, with: map[told]string{}}
 	var rounds []*round
 	var all map[int64]*board
 	if err := s.atOnce(ctx, func(tx pgx.Tx) (err error) {
@@ -158,6 +160,9 @@ func (n *news) writers(ctx context.Context, tx pgx.Tx, rounds []*round, all map[
 		}
 		for i, one := range w.due {
 			n.add(one, !first && i == 0)
+			if !first && i > 0 {
+				n.with[one] = w.due[0].due
+			}
 		}
 	}
 	return nil
@@ -214,10 +219,14 @@ func (s *Service) late(ctx context.Context, n *news, rounds []*round, all map[in
 			if !manage[user] {
 				continue
 			}
-			sent := false
+			sent := ""
 			for _, one := range due {
-				n.add(one, missing[one.due] && !sent)
-				sent = sent || missing[one.due]
+				n.add(one, missing[one.due] && sent == "")
+				if missing[one.due] && sent != "" {
+					n.with[one] = sent
+				} else if missing[one.due] {
+					sent = one.due
+				}
 			}
 		}
 	}
@@ -229,15 +238,15 @@ func (n *news) save(ctx context.Context, s *Service, now time.Time) error {
 	// Two servers write in the same order, so that they don't wait for each other.
 	slices.SortFunc(n.all, compareTold)
 	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		rounds, users, whats, dues, days := []int64{}, []string{}, []string{}, []string{}, []int{}
+		rounds, users, whats, dues, days, withs := []int64{}, []string{}, []string{}, []string{}, []int{}, []string{}
 		for _, one := range n.all {
-			rounds, users, whats, dues, days = append(rounds, one.round), append(users, one.user), append(whats, one.what), append(dues, one.due), append(days, one.days)
+			rounds, users, whats, dues, days, withs = append(rounds, one.round), append(users, one.user), append(whats, one.what), append(dues, one.due), append(days, one.days), append(withs, n.with[one])
 		}
 		// Somebody may have deleted the round or the account meanwhile.
-		rows, err := tx.Query(ctx, `INSERT INTO review_told (round_id, user_id, what, due, days)
-			SELECT x.round, u.id, x.what, nullif(x.due, '')::date, x.days FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[]) WITH ORDINALITY x(round, account, what, due, days, n)
+		rows, err := tx.Query(ctx, `INSERT INTO review_told (round_id, user_id, what, due, days, told_with)
+			SELECT x.round, u.id, x.what, nullif(x.due, '')::date, x.days, nullif(x.told_with, '')::date FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[], $6::text[]) WITH ORDINALITY x(round, account, what, due, days, told_with, n)
 				JOIN users u ON u.id = x.account::uuid JOIN review_rounds r ON r.id = x.round ORDER BY x.n
-			ON CONFLICT DO NOTHING RETURNING round_id, replace(user_id::text, '-', ''), what, coalesce(due::text, ''), days`, rounds, users, whats, dues, days)
+			ON CONFLICT DO NOTHING RETURNING round_id, replace(user_id::text, '-', ''), what, coalesce(due::text, ''), days`, rounds, users, whats, dues, days, withs)
 		if err != nil {
 			return err
 		}
@@ -262,6 +271,13 @@ func (n *news) save(ctx context.Context, s *Service, now time.Time) error {
 // forget lets Tell say something again that somebody wasn't told after all.
 func (s *Service) forget(ctx context.Context, m notifications.Message) error {
 	_, err := s.DB.Exec(ctx, "DELETE FROM review_told WHERE round_id = $1 AND user_id = $2::text::uuid AND what = $3", m.Round, m.User, m.Kind)
+	return err
+}
+
+// forgetWith lets Tell say what a message would have said too, as the message isn't sent: nothing
+// of its own date is left.
+func (s *Service) forgetWith(ctx context.Context, m notifications.Message) error {
+	_, err := s.DB.Exec(ctx, "DELETE FROM review_told WHERE round_id = $1 AND user_id = $2::text::uuid AND what = $3 AND told_with = nullif($4, '')::date", m.Round, m.User, m.Kind, m.Due)
 	return err
 }
 
@@ -343,7 +359,7 @@ func (s *Service) Still(ctx context.Context, m notifications.Message) (bool, err
 				return err
 			}
 			for id := range b.standings {
-				still = still || len(b.late(r, id, v.Today)) > 0
+				still = still || slices.ContainsFunc(b.late(r, id, v.Today), func(k Kind) bool { return r.due(b.choices[id], k) == m.Due })
 			}
 			return nil
 		}
@@ -357,11 +373,14 @@ func (s *Service) Still(ctx context.Context, m notifications.Message) (bool, err
 		})
 		return nil
 	})
+	if err == nil && !still && m.Kind == notifications.KindReviewsLate {
+		err = s.forgetWith(ctx, m)
+	}
 	return still, err
 }
 
 func (s *Service) stillToWrite(ctx context.Context, m notifications.Message, v *access.Viewer) (bool, error) {
-	still, leave := false, false
+	still, leave, done := false, false, false
 	if err := s.atOnce(ctx, func(tx pgx.Tx) error {
 		write, _, standings, err := mine(ctx, tx, v)
 		if err != nil {
@@ -370,6 +389,7 @@ func (s *Service) stillToWrite(ctx context.Context, m notifications.Message, v *
 		still = slices.ContainsFunc(write, func(d duty) bool {
 			return d.round.id == m.Round && !d.Done && (m.Kind == notifications.KindReviewToWrite || d.round.due(standings[m.Round].choices[d.about], d.Kind) == m.Due)
 		})
+		done = !still
 		if !still || m.Kind == notifications.KindReviewToWrite {
 			return nil
 		}
@@ -390,6 +410,9 @@ func (s *Service) stillToWrite(ctx context.Context, m notifications.Message, v *
 	}
 	if leave || !still && m.Kind == notifications.KindReviewToWrite {
 		return false, s.forget(ctx, m)
+	}
+	if done {
+		return false, s.forgetWith(ctx, m)
 	}
 	return still, nil
 }

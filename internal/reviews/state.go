@@ -147,8 +147,8 @@ func end(ctx context.Context, tx pgx.Tx, r *round, today string) error {
 	}
 	// Nobody waits any longer. What is final can be read, also about those who left.
 	final := []int64{}
-	for id, one := range b.standings {
-		if one.In && !one.Opened && (b.final(id, Self) || b.final(id, Manager)) {
+	for id := range b.standings {
+		if b.opensAtEnd(id) {
 			final = append(final, id)
 		}
 	}

@@ -42,7 +42,7 @@ func (d *desk) lacks() map[string]string {
 // finalize says that the viewer is done. When that is true of both sides, both can read.
 func (s *Service) finalize(w http.ResponseWriter, req *http.Request, v *access.Viewer) error {
 	opened := false
-	done, err := s.turn(w, req, v, func(tx pgx.Tx, d *desk) error {
+	done, err := s.turn(w, req, v, func(tx pgx.Tx, d *desk, says turning) error {
 		if missing := d.lacks(); len(missing) > 0 {
 			missing["reason"] = "missing"
 			return &httpapi.Error{Status: http.StatusConflict, Message: "Something has to be answered first.", Fields: missing}
@@ -50,11 +50,15 @@ func (s *Service) finalize(w http.ResponseWriter, req *http.Request, v *access.V
 		if d.sheet.done {
 			return errFinal
 		}
-		if _, err := tx.Exec(req.Context(), "UPDATE review_papers SET done_at = now(), version = version + 1 WHERE id = $1", d.sheet.id); err != nil {
+		// What somebody else had got for a while is theirs again.
+		if _, err := tx.Exec(req.Context(), "UPDATE review_papers SET done_at = now(), set_aside_at = NULL, version = version + 1 WHERE id = $1", d.sheet.id); err != nil {
 			return err
 		}
 		var err error
 		opened, err = openIfReady(req.Context(), tx, d.round, d.duty.about, v.Today)
+		if err == nil && opened && says.Opens != nil && !*says.Opens {
+			return errOpens
+		}
 		return err
 	})
 	if err != nil {
@@ -69,7 +73,7 @@ func (s *Service) finalize(w http.ResponseWriter, req *http.Request, v *access.V
 
 // takeBack lets the viewer go on with what was final, as long as the other side hasn't read it.
 func (s *Service) takeBack(w http.ResponseWriter, req *http.Request, v *access.Viewer) error {
-	done, err := s.turn(w, req, v, func(tx pgx.Tx, d *desk) error {
+	done, err := s.turn(w, req, v, func(tx pgx.Tx, d *desk, _ turning) error {
 		if d.sheet == nil || !d.sheet.done {
 			return errChanged
 		}
@@ -83,18 +87,26 @@ func (s *Service) takeBack(w http.ResponseWriter, req *http.Request, v *access.V
 	return nil
 }
 
+var errOpens = conflict("opens", "The other side is final now, so this opens at once.")
+
+// turning is what the page knew when somebody finalized or took back.
+type turning struct {
+	Version *int   `json:"version"`
+	Writer  string `json:"writer"`
+	// Opens is false if the page said that it can still be taken back.
+	Opens *bool `json:"opens"`
+}
+
 // turn does something with a paper that the viewer read as it is now, and says how it is after.
-func (s *Service) turn(w http.ResponseWriter, req *http.Request, v *access.Viewer, do func(pgx.Tx, *desk) error) (done saved, err error) {
-	body, err := httpapi.Read[struct {
-		Version *int `json:"version"`
-	}](w, req)
+func (s *Service) turn(w http.ResponseWriter, req *http.Request, v *access.Viewer, do func(pgx.Tx, *desk, turning) error) (done saved, err error) {
+	body, err := httpapi.Read[turning](w, req)
 	if err != nil {
 		return done, err
 	}
 	if body.Version == nil {
 		return done, httpapi.Invalid(map[string]string{"version": "It is missing."})
 	}
-	return done, s.writing(req, v, func(tx pgx.Tx, d *desk) error {
+	return done, s.writing(req, v, body.Writer, func(tx pgx.Tx, d *desk) error {
 		version := 0
 		if d.sheet != nil {
 			version = d.sheet.version
@@ -102,7 +114,7 @@ func (s *Service) turn(w http.ResponseWriter, req *http.Request, v *access.Viewe
 		if *body.Version != version {
 			return errChanged
 		}
-		if err := do(tx, d); err != nil {
+		if err := do(tx, d, body); err != nil {
 			return err
 		}
 		done = saved{Duty{Begun: true, Done: !d.sheet.done}.state(), version + 1}
@@ -132,6 +144,12 @@ func (b *board) unfinished(r *round, id int64) []Kind {
 		}
 	}
 	return all
+}
+
+// opensAtEnd says whether something final about somebody, also if they left, opens when the round ends.
+func (b *board) opensAtEnd(id int64) bool {
+	s := b.standings[id]
+	return s.In && !s.Opened && (b.final(id, Self) || b.final(id, Manager))
 }
 
 // ready says whether everything that both sides wait for is final.

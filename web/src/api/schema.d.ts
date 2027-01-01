@@ -5227,6 +5227,8 @@ export interface components {
             version: number;
             /** @description How many people are still to get a self-review or a manager's review. */
             unfinished: number;
+            /** @description About how many people something final opens when the round ends. */
+            opens: number;
         };
         ReviewVersion: {
             version: number;
@@ -5443,6 +5445,8 @@ export interface components {
             otherFinal: boolean | null;
             /** @description Both sides can read what is final, and nothing can change anymore. */
             opened: boolean;
+            /** @description The signed-in person. */
+            writer: string;
         };
         ReviewPaperChange: {
             version: number;
@@ -5456,6 +5460,8 @@ export interface components {
             }[];
             rating?: number | null;
             note?: string;
+            /** @description Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done. */
+            writer?: string;
         };
         ReviewPaperSaved: {
             state: components["schemas"]["ReviewProgress"];
@@ -5463,6 +5469,8 @@ export interface components {
         };
         ReviewPaperVersion: {
             version: number;
+            /** @description Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done. */
+            writer?: string;
         };
         ReviewPaperFinal: {
             state: components["schemas"]["ReviewProgress"];
@@ -5511,6 +5519,13 @@ export interface components {
             state: components["schemas"]["ReviewProgress"];
             /** @description Both sides are open. Otherwise it is only the person's own text. */
             readable: boolean;
+        };
+        ReviewPaperFinalize: {
+            version: number;
+            /** @description Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done. */
+            writer?: string;
+            /** @description Whether the person was told that it opens at once. With false, nothing is done if it would. */
+            opens?: boolean;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -14898,7 +14913,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReviewPaperVersion"];
+                "application/json": components["schemas"]["ReviewPaperFinalize"];
             };
         };
         responses: {
