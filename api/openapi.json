@@ -10422,6 +10422,102 @@
         }
       }
     },
+    "/api/serenehr/1/review-rounds/{id}/people/{employee}": {
+      "post": {
+        "operationId": "decide-review-person",
+        "summary": "Decides about one person in a draft or a running round. A begun review that somebody else gets stays, for its writer alone.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewMember"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not done. fields.reason is ended, done, tooMany, notHere, or changed with the person as they are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDecisionRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/applicant_tracking/hiring_leads": {
       "get": {
         "operationId": "get-hiring-leads",
@@ -26359,6 +26455,54 @@
               },
               "decisions": {
                 "type": "integer"
+              }
+            }
+          }
+        ]
+      },
+      "ReviewDecision": {
+        "type": "object",
+        "required": [
+          "do",
+          "seen"
+        ],
+        "properties": {
+          "do": {
+            "type": "string",
+            "enum": [
+              "add",
+              "takeOut",
+              "leaveOut",
+              "goOn",
+              "keep",
+              "give",
+              "choose",
+              "follow",
+              "selfOnly",
+              "managerOnly",
+              "both"
+            ]
+          },
+          "seen": {
+            "type": "string",
+            "description": "The person's as it was read. Empty for somebody who wasn't in the list."
+          },
+          "writer": {
+            "type": "string",
+            "description": "For choose: who writes the manager's review."
+          }
+        }
+      },
+      "ReviewDecisionRefused": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Error"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "person": {
+                "$ref": "#/components/schemas/ReviewMember"
               }
             }
           }

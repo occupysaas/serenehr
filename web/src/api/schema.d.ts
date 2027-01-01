@@ -2055,6 +2055,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/review-rounds/{id}/people/{employee}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decides about one person in a draft or a running round. A begun review that somebody else gets stays, for its writer alone. */
+        post: operations["decide-review-person"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applicant_tracking/hiring_leads": {
         parameters: {
             query?: never;
@@ -5174,6 +5191,17 @@ export interface components {
             duties: number;
             done: number;
             decisions: number;
+        };
+        ReviewDecision: {
+            /** @enum {string} */
+            do: "add" | "takeOut" | "leaveOut" | "goOn" | "keep" | "give" | "choose" | "follow" | "selfOnly" | "managerOnly" | "both";
+            /** @description The person's as it was read. Empty for somebody who wasn't in the list. */
+            seen: string;
+            /** @description For choose: who writes the manager's review. */
+            writer?: string;
+        };
+        ReviewDecisionRefused: components["schemas"]["Error"] & {
+            person?: components["schemas"]["ReviewMember"];
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -14325,6 +14353,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "decide-review-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                employee: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDecision"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewMember"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not done. fields.reason is ended, done, tooMany, notHere, or changed with the person as they are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDecisionRefused"];
                 };
             };
         };

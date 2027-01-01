@@ -30,6 +30,7 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("PATCH "+rounds+"/{id}", as(managers(s.change)))
 	mux.HandleFunc("DELETE "+rounds+"/{id}", as(managers(s.remove)))
 	mux.HandleFunc("GET "+rounds+"/{id}/people", as(managers(s.people)))
+	mux.HandleFunc("POST "+rounds+"/{id}/people/{employee}", as(managers(s.decide)))
 	mux.HandleFunc("POST "+rounds+"/{id}/start", as(managers(s.stepping(start))))
 	mux.HandleFunc("POST "+rounds+"/{id}/withdraw", as(managers(s.stepping(withdraw))))
 	mux.HandleFunc("POST "+rounds+"/{id}/end", as(managers(s.stepping(end))))

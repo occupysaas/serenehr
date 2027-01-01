@@ -138,6 +138,13 @@ func otherRounds(ctx context.Context, db querier, round int64, members []member)
 	return err
 }
 
+// listed says whether the page has somebody: who is in the round or was taken out, and about whom
+// somebody has to decide.
+func (b *board) listed(r *round, id int64) bool {
+	s, c := b.standings[id], b.choices[id]
+	return s.In || len(s.Asks) > 0 || c != nil && c.single != nil && !*c.single && r.state() != ended
+}
+
 const peoplePage = 100
 
 // people has who is in a round, who was taken out, and about whom somebody has to decide. Those
@@ -166,9 +173,7 @@ func (s *Service) people(w http.ResponseWriter, req *http.Request, v *access.Vie
 	b := all[r.id]
 	found := []int64{}
 	for id, one := range b.standings {
-		c := b.choices[id]
-		out := c != nil && c.single != nil && !*c.single && r.state() != ended
-		if (one.In || out || len(one.Asks) > 0) && (show != "decisions" || len(one.Asks) > 0) && strings.Contains(strings.ToLower(names[id].Name), search) {
+		if b.listed(r, id) && (show != "decisions" || len(one.Asks) > 0) && strings.Contains(strings.ToLower(names[id].Name), search) {
 			found = append(found, id)
 		}
 	}

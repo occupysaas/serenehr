@@ -1993,6 +1993,51 @@ func (e ReviewAsk) Valid() bool {
 	}
 }
 
+// Defines values for ReviewDecisionDo.
+const (
+	ReviewDecisionDoAdd         ReviewDecisionDo = "add"
+	ReviewDecisionDoBoth        ReviewDecisionDo = "both"
+	ReviewDecisionDoChoose      ReviewDecisionDo = "choose"
+	ReviewDecisionDoFollow      ReviewDecisionDo = "follow"
+	ReviewDecisionDoGive        ReviewDecisionDo = "give"
+	ReviewDecisionDoGoOn        ReviewDecisionDo = "goOn"
+	ReviewDecisionDoKeep        ReviewDecisionDo = "keep"
+	ReviewDecisionDoLeaveOut    ReviewDecisionDo = "leaveOut"
+	ReviewDecisionDoManagerOnly ReviewDecisionDo = "managerOnly"
+	ReviewDecisionDoSelfOnly    ReviewDecisionDo = "selfOnly"
+	ReviewDecisionDoTakeOut     ReviewDecisionDo = "takeOut"
+)
+
+// Valid indicates whether the value is a known member of the ReviewDecisionDo enum.
+func (e ReviewDecisionDo) Valid() bool {
+	switch e {
+	case ReviewDecisionDoAdd:
+		return true
+	case ReviewDecisionDoBoth:
+		return true
+	case ReviewDecisionDoChoose:
+		return true
+	case ReviewDecisionDoFollow:
+		return true
+	case ReviewDecisionDoGive:
+		return true
+	case ReviewDecisionDoGoOn:
+		return true
+	case ReviewDecisionDoKeep:
+		return true
+	case ReviewDecisionDoLeaveOut:
+		return true
+	case ReviewDecisionDoManagerOnly:
+		return true
+	case ReviewDecisionDoSelfOnly:
+		return true
+	case ReviewDecisionDoTakeOut:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReviewKind.
 const (
 	ReviewKindManager ReviewKind = "manager"
@@ -6441,6 +6486,32 @@ type ReviewCandidates struct {
 	} `json:"people"`
 }
 
+// ReviewDecision defines model for ReviewDecision.
+type ReviewDecision struct {
+	Do ReviewDecisionDo `json:"do"`
+
+	// Seen The person's as it was read. Empty for somebody who wasn't in the list.
+	Seen string `json:"seen"`
+
+	// Writer For choose: who writes the manager's review.
+	Writer *string `json:"writer,omitempty"`
+}
+
+// ReviewDecisionDo defines model for ReviewDecision.Do.
+type ReviewDecisionDo string
+
+// ReviewDecisionRefused defines model for ReviewDecisionRefused.
+type ReviewDecisionRefused struct {
+	Error struct {
+		// Fields What is wrong with each field.
+		Fields *map[string]string `json:"fields,omitempty"`
+
+		// Message For people, in English.
+		Message string `json:"message"`
+	} `json:"error"`
+	Person *ReviewMember `json:"person,omitempty"`
+}
+
 // ReviewDuty defines model for ReviewDuty.
 type ReviewDuty struct {
 	Kind   ReviewKind     `json:"kind"`
@@ -8656,6 +8727,9 @@ type EndReviewRoundJSONRequestBody = ReviewVersion
 
 // OpenReviewRoundJSONRequestBody defines body for OpenReviewRound for application/json ContentType.
 type OpenReviewRoundJSONRequestBody = ReviewVersion
+
+// DecideReviewPersonJSONRequestBody defines body for DecideReviewPerson for application/json ContentType.
+type DecideReviewPersonJSONRequestBody = ReviewDecision
 
 // StartReviewRoundJSONRequestBody defines body for StartReviewRound for application/json ContentType.
 type StartReviewRoundJSONRequestBody = ReviewVersion
