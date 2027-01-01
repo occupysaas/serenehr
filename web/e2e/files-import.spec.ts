@@ -173,6 +173,19 @@ for (const [locale, theme] of [['de', 'dark'], ['he', 'light']] as const) {
     await checkPage(page)
     await page.locator('main button[type=submit]').click()
     await expect(page.getByText(`${long}.mov`)).toBeVisible()
+    // The name comes before the reason, in the direction of the page.
+    const [name, reason] = await page.locator('main li', { hasText: 'nothing.txt' }).evaluate((line) => {
+      const text = document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode()!
+      const at = (from: number, to: number) => {
+        const range = document.createRange()
+        range.setStart(text, from)
+        range.setEnd(text, to)
+        return range.getBoundingClientRect().x
+      }
+      const dot = text.textContent!.indexOf('·')
+      return [at(0, dot), at(dot + 2, text.textContent!.length)] as const
+    })
+    expect(name < reason).toBe(locale !== 'he')
     await checkPage(page)
     await page.locator('main button[type=submit]').click()
     await expect(page.getByText('contract.pdf')).toBeVisible()
