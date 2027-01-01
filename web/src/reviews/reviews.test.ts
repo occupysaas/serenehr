@@ -6,7 +6,8 @@ const rosa = person('2', 'Rosa Diaz')
 const ivo = person('3', 'Ivo Marin')
 const member = (more: Partial<Member> = {}): Member => ({
   id: '1', name: 'Mei Tanaka', jobTitle: '', in: true, stopped: false, duties: [], asks: [], manager: rosa, managerCanWrite: true, gone: null, goneBegun: false, chosen: false,
-  selfReview: true, managerReview: true, omitted: [], otherRounds: [], seen: 'x', ...more,
+  selfReview: true, managerReview: true, omitted: [], otherRounds: [], seen: 'x', unfinished: [], late: [], opened: false,
+  selfDue: '2027-01-15', managerDue: '2027-01-29', awayUntil: { self: null, manager: null }, ...more,
 })
 const both = { self: true, manager: true }
 const dos = (m: Member, form = both) => choicesFor(m, form).map((c) => c.do)

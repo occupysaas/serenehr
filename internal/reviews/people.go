@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/serenehr/internal/access"
+	"github.com/occupysaas/serenehr/internal/away"
 	"github.com/occupysaas/serenehr/internal/employees"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
@@ -96,16 +97,74 @@ type member struct {
 	ManagerReview bool      `json:"managerReview"`
 	Omitted       []omitted `json:"omitted"`
 	OtherRounds   []string  `json:"otherRounds"`
-	Seen          string    `json:"seen"`
+	// Unfinished is what is still missing, and Late what of it should be there.
+	Unfinished []Kind `json:"unfinished"`
+	Late       []Kind `json:"late"`
+	Opened     bool   `json:"opened"`
+	SelfDue    string `json:"selfDue"`
+	ManagerDue string `json:"managerDue"`
+	// AwayUntil is the last day of who is away when something is due. Never why.
+	AwayUntil struct {
+		Self    *string `json:"self"`
+		Manager *string `json:"manager"`
+	} `json:"awayUntil"`
+	Seen string `json:"seen"`
 }
 
-func (b *board) member(id int64, names map[int64]details, today string) member {
+// late is what of the unfinished was due before today.
+func (b *board) late(r *round, id int64, today string) []Kind {
+	return slices.DeleteFunc(b.unfinished(r, id), func(k Kind) bool { return r.due(b.choices[id], k) >= today })
+}
+
+// absences finds out which writers are away on the day on which their text is due, or today if
+// that is later.
+func (b *board) absences(ctx context.Context, db querier, r *round, members []member, today string) error {
+	type place struct {
+		writer int64
+		to     **string
+	}
+	days := map[string][]place{}
+	for i := range members {
+		m := &members[i]
+		id, _ := httpapi.ParseID(m.ID)
+		for _, d := range b.standings[id].Duties {
+			if d.Kind == Note || !slices.Contains(m.Unfinished, d.Kind) {
+				continue
+			}
+			to := &m.AwayUntil.Self
+			if d.Kind == Manager {
+				to = &m.AwayUntil.Manager
+			}
+			day := max(r.due(b.choices[id], d.Kind), today)
+			days[day] = append(days[day], place{d.Writer, to})
+		}
+	}
+	for day, all := range days {
+		writers := []int64{}
+		for _, one := range all {
+			writers = append(writers, one.writer)
+		}
+		until, err := away.Until(ctx, db, writers, day)
+		if err != nil {
+			return err
+		}
+		for _, one := range all {
+			if last, ok := until[one.writer]; ok {
+				*one.to = &last
+			}
+		}
+	}
+	return nil
+}
+
+func (b *board) member(r *round, id int64, names map[int64]details, today string) member {
 	s, c := b.standings[id], b.choices[id]
 	if c == nil {
 		c = &choice{self: true, manager: true}
 	}
 	m := member{person: names[id].person, Job: names[id].job, In: s.In, Stopped: s.Stopped, Duties: []dutyLine{}, Asks: append([]Ask{}, s.Asks...), Manager: who(names, s.Manager),
-		ManagerCanWrite: b.facts.unable(s.Manager, today) == "", Chosen: c.chosen, SelfReview: c.self, ManagerReview: c.manager, Omitted: []omitted{}, OtherRounds: []string{}, Seen: s.seen(b.choices[id])}
+		ManagerCanWrite: b.facts.unable(s.Manager, today) == "", Chosen: c.chosen, SelfReview: c.self, ManagerReview: c.manager, Omitted: []omitted{}, OtherRounds: []string{}, Seen: s.seen(b.choices[id]),
+		Unfinished: b.unfinished(r, id), Late: b.late(r, id, today), Opened: s.Opened, SelfDue: r.due(c, Self), ManagerDue: r.due(c, Manager)}
 	for _, d := range s.Duties {
 		m.Duties = append(m.Duties, dutyLine{d.Kind, who(names, d.Writer), d.state()})
 	}
@@ -157,7 +216,7 @@ func (s *Service) people(w http.ResponseWriter, req *http.Request, v *access.Vie
 	q := httpapi.ReadQuery(req)
 	page := q.Int("page", 1, 1, 1_000_000)
 	search := strings.ToLower(strings.TrimSpace(q.Text("search")))
-	show := q.OneOf("show", "all", "decisions")
+	show := q.OneOf("show", "all", "decisions", "unfinished")
 	if err := q.Err(); err != nil {
 		return err
 	}
@@ -177,7 +236,7 @@ func (s *Service) people(w http.ResponseWriter, req *http.Request, v *access.Vie
 	b := all[r.id]
 	found := []int64{}
 	for id, one := range b.standings {
-		if b.listed(r, id) && (show != "decisions" || len(one.Asks) > 0) && strings.Contains(strings.ToLower(names[id].Name), search) {
+		if b.listed(r, id) && (show != "decisions" || len(one.Asks) > 0) && (show != "unfinished" || len(b.unfinished(r, id)) > 0) && strings.Contains(strings.ToLower(names[id].Name), search) {
 			found = append(found, id)
 		}
 	}
@@ -194,18 +253,33 @@ func (s *Service) people(w http.ResponseWriter, req *http.Request, v *access.Vie
 	until := min(from+peoplePage, len(found))
 	members := []member{}
 	for _, id := range found[from:until] {
-		members = append(members, b.member(id, names, v.Today))
+		members = append(members, b.member(r, id, names, v.Today))
+	}
+	if err := b.absences(ctx, s.DB, r, members, v.Today); err != nil {
+		return err
 	}
 	if err := otherRounds(ctx, s.DB, r.id, members); err != nil {
 		return err
 	}
 	n := b.count()
+	unfinished, late := 0, 0
+	for id := range b.standings {
+		if len(b.unfinished(r, id)) > 0 {
+			unfinished++
+		}
+		if len(b.late(r, id, v.Today)) > 0 {
+			late++
+		}
+	}
 	httpapi.JSON(w, http.StatusOK, struct {
 		People    []member `json:"people"`
 		Count     int      `json:"count"`
 		Decisions int      `json:"decisions"`
-		More      bool     `json:"hasMore"`
-	}{members, n.People, n.Decisions, until < len(found)})
+		// Unfinished and Late count people.
+		Unfinished int  `json:"unfinished"`
+		Late       int  `json:"late"`
+		More       bool `json:"hasMore"`
+	}{members, n.People, n.Decisions, unfinished, late, until < len(found)})
 	return nil
 }
 

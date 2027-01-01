@@ -178,31 +178,7 @@ func (s *Service) absent(ctx context.Context, all []Person, first, last string) 
 	if len(all) == 0 {
 		return all, nil
 	}
-	rows, err := s.DB.Query(ctx, `SELECT q.employee_id, d.day::text, min(q.id), coalesce(sum(d.amount) FILTER (WHERE t.units = 'days'), 0)::float8, coalesce(sum(d.amount) FILTER (WHERE t.units = 'hours'), 0)::float8
-		FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id JOIN time_off_types t ON t.id = q.type_id
-		WHERE q.state = 'approved' AND q.employee_id = ANY($1) AND d.day BETWEEN $2::text::date AND $3::text::date GROUP BY 1, 2 ORDER BY 1, 2`, ids, low, high)
-	if err != nil {
-		return nil, err
-	}
-	type taken struct {
-		Day
-		hours float64
-	}
-	days := map[int64][]taken{}
-	var id int64
-	var one taken
-	if _, err := pgx.ForEachRow(rows, []any{&id, &one.Date, &one.Request, &one.Part, &one.hours}, func() error {
-		days[id] = append(days[id], one)
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	all = slices.DeleteFunc(all, func(p Person) bool { return days[p.ID] == nil })
-	ids = ids[:0]
-	for _, p := range all {
-		ids = append(ids, p.ID)
-	}
-	plan, err := calendar.Load(ctx, s.DB, ids, low, high, high)
+	days, plan, err := taken(ctx, s.DB, ids, low, high)
 	if err != nil {
 		return nil, err
 	}
@@ -210,16 +186,7 @@ func (s *Service) absent(ctx context.Context, all []Person, first, last string) 
 	for _, p := range all {
 		// Only the days that matter are worked out, because there can be thousands of people.
 		hours := func(day string) float64 { return plan.Day(p.ID, day).Hours }
-		var of []Day
-		for _, day := range days[p.ID] {
-			// A day that became free after someone took it is still theirs.
-			if h := hours(day.Date); h > 0 {
-				day.Part += day.hours / h
-			} else {
-				day.Part = 1
-			}
-			of = append(of, day.Day)
-		}
+		of := days[p.ID]
 		// Nothing outside of what the viewer may know has a say in what is joined.
 		of = slices.DeleteFunc(of, func(day Day) bool { return day.Date < p.first || day.Date > p.last })
 		for _, a := range absences(of, func(day string) bool { return hours(day) > 0 }) {

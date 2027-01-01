@@ -120,7 +120,7 @@ func (b *board) final(id int64, kind Kind) bool {
 func (b *board) unfinished(r *round, id int64) []Kind {
 	s, c := b.standings[id], b.choices[id]
 	all := []Kind{}
-	if !s.In || s.Stopped || s.Opened {
+	if r.state() != running || !s.In || s.Stopped || s.Opened {
 		return all
 	}
 	for _, kind := range []Kind{Self, Manager} {
@@ -137,7 +137,7 @@ func (b *board) unfinished(r *round, id int64) []Kind {
 // ready says whether everything that both sides wait for is final.
 func (b *board) ready(r *round, id int64) bool {
 	s := b.standings[id]
-	return s.In && !s.Stopped && !s.Opened && len(s.Asks) == 0 && len(b.unfinished(r, id)) == 0
+	return r.state() == running && s.In && !s.Stopped && !s.Opened && len(s.Asks) == 0 && len(b.unfinished(r, id)) == 0
 }
 
 // openIfReady opens what both sides wrote about somebody as soon as both are final. Whoever calls

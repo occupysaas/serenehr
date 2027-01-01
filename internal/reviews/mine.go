@@ -80,11 +80,23 @@ func (s *Service) Has(ctx context.Context, v *access.Viewer) (bool, error) {
 	return has, err
 }
 
-func (d duty) due() string {
-	if d.Kind == Manager {
-		return d.round.managerDue
+// due is the day on which something has to be final: the later one of the round's and the
+// person's own. The manager's is never before the self-review's. Notes have the round's.
+func (r *round) due(c *choice, kind Kind) string {
+	if c == nil {
+		c = &choice{}
 	}
-	return d.round.selfDue
+	switch kind {
+	case Self:
+		return max(r.selfDue, c.selfDue)
+	case Manager:
+		day := max(r.managerDue, c.managerDue)
+		if c.self {
+			day = max(day, c.selfDue)
+		}
+		return day
+	}
+	return r.selfDue
 }
 
 // form is what the writer is asked. A note is one text without questions.
@@ -196,6 +208,7 @@ func (s *Service) own(w http.ResponseWriter, req *http.Request, v *access.Viewer
 	}); err != nil {
 		return err
 	}
+	due := func(d duty) string { return d.round.due(standings[d.round.id].choices[d.about], d.Kind) }
 	slices.SortStableFunc(write, func(a, b duty) int {
 		later := func(d duty) int {
 			if d.Done {
@@ -203,11 +216,11 @@ func (s *Service) own(w http.ResponseWriter, req *http.Request, v *access.Viewer
 			}
 			return 0
 		}
-		return cmp.Or(cmp.Compare(later(a), later(b)), cmp.Compare(a.due(), b.due()), byName(names[a.about].person, names[b.about].person))
+		return cmp.Or(cmp.Compare(later(a), later(b)), cmp.Compare(due(a), due(b)), byName(names[a.about].person, names[b.about].person))
 	})
 	for _, d := range write {
 		b := standings[d.round.id]
-		answer.Write = append(answer.Write, toWrite{nameOf(d.round), d.Kind, subject{names[d.about].person, names[d.about].job}, d.due(), d.state(),
+		answer.Write = append(answer.Write, toWrite{nameOf(d.round), d.Kind, subject{names[d.about].person, names[d.about].job}, due(d), d.state(),
 			(&desk{round: d.round, board: b, duty: d}).otherFinal(), b.standings[d.about].Opened, d.form()})
 	}
 	for _, r := range rounds {
@@ -217,7 +230,7 @@ func (s *Service) own(w http.ResponseWriter, req *http.Request, v *access.Viewer
 			continue
 		}
 		c := b.choices[v.Employee]
-		me := aboutMe{Round: nameOf(r), SelfDue: r.selfDue, ManagerDue: r.managerDue, ManagerReview: r.asks("manager") && (c == nil || c.manager), Notes: []string{},
+		me := aboutMe{Round: nameOf(r), SelfDue: r.due(c, Self), ManagerDue: r.due(c, Manager), ManagerReview: r.asks("manager") && (c == nil || c.manager), Notes: []string{},
 			SelfFinal: b.final(v.Employee, Self), ManagerFinal: b.final(v.Employee, Manager), Opened: one.Opened}
 		for _, d := range one.Duties {
 			switch d.Kind {

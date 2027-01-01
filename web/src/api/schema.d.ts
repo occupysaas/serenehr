@@ -5294,12 +5294,34 @@ export interface components {
             managerCanWrite: boolean;
             /** @description Whether `gone` had begun to write. */
             goneBegun: boolean;
+            /** @description What is still missing, also if nobody can write it now. Empty unless the round runs. */
+            unfinished: ("self" | "manager")[];
+            /** @description What of it was due before today. */
+            late: ("self" | "manager")[];
+            /** @description Both sides can read. */
+            opened: boolean;
+            /**
+             * Format: date
+             * @description The later of the round's day and this person's own.
+             */
+            selfDue: string;
+            /** Format: date */
+            managerDue: string;
+            /** @description The last day of an absence of the writer on the day on which it is due, or today if that is later. Never why. */
+            awayUntil: {
+                self: string | null;
+                manager: string | null;
+            };
         };
         ReviewPeoplePage: {
             people: components["schemas"]["ReviewMember"][];
             count: number;
             decisions: number;
             hasMore: boolean;
+            /** @description People about whom something is missing. */
+            unfinished: number;
+            /** @description Those of them for whom it is late. */
+            late: number;
         };
         ReviewRoundLine: components["schemas"]["ReviewRound"] & {
             people: number;
@@ -5309,11 +5331,21 @@ export interface components {
         };
         ReviewDecision: {
             /** @enum {string} */
-            do: "add" | "takeOut" | "leaveOut" | "goOn" | "keep" | "give" | "choose" | "follow" | "selfOnly" | "managerOnly" | "both";
+            do: "add" | "takeOut" | "leaveOut" | "goOn" | "keep" | "give" | "choose" | "follow" | "selfOnly" | "managerOnly" | "both" | "moreTime";
             /** @description The person's as it was read. Empty for somebody who wasn't in the list. */
             seen: string;
             /** @description For choose: who writes the manager's review. */
             writer?: string;
+            /**
+             * Format: date
+             * @description For moreTime: later than the day that counts now, and not in the past.
+             */
+            selfDue?: string;
+            /**
+             * Format: date
+             * @description For moreTime. It moves along if the self-review gets a later day.
+             */
+            managerDue?: string;
         };
         ReviewDecisionRefused: components["schemas"]["Error"] & {
             person?: components["schemas"]["ReviewMember"];
@@ -14312,7 +14344,7 @@ export interface operations {
             query?: {
                 page?: number;
                 search?: string;
-                show?: "all" | "decisions";
+                show?: "all" | "decisions" | "unfinished";
             };
             header?: never;
             path: {

@@ -47,3 +47,32 @@ END $$;
 DROP TRIGGER log_change ON review_papers;
 CREATE TRIGGER log_change AFTER UPDATE ON review_papers FOR EACH ROW
     WHEN ((OLD.set_aside_at IS NULL) <> (NEW.set_aside_at IS NULL) OR (OLD.done_at IS NULL) <> (NEW.done_at IS NULL)) EXECUTE FUNCTION log_review_paper();
+
+-- As before, and that somebody got more time.
+CREATE OR REPLACE FUNCTION log_review_person() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    was     review_people;
+    changed text[];
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        was := OLD;
+    ELSE
+        was.self := true;
+        was.manager := true;
+        was.chosen := false;
+    END IF;
+    changed := array_remove(ARRAY[
+        CASE WHEN NEW.single IS DISTINCT FROM was.single OR NEW.asked_on <> was.asked_on THEN CASE WHEN NEW.single THEN 'added' ELSE 'takenOut' END END,
+        CASE WHEN NEW.returned_for <> coalesce(was.returned_for, '-infinity') THEN 'goesOn' END,
+        CASE WHEN NEW.self <> was.self THEN 'selfReview' END,
+        CASE WHEN NEW.manager <> was.manager THEN 'managerReview' END,
+        CASE WHEN NEW.chosen <> was.chosen OR NEW.writer_id IS DISTINCT FROM was.writer_id THEN 'writer' END,
+        CASE WHEN NEW.kept_for_id <> coalesce(was.kept_for_id, 0) THEN 'keptWriter' END,
+        CASE WHEN NEW.self_due IS DISTINCT FROM was.self_due OR NEW.manager_due IS DISTINCT FROM was.manager_due THEN 'moreTime' END], NULL);
+    IF changed <> '{}' THEN
+        INSERT INTO log (user_id, action, subject, employees, label, fields)
+        SELECT log_user(), 'change', TG_TABLE_NAME, array_remove(ARRAY[NEW.employee_id, CASE WHEN changed && '{writer,keptWriter}' THEN coalesce(NEW.writer_id, log_review_writer()) END], NULL), r.name, changed
+        FROM review_rounds r WHERE r.id = NEW.round_id;
+    END IF;
+    RETURN NULL;
+END $$;

@@ -373,7 +373,7 @@ func (s *Service) paper(w http.ResponseWriter, req *http.Request, v *access.View
 		if err != nil {
 			return err
 		}
-		page.Round, page.Kind, page.About, page.Due = nameOf(d.round), at.kind, subject{names[at.about].person, names[at.about].job}, d.duty.due()
+		page.Round, page.Kind, page.About, page.Due = nameOf(d.round), at.kind, subject{names[at.about].person, names[at.about].job}, d.round.due(d.board.choices[at.about], at.kind)
 		page.form, page.CanWrite, page.State = d.duty.form(), d.canWrite(), d.sheet.state()
 		page.OtherFinal, page.Opened = d.otherFinal(), d.opened()
 		if p := d.sheet; p != nil {

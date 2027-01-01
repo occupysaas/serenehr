@@ -10059,7 +10059,8 @@
               "type": "string",
               "enum": [
                 "all",
-                "decisions"
+                "decisions",
+                "unfinished"
               ]
             }
           }
@@ -26838,7 +26839,13 @@
           "otherRounds",
           "seen",
           "managerCanWrite",
-          "goneBegun"
+          "goneBegun",
+          "unfinished",
+          "late",
+          "opened",
+          "selfDue",
+          "managerDue",
+          "awayUntil"
         ],
         "properties": {
           "id": {
@@ -26944,6 +26951,73 @@
           "goneBegun": {
             "type": "boolean",
             "description": "Whether `gone` had begun to write."
+          },
+          "unfinished": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "self",
+                "manager"
+              ]
+            },
+            "description": "What is still missing, also if nobody can write it now. Empty unless the round runs."
+          },
+          "late": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "self",
+                "manager"
+              ]
+            },
+            "description": "What of it was due before today."
+          },
+          "opened": {
+            "type": "boolean",
+            "description": "Both sides can read."
+          },
+          "selfDue": {
+            "type": "string",
+            "format": "date",
+            "description": "The later of the round's day and this person's own."
+          },
+          "managerDue": {
+            "type": "string",
+            "format": "date"
+          },
+          "awayUntil": {
+            "type": "object",
+            "required": [
+              "self",
+              "manager"
+            ],
+            "properties": {
+              "self": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "manager": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "description": "The last day of an absence of the writer on the day on which it is due, or today if that is later. Never why."
           }
         }
       },
@@ -26953,7 +27027,9 @@
           "people",
           "count",
           "decisions",
-          "hasMore"
+          "hasMore",
+          "unfinished",
+          "late"
         ],
         "properties": {
           "people": {
@@ -26970,6 +27046,14 @@
           },
           "hasMore": {
             "type": "boolean"
+          },
+          "unfinished": {
+            "type": "integer",
+            "description": "People about whom something is missing."
+          },
+          "late": {
+            "type": "integer",
+            "description": "Those of them for whom it is late."
           }
         }
       },
@@ -27023,7 +27107,8 @@
               "follow",
               "selfOnly",
               "managerOnly",
-              "both"
+              "both",
+              "moreTime"
             ]
           },
           "seen": {
@@ -27033,6 +27118,16 @@
           "writer": {
             "type": "string",
             "description": "For choose: who writes the manager's review."
+          },
+          "selfDue": {
+            "type": "string",
+            "format": "date",
+            "description": "For moreTime: later than the day that counts now, and not in the past."
+          },
+          "managerDue": {
+            "type": "string",
+            "format": "date",
+            "description": "For moreTime. It moves along if the self-review gets a later day."
           }
         }
       },
