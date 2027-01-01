@@ -17,9 +17,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/bamboohr"
 	"github.com/occupysaas/serenehr/internal/calendar"
 	"github.com/occupysaas/serenehr/internal/employees"
 	"github.com/occupysaas/serenehr/internal/fields"
+	"github.com/occupysaas/serenehr/internal/files"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 	"github.com/occupysaas/serenehr/internal/mail"
 	"github.com/occupysaas/serenehr/internal/timeoff"
@@ -39,6 +41,9 @@ type Service struct {
 	// TimeOff and Calendar write what comes with time off and holidays.
 	TimeOff  *timeoff.Service
 	Calendar *calendar.Service
+	// Files stores those that BambooHR has.
+	Files    *files.Service
+	BambooHR *bamboohr.Client
 }
 
 // Routes adds the operations.
@@ -54,6 +59,10 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/report", as(s.reportAway))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/preview", as(s.previewAway))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off", as(s.createAway))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/files/overview", as(s.overviewFiles))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/files/categories", as(s.matchFiles))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/files/copy", as(s.copyFile))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/files/done", as(s.doneFiles))
 }
 
 func itoa(id int64) string { return strconv.FormatInt(id, 10) }

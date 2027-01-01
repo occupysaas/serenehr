@@ -311,6 +311,8 @@ func TestAccountRenamed(t *testing.T) {
 	add(with, "new:4342", "Arabic", "Dutch, old")
 	bring(ada, read, with, "3+ 0~ 0= 0-; 1 Noor Haddad added; 2 Ivo Marin added; 3 Pia Holm added")
 
+	s.exec("INSERT INTO imported_files (site, source, size) VALUES ('acme', '501', 3)")
+
 	fake.Fields[11]["name"] = "Best Drink"
 	fake.Lists[0]["options"].([]object)[1]["name"] = "Milk Oolong"
 	fake.People[0]["4340"] = "Milk Oolong"
@@ -331,6 +333,7 @@ func TestAccountRenamed(t *testing.T) {
 	with.SameSite = "acme"
 	bring(ada, &next, with, "0+ 0~ 3= 0-; 1 Noor Haddad same; 2 Ivo Marin same; 3 Pia Holm same")
 	equal(t, "the ids moved", s.text("SELECT string_agg(DISTINCT site, ' ') FROM imported_ids"), "acme-two")
+	equal(t, "files too", s.text("SELECT site FROM imported_files"), "acme-two")
 	equal(t, "ours keeps its name", s.text("SELECT label FROM custom_fields WHERE name = 'custom_favorite_tea'"), "Favorite Tea")
 
 	// Another company: its ids mean other people.

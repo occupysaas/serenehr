@@ -4141,6 +4141,24 @@ type BambooHRField struct {
 	Type string `json:"type"`
 }
 
+// BambooHRFile defines model for BambooHRFile.
+type BambooHRFile struct {
+	// Created A time as in RFC 3339, or empty.
+	Created      string `json:"created"`
+	Id           string `json:"id"`
+	Name         string `json:"name"`
+	OriginalName string `json:"originalName"`
+	Shared       bool   `json:"shared"`
+	Size         int    `json:"size"`
+}
+
+// BambooHRFileCategory defines model for BambooHRFileCategory.
+type BambooHRFileCategory struct {
+	Files []BambooHRFile `json:"files"`
+	Id    string         `json:"id"`
+	Name  string         `json:"name"`
+}
+
 // BambooHRHoliday defines model for BambooHRHoliday.
 type BambooHRHoliday struct {
 	Audience struct {
@@ -7087,6 +7105,75 @@ type ImportBamboohrAccountMultipartBody struct {
 	Snapshot AccountSnapshot `json:"snapshot"`
 }
 
+// MatchBamboohrFileCategoriesJSONBody defines body for MatchBamboohrFileCategories for application/json ContentType.
+type MatchBamboohrFileCategoriesJSONBody struct {
+	Categories map[string]struct {
+		// Medical Whether it has medical files. They only go to a medical category.
+		Medical bool   `json:"medical"`
+		Name    string `json:"name"`
+
+		// To One of ours, or new.
+		To string `json:"to"`
+	} `json:"categories"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// CopyBamboohrFileJSONBody defines body for CopyBamboohrFile for application/json ContentType.
+type CopyBamboohrFileJSONBody struct {
+	File struct {
+		// Category BambooHR's id of its category.
+		Category string `json:"category"`
+
+		// Created A time as in RFC 3339, or empty.
+		Created      string `json:"created"`
+		Id           string `json:"id"`
+		Name         string `json:"name"`
+		OriginalName string `json:"originalName"`
+		Shared       bool   `json:"shared"`
+		Size         int    `json:"size"`
+	} `json:"file"`
+
+	// Key An API key of the account. It is used for this request and not kept.
+	Key    string `json:"key"`
+	Person string `json:"person"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// FinishBamboohrFilesJSONBody defines body for FinishBamboohrFiles for application/json ContentType.
+type FinishBamboohrFilesJSONBody struct {
+	Copied  int `json:"copied"`
+	LeftOut int `json:"leftOut"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// ListBamboohrFilesJSONBody defines body for ListBamboohrFiles for application/json ContentType.
+type ListBamboohrFilesJSONBody struct {
+	// Key An API key of the account. It is used for this request and not kept.
+	Key    string `json:"key"`
+	Person string `json:"person"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
+// CompareBamboohrFilesJSONBody defines body for CompareBamboohrFiles for application/json ContentType.
+type CompareBamboohrFilesJSONBody struct {
+	Files []struct {
+		Category string `json:"category"`
+		Id       string `json:"id"`
+		Size     int    `json:"size"`
+	} `json:"files"`
+
+	// Site The name of the account, or its address.
+	Site string `json:"site"`
+}
+
 // ReadBamboohrHolidaysJSONBody defines body for ReadBamboohrHolidays for application/json ContentType.
 type ReadBamboohrHolidaysJSONBody struct {
 	// Key An API key of the account. It is used for this request and not kept.
@@ -8022,6 +8109,21 @@ type ImportPeopleMultipartRequestBody ImportPeopleMultipartBody
 
 // ImportBamboohrAccountMultipartRequestBody defines body for ImportBamboohrAccount for multipart/form-data ContentType.
 type ImportBamboohrAccountMultipartRequestBody ImportBamboohrAccountMultipartBody
+
+// MatchBamboohrFileCategoriesJSONRequestBody defines body for MatchBamboohrFileCategories for application/json ContentType.
+type MatchBamboohrFileCategoriesJSONRequestBody MatchBamboohrFileCategoriesJSONBody
+
+// CopyBamboohrFileJSONRequestBody defines body for CopyBamboohrFile for application/json ContentType.
+type CopyBamboohrFileJSONRequestBody CopyBamboohrFileJSONBody
+
+// FinishBamboohrFilesJSONRequestBody defines body for FinishBamboohrFiles for application/json ContentType.
+type FinishBamboohrFilesJSONRequestBody FinishBamboohrFilesJSONBody
+
+// ListBamboohrFilesJSONRequestBody defines body for ListBamboohrFiles for application/json ContentType.
+type ListBamboohrFilesJSONRequestBody ListBamboohrFilesJSONBody
+
+// CompareBamboohrFilesJSONRequestBody defines body for CompareBamboohrFiles for application/json ContentType.
+type CompareBamboohrFilesJSONRequestBody CompareBamboohrFilesJSONBody
 
 // ReadBamboohrHolidaysJSONRequestBody defines body for ReadBamboohrHolidays for application/json ContentType.
 type ReadBamboohrHolidaysJSONRequestBody ReadBamboohrHolidaysJSONBody

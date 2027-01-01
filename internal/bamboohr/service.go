@@ -27,6 +27,7 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/person", as(s.timeOffOf))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/time-off/requests", as(s.requests))
 	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/holidays", as(s.holidays))
+	mux.HandleFunc("POST "+auth.Path+"/imports/bamboohr/files/list", as(s.listFiles))
 }
 
 type request struct {
@@ -53,6 +54,9 @@ var (
 	personPattern = regexp.MustCompile(`^[0-9]{1,18}$`)
 )
 
+// IsKey says whether a text can be an API key.
+func IsKey(text string) bool { return keyPattern.MatchString(text) }
+
 // mostFields is what BambooHR takes in one request.
 const mostFields = 400
 
@@ -71,7 +75,7 @@ func read(w http.ResponseWriter, r *http.Request, v *access.Viewer) (*request, e
 		wrong["site"] = "It must be the name in the address, such as acme in acme.bamboohr.com."
 	}
 	in.Site = site
-	if in.Key = strings.TrimSpace(in.Key); !keyPattern.MatchString(in.Key) {
+	if in.Key = strings.TrimSpace(in.Key); !IsKey(in.Key) {
 		wrong["key"] = "It isn't an API key."
 	}
 	for name, all := range map[string][]string{"fields": in.Fields, "columns": in.Columns} {

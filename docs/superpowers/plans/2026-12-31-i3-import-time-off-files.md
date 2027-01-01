@@ -269,11 +269,11 @@ type CategoryChange struct {
 - When the account gets another name in I2, `imported_files` changes with `imported_ids`.
 - No error has a name of a file.
 
-- [ ] **Step 1: Failing tests** `TestFilesImport`: the whole way, with the bytes, name, day and sharing of each; the same again copies nothing; two at once leave one; deleted here, or the person deleted and imported again: it doesn't come back; renamed and moved here: it stays; another size in the list. `TestFilesRefused`: 26 MiB that says it is 1, empty, 404, 403, cut off, a redirect, a name `../../a<U+202E>.pdf`, an archived category, medical files to an ordinary category, no answer about medical. `TestFilesAccess`: HR with `*` and with `files.manage` gets 403 for each route. `TestFilesQuiet`: the key and the names are in no table but `employee_files`, no log and no error.
-- [ ] **Step 2:** `go test ./internal/server -run TestFilesImport`. Expected: FAIL, 404.
-- [ ] **Step 3:** Reading, storing, routes.
-- [ ] **Step 4:** `go test ./internal/server -run 'TestFiles|TestEmployeeFiles|TestBambooHR|TestAccountRenamed|TestContract'`. Expected: PASS.
-- [ ] **Step 5:** Commit `I3: Copy files from a BambooHR account`.
+- [x] **Step 1: Failing tests** `TestFilesImport`: the whole way, with the bytes, name, day and sharing of each; the same again copies nothing; two at once leave one; deleted here, or the person deleted and imported again: it doesn't come back; renamed and moved here: it stays; another size in the list. `TestFilesRefused`: 26 MiB that says it is 1, empty, 404, 403, cut off, a redirect, a name `../../a<U+202E>.pdf`, an archived category, medical files to an ordinary category, no answer about medical. `TestFilesAccess`: HR with `*` and with `files.manage` gets 403 for each route. `TestFilesQuiet`: the key and the names are in no table but `employee_files`, no log and no error.
+- [x] **Step 2:** `go test ./internal/server -run TestFilesImport`. Expected: FAIL, 404.
+- [x] **Step 3:** Reading, storing, routes.
+- [x] **Step 4:** `go test ./internal/server -run 'TestFiles|TestEmployeeFiles|TestBambooHR|TestAccountRenamed|TestContract'`. Expected: PASS.
+- [x] **Step 5:** Commit `I3: Copy files from a BambooHR account`.
 
 ### Task 7: The pages for files
 

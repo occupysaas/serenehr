@@ -8994,6 +8994,657 @@
         }
       }
     },
+    "/api/serenehr/1/imports/bamboohr/files/list": {
+      "post": {
+        "operationId": "list-bamboohr-files",
+        "summary": "The files of one person of an account of BambooHR, without what is in them.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site",
+                  "key",
+                  "person"
+                ],
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "description": "The name of the account, or its address."
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "An API key of the account. It is used for this request and not kept."
+                  },
+                  "person": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The files by category.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "categories",
+                    "hidden"
+                  ],
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BambooHRFileCategory"
+                      }
+                    },
+                    "hidden": {
+                      "type": "boolean",
+                      "description": "Whether the key sees no category. Then there can also be no files."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person isn't an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BambooHR refused it. fields.reason is key, forbidden, missing or moved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "BambooHR asks to wait. fields.wait has the seconds, if it said.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/files/overview": {
+      "post": {
+        "operationId": "compare-bamboohr-files",
+        "summary": "Which files of an account were copied before, and where the categories go.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site",
+                  "files"
+                ],
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "description": "The name of the account, or its address."
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "size",
+                        "category"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "size": {
+                          "type": "integer"
+                        },
+                        "category": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The comparison.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "here",
+                    "deleted",
+                    "known",
+                    "changed",
+                    "categories",
+                    "people"
+                  ],
+                  "properties": {
+                    "here": {
+                      "type": "integer",
+                      "description": "How many were copied and are still here."
+                    },
+                    "deleted": {
+                      "type": "integer",
+                      "description": "How many were copied and deleted here. They don't come back."
+                    },
+                    "known": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The ids of both."
+                    },
+                    "changed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The ids of those that have another size now."
+                    },
+                    "categories": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Our categories by BambooHR's ids."
+                    },
+                    "people": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The names of those who are here, by BambooHR's ids."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person isn't an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/files/categories": {
+      "post": {
+        "operationId": "match-bamboohr-file-categories",
+        "summary": "Notes where the files of each category go. One that is noted already stays.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site",
+                  "categories"
+                ],
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "description": "The name of the account, or its address."
+                  },
+                  "categories": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "required": [
+                        "to",
+                        "name",
+                        "medical"
+                      ],
+                      "properties": {
+                        "to": {
+                          "type": "string",
+                          "description": "One of ours, or new."
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "medical": {
+                          "type": "boolean",
+                          "description": "Whether it has medical files. They only go to a medical category."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Our categories by BambooHR's ids.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "categories"
+                  ],
+                  "properties": {
+                    "categories": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person isn't an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another import is running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/files/copy": {
+      "post": {
+        "operationId": "copy-bamboohr-file",
+        "summary": "Copies one file. One that was copied before isn't copied again, also if it was deleted here.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site",
+                  "key",
+                  "person",
+                  "file"
+                ],
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "description": "The name of the account, or its address."
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "An API key of the account. It is used for this request and not kept."
+                  },
+                  "person": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "name",
+                      "originalName",
+                      "size",
+                      "created",
+                      "shared",
+                      "category"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "originalName": {
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": "integer"
+                      },
+                      "created": {
+                        "type": "string",
+                        "description": "A time as in RFC 3339, or empty."
+                      },
+                      "shared": {
+                        "type": "boolean"
+                      },
+                      "category": {
+                        "type": "string",
+                        "description": "BambooHR's id of its category."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether it was copied now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "copied"
+                  ],
+                  "properties": {
+                    "copied": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person isn't an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "It can't be copied. fields.reason is person, category, empty, tooLarge, otherSize, key, forbidden, missing or moved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "BambooHR asks to wait. fields.wait has the seconds, if it said.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "BambooHR didn't answer as it should. fields.reason is down, unreadable or tooLarge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Our server is busy. fields.reason is busy, and fields.wait has the seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/imports/bamboohr/files/done": {
+      "post": {
+        "operationId": "finish-bamboohr-files",
+        "summary": "Adds a copy of files to the list of imports.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "site",
+                  "copied",
+                  "leftOut"
+                ],
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "description": "The name of the account, or its address."
+                  },
+                  "copied": {
+                    "type": "integer"
+                  },
+                  "leftOut": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "It is in the list."
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person isn't an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/applicant_tracking/hiring_leads": {
       "get": {
         "operationId": "get-hiring-leads",
@@ -24176,6 +24827,60 @@
             "type": "string",
             "format": "date",
             "description": "The day for balances, where the company is."
+          }
+        }
+      },
+      "BambooHRFile": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "originalName",
+          "size",
+          "created",
+          "shared"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "originalName": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "created": {
+            "type": "string",
+            "description": "A time as in RFC 3339, or empty."
+          },
+          "shared": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BambooHRFileCategory": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "files"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BambooHRFile"
+            }
           }
         }
       },

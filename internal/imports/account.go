@@ -259,6 +259,9 @@ func (r *running) prepare(ctx context.Context) error {
 		if _, err := r.tx.Exec(ctx, "UPDATE imported_ids SET site = $1 WHERE site = $2", a.s.Site, other); err != nil {
 			return err
 		}
+		if _, err := r.tx.Exec(ctx, "UPDATE imported_files SET site = $1 WHERE site = $2", a.s.Site, other); err != nil {
+			return err
+		}
 		r.result.Linked = true
 	}
 	if a.ids, err = loadIDs(ctx, r.tx, a.s.Site); err != nil {

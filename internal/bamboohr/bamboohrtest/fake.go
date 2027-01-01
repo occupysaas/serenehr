@@ -34,6 +34,8 @@ type Fake struct {
 	// Types, Policies, Requests and Holidays are about time off. Balances and Assigned are by person.
 	Types, Policies, Requests, Holidays []Object
 	Balances, Assigned                  map[string][]Object
+	// Files are the categories of each person. Their "files" have a "size" and the "data".
+	Files map[string][]Object
 	// PageSize is at most this, whatever was asked for.
 	PageSize int
 
@@ -137,6 +139,8 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	case name != f.Key || password == "":
 		w.WriteHeader(http.StatusUnauthorized)
 		return
+	case f.file(w, r.URL.Path):
+		return
 	case r.Header.Get("Accept") != "application/json":
 		_, _ = io.WriteString(w, "<xml/>")
 		return
@@ -166,6 +170,8 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 			f.ofPerson(w, parts[1], f.Balances, func(one Object) { one["end"] = query.Get("end") })
 		case len(parts) == 7 && parts[1] == "api" && parts[2] == "v1_1" && parts[3] == "employees" && parts[5] == "time_off" && parts[6] == "policies":
 			f.ofPerson(w, parts[4], f.Assigned, func(Object) {})
+		case len(parts) == 4 && parts[0] == "employees" && parts[2] == "files" && parts[3] == "view":
+			f.files(w, parts[1])
 		case len(parts) == 2 && parts[0] == "employees":
 			f.person(w, parts[1], query)
 		case len(parts) == 4 && parts[0] == "employees" && parts[1] == "all" && parts[2] == "tables":
@@ -316,6 +322,47 @@ func (f *Fake) requests(w http.ResponseWriter, query url.Values) {
 		}
 	}
 	send(w, all)
+}
+
+// file sends the bytes of one, if this is the address of one.
+func (f *Fake) file(w http.ResponseWriter, path string) bool {
+	parts := strings.Split(strings.TrimPrefix(path, "/api/v1/"), "/")
+	if len(parts) != 4 || parts[0] != "employees" || parts[2] != "files" || parts[3] == "view" {
+		return false
+	}
+	for _, category := range f.Files[parts[1]] {
+		for _, one := range category["files"].([]Object) {
+			if one["id"] == parts[3] {
+				data := one["data"].([]byte)
+				w.Header().Set("Content-Type", "application/pdf")
+				w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+				_, _ = w.Write(data)
+				return true
+			}
+		}
+	}
+	w.WriteHeader(http.StatusNotFound)
+	return true
+}
+
+func (f *Fake) files(w http.ResponseWriter, id string) {
+	if f.hides(id, "files") || len(f.Files[id]) == 0 {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	all := []Object{}
+	for _, category := range f.Files[id] {
+		some := []Object{}
+		for _, one := range category["files"].([]Object) {
+			one = maps.Clone(one)
+			delete(one, "data")
+			some = append(some, one)
+		}
+		category = maps.Clone(category)
+		category["files"] = some
+		all = append(all, category)
+	}
+	send(w, Object{"employee": Object{"id": id}, "categories": all})
 }
 
 func (f *Fake) holidays(w http.ResponseWriter, query url.Values) {

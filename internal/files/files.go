@@ -4,8 +4,6 @@ package files
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -924,37 +922,9 @@ func (s *Service) saveUpload(w http.ResponseWriter, r *http.Request, v *access.V
 		return 0, 0, nil, err
 	}
 
-	sum := sha256.Sum256(up.data)
-	checksum := hex.EncodeToString(sum[:])
-
 	var fileID int64
-	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		var isMedical, archived bool
-		err := tx.QueryRow(r.Context(), "SELECT is_medical, archived FROM employee_file_categories WHERE id = $1 FOR SHARE", up.categoryID).Scan(&isMedical, &archived)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return httpapi.Invalid(map[string]string{"category": "There is no file category with this id."})
-		}
-		if err != nil {
-			return err
-		}
-		level := v.FileCategory(empID, up.categoryID, isMedical)
-		if level < access.Edit {
-			if isMedical && level == access.None {
-				return httpapi.Invalid(map[string]string{"category": "There is no file category with this id."})
-			}
-			return httpapi.Fail(http.StatusForbidden, "You don't have permission to add files to this category.")
-		}
-		if archived {
-			return httpapi.Invalid(map[string]string{"category": "Files can't be added to an archived category."})
-		}
-		if err := tx.QueryRow(r.Context(), `
-			INSERT INTO employee_files (employee_id, category_id, name, original_name, size_bytes, share_with_employee, created_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)
-			RETURNING id`,
-			empID, up.categoryID, up.fileName, up.originalName, up.size, up.share, v.User.ID).Scan(&fileID); err != nil {
-			return err
-		}
-		_, err = tx.Exec(r.Context(), "INSERT INTO employee_file_blobs (file_id, data, sha256) VALUES ($1, $2, $3)", fileID, up.data, checksum)
+	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) (err error) {
+		fileID, err = s.Bring(r.Context(), tx, v, Brought{Employee: empID, Category: up.categoryID, Name: up.fileName, OriginalName: up.originalName, Share: up.share, Data: up.data})
 		return err
 	})
 	up.data = nil
