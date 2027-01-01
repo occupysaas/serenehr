@@ -15,6 +15,15 @@ If this seems to need more, raise it on the issue rather than widening the item.
 - Write with drafts that are saved, goals beside the form, and reminders.
 - A manager's draft is visible to nobody else, administrators included, until it is submitted.
 
+## What R2 left for this item
+
+- The first saved word makes a row in `review_papers`. Until then the writer moves with the manager, so whoever
+  saves has to be the writer at that moment: read the round `FOR SHARE`, because ending and withdrawing lock it.
+- A paper that was set aside comes back when its writer is the writer again. There is never a second one.
+- Messages about the start of a round and its due dates. N1 has deadlines, but nothing for a start.
+- Take out the sentences that say nobody can write yet (`reviews.notYet`, `reviews.startNotYet`).
+- It comes in the same release as R2.
+
 ## Out of scope
 
 - Text written by AI.
