@@ -134,7 +134,9 @@ func routes(c Config) (*http.ServeMux, error) {
 	}
 	as := func(h access.Handler) http.HandlerFunc { return accounts.Require(viewer(h)) }
 	browser := func(h access.Handler) http.HandlerFunc { return accounts.RequireSession(viewer(h)) }
-	(&access.Service{DB: c.DB}).Routes(mux, as)
+	rounds := &reviews.Service{DB: c.DB}
+	rounds.Routes(mux, as)
+	(&access.Service{DB: c.DB, Reviews: rounds.Has}).Routes(mux, as)
 	(&customfields.Service{DB: c.DB}).Routes(mux, as)
 	rows := &history.Service{DB: c.DB, Company: c.Company}
 	rows.Routes(mux, as)
@@ -157,7 +159,6 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&directory.Service{DB: c.DB}).Routes(mux, as)
 	(&reports.Service{DB: c.DB}).Routes(mux, as)
 	(&goals.Service{DB: c.DB}).Routes(mux, as)
-	(&reviews.Service{DB: c.DB}).Routes(mux, as)
 	(&jobs.Service{DB: c.DB, Company: c.Company, Origin: origin}).Routes(mux, as)
 	(&notifications.Service{DB: c.DB, Company: c.Company, Mail: c.Mail, Site: c.URL}).Routes(mux, as)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {

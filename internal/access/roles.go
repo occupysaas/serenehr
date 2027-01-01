@@ -17,7 +17,11 @@ import (
 )
 
 // Service answers the operations on roles and accounts.
-type Service struct{ DB *pgxpool.Pool }
+type Service struct {
+	DB *pgxpool.Pool
+	// Reviews says whether someone has anything on the page about reviews. Package reviews decides.
+	Reviews func(context.Context, *Viewer) (bool, error)
+}
 
 // Routes adds the operations. as asks for a person who is signed in.
 func (s *Service) Routes(mux *http.ServeMux, as func(Handler) http.HandlerFunc) {
@@ -51,6 +55,7 @@ func (s *Service) own(w http.ResponseWriter, r *http.Request, v *Viewer) error {
 		Permissions []string `json:"permissions"`
 		Reports     bool     `json:"reports"`
 		Jobs        bool     `json:"jobs"`
+		Reviews     bool     `json:"reviews"`
 	}{Permissions: []string{}, Reports: v.SeesOthers()}
 	if v.Employee != 0 {
 		id := strconv.FormatInt(v.Employee, 10)
@@ -62,6 +67,10 @@ func (s *Service) own(w http.ResponseWriter, r *http.Request, v *Viewer) error {
 		if err := s.DB.QueryRow(r.Context(), "SELECT $1::boolean OR EXISTS ("+OnHiringTeam+")", false, v.Employee).Scan(&answer.Jobs); err != nil {
 			return err
 		}
+	}
+	var err error
+	if answer.Reviews, err = s.Reviews(r.Context(), v); err != nil {
+		return err
 	}
 	for _, p := range Permissions {
 		if v.May(p) {

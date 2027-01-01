@@ -22,6 +22,7 @@ type Service struct{ DB *pgxpool.Pool }
 // Routes adds the operations. as asks for a person who is signed in.
 func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.HandlerFunc) {
 	const rounds = auth.Path + "/review-rounds"
+	mux.HandleFunc("GET "+auth.Path+"/reviews", as(s.own))
 	mux.HandleFunc("GET "+rounds, as(s.list))
 	mux.HandleFunc("POST "+rounds, as(managers(s.create)))
 	mux.HandleFunc("GET "+rounds+"/options", as(managers(s.options)))

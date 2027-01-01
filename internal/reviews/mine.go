@@ -1,0 +1,178 @@
+package reviews
+
+import (
+	"cmp"
+	"context"
+	"net/http"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/serenehr/internal/access"
+	"github.com/occupysaas/serenehr/internal/httpapi"
+)
+
+// duty is something that the viewer has to write.
+type duty struct {
+	round *round
+	about int64
+	Duty
+}
+
+// mine finds what the viewer has to write in rounds that run, and where somebody writes about
+// them. It only works out the standings of people whom the viewer could have something to do with.
+func (s *Service) mine(ctx context.Context, v *access.Viewer) (write []duty, rounds []*round, standings map[int64]*board, err error) {
+	if v.Employee == 0 || v.NotHere() {
+		return nil, nil, nil, nil
+	}
+	if rounds, err = load(ctx, s.DB, "WHERE r.started_at IS NOT NULL AND r.ended_at IS NULL ORDER BY r.id"); err != nil || len(rounds) == 0 {
+		return nil, nil, nil, err
+	}
+	rows, err := s.DB.Query(ctx, `SELECT $1::bigint UNION SELECT employee_id FROM job_rows WHERE manager_id = $1
+		UNION SELECT employee_id FROM review_people WHERE writer_id = $1 UNION SELECT employee_id FROM review_papers WHERE writer_id = $1`, v.Employee)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	candidates, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if standings, err = boards(ctx, s.DB, rounds, v.Today, candidates); err != nil {
+		return nil, nil, nil, err
+	}
+	for _, r := range rounds {
+		for _, id := range candidates {
+			for _, d := range standings[r.id].standings[id].Duties {
+				if d.Writer == v.Employee {
+					write = append(write, duty{r, id, d})
+				}
+			}
+		}
+	}
+	return write, rounds, standings, nil
+}
+
+// Has says whether the viewer has anything on the page about reviews. Whoever has the permission
+// but can't use it reads there what is missing.
+func (s *Service) Has(ctx context.Context, v *access.Viewer) (bool, error) {
+	if v.May(access.ManageReviews) && !v.Away() {
+		return true, nil
+	}
+	write, rounds, standings, err := s.mine(ctx, v)
+	if err != nil || len(write) > 0 {
+		return len(write) > 0, err
+	}
+	return slices.ContainsFunc(rounds, func(r *round) bool { return standings[r.id].standings[v.Employee].In }), nil
+}
+
+func (d duty) due() string {
+	if d.Kind == Manager {
+		return d.round.managerDue
+	}
+	return d.round.selfDue
+}
+
+// form is what the writer is asked. A note is one text without questions.
+func (d duty) form() form {
+	f := form{Questions: []question{}, Levels: []level{}}
+	if d.Kind == Note {
+		return f
+	}
+	for _, q := range d.round.Questions {
+		if q.Asks == string(d.Kind) || q.Asks == "both" {
+			f.Questions = append(f.Questions, q)
+		}
+	}
+	f.Levels, f.Overall = d.round.Levels, d.round.Overall && d.Kind == Manager
+	return f
+}
+
+type roundName struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Starts string `json:"starts"`
+	Ends   string `json:"ends"`
+}
+
+func nameOf(r *round) roundName { return roundName{text(r.id), r.name, r.starts, r.ends} }
+
+// own has what the viewer writes, and who writes about them. Writing about somebody shows their
+// name and job title, and nothing else of them.
+func (s *Service) own(w http.ResponseWriter, req *http.Request, v *access.Viewer) error {
+	type subject struct {
+		person
+		Job string `json:"jobTitle"`
+	}
+	type toWrite struct {
+		Round roundName `json:"round"`
+		Kind  Kind      `json:"kind"`
+		About subject   `json:"about"`
+		Due   string    `json:"due"`
+		State string    `json:"state"`
+		form
+	}
+	type aboutMe struct {
+		Round         roundName `json:"round"`
+		SelfDue       string    `json:"selfDue"`
+		ManagerDue    string    `json:"managerDue"`
+		ManagerReview bool      `json:"managerReview"`
+		// Writer is nil while somebody has to decide.
+		Writer *person  `json:"writer"`
+		Notes  []string `json:"notes"`
+	}
+	answer := struct {
+		Write []toWrite `json:"write"`
+		About []aboutMe `json:"about"`
+	}{[]toWrite{}, []aboutMe{}}
+	ctx := req.Context()
+	write, rounds, standings, err := s.mine(ctx, v)
+	if err != nil {
+		return err
+	}
+	ids := []int64{}
+	for _, d := range write {
+		ids = append(ids, d.about)
+	}
+	for _, r := range rounds {
+		for _, d := range standings[r.id].standings[v.Employee].Duties {
+			ids = append(ids, d.Writer)
+		}
+	}
+	names, err := named(ctx, s.DB, v.Today, ids)
+	if err != nil {
+		return err
+	}
+	slices.SortStableFunc(write, func(a, b duty) int {
+		later := func(d duty) int {
+			if d.Done {
+				return 1
+			}
+			return 0
+		}
+		return cmp.Or(cmp.Compare(later(a), later(b)), cmp.Compare(a.due(), b.due()), byName(names[a.about].person, names[b.about].person))
+	})
+	for _, d := range write {
+		answer.Write = append(answer.Write, toWrite{nameOf(d.round), d.Kind, subject{names[d.about].person, names[d.about].job}, d.due(), d.state(), d.form()})
+	}
+	for _, r := range rounds {
+		b := standings[r.id]
+		one := b.standings[v.Employee]
+		if !one.In {
+			continue
+		}
+		c := b.choices[v.Employee]
+		me := aboutMe{Round: nameOf(r), SelfDue: r.selfDue, ManagerDue: r.managerDue, ManagerReview: r.asks("manager") && (c == nil || c.manager), Notes: []string{}}
+		for _, d := range one.Duties {
+			switch d.Kind {
+			case Manager:
+				me.Writer = who(names, d.Writer)
+			case Note:
+				if n := who(names, d.Writer); n != nil {
+					me.Notes = append(me.Notes, n.Name)
+				}
+			}
+		}
+		answer.About = append(answer.About, me)
+	}
+	httpapi.JSON(w, http.StatusOK, answer)
+	return nil
+}

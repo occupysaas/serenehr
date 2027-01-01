@@ -2072,6 +2072,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the person has to write in rounds that run, and who writes about them. */
+        get: operations["list-my-reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applicant_tracking/hiring_leads": {
         parameters: {
             query?: never;
@@ -3360,6 +3377,8 @@ export interface components {
             reports: boolean;
             /** @description Manages job openings, or is on a hiring team. */
             jobs: boolean;
+            /** @description Has something on the page about reviews. */
+            reviews: boolean;
         };
         /** @enum {string} */
         Permission: "employees.add" | "lists.manage" | "holidays.manage" | "timeoff.manage" | "files.manage" | "jobs.manage" | "reviews.manage" | "log.view";
@@ -5202,6 +5221,46 @@ export interface components {
         };
         ReviewDecisionRefused: components["schemas"]["Error"] & {
             person?: components["schemas"]["ReviewMember"];
+        };
+        ReviewRoundName: {
+            id: string;
+            name: string;
+            /** Format: date */
+            starts: string;
+            /** Format: date */
+            ends: string;
+        };
+        ReviewToWrite: {
+            round: components["schemas"]["ReviewRoundName"];
+            kind: components["schemas"]["ReviewKind"];
+            about: {
+                id: string;
+                name: string;
+                jobTitle: string;
+            };
+            /** Format: date */
+            due: string;
+            state: components["schemas"]["ReviewProgress"];
+            questions: components["schemas"]["ReviewQuestion"][];
+            levels: components["schemas"]["ReviewLevel"][];
+            overall: boolean;
+        };
+        ReviewAboutMe: {
+            round: components["schemas"]["ReviewRoundName"];
+            /** Format: date */
+            selfDue: string;
+            /** Format: date */
+            managerDue: string;
+            /** @description Whether a manager's review is written at all. */
+            managerReview: boolean;
+            /** @description Nobody while somebody has to decide. */
+            writer: components["schemas"]["ReviewPerson"] | null;
+            /** @description Names of earlier managers who are asked for a note. */
+            notes: string[];
+        };
+        MyReviews: {
+            write: components["schemas"]["ReviewToWrite"][];
+            about: components["schemas"]["ReviewAboutMe"][];
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -14425,6 +14484,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewDecisionRefused"];
+                };
+            };
+        };
+    };
+    "list-my-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyReviews"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

@@ -10517,6 +10517,34 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/reviews": {
+      "get": {
+        "operationId": "list-my-reviews",
+        "summary": "What the person has to write in rounds that run, and who writes about them.",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReviews"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -11122,7 +11150,8 @@
           "employeeId",
           "permissions",
           "reports",
-          "jobs"
+          "jobs",
+          "reviews"
         ],
         "properties": {
           "employeeId": {
@@ -11145,6 +11174,10 @@
           "jobs": {
             "type": "boolean",
             "description": "Manages job openings, or is on a hiring team."
+          },
+          "reviews": {
+            "type": "boolean",
+            "description": "Has something on the page about reviews."
           }
         }
       },
@@ -18049,6 +18082,160 @@
             }
           }
         ]
+      },
+      "ReviewRoundName": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "starts",
+          "ends"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "starts": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "ReviewToWrite": {
+        "type": "object",
+        "required": [
+          "round",
+          "kind",
+          "about",
+          "due",
+          "state",
+          "questions",
+          "levels",
+          "overall"
+        ],
+        "properties": {
+          "round": {
+            "$ref": "#/components/schemas/ReviewRoundName"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReviewKind"
+          },
+          "about": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "jobTitle"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "jobTitle": {
+                "type": "string"
+              }
+            }
+          },
+          "due": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReviewProgress"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewQuestion"
+            }
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewLevel"
+            }
+          },
+          "overall": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReviewAboutMe": {
+        "type": "object",
+        "required": [
+          "round",
+          "selfDue",
+          "managerDue",
+          "managerReview",
+          "writer",
+          "notes"
+        ],
+        "properties": {
+          "round": {
+            "$ref": "#/components/schemas/ReviewRoundName"
+          },
+          "selfDue": {
+            "type": "string",
+            "format": "date"
+          },
+          "managerDue": {
+            "type": "string",
+            "format": "date"
+          },
+          "managerReview": {
+            "type": "boolean",
+            "description": "Whether a manager's review is written at all."
+          },
+          "writer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nobody while somebody has to decide."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of earlier managers who are asked for a note."
+          }
+        }
+      },
+      "MyReviews": {
+        "type": "object",
+        "required": [
+          "write",
+          "about"
+        ],
+        "properties": {
+          "write": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewToWrite"
+            }
+          },
+          "about": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewAboutMe"
+            }
+          }
+        }
       }
     }
   }

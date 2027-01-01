@@ -6191,6 +6191,12 @@ type Moves struct {
 	People  []Move `json:"people"`
 }
 
+// MyReviews defines model for MyReviews.
+type MyReviews struct {
+	About []ReviewAboutMe `json:"about"`
+	Write []ReviewToWrite `json:"write"`
+}
+
 // NewId defines model for NewId.
 type NewId struct {
 	Id string `json:"id"`
@@ -6305,6 +6311,9 @@ type OwnAccess struct {
 
 	// Reports Whether the person sees anyone else, whom reports are for.
 	Reports bool `json:"reports"`
+
+	// Reviews Has something on the page about reviews.
+	Reviews bool `json:"reviews"`
 }
 
 // PagedResponse defines model for PagedResponse.
@@ -6471,6 +6480,22 @@ type ReportRows struct {
 	LeftOut int         `json:"leftOut"`
 	Rows    []ReportRow `json:"rows"`
 	Total   int         `json:"total"`
+}
+
+// ReviewAboutMe defines model for ReviewAboutMe.
+type ReviewAboutMe struct {
+	ManagerDue openapi_types.Date `json:"managerDue"`
+
+	// ManagerReview Whether a manager's review is written at all.
+	ManagerReview bool `json:"managerReview"`
+
+	// Notes Names of earlier managers who are asked for a note.
+	Notes   []string           `json:"notes"`
+	Round   ReviewRoundName    `json:"round"`
+	SelfDue openapi_types.Date `json:"selfDue"`
+
+	// Writer Nobody while somebody has to decide.
+	Writer *ReviewPerson `json:"writer"`
 }
 
 // ReviewAsk defines model for ReviewAsk.
@@ -6692,6 +6717,14 @@ type ReviewRoundLine struct {
 	State      ReviewState        `json:"state"`
 }
 
+// ReviewRoundName defines model for ReviewRoundName.
+type ReviewRoundName struct {
+	Ends   openapi_types.Date `json:"ends"`
+	Id     string             `json:"id"`
+	Name   string             `json:"name"`
+	Starts openapi_types.Date `json:"starts"`
+}
+
 // ReviewRoundPage defines model for ReviewRoundPage.
 type ReviewRoundPage struct {
 	HasMore bool `json:"hasMore"`
@@ -6704,6 +6737,22 @@ type ReviewRoundPage struct {
 
 // ReviewState defines model for ReviewState.
 type ReviewState string
+
+// ReviewToWrite defines model for ReviewToWrite.
+type ReviewToWrite struct {
+	About struct {
+		Id       string `json:"id"`
+		JobTitle string `json:"jobTitle"`
+		Name     string `json:"name"`
+	} `json:"about"`
+	Due       openapi_types.Date `json:"due"`
+	Kind      ReviewKind         `json:"kind"`
+	Levels    []ReviewLevel      `json:"levels"`
+	Overall   bool               `json:"overall"`
+	Questions []ReviewQuestion   `json:"questions"`
+	Round     ReviewRoundName    `json:"round"`
+	State     ReviewProgress     `json:"state"`
+}
 
 // ReviewVersion defines model for ReviewVersion.
 type ReviewVersion struct {
