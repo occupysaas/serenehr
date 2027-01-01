@@ -127,3 +127,14 @@ func TestReviewLate(t *testing.T) {
 	goes(o.ada, round, "end")
 	equal(t, "after the end", dates(o.ada, round, "Ben")+" "+counts(), `[] late [] 2027-01-15 2027-01-29 away - - 0 0`)
 }
+
+func TestReviewMoreTimeWithdrawn(t *testing.T) {
+	t.Parallel()
+	o := newCrew(t)
+	round := o.workshop("Workshop")
+	goes(o.ada, round, "start")
+	o.decides(round, o.mei, "Mei", "choose", by(o.hr))
+	o.decides(round, o.mei, "Mei", "moreTime", `,"selfDue":"2027-02-05"`)
+	goes(o.ada, round, "withdraw")
+	equal(t, "a draft has the round's dates", dates(o.ada, round, "Mei"), `[] late [] 2027-01-15 2027-01-29 away - -`)
+}

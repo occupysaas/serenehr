@@ -13,11 +13,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
 // Service answers the operations on rounds.
-type Service struct{ DB *pgxpool.Pool }
+type Service struct {
+	DB *pgxpool.Pool
+	// Company is only needed for messages.
+	Company *company.Company
+}
 
 // Routes adds the operations. as asks for a person who is signed in.
 func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.HandlerFunc) {

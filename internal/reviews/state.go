@@ -107,7 +107,7 @@ func withdraw(ctx context.Context, tx pgx.Tx, r *round, _ string) error {
 	if _, err := tx.Exec(ctx, "DELETE FROM review_people WHERE round_id = $1 AND single IS NULL AND self AND manager AND NOT chosen", r.id); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "UPDATE review_people SET taken = NULL, added_on = NULL, asked_on = NULL, returned_for = NULL, kept_for_id = NULL WHERE round_id = $1", r.id); err != nil {
+	if _, err := tx.Exec(ctx, "UPDATE review_people SET taken = NULL, added_on = NULL, asked_on = NULL, returned_for = NULL, kept_for_id = NULL, self_due = NULL, manager_due = NULL WHERE round_id = $1", r.id); err != nil {
 		return err
 	}
 	return r.set(ctx, tx, "started_at = NULL")

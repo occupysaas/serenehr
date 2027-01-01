@@ -216,6 +216,7 @@ func TestLogHasEveryTable(t *testing.T) {
 		"review_people":           "has a trigger for what somebody decides, and rows only go with a round or a person that is in the log",
 		"review_papers":           "has a trigger for a review that somebody else gets; who wrote when is in the row itself",
 		"review_answers":          "is what somebody wrote, which is never in the log",
+		"review_told":             "is who already got which message",
 		"review_ended":            "is what a round that ended looked like, and its end is in the log",
 		"review_ended_people":     "is what a round that ended looked like, and its end is in the log",
 	}

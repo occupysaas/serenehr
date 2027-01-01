@@ -4493,7 +4493,7 @@ export interface components {
         Notification: {
             id: string;
             /** @enum {string} */
-            kind: "approvalWaiting" | "approvalReminder" | "requestApproved" | "requestRefused" | "deadline";
+            kind: "approvalWaiting" | "approvalReminder" | "requestApproved" | "requestRefused" | "deadline" | "reviewToWrite" | "reviewDue" | "reviewOpen" | "reviewsLate";
             entityKind: string;
             link: string;
             /** Format: date */

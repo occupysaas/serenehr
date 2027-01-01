@@ -1818,25 +1818,37 @@ func (e LogEntryAction) Valid() bool {
 
 // Defines values for NotificationKind.
 const (
-	ApprovalReminder NotificationKind = "approvalReminder"
-	ApprovalWaiting  NotificationKind = "approvalWaiting"
-	Deadline         NotificationKind = "deadline"
-	RequestApproved  NotificationKind = "requestApproved"
-	RequestRefused   NotificationKind = "requestRefused"
+	NotificationKindApprovalReminder NotificationKind = "approvalReminder"
+	NotificationKindApprovalWaiting  NotificationKind = "approvalWaiting"
+	NotificationKindDeadline         NotificationKind = "deadline"
+	NotificationKindRequestApproved  NotificationKind = "requestApproved"
+	NotificationKindRequestRefused   NotificationKind = "requestRefused"
+	NotificationKindReviewDue        NotificationKind = "reviewDue"
+	NotificationKindReviewOpen       NotificationKind = "reviewOpen"
+	NotificationKindReviewToWrite    NotificationKind = "reviewToWrite"
+	NotificationKindReviewsLate      NotificationKind = "reviewsLate"
 )
 
 // Valid indicates whether the value is a known member of the NotificationKind enum.
 func (e NotificationKind) Valid() bool {
 	switch e {
-	case ApprovalReminder:
+	case NotificationKindApprovalReminder:
 		return true
-	case ApprovalWaiting:
+	case NotificationKindApprovalWaiting:
 		return true
-	case Deadline:
+	case NotificationKindDeadline:
 		return true
-	case RequestApproved:
+	case NotificationKindRequestApproved:
 		return true
-	case RequestRefused:
+	case NotificationKindRequestRefused:
+		return true
+	case NotificationKindReviewDue:
+		return true
+	case NotificationKindReviewOpen:
+		return true
+	case NotificationKindReviewToWrite:
+		return true
+	case NotificationKindReviewsLate:
 		return true
 	default:
 		return false

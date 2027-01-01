@@ -24048,7 +24048,11 @@
               "approvalReminder",
               "requestApproved",
               "requestRefused",
-              "deadline"
+              "deadline",
+              "reviewToWrite",
+              "reviewDue",
+              "reviewOpen",
+              "reviewsLate"
             ]
           },
           "entityKind": {

@@ -150,15 +150,26 @@ func openIfReady(ctx context.Context, tx pgx.Tx, r *round, id int64, today strin
 	return true, b.open(ctx, tx, r, []int64{id}, today)
 }
 
-// open lets both sides read what is final about these people, for good.
+// open lets both sides read what is final about these people, for good, and tells them.
 func (b *board) open(ctx context.Context, tx pgx.Tx, r *round, ids []int64, today string) error {
 	to := []int64{}
 	for _, id := range ids {
 		to = append(to, b.reader(id, today))
 	}
-	_, err := tx.Exec(ctx, `UPDATE review_people p SET opened_at = now(), opened_to = e.id FROM unnest($2::bigint[], $3::bigint[]) x(id, reader) LEFT JOIN employees e ON e.id = x.reader
-		WHERE p.round_id = $1 AND p.employee_id = x.id AND p.opened_at IS NULL`, r.id, ids, to)
-	return err
+	rows, err := tx.Query(ctx, `UPDATE review_people p SET opened_at = now(), opened_to = e.id FROM unnest($2::bigint[], $3::bigint[]) x(id, reader) LEFT JOIN employees e ON e.id = x.reader
+		WHERE p.round_id = $1 AND p.employee_id = x.id AND p.opened_at IS NULL RETURNING p.employee_id, coalesce(p.opened_to, 0)`, r.id, ids, to)
+	if err != nil {
+		return err
+	}
+	opened := map[int64]int64{}
+	var id, reader int64
+	if _, err := pgx.ForEachRow(rows, []any{&id, &reader}, func() error {
+		opened[id] = reader
+		return nil
+	}); err != nil {
+		return err
+	}
+	return b.tellOpened(ctx, tx, r, opened)
 }
 
 // reader is who gets to read besides the person: whoever wrote or began the manager's review,

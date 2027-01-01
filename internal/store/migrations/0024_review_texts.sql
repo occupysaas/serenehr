@@ -76,3 +76,29 @@ BEGIN
     END IF;
     RETURN NULL;
 END $$;
+
+-- Messages about reviews. about_id is whom a message is about, for its link.
+ALTER TABLE notification_deliveries
+    ADD COLUMN about_id bigint REFERENCES employees ON DELETE CASCADE,
+    DROP CONSTRAINT notification_deliveries_kind_check,
+    ADD CONSTRAINT notification_deliveries_kind_check CHECK (kind IN (
+        'approvalWaiting', 'approvalReminder', 'requestApproved', 'requestRefused', 'deadline',
+        'reviewToWrite', 'reviewDue', 'reviewOpen', 'reviewsLate'));
+CREATE INDEX notification_deliveries_about ON notification_deliveries (about_id) WHERE about_id IS NOT NULL;
+ALTER TABLE notifications
+    DROP CONSTRAINT notifications_kind_check,
+    ADD CONSTRAINT notifications_kind_check CHECK (kind IN (
+        'approvalWaiting', 'approvalReminder', 'requestApproved', 'requestRefused', 'deadline',
+        'reviewToWrite', 'reviewDue', 'reviewOpen', 'reviewsLate'));
+
+-- What somebody was told about a round, so that they aren't told twice, also by two servers.
+CREATE TABLE review_told (
+    round_id bigint NOT NULL REFERENCES review_rounds ON DELETE CASCADE,
+    user_id  uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    what     text NOT NULL CHECK (what IN ('reviewToWrite', 'reviewDue', 'reviewsLate')),
+    -- The date that a reminder is about, and how many days before it.
+    due      date,
+    days     integer NOT NULL DEFAULT 0,
+    UNIQUE NULLS NOT DISTINCT (round_id, user_id, what, due, days)
+);
+CREATE INDEX review_told_user ON review_told (user_id);
