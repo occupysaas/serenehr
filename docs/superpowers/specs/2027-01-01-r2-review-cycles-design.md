@@ -1,6 +1,6 @@
 # R2: Review cycles and forms
 
-Status: waits for the maintainer's approval. Codex read a draft as the builder, and its questions are settled below.
+Status: approved by the maintainer on 2027-01-01. Codex read a draft as the builder, and its questions are settled below.
 
 ## Goal
 
