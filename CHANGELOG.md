@@ -6,6 +6,7 @@
 - Job openings with a hiring team, and a public careers page. Whoever may change lists may manage them after the upgrade.
 - Import people from a CSV file, with a preview of every change before it is saved.
 - Import people, their history, and custom fields and tables from a BambooHR account with an API key. It says what is missing, and can be run again until the day of the move.
+- Import time off balances, requests, holidays, and files from a BambooHR account. It can be run again, and nothing comes twice.
 
 ## 0.1.0-rc.1
 
