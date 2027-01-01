@@ -2,8 +2,9 @@ import type { Schemas } from '../../api/client'
 import { patiently, Stopped, type Progress, type Reply } from '../patient'
 
 type Listed = Schemas['BambooHRFile']
-/** A file of the account, with BambooHR's ids. `state` is what became of it. */
-export interface Item extends Listed { person: string; category: string; state?: 'copied' | 'known' }
+/** A file of the account, with BambooHR's ids. `state` is what became of it. `unsure` says that an
+ * answer didn't come, so that it can be here already. */
+export interface Item extends Listed { person: string; category: string; state?: 'copied' | 'known'; unsure?: boolean }
 export type Ask = (route: 'list' | 'copy', body: object) => Promise<Reply>
 
 export interface ListPlan {
@@ -49,9 +50,16 @@ export async function copyAll(ask: Ask, files: Item[], on: (p: Progress) => void
   on(now())
   for (const f of files) {
     if (f.state) continue
-    const { person, state: _, ...file } = f
+    const { person, state: _, unsure: __, ...file } = f
+    const copy = async () => {
+      const before = f.unsure
+      f.unsure = true
+      const reply = await ask('copy', { person, file })
+      if (reply.reason && reply.reason !== 'down') f.unsure = before
+      return before && reply.data ? { data: { copied: true } } : reply
+    }
     try {
-      const { copied } = await patiently<{ copied: boolean }>(() => ask('copy', { person, file }), waiting(on, now), signal)
+      const { copied } = await patiently<{ copied: boolean }>(copy, waiting(on, now), signal)
       f.state = copied ? 'copied' : 'known'
     } catch (e) {
       if (!(e instanceof Stopped) || e.reason === 'key' || e.reason === 'stopped') throw e

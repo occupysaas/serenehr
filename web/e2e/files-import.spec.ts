@@ -139,6 +139,99 @@ test('a category that is left out, and a key that is refused', async ({ page }) 
   expect(copied).toEqual([all.one])
 })
 
+const choose = async (page: Page, name: string, medical: string, to?: string) => {
+  const category = page.getByRole('group', { name })
+  await category.getByLabel('Does it hold medical files?').selectOption(medical)
+  if (to) await category.getByLabel('Goes to').selectOption(to)
+}
+
+test('something is hidden, somebody else answers, and there is nothing left', async ({ page }) => {
+  test.setTimeout(90_000)
+  const all = await company(page)
+  delete all.lists[all.jonas]
+  Object.assign(all.lists[all.mei]![1]!.files[0]!, { created: '' })
+  await serve(page, all)
+  await open(page, path)
+  await connect(page, all)
+  await choose(page, `Contracts ${all.tag}`, 'No')
+  await choose(page, `Health ${all.tag}`, 'Yes')
+  await next(page)
+  const copy = page.getByRole('button', { name: 'Copy', exact: true })
+  await expect(page.getByText('BambooHR shows no files for 1 person.')).toBeVisible()
+  await expect(page.getByText('1 file has no day that we can read.')).toBeVisible()
+  await copy.click()
+  await expect(page.getByText('Tick this to go on.')).toBeVisible()
+  await checkPage(page)
+  await page.getByLabel('Import although something is missing').check()
+
+  // Meanwhile somebody else says that the second one isn't medical.
+  const health = all.lists[all.mei]![1]!
+  const other = await page.request.post('/api/serenehr/1/imports/bamboohr/files/categories', { data: { site: all.site, categories: { [health.id]: { to: 'new', name: health.name, medical: false } } } })
+  expect(other.ok(), await other.text()).toBe(true)
+  await copy.click()
+  await expect(page.getByText('Somebody else has said where one of these categories goes, and not the same.')).toBeVisible()
+  // The first one still has no answer, and comes up again.
+  await expect(page.getByRole('group', { name: `Contracts ${all.tag}` })).toBeVisible()
+  await next(page)
+  const where = page.getByRole('list', { name: 'Where it goes' })
+  await expect(where).toContainText(`\u2068${health.name}\u2069: \u2068${health.name}\u2069`)
+  await expect(where).not.toContainText('Medical')
+  await checkPage(page)
+
+  // Our server stores nothing here, so a second run is made up.
+  await page.route(/\/files\/overview$/, async (route) => {
+    const reply = await route.fetch()
+    const body = (await reply.json()) as { known: string[] }
+    await route.fulfill({ response: reply, json: { ...body, here: 3, known: [all.one, all.two, (all.lists[all.mei]![0]!.files[1] as { id: string }).id] } })
+  })
+  await open(page, path)
+  await connect(page, all)
+  await choose(page, `Contracts ${all.tag}`, 'No')
+  await next(page)
+  await expect(page.getByText('There is nothing to copy.')).toBeVisible()
+  await expect(copy).toHaveCount(0)
+  await checkPage(page)
+  await page.getByRole('link', { name: 'Other parts of the import' }).click()
+  await expect(heading(page, 'People and their history')).toBeVisible()
+})
+
+test('another account after a refused key, and slow answers', async ({ page }) => {
+  test.setTimeout(60_000)
+  const all = await company(page)
+  await serve(page, all, { [all.one]: [refused(422, 'key')] })
+  const held: (() => void)[] = []
+  const hold = () => new Promise<void>((go) => held.push(go))
+  const release = async () => {
+    await expect.poll(() => held.length).toBe(1)
+    held.pop()!()
+  }
+  await page.route(/\/bamboohr\/parts/, async (route) => {
+    await hold()
+    await route.fulfill({ json: { people: [all.mei], from: 2026, today: '2026-06-15', last: { people: null, timeOff: null, files: null }, can: { timeOff: true, newTypes: true, holidays: true, files: true } } })
+  })
+  await page.route(/\/files\/categories$/, async (route) => {
+    await hold()
+    await route.continue()
+  })
+  await open(page, path)
+  await connect(page, all)
+  await expect(page.getByLabel('Name of the account')).not.toBeEditable()
+  await expect(page.getByLabel('API key')).not.toBeEditable()
+  await release()
+  await choose(page, `Contracts ${all.tag}`, 'No')
+  await choose(page, `Health ${all.tag}`, 'No')
+  await next(page)
+  await page.getByRole('button', { name: 'Copy', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Back' })).toBeDisabled()
+  await release()
+  await expect(page.getByText('BambooHR doesn’t accept this key.')).toBeVisible()
+  // The other account has categories with the same ids, and nobody has answered for them.
+  await connect(page, { ...all, site: `other-${all.tag}` })
+  await release()
+  await expect(page.getByRole('group', { name: `Contracts ${all.tag}` }).getByLabel('Does it hold medical files?')).toHaveValue('')
+  await expect(page.getByRole('group', { name: `Health ${all.tag}` }).getByLabel('Does it hold medical files?')).toHaveValue('')
+})
+
 test('nobody but an administrator', async ({ page }) => {
   const { email } = await hire(page, 'Rosa', `Files${letters()}`)
   const users = (await (await page.request.get('/api/v1/meta/users')).json()) as Record<string, { id: number; email: string }>

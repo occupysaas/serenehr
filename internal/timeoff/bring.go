@@ -79,8 +79,14 @@ func (s *Service) GiveFrom(ctx context.Context, tx pgx.Tx, employee, policy int6
 }
 
 // Match makes the balance of today the one that somebody has somewhere else, with an entry for the
-// difference. The policy needs a limit.
+// difference. The policy needs a limit. That balance has the days that are covered, so they come
+// back from now on if their request ends, also if they came without any balance before.
 func (s *Service) Match(ctx context.Context, tx pgx.Tx, employee, kind int64, theirs Amount, user string) (added Amount, err error) {
+	// The array makes PostgreSQL begin with this person's requests, and not with the days of everyone.
+	if _, err := tx.Exec(ctx, `UPDATE time_off_request_days SET comes_back = true WHERE covered AND NOT comes_back
+		AND request_id = ANY (ARRAY(SELECT id FROM time_off_requests WHERE employee_id = $1 AND type_id = $2 AND state = 'approved'))`, employee, kind); err != nil {
+		return 0, err
+	}
 	ours, err := s.Has(ctx, tx, employee, kind)
 	if err != nil || theirs == ours {
 		return 0, err
@@ -98,6 +104,20 @@ func (s *Service) Has(ctx context.Context, tx pgx.Tx, employee, kind int64) (sum
 	}
 	err = tx.QueryRow(ctx, "SELECT (coalesce(sum(amount), 0) * 10000)::bigint FROM time_off_entries WHERE employee_id = $1 AND type_id = $2 AND day <= $3::text::date", employee, kind, s.today()).Scan(&sum)
 	return sum, err
+}
+
+// SettleAfter writes what follows from requests that came: cuts and what was earned. Once for each
+// category is enough, and Match and Has do it too.
+func (s *Service) SettleAfter(ctx context.Context, tx pgx.Tx, employee, kind int64) error {
+	return s.settle(ctx, tx, employee, kind)
+}
+
+// Grown tells PostgreSQL to look at how large the tables are, for an import that fills them in one
+// transaction. Otherwise it takes them for as small as before and reads them whole for each person,
+// so that an import for 2,000 people takes longer than it may.
+func (s *Service) Grown(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, "ANALYZE time_off_requests, time_off_request_days, time_off_entries, time_off_assignments")
+	return err
 }
 
 // Given are the policies that somebody has, by their categories.
@@ -129,6 +149,9 @@ func (s *Service) Taken(ctx context.Context, tx pgx.Tx, b *Brought, id int64, co
 		if day.Day > covered {
 			later = append(later, day.Day)
 		}
+	}
+	if len(later) == 0 {
+		return "", nil
 	}
 	rows, err := tx.Query(ctx, `SELECT DISTINCT d.day::text FROM time_off_requests q JOIN time_off_request_days d ON d.request_id = q.id
 		WHERE q.employee_id = $1 AND q.state IN ('requested', 'approved') AND q.id <> $2 AND d.day = ANY ($3::text[]::date[])`, b.Employee, id, later)
@@ -185,42 +208,49 @@ type Brought struct {
 }
 
 // Bring adds a request. Its days until covered were taken from the balance there, so nothing takes
-// them here. Empty is that none were.
+// them here. Empty is that none were. Call SettleAfter after the last one.
 func (s *Service) Bring(ctx context.Context, tx pgx.Tx, b *Brought, covered, user string) (id int64, err error) {
 	var created *time.Time
 	if at, err := time.ParseInLocation(time.DateOnly, b.Created, s.Company.Time().Location()); err == nil {
 		at = at.Add(12 * time.Hour)
 		created = &at
 	}
-	if err := tx.QueryRow(ctx, `INSERT INTO time_off_requests (employee_id, type_id, state, starts, ends, note, answer, created_by, changed_by, created_at, imported)
-		VALUES ($1, $2, $3, $4::text::date, $5::text::date, $6, $7, $8, $8, least(coalesce($9, now()), now()), true) RETURNING id`,
-		b.Employee, b.Type, b.State, b.Start, b.End, b.Note, b.Answer, user, created).Scan(&id); err != nil {
-		return 0, err
-	}
-	if err := s.setDays(ctx, tx, id, b.Days, func(day Cost) cover {
+	days, amounts, had, back := columns(b.Days, func(day Cost) cover {
 		had := b.State == approved && day.Day <= covered
 		return cover{had, had && !b.NoBalance}
-	}); err != nil {
+	})
+	// One statement, because an import brings tens of thousands.
+	if err := tx.QueryRow(ctx, `WITH q AS (
+			INSERT INTO time_off_requests (employee_id, type_id, state, starts, ends, note, answer, created_by, changed_by, created_at, imported)
+			VALUES ($1, $2, $3, $4::text::date, $5::text::date, $6, $7, $8, $8, least(coalesce($9, now()), now()), true) RETURNING id
+		), d AS (
+			INSERT INTO time_off_request_days (request_id, day, amount, covered, comes_back)
+			SELECT q.id, d::date, a::numeric, c, b FROM q, unnest($10::text[], $11::text[], $12::bool[], $13::bool[]) x(d, a, c, b)
+		) SELECT id FROM q`,
+		b.Employee, b.Type, b.State, b.Start, b.End, b.Note, b.Answer, user, created, days, amounts, had, back).Scan(&id); err != nil {
 		return 0, err
 	}
-	if b.State != approved {
+	if b.State != approved || !slices.ContainsFunc(b.Days, func(day Cost) bool { return day.Day > covered }) {
 		return id, nil
 	}
-	if err := s.take(ctx, tx, id, user); err != nil {
-		return 0, err
-	}
-	return id, s.settleFor(ctx, tx, id)
+	return id, s.take(ctx, tx, id, user)
 }
 
 // cover says whether a balance from somewhere else has a day already, and whether the day comes back.
 type cover struct{ had, back bool }
 
-func (s *Service) setDays(ctx context.Context, tx pgx.Tx, id int64, all []Cost, covered func(Cost) cover) error {
-	days, amounts, had, back := []string{}, []string{}, []bool{}, []bool{}
+// columns are the days of a request for unnest.
+func columns(all []Cost, covered func(Cost) cover) (days, amounts []string, had, back []bool) {
+	days, amounts, had, back = []string{}, []string{}, []bool{}, []bool{}
 	for _, day := range all {
 		c := covered(day)
 		days, amounts, had, back = append(days, day.Day), append(amounts, day.Amount.String()), append(had, c.had), append(back, c.back)
 	}
+	return days, amounts, had, back
+}
+
+func (s *Service) setDays(ctx context.Context, tx pgx.Tx, id int64, all []Cost, covered func(Cost) cover) error {
+	days, amounts, had, back := columns(all, covered)
 	_, err := tx.Exec(ctx, `WITH gone AS (DELETE FROM time_off_request_days WHERE request_id = $1 AND NOT day = ANY($2::text[]::date[]))
 		INSERT INTO time_off_request_days (request_id, day, amount, covered, comes_back) SELECT $1, d::date, a::numeric, c, b FROM unnest($2::text[], $3::text[], $4::bool[], $5::bool[]) x(d, a, c, b)
 		ON CONFLICT (request_id, day) DO UPDATE SET amount = excluded.amount, covered = excluded.covered, comes_back = excluded.comes_back`, id, days, amounts, had, back)
@@ -248,6 +278,7 @@ func (q *Request) Same(b *Brought) bool {
 // Rebring makes a request the same as it is somewhere else now. What it took here comes back once,
 // and a day that stays as it was isn't touched. If covered is empty, the balance isn't matched
 // afterwards, so what that had taken comes back too if the request ended, or if the day changed.
+// Call SettleAfter after the last one, also for the category that it had.
 func (s *Service) Rebring(ctx context.Context, tx pgx.Tx, id int64, b *Brought, covered, user string) (changed bool, err error) {
 	all, err := loadRequests(ctx, tx, "WHERE q.id = $1 AND q.employee_id = $2", id, b.Employee)
 	if err != nil {
@@ -323,10 +354,5 @@ func (s *Service) Rebring(ctx context.Context, tx pgx.Tx, id int64, b *Brought, 
 		) x GROUP BY type_id, day HAVING sum(amount) <> 0 ORDER BY day`, id, b.Employee, user); err != nil {
 		return false, err
 	}
-	if old.Type != b.Type {
-		if err := s.settle(ctx, tx, b.Employee, old.Type); err != nil {
-			return false, err
-		}
-	}
-	return true, s.settle(ctx, tx, b.Employee, b.Type)
+	return true, nil
 }

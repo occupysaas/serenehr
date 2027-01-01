@@ -35,6 +35,26 @@ describe('copyAll', () => {
     expect(waits).toEqual([5, 10])
     expect(told.at(-1)).toEqual({ done: 5, of: 5 })
   })
+  it('counts one whose answer was lost', async () => {
+    const was: Reply = { data: { copied: false } }
+    const s = server({ 1: [down, was], 2: [was], 3: [{ reason: 'busy', wait: 1 }, was] })
+    const files = ['1', '2', '3'].map(item)
+    expect((await settled((on, signal) => copyAll(s.ask, files, on, signal))).value).toEqual({ copied: 1, failed: [] })
+    expect(files.map((f) => f.state)).toEqual(['copied', 'known', 'known'])
+  })
+  it('counts one that was stopped after it was stored', async () => {
+    const stop = new AbortController()
+    let first = true
+    const ask = async (): Promise<Reply> => {
+      if (!first) return { data: { copied: false } }
+      first = false
+      stop.abort()
+      return { reason: 'down' }
+    }
+    const files = [item('1')]
+    expect((await settled((on, signal) => copyAll(ask, files, on, signal), stop)).reason).toBe('stopped')
+    expect((await settled((on, signal) => copyAll(ask, files, on, signal))).value!.copied).toBe(1)
+  })
   it('waits as long as it is told', async () => {
     const s = server({ 1: [{ reason: 'busy', wait: 7 }] })
     const { value, waits } = await settled((on, signal) => copyAll(s.ask, [item('1')], on, signal))

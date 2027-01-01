@@ -420,9 +420,16 @@ func (a *awayRun) people(ctx context.Context) error {
 		}
 	}
 	sources := slices.SortedFunc(maps.Keys(a.here.ids), func(x, y string) int { return cmp.Compare(a.here.ids[x], a.here.ids[y]) })
-	for _, source := range sources {
+	grown := 25
+	for i, source := range sources {
+		if i == grown {
+			grown *= 4
+			if err := a.TimeOff.Grown(ctx, a.tx); err != nil {
+				return err
+			}
+		}
 		id := a.here.ids[source]
-		one := awayOne{awayRun: a, id: id, person: read[source], known: known[id], change: AwayChange{source, a.here.names[id], []CategoryChange{}, []RequestChange{}}}
+		one := awayOne{awayRun: a, id: id, person: read[source], known: known[id], touched: map[int64]bool{}, change: AwayChange{source, a.here.names[id], []CategoryChange{}, []RequestChange{}}}
 		if err := one.bring(ctx, requests[source]); err != nil {
 			return fmt.Errorf("time off of %d: %w", id, err)
 		}
@@ -454,6 +461,8 @@ type awayOne struct {
 	change AwayChange
 	// by has what happens to each category, by BambooHR's id.
 	by map[string]*category
+	// touched are our categories whose requests changed.
+	touched map[int64]bool
 }
 
 // category is one of somebody.
@@ -467,6 +476,11 @@ type category struct {
 	// back says that a request was canceled only here, so that the balance isn't matched.
 	back   bool
 	change CategoryChange
+}
+
+// matched says whether the balance becomes the one there.
+func (c *category) matched() bool {
+	return !c.out && !c.back && c.policy != nil && limited(c.policy.Kind)
 }
 
 // covered is the last day whose absences the balance from there has already, or "".
@@ -491,12 +505,22 @@ func (one *awayOne) bring(ctx context.Context, requests []*bamboohr.AwayRequest)
 	if err := one.requests(ctx, requests); err != nil {
 		return err
 	}
+	for _, c := range one.by {
+		if c.matched() {
+			delete(one.touched, c.id) // Match does it.
+		}
+	}
+	for _, kind := range slices.Sorted(maps.Keys(one.touched)) {
+		if err := one.TimeOff.SettleAfter(ctx, one.tx, one.id, kind); err != nil {
+			return err
+		}
+	}
 	for _, t := range one.kinds {
 		c := one.by[t.ID]
 		if c == nil {
 			continue
 		}
-		if !c.out && !c.back && c.policy != nil && limited(c.policy.Kind) {
+		if c.matched() {
 			theirs, _ := timeoff.ParseAmount(one.person.balance(t.ID).Amount)
 			// What its requests changed here belongs to the difference.
 			added, err := one.TimeOff.Match(ctx, one.tx, one.id, c.id, theirs, one.v.User.ID)
@@ -725,6 +749,7 @@ func (one *awayOne) request(ctx context.Context, p *pair) error {
 		if id, err = one.TimeOff.Bring(ctx, one.tx, &p.b, one.covered(c), one.v.User.ID); err != nil {
 			return err
 		}
+		one.touched[c.id] = true
 		tell(added, "", "")
 	} else {
 		did, err := one.TimeOff.Rebring(ctx, one.tx, id, &p.b, one.covered(c), one.v.User.ID)
@@ -732,6 +757,7 @@ func (one *awayOne) request(ctx context.Context, p *pair) error {
 			return err
 		}
 		if did {
+			one.touched[c.id], one.touched[p.ours.Type] = true, true
 			tell(changed, "", "")
 		}
 	}

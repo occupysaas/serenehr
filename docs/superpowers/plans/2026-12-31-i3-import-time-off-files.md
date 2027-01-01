@@ -292,7 +292,7 @@ type CategoryChange struct {
 
 ### Task 8: Documents, timing and the end
 
-- [ ] **Step 1:** `docs/compat/decisions.md` from 133: one opening entry with the difference; covered days and when they come back; policies matched and not copied; waiting requests stay; files never come back; administrators only for files. `docs/known-gaps.md`: no schedules, no waiting requests, no notes unless ticked, who approved, a redirect of a file isn't followed and wasn't seen with a real account, T2's and I1's lines about time off and files. `CHANGELOG.md`, `README.md`.
-- [ ] **Step 2:** By hand with made-up people on a temporary database: preview and import of time off for 200 and 2,000 (3 categories, 20 requests each), and 200 files of 1 MiB. Over 2 minutes for 2,000: load entries and rules for everyone at once. The numbers go into the pull request.
-- [ ] **Step 3:** An outside review (Codex, read-only) of the whole branch with the Review Focus. One pass of fixes, each test-first.
-- [ ] **Step 4:** Push, open the pull request with `Closes #39`, wait with `gh run watch`, merge when `gate` is green.
+- [x] **Step 1:** `docs/compat/decisions.md` from 133: one opening entry with the difference; covered days and when they come back; policies matched and not copied; waiting requests stay; files never come back; administrators only for files. `docs/known-gaps.md`: no schedules, no waiting requests, no notes unless ticked, who approved, a redirect of a file isn't followed and wasn't seen with a real account, T2's and I1's lines about time off and files. `CHANGELOG.md`, `README.md`.
+- [x] **Step 2:** By hand with made-up people on a temporary database: preview and import of time off for 200 and 2,000 (3 categories, 20 requests each), and 200 files of 1 MiB. Over 2 minutes for 2,000: load entries and rules for everyone at once. The numbers go into the pull request.
+- [x] **Step 3:** An outside review (Codex, read-only) of the whole branch with the Review Focus. One pass of fixes, each test-first.
+- [x] **Step 4:** Push, open the pull request with `Closes #39`, wait with `gh run watch`, merge when `gate` is green.

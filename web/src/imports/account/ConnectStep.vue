@@ -26,8 +26,8 @@ function next() {
 <template>
   <form :id="form" novalidate autocomplete="off" class="max-w-xl" @submit.prevent="next">
     <p class="mb-4">{{ t('bamboohr.connectText') }}</p>
-    <FormField :label="t('bamboohr.site')" :hint="t('bamboohr.siteHint')" :error="missing(site) || siteError"><TextInput v-model="site" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr" /></FormField>
-    <FormField :label="t('bamboohr.key')" :hint="t('bamboohr.keyHint')" :error="missing(secret) || keyError"><TextInput v-model="secret" type="password" autocomplete="off" dir="ltr" /></FormField>
+    <FormField :label="t('bamboohr.site')" :hint="t('bamboohr.siteHint')" :error="missing(site) || siteError"><TextInput v-model="site" :readonly="busy" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr" /></FormField>
+    <FormField :label="t('bamboohr.key')" :hint="t('bamboohr.keyHint')" :error="missing(secret) || keyError"><TextInput v-model="secret" :readonly="busy" type="password" autocomplete="off" dir="ltr" /></FormField>
     <AppButton type="submit" variant="primary" :aria-busy="busy">{{ t(busy ? 'state.loading' : 'imports.next') }}</AppButton>
   </form>
 </template>

@@ -213,8 +213,10 @@ func TestBring(t *testing.T) {
 		b.Employee, b.Type = h.person, h.kind
 		b.Start, b.End, b.Created = b.Days[0].Day, b.Days[len(b.Days)-1].Day, "2025-11-01"
 		h.do(func(ctx context.Context, tx pgx.Tx) (err error) {
-			id, err = h.Bring(ctx, tx, &b, "2026-03-15", h.user)
-			return err
+			if id, err = h.Bring(ctx, tx, &b, "2026-03-15", h.user); err != nil {
+				return err
+			}
+			return h.SettleAfter(ctx, tx, h.person, h.kind)
 		})
 		return id
 	}
@@ -313,8 +315,11 @@ func TestBring(t *testing.T) {
 			b := Brought{Employee: h.person, Type: h.kind, State: state, Start: all[0].Day, End: all[len(all)-1].Day, Created: "2025-11-01", Days: all}
 			var changed bool
 			h.do(func(ctx context.Context, tx pgx.Tx) (err error) {
-				if changed, err = h.Rebring(ctx, tx, id, &b, covered, h.user); err != nil || theirs == "" {
+				if changed, err = h.Rebring(ctx, tx, id, &b, covered, h.user); err != nil {
 					return err
+				}
+				if theirs == "" {
+					return h.SettleAfter(ctx, tx, h.person, h.kind)
 				}
 				_, err = h.Match(ctx, tx, h.person, h.kind, *amount(theirs), h.user)
 				return err
@@ -349,8 +354,10 @@ func TestBring(t *testing.T) {
 			{days("2", "2026-03-12"), "10", "10", "2"},
 		} {
 			h.do(func(ctx context.Context, tx pgx.Tx) error {
-				_, err := h.Rebring(ctx, tx, id, &Brought{Employee: h.person, Type: h.kind, State: approved, Start: test.days[0].Day, End: test.days[len(test.days)-1].Day, Days: test.days}, "", h.user)
-				return err
+				if _, err := h.Rebring(ctx, tx, id, &Brought{Employee: h.person, Type: h.kind, State: approved, Start: test.days[0].Day, End: test.days[len(test.days)-1].Day, Days: test.days}, "", h.user); err != nil {
+					return err
+				}
+				return h.SettleAfter(ctx, tx, h.person, h.kind)
 			})
 			all, err := h.Balances(t.Context(), h.person, "2026-03-15")
 			if err != nil || all[0].Amount.String() != test.now {

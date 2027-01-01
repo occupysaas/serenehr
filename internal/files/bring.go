@@ -15,6 +15,7 @@ import (
 // Brought is a file to store.
 type Brought struct {
 	Employee, Category int64
+	// Name and OriginalName come from CleanFileName.
 	Name, OriginalName string
 	// Created is a time as in RFC 3339, or empty for now.
 	Created string
@@ -52,7 +53,7 @@ func (s *Service) Bring(ctx context.Context, tx pgx.Tx, v *access.Viewer, f Brou
 		INSERT INTO employee_files (employee_id, category_id, name, original_name, size_bytes, share_with_employee, created_by, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, least(coalesce(nullif($8, '')::timestamptz, now()), now()))
 		RETURNING id`,
-		f.Employee, f.Category, CleanFileName(f.Name), CleanFileName(f.OriginalName), len(f.Data), f.Share, v.User.ID, f.Created).Scan(&id); err != nil {
+		f.Employee, f.Category, f.Name, f.OriginalName, len(f.Data), f.Share, v.User.ID, f.Created).Scan(&id); err != nil {
 		return 0, err
 	}
 	sum := sha256.Sum256(f.Data)

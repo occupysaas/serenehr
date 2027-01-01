@@ -53,7 +53,7 @@ const open = computed(() => lists.value?.categories.filter((c) => !overview.valu
 const steps = computed<Step[]>(() => ['connect', 'read', ...(!lists.value || asked.value ? ['categories' as const] : []), 'overview', 'copy'])
 const asked = ref(false)
 
-useUnsaved(() => step.value !== 'done' && (!!secret.value || !!plan.value))
+useUnsaved(() => step.value !== 'done' && !nothing.value && (!!secret.value || !!plan.value))
 const title = useTemplateRef<HTMLElement>('title')
 watch(step, async () => {
   failed.value = ''
@@ -83,6 +83,7 @@ watch(site, () => {
   // Nothing of one account goes on with another.
   plan.value = lists.value = overview.value = undefined
   files.value = []
+  going.value = {}
   told = 0
 })
 
@@ -132,6 +133,17 @@ const fresh = computed(() => {
   return lists.value?.files.filter((f) => goes(f) && !known.has(f.id)) ?? []
 })
 const able = computed(() => fresh.value.filter((f) => !unable(f)))
+/** There is nothing to copy, so the key isn't needed anymore. */
+const nothing = computed(() => step.value === 'overview' && !able.value.length)
+watch(nothing, (now) => now && (secret.value = ''))
+/** Where the files of each category go, also as said in an earlier run or by somebody else. */
+const where = computed(() => lists.value?.categories.flatMap((c) => {
+  const to = overview.value?.categories[c.id] ?? going.value[c.id]?.to
+  if (!to) return []
+  const mine = ours.value.find((o) => o.id === to)
+  const medical = mine ? mine.isMedical : going.value[c.id]?.medical === 'yes'
+  return `${apart(c.name || `#${c.id}`, mine?.name ?? c.name)}${medical ? ` · ${t('files.medicalBadge')}` : ''}`
+}) ?? [])
 const line = (f: Item, reason = '') => `${apart(overview.value?.people[f.person] ?? `#${f.person}`, f.name)}${reason ? ` · ${t(te(`filesProblem.${reason}`) ? `filesProblem.${reason}` : 'filesProblem.other')}` : ''}`
 const cant = computed(() => fresh.value.filter(unable).map((f) => line(f, unable(f))))
 const changed = computed(() => {
@@ -141,15 +153,24 @@ const changed = computed(() => {
 
 async function start() {
   if (busy.value) return
+  // What is shown now, whatever changes while it is saved.
+  const chosen = able.value
   const categories = Object.fromEntries(open.value.filter((c) => going.value[c.id]?.to).map((c) => [c.id, { to: going.value[c.id]!.to, name: c.name, medical: going.value[c.id]!.medical === 'yes' }]))
   if (Object.keys(categories).length) {
     busy.value = true
     const { data, fields, message } = await send(() => api.POST('/api/serenehr/1/imports/bamboohr/files/categories', { body: { site: site.value, categories } }))
+    if (fields.reason === 'answered') {
+      // Everything is compared again, so that the other answer is seen before anything is copied.
+      await compare()
+      await nextTick()
+      failed.value = t(stopped.value ? 'error.connection' : 'filesImport.answered')
+    }
     busy.value = false
+    if (fields.reason === 'answered') return
     if (!data) return void (failed.value = t(fields.categories ? 'filesImport.wrongCategory' : message))
-    files.value = able.value
     overview.value = { ...overview.value!, categories: data.categories }
-  } else files.value = able.value
+  }
+  files.value = chosen
   await copy()
 }
 async function copy() {
@@ -175,6 +196,8 @@ async function copy() {
     working.value = false
   }
 }
+/** Copied in another tab meanwhile. */
+const already = computed(() => (result.value ? files.value.filter((f) => f.state === 'known').length : 0))
 const lost = computed(() => {
   const reasons = new Map(result.value?.failed.map((f) => [f.id, f.reason]))
   return [...files.value.filter((f) => reasons.has(f.id)).map((f) => line(f, reasons.get(f.id))), ...cant.value]
@@ -207,10 +230,11 @@ function again() {
     </template>
     <ReadStep v-else-if="step === 'read'" :progress="progress" :reading="working" :problem="stopped" @stop="account.stop()" @go="read" @back="back" />
     <CategoriesStep v-else-if="step === 'categories' && lists" v-model="going" :categories="open" :files="lists.files" :ours="ours" :busy="busy" @next="step = 'overview'" />
-    <OverviewStep v-else-if="step === 'overview' && lists && overview" :files="able" :unable="cant" :changed="changed" :overview="overview" :hidden="lists.hidden" :asked="asked" @back="back" @copy="start" />
+    <OverviewStep v-else-if="step === 'overview' && lists && overview" :files="able" :unable="cant" :changed="changed" :where="where" :overview="overview" :hidden="lists.hidden" :asked="asked" :busy="busy" @back="back" @copy="start" @again="again" />
     <CopyStep v-else-if="step === 'copy'" :progress="progress" :copying="working" :problem="stopped" @stop="account.stop()" @go="copy" />
     <template v-else-if="step === 'done' && result">
       <p class="mb-4 text-lg font-bold">{{ t('filesImport.copied', { n: result.copied }, result.copied) }}</p>
+      <p v-if="already" class="mb-4 max-w-prose">{{ t('filesImport.here', { n: already }, already) }}</p>
       <p v-if="!result.failed.length" class="mb-4 max-w-prose rounded border border-rule p-3 font-bold">{{ t('filesImport.deleteKey') }}</p>
       <PagedList :title="t('filesImport.notCopied')" :items="lost" />
       <div class="flex flex-wrap gap-2">

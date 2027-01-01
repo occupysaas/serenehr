@@ -173,6 +173,14 @@ func (s *Service) timeOff(w http.ResponseWriter, r *http.Request, v *access.View
 	if err != nil {
 		return err
 	}
+	if !changesTimeOff(v) {
+		// Only holidays are left. Their key may not see more, so it is tried with them.
+		if _, _, err := s.Client.holidays(r.Context(), in.Site, in.Key, 1); err != nil {
+			return err
+		}
+		httpapi.JSON(w, http.StatusOK, map[string]any{"site": in.Site, "types": []AwayType{}, "policies": []AwayPolicy{}})
+		return nil
+	}
 	types, policies, err := s.Client.timeOff(r.Context(), in.Site, in.Key)
 	if err != nil {
 		return err

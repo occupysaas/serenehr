@@ -203,14 +203,19 @@ func (s *Service) matchFiles(w http.ResponseWriter, r *http.Request, v *access.V
 			if !digits(source) {
 				return wrong("One has no id of BambooHR's.")
 			}
-			// It isn't asked about again.
-			if became[source] != "" {
-				continue
-			}
 			if c.Medical == nil {
 				return wrong("For each it must be said whether it has medical files.")
 			}
 			to := c.To
+			// It isn't asked about again. Another answer meanwhile must not get lost: files could go
+			// where more people see them than this one thinks.
+			if had := became[source]; had != "" {
+				_, medical := strings.CutSuffix(known.find("fileCategory", source), medicalOnes)
+				if medical != *c.Medical || to != makeNew && to != had {
+					return &httpapi.Error{Status: http.StatusConflict, Message: "Somebody else has said where the files of a category go, and not the same.", Fields: map[string]string{"reason": "answered"}}
+				}
+				continue
+			}
 			if to == makeNew {
 				name := unused(labelled(c.Name, "BambooHR "+source), func(name string) bool {
 					return slices.ContainsFunc(ours, func(o category) bool { return strings.EqualFold(o.Name, name) })
@@ -247,7 +252,7 @@ func unable(reason, message string) error {
 	return &httpapi.Error{Status: http.StatusUnprocessableEntity, Message: message, Fields: map[string]string{"reason": reason}}
 }
 
-// goes finds out where a file goes.
+// goes finds out where a file goes. In a transaction that category then stays as it is.
 func goes(ctx context.Context, db querier, site, person, category string) (employee, ours int64, err error) {
 	err = db.QueryRow(ctx, "SELECT employee_id FROM imported_ids WHERE site = $1 AND kind = 'person' AND source = $2", site, person).Scan(&employee)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -257,7 +262,8 @@ func goes(ctx context.Context, db querier, site, person, category string) (emplo
 		return 0, 0, err
 	}
 	err = db.QueryRow(ctx, `SELECT c.id FROM imported_ids i JOIN employee_file_categories c ON c.id::text = split_part(i.ours, '/', 1)
-		WHERE i.site = $1 AND i.kind = 'fileCategory' AND i.source = $2 AND NOT c.archived AND (c.is_medical OR i.ours NOT LIKE '%`+medicalOnes+`')`, site, category).Scan(&ours)
+		WHERE i.site = $1 AND i.kind = 'fileCategory' AND i.source = $2 AND NOT c.archived AND (c.is_medical OR i.ours NOT LIKE '%`+medicalOnes+`')
+		FOR SHARE OF c`, site, category).Scan(&ours)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, 0, unable("category", "Nobody has said where the files of this category go.")
 	}
@@ -348,7 +354,7 @@ func (s *Service) copyFile(w http.ResponseWriter, r *http.Request, v *access.Vie
 		if err != nil || noted.RowsAffected() == 0 {
 			return err
 		}
-		id, err := s.Files.Bring(ctx, tx, v, files.Brought{Employee: employee, Category: category, Name: f.Name, OriginalName: f.OriginalName, Created: f.Created, Share: f.Shared, Data: data})
+		id, err := s.Files.Bring(ctx, tx, v, files.Brought{Employee: employee, Category: category, Name: files.CleanFileName(f.Name), OriginalName: files.CleanFileName(f.OriginalName), Created: f.Created, Share: f.Shared, Data: data})
 		if err != nil {
 			return err
 		}

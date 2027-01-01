@@ -1857,7 +1857,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Notes where the files of each category go. One that is noted already stays. */
+        /** Notes where the files of each category go. One that is noted already stays, and another answer about it is refused. */
         post: operations["match-bamboohr-file-categories"];
         delete?: never;
         options?: never;
@@ -13100,7 +13100,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Another import is running. */
+            /** @description Another import is running. With fields.reason answered, somebody has said something else about a category before. */
             409: {
                 headers: {
                     [name: string]: unknown;
