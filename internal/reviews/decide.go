@@ -111,7 +111,7 @@ func (b *board) alone(ctx context.Context, db querier, r *round, id int64, today
 	if err != nil {
 		return member{}, err
 	}
-	one := []member{b.member(id, names)}
+	one := []member{b.member(id, names, today)}
 	err = otherRounds(ctx, db, r.id, one)
 	return one[0], err
 }

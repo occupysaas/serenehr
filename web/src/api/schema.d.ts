@@ -5198,6 +5198,8 @@ export interface components {
             otherRounds: string[];
             /** @description Changes with everything above. A decision sends it back. */
             seen: string;
+            /** @description Whether today's manager works here and has an account. */
+            managerCanWrite: boolean;
         };
         ReviewPeoplePage: {
             people: components["schemas"]["ReviewMember"][];

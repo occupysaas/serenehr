@@ -6566,9 +6566,12 @@ type ReviewMember struct {
 	JobTitle string        `json:"jobTitle"`
 
 	// Manager Today's manager.
-	Manager       *ReviewPerson `json:"manager"`
-	ManagerReview bool          `json:"managerReview"`
-	Name          string        `json:"name"`
+	Manager *ReviewPerson `json:"manager"`
+
+	// ManagerCanWrite Whether today's manager works here and has an account.
+	ManagerCanWrite bool   `json:"managerCanWrite"`
+	ManagerReview   bool   `json:"managerReview"`
+	Name            string `json:"name"`
 
 	// Omitted Earlier managers who can't write a note.
 	Omitted []struct {

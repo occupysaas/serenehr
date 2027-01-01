@@ -17878,7 +17878,8 @@
           "managerReview",
           "omitted",
           "otherRounds",
-          "seen"
+          "seen",
+          "managerCanWrite"
         ],
         "properties": {
           "id": {
@@ -17976,6 +17977,10 @@
           "seen": {
             "type": "string",
             "description": "Changes with everything above. A decision sends it back."
+          },
+          "managerCanWrite": {
+            "type": "boolean",
+            "description": "Whether today's manager works here and has an account."
           }
         }
       },

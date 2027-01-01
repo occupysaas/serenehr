@@ -85,6 +85,8 @@ type member struct {
 	Asks    []Ask      `json:"asks"`
 	// Manager is today's.
 	Manager *person `json:"manager"`
+	// ManagerCanWrite is whether they work here and have an account.
+	ManagerCanWrite bool `json:"managerCanWrite"`
 	// Gone is who began the review or was chosen for it, and can't write it anymore.
 	Gone          *person   `json:"gone"`
 	Chosen        bool      `json:"chosen"`
@@ -95,13 +97,13 @@ type member struct {
 	Seen          string    `json:"seen"`
 }
 
-func (b *board) member(id int64, names map[int64]details) member {
+func (b *board) member(id int64, names map[int64]details, today string) member {
 	s, c := b.standings[id], b.choices[id]
 	if c == nil {
 		c = &choice{self: true, manager: true}
 	}
 	m := member{person: names[id].person, Job: names[id].job, In: s.In, Stopped: s.Stopped, Duties: []dutyLine{}, Asks: append([]Ask{}, s.Asks...), Manager: who(names, s.Manager),
-		Chosen: c.chosen, SelfReview: c.self, ManagerReview: c.manager, Omitted: []omitted{}, OtherRounds: []string{}, Seen: s.seen()}
+		ManagerCanWrite: b.facts.unable(s.Manager, today) == "", Chosen: c.chosen, SelfReview: c.self, ManagerReview: c.manager, Omitted: []omitted{}, OtherRounds: []string{}, Seen: s.seen()}
 	for _, d := range s.Duties {
 		m.Duties = append(m.Duties, dutyLine{d.Kind, who(names, d.Writer), d.state()})
 	}
@@ -190,7 +192,7 @@ func (s *Service) people(w http.ResponseWriter, req *http.Request, v *access.Vie
 	until := min(from+peoplePage, len(found))
 	members := []member{}
 	for _, id := range found[from:until] {
-		members = append(members, b.member(id, names))
+		members = append(members, b.member(id, names, v.Today))
 	}
 	if err := otherRounds(ctx, s.DB, r.id, members); err != nil {
 		return err
