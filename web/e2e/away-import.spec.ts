@@ -268,6 +268,8 @@ for (const [locale, theme] of [['de', 'dark'], ['he', 'light']] as const) {
     await expect(page.locator('main input[type=checkbox]')).toHaveCount(3)
     await checkPage(page)
     await forward.click()
+    // The step before has three.
+    await expect(page.locator('main input[type=checkbox]')).toHaveCount(1)
     await page.locator('main input[type=checkbox]').check()
     await checkPage(page)
     await forward.click()
