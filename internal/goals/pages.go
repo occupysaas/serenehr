@@ -3,9 +3,11 @@ package goals
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/serenehr/internal/access"
+	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
@@ -14,7 +16,8 @@ import (
 // ownStates are the names of the states here.
 var ownStates = map[string]string{"in_progress": "inProgress", "completed": "completed", "closed": "closed"}
 
-type line struct {
+// Line is a goal in a list.
+type Line struct {
 	ID        string  `json:"id"`
 	Employee  string  `json:"employeeId"`
 	Name      string  `json:"employeeName"`
@@ -29,12 +32,12 @@ type line struct {
 }
 
 // lines adds the names of the owners and the number of comments.
-func (s *Service) lines(ctx context.Context, v *access.Viewer, goals []*goal) ([]line, error) {
+func asLines(ctx context.Context, db querier, v *access.Viewer, goals []*goal) ([]Line, error) {
 	owners := []int64{}
 	for _, g := range goals {
 		owners = append(owners, g.employee)
 	}
-	people, err := named(ctx, s.DB, v, owners)
+	people, err := named(ctx, db, v, owners)
 	if err != nil {
 		return nil, err
 	}
@@ -42,13 +45,13 @@ func (s *Service) lines(ctx context.Context, v *access.Viewer, goals []*goal) ([
 	for _, p := range people {
 		names[*p.Employee] = p.name
 	}
-	comments, err := countComments(ctx, s.DB, goals)
+	comments, err := countComments(ctx, db, goals)
 	if err != nil {
 		return nil, err
 	}
-	all := []line{}
+	all := []Line{}
 	for _, g := range goals {
-		one := line{ID: text(g.id), Employee: text(g.employee), Name: names[g.employee], Title: g.title, Due: g.due, Percent: g.percent, State: ownStates[g.state()],
+		one := Line{ID: text(g.id), Employee: text(g.employee), Name: names[g.employee], Title: g.title, Due: g.due, Percent: g.percent, State: ownStates[g.state()],
 			Completed: g.completedOn, Steps: len(g.milestones), Comments: comments[g.id]}
 		for _, m := range g.milestones {
 			if m.DoneAt != nil {
@@ -79,7 +82,7 @@ func (s *Service) page(w http.ResponseWriter, r *http.Request, v *access.Viewer,
 	if err != nil {
 		return err
 	}
-	lines, err := s.lines(ctx, v, all[:min(len(all), most)])
+	lines, err := asLines(ctx, s.DB, v, all[:min(len(all), most)])
 	if err != nil {
 		return err
 	}
@@ -94,6 +97,18 @@ func (s *Service) page(w http.ResponseWriter, r *http.Request, v *access.Viewer,
 	}
 	httpapi.JSON(w, http.StatusOK, answer)
 	return nil
+}
+
+// Of has the goals of somebody that matter for a time, as far as the viewer may see
+// them: those still open, and those that were due, reached or closed then.
+func Of(ctx context.Context, db querier, v *access.Viewer, employee int64, first, last string) ([]Line, error) {
+	all := v.Field(employee, fields.Goals) >= access.View
+	found, err := load(ctx, db, v, "WHERE "+ofOne+` AND ($5 OR EXISTS (SELECT FROM goal_shares x WHERE x.goal_id = g.id AND x.shared_with = $6)) AND (`+stateSQL+` = 'in_progress' OR g.due BETWEEN $2::text::date AND $3::text::date
+		OR g.completed_on BETWEEN $2::text::date AND $3::text::date OR g.closed_at::date BETWEEN $2::text::date AND $3::text::date) ORDER BY g.due, g.id LIMIT $4`, employee, first, last, most, all, v.Employee)
+	if err != nil {
+		return nil, err
+	}
+	return asLines(ctx, db, v, slices.DeleteFunc(found, func(g *goal) bool { return !all && !may(v, g).See }))
 }
 
 const ofOne = "g.employee_id = $1"
@@ -138,7 +153,7 @@ func (s *Service) details(w http.ResponseWriter, r *http.Request, v *access.View
 	if err != nil {
 		return err
 	}
-	lines, err := s.lines(ctx, v, []*goal{g})
+	lines, err := asLines(ctx, s.DB, v, []*goal{g})
 	if err != nil {
 		return err
 	}
@@ -152,13 +167,13 @@ func (s *Service) details(w http.ResponseWriter, r *http.Request, v *access.View
 		Name string `json:"name"`
 	}
 	answer := struct {
-		line
+		Line
 		Description string   `json:"description"`
 		Steps       []step   `json:"steps"`
 		Shared      []sharer `json:"sharedWith"`
 		Aligned     *sharer  `json:"alignedWith"`
 		Rights      Rights   `json:"rights"`
-	}{line: lines[0], Description: g.description, Steps: []step{}, Shared: []sharer{}, Rights: rights}
+	}{Line: lines[0], Description: g.description, Steps: []step{}, Shared: []sharer{}, Rights: rights}
 	for _, m := range g.milestones {
 		answer.Steps = append(answer.Steps, step{text(m.ID), m.Title, m.DoneAt != nil})
 	}

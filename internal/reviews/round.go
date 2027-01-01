@@ -294,17 +294,36 @@ func (s *Service) list(w http.ResponseWriter, req *http.Request, v *access.Viewe
 	return nil
 }
 
-func (s *Service) details(w http.ResponseWriter, req *http.Request, _ *access.Viewer) error {
+func (s *Service) details(w http.ResponseWriter, req *http.Request, v *access.Viewer) error {
 	r, err := find(req, s.DB, false)
 	if err != nil {
 		return err
 	}
+	unfinished, opens := 0, 0
+	if r.state() == running {
+		b, err := boardOf(req.Context(), s.DB, r, v.Today)
+		if err != nil {
+			return err
+		}
+		for id := range b.standings {
+			if len(b.unfinished(r, id)) > 0 {
+				unfinished++
+			}
+			if b.opensAtEnd(id) {
+				opens++
+			}
+		}
+	}
 	httpapi.JSON(w, http.StatusOK, struct {
 		line
 		form
+		// Unfinished is how many people are still to get a self-review or a manager's review.
+		Unfinished int `json:"unfinished"`
+		// Opens is about how many people something opens when the round ends.
+		Opens   int                 `json:"opens"`
 		Places  map[string][]string `json:"places"`
 		HiredBy *string             `json:"hiredBy"`
 		Version int                 `json:"version"`
-	}{asLine(r), r.form, map[string][]string{"departments": texts(r.places.Departments), "divisions": texts(r.places.Divisions), "locations": texts(r.places.Locations)}, r.hiredBy, r.version})
+	}{asLine(r), r.form, unfinished, opens, map[string][]string{"departments": texts(r.places.Departments), "divisions": texts(r.places.Divisions), "locations": texts(r.places.Locations)}, r.hiredBy, r.version})
 	return nil
 }

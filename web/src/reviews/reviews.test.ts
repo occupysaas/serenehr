@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest'
-import { asks, choicesFor, menuFor, moved, reasonOf, sentencesFor, suggestedDays, type Member } from './reviews'
+import { aboutState, asks, choicesFor, menuFor, moved, reasonOf, sentencesFor, standing, suggestedDays, withoutText, writePlace, type Member } from './reviews'
 
 const person = (id: string, name: string) => ({ id, name })
 const rosa = person('2', 'Rosa Diaz')
 const ivo = person('3', 'Ivo Marin')
 const member = (more: Partial<Member> = {}): Member => ({
   id: '1', name: 'Mei Tanaka', jobTitle: '', in: true, stopped: false, duties: [], asks: [], manager: rosa, managerCanWrite: true, gone: null, goneBegun: false, chosen: false,
-  selfReview: true, managerReview: true, omitted: [], otherRounds: [], seen: 'x', ...more,
+  selfReview: true, managerReview: true, omitted: [], otherRounds: [], seen: 'x', unfinished: [], late: [], opened: false,
+  selfDue: '2027-01-15', managerDue: '2027-01-29', awayUntil: { self: null, manager: null }, ...more,
 })
 const both = { self: true, manager: true }
 const dos = (m: Member, form = both) => choicesFor(m, form).map((c) => c.do)
@@ -72,4 +73,48 @@ test('days that a new round begins with', () => {
 test('the reason of a refusal', () => {
   expect(reasonOf({ error: { message: 'x', fields: { reason: 'changed' } } })).toBe('changed')
   expect(reasonOf(undefined)).toBe('')
+})
+
+test('where the two texts about me stand', () => {
+  const about = { selfFinal: false, managerFinal: false, opened: false }
+  expect(aboutState(about)).toBe('')
+  expect(aboutState({ ...about, selfFinal: true })).toBe('reviewFinal.selfWaits')
+  expect(aboutState({ ...about, managerFinal: true })).toBe('reviewAbout.waitsForYou')
+  expect(aboutState({ selfFinal: true, managerFinal: true, opened: true })).toBe('reviewAbout.open')
+})
+
+test('what I wrote leads to both texts once they are open', () => {
+  const one = { round: { id: '7' }, about: { id: '1' }, kind: 'manager', state: 'done', opened: false } as const
+  expect(writePlace(one)).toBe('/reviews/7/1/manager')
+  expect(writePlace({ ...one, opened: true })).toBe('/reviews/7/1')
+  // Whoever wrote a note isn't shown both, and a draft is only where it was written.
+  expect(writePlace({ ...one, kind: 'note', opened: true })).toBe('/reviews/7/1/note')
+  expect(writePlace({ ...one, state: 'begun', opened: true })).toBe('/reviews/7/1/manager')
+})
+
+test('what is late, who is away and who has a date of their own', () => {
+  const round = { selfDue: '2027-01-15', managerDue: '2027-01-29' }
+  expect(standing(member(), round)).toEqual([])
+  expect(standing(member({ unfinished: ['self', 'manager'], late: ['self'], awayUntil: { self: '2027-03-03', manager: null }, managerDue: '2027-02-10' }), round)).toEqual([
+    { kind: 'self', late: true, away: '2027-03-03' }, { kind: 'manager', late: false, due: '2027-02-10' },
+  ])
+  expect(standing(member({ unfinished: ['manager'] }), round)).toEqual([])
+  // A date of their own doesn't matter once it is written.
+  expect(standing(member({ selfDue: '2027-02-10' }), round)).toEqual([])
+})
+
+test('going on without a text says what happens to both', () => {
+  const duties = (self: 'open' | 'done', manager: 'open' | 'begun') => ({ duties: [{ kind: 'self' as const, writer: null, state: self }, { kind: 'manager' as const, writer: rosa, state: manager }] })
+  expect(withoutText(member({ unfinished: ['manager'], ...duties('done', 'begun') }), 'selfOnly')).toEqual(['reviewWithout.selfOpens', 'reviewWithout.begunKept'])
+  expect(withoutText(member({ unfinished: ['self', 'manager'], ...duties('open', 'open') }), 'selfOnly')).toEqual(['reviewWithout.selfLater'])
+  expect(withoutText(member({ unfinished: ['self', 'manager'], ...duties('open', 'begun') }), 'managerOnly')).toEqual(['reviewWithout.managerLater'])
+  expect(withoutText(member({ unfinished: ['manager'], goneBegun: true, duties: [{ kind: 'self', writer: null, state: 'done' }] }), 'selfOnly')).toEqual(['reviewWithout.selfOpens', 'reviewWithout.begunKept'])
+  // Nothing is missing, such as in a draft.
+  expect(withoutText(member(), 'selfOnly')).toEqual([])
+})
+
+test('a person whose texts are open can only be taken out', () => {
+  expect(menuFor(member({ unfinished: ['self', 'manager'] }), both)).toEqual(['moreTime', 'choose', 'selfOnly', 'managerOnly', 'takeOut'])
+  expect(menuFor(member({ unfinished: ['self'] }), { ...both, own: true })).toEqual(['takeOut'])
+  expect(menuFor(member({ opened: true, selfReview: false }), both)).toEqual(['takeOut'])
 })

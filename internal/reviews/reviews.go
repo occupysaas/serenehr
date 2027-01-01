@@ -13,15 +13,26 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
 // Service answers the operations on rounds.
-type Service struct{ DB *pgxpool.Pool }
+type Service struct {
+	DB *pgxpool.Pool
+	// Company is only needed for messages.
+	Company *company.Company
+}
 
 // Routes adds the operations. as asks for a person who is signed in.
 func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.HandlerFunc) {
 	mux.HandleFunc("GET "+auth.Path+"/reviews", as(s.own))
+	mux.HandleFunc("GET "+auth.Path+"/reviews/{round}/{employee}", as(s.both))
+	mux.HandleFunc("GET "+auth.Path+"/employees/{id}/reviews", as(s.ofPerson))
+	mux.HandleFunc("GET "+auth.Path+"/reviews/{round}/{employee}/{kind}", as(s.paper))
+	mux.HandleFunc("PATCH "+auth.Path+"/reviews/{round}/{employee}/{kind}", as(s.save))
+	mux.HandleFunc("POST "+auth.Path+"/reviews/{round}/{employee}/{kind}/final", as(s.finalize))
+	mux.HandleFunc("POST "+auth.Path+"/reviews/{round}/{employee}/{kind}/take-back", as(s.takeBack))
 	mux.HandleFunc("GET "+auth.Path+"/review-rounds", as(s.list))
 	mux.HandleFunc("POST "+auth.Path+"/review-rounds", as(managers(s.create)))
 	mux.HandleFunc("GET "+auth.Path+"/review-rounds/options", as(managers(s.options)))
@@ -109,6 +120,7 @@ type round struct {
 	hiredBy                           *string
 	version, formVersion              int
 	form
+	questionIDs []string
 }
 
 func (r *round) state() string {
@@ -150,14 +162,15 @@ func load(ctx context.Context, db querier, where string, args ...any) ([]*round,
 		r.Questions = []question{}
 		ids, by[r.id] = append(ids, r.id), r
 	}
-	rows, err = db.Query(ctx, "SELECT round_id, text, explanation, required, asks, kind FROM review_questions WHERE round_id = ANY ($1) ORDER BY round_id, position", ids)
+	rows, err = db.Query(ctx, "SELECT round_id, id::text, text, explanation, required, asks, kind FROM review_questions WHERE round_id = ANY ($1) ORDER BY round_id, position", ids)
 	if err != nil {
 		return nil, err
 	}
 	var id int64
 	var q question
-	_, err = pgx.ForEachRow(rows, []any{&id, &q.Text, &q.Explanation, &q.Required, &q.Asks, &q.Kind}, func() error {
-		by[id].Questions = append(by[id].Questions, q)
+	var question string
+	_, err = pgx.ForEachRow(rows, []any{&id, &question, &q.Text, &q.Explanation, &q.Required, &q.Asks, &q.Kind}, func() error {
+		by[id].Questions, by[id].questionIDs = append(by[id].Questions, q), append(by[id].questionIDs, question)
 		return nil
 	})
 	return all, err

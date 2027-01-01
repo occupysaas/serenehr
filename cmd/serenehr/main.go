@@ -28,6 +28,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/mail"
 	"github.com/occupysaas/serenehr/internal/notifications"
+	"github.com/occupysaas/serenehr/internal/reviews"
 	"github.com/occupysaas/serenehr/internal/server"
 	"github.com/occupysaas/serenehr/internal/store"
 	"github.com/occupysaas/serenehr/internal/timeoff"
@@ -263,7 +264,10 @@ func run(ctx context.Context, ready func(address string)) error {
 	working, stop := context.WithCancel(ctx)
 	var work sync.WaitGroup
 	work.Go(func() { (&timeoff.Service{DB: db, Company: ours}).Run(working) })
-	work.Go(func() { (&notifications.Service{DB: db, Company: ours, Mail: mailSender, Site: site}).Run(working) })
+	rounds := &reviews.Service{DB: db, Company: ours}
+	work.Go(func() {
+		(&notifications.Service{DB: db, Company: ours, Mail: mailSender, Site: site, Before: rounds.Tell, Still: rounds.Still}).Run(working)
+	})
 	defer work.Wait()
 	defer stop()
 

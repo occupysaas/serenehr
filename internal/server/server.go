@@ -134,7 +134,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	}
 	as := func(h access.Handler) http.HandlerFunc { return accounts.Require(viewer(h)) }
 	browser := func(h access.Handler) http.HandlerFunc { return accounts.RequireSession(viewer(h)) }
-	rounds := &reviews.Service{DB: c.DB}
+	rounds := &reviews.Service{DB: c.DB, Company: c.Company}
 	rounds.Routes(mux, as)
 	(&access.Service{DB: c.DB, Reviews: rounds.Has}).Routes(mux, as)
 	(&customfields.Service{DB: c.DB}).Routes(mux, as)

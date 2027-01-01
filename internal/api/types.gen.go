@@ -1818,25 +1818,37 @@ func (e LogEntryAction) Valid() bool {
 
 // Defines values for NotificationKind.
 const (
-	ApprovalReminder NotificationKind = "approvalReminder"
-	ApprovalWaiting  NotificationKind = "approvalWaiting"
-	Deadline         NotificationKind = "deadline"
-	RequestApproved  NotificationKind = "requestApproved"
-	RequestRefused   NotificationKind = "requestRefused"
+	NotificationKindApprovalReminder NotificationKind = "approvalReminder"
+	NotificationKindApprovalWaiting  NotificationKind = "approvalWaiting"
+	NotificationKindDeadline         NotificationKind = "deadline"
+	NotificationKindRequestApproved  NotificationKind = "requestApproved"
+	NotificationKindRequestRefused   NotificationKind = "requestRefused"
+	NotificationKindReviewDue        NotificationKind = "reviewDue"
+	NotificationKindReviewOpen       NotificationKind = "reviewOpen"
+	NotificationKindReviewToWrite    NotificationKind = "reviewToWrite"
+	NotificationKindReviewsLate      NotificationKind = "reviewsLate"
 )
 
 // Valid indicates whether the value is a known member of the NotificationKind enum.
 func (e NotificationKind) Valid() bool {
 	switch e {
-	case ApprovalReminder:
+	case NotificationKindApprovalReminder:
 		return true
-	case ApprovalWaiting:
+	case NotificationKindApprovalWaiting:
 		return true
-	case Deadline:
+	case NotificationKindDeadline:
 		return true
-	case RequestApproved:
+	case NotificationKindRequestApproved:
 		return true
-	case RequestRefused:
+	case NotificationKindRequestRefused:
+		return true
+	case NotificationKindReviewDue:
+		return true
+	case NotificationKindReviewOpen:
+		return true
+	case NotificationKindReviewToWrite:
+		return true
+	case NotificationKindReviewsLate:
 		return true
 	default:
 		return false
@@ -2004,6 +2016,7 @@ const (
 	ReviewDecisionDoKeep        ReviewDecisionDo = "keep"
 	ReviewDecisionDoLeaveOut    ReviewDecisionDo = "leaveOut"
 	ReviewDecisionDoManagerOnly ReviewDecisionDo = "managerOnly"
+	ReviewDecisionDoMoreTime    ReviewDecisionDo = "moreTime"
 	ReviewDecisionDoSelfOnly    ReviewDecisionDo = "selfOnly"
 	ReviewDecisionDoTakeOut     ReviewDecisionDo = "takeOut"
 )
@@ -2028,6 +2041,8 @@ func (e ReviewDecisionDo) Valid() bool {
 	case ReviewDecisionDoLeaveOut:
 		return true
 	case ReviewDecisionDoManagerOnly:
+		return true
+	case ReviewDecisionDoMoreTime:
 		return true
 	case ReviewDecisionDoSelfOnly:
 		return true
@@ -2059,6 +2074,24 @@ func (e ReviewKind) Valid() bool {
 	}
 }
 
+// Defines values for ReviewMemberLate.
+const (
+	ReviewMemberLateManager ReviewMemberLate = "manager"
+	ReviewMemberLateSelf    ReviewMemberLate = "self"
+)
+
+// Valid indicates whether the value is a known member of the ReviewMemberLate enum.
+func (e ReviewMemberLate) Valid() bool {
+	switch e {
+	case ReviewMemberLateManager:
+		return true
+	case ReviewMemberLateSelf:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReviewMemberOmittedReason.
 const (
 	ReviewMemberOmittedReasonNoAccount ReviewMemberOmittedReason = "noAccount"
@@ -2071,6 +2104,42 @@ func (e ReviewMemberOmittedReason) Valid() bool {
 	case ReviewMemberOmittedReasonNoAccount:
 		return true
 	case ReviewMemberOmittedReasonNotHere:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewMemberUnfinished.
+const (
+	ReviewMemberUnfinishedManager ReviewMemberUnfinished = "manager"
+	ReviewMemberUnfinishedSelf    ReviewMemberUnfinished = "self"
+)
+
+// Valid indicates whether the value is a known member of the ReviewMemberUnfinished enum.
+func (e ReviewMemberUnfinished) Valid() bool {
+	switch e {
+	case ReviewMemberUnfinishedManager:
+		return true
+	case ReviewMemberUnfinishedSelf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewMissing.
+const (
+	NotAsked    ReviewMissing = "notAsked"
+	NotFinished ReviewMissing = "notFinished"
+)
+
+// Valid indicates whether the value is a known member of the ReviewMissing enum.
+func (e ReviewMissing) Valid() bool {
+	switch e {
+	case NotAsked:
+		return true
+	case NotFinished:
 		return true
 	default:
 		return false
@@ -2790,8 +2859,9 @@ func (e ShowHeadcountParamsBy) Valid() bool {
 
 // Defines values for ListReviewPeopleParamsShow.
 const (
-	ListReviewPeopleParamsShowAll       ListReviewPeopleParamsShow = "all"
-	ListReviewPeopleParamsShowDecisions ListReviewPeopleParamsShow = "decisions"
+	ListReviewPeopleParamsShowAll        ListReviewPeopleParamsShow = "all"
+	ListReviewPeopleParamsShowDecisions  ListReviewPeopleParamsShow = "decisions"
+	ListReviewPeopleParamsShowUnfinished ListReviewPeopleParamsShow = "unfinished"
 )
 
 // Valid indicates whether the value is a known member of the ListReviewPeopleParamsShow enum.
@@ -2800,6 +2870,8 @@ func (e ListReviewPeopleParamsShow) Valid() bool {
 	case ListReviewPeopleParamsShowAll:
 		return true
 	case ListReviewPeopleParamsShowDecisions:
+		return true
+	case ListReviewPeopleParamsShowUnfinished:
 		return true
 	default:
 		return false
@@ -4924,6 +4996,17 @@ type DirectoryPerson struct {
 	Values  HistoryValues `json:"values"`
 }
 
+// EarlierReview defines model for EarlierReview.
+type EarlierReview struct {
+	About ReviewPerson `json:"about"`
+	Kind  ReviewKind   `json:"kind"`
+
+	// Readable Both sides are open. Otherwise it is only the person's own text.
+	Readable bool            `json:"readable"`
+	Round    ReviewRoundName `json:"round"`
+	State    ReviewProgress  `json:"state"`
+}
+
 // Employee defines model for Employee.
 type Employee struct {
 	Address1                *string                                   `json:"address1,omitempty"`
@@ -6193,8 +6276,9 @@ type Moves struct {
 
 // MyReviews defines model for MyReviews.
 type MyReviews struct {
-	About []ReviewAboutMe `json:"about"`
-	Write []ReviewToWrite `json:"write"`
+	About   []ReviewAboutMe `json:"about"`
+	Earlier []EarlierReview `json:"earlier"`
+	Write   []ReviewToWrite `json:"write"`
 }
 
 // NewId defines model for NewId.
@@ -6300,6 +6384,34 @@ type NotificationSettings struct {
 	Reminders bool `json:"reminders"`
 }
 
+// OpenReview defines model for OpenReview.
+type OpenReview struct {
+	About          ReviewPerson   `json:"about"`
+	Levels         []ReviewLevel  `json:"levels"`
+	Manager        *ReviewSide    `json:"manager"`
+	ManagerMissing *ReviewMissing `json:"managerMissing"`
+
+	// Notes Empty for the person, who isn't shown notes.
+	Notes []struct {
+		Name string `json:"name"`
+		Text string `json:"text"`
+	} `json:"notes"`
+	Overall     bool             `json:"overall"`
+	Questions   []ReviewQuestion `json:"questions"`
+	Round       ReviewRoundName  `json:"round"`
+	Self        *ReviewSide      `json:"self"`
+	SelfMissing *ReviewMissing   `json:"selfMissing"`
+}
+
+// OpenReviewPage defines model for OpenReviewPage.
+type OpenReviewPage struct {
+	HasMore bool `json:"hasMore"`
+	Reviews []struct {
+		OpenedAt time.Time       `json:"openedAt"`
+		Round    ReviewRoundName `json:"round"`
+	} `json:"reviews"`
+}
+
 // OwnAccess defines model for OwnAccess.
 type OwnAccess struct {
 	// EmployeeId The person's own employee record.
@@ -6349,11 +6461,14 @@ type PostNewEmployeeFileCategory = []string
 // Profile defines model for Profile.
 type Profile struct {
 	// Account Null unless the person can set it.
-	Account       *LinkedAccount `json:"account"`
-	CanSeeFiles   bool           `json:"canSeeFiles"`
-	CanSeeGoals   bool           `json:"canSeeGoals"`
-	CanSeeTimeOff bool           `json:"canSeeTimeOff"`
-	CanSetAccount bool           `json:"canSetAccount"`
+	Account     *LinkedAccount `json:"account"`
+	CanSeeFiles bool           `json:"canSeeFiles"`
+	CanSeeGoals bool           `json:"canSeeGoals"`
+
+	// CanSeeReviews Whether a role lets the viewer read this person's open reviews.
+	CanSeeReviews bool `json:"canSeeReviews"`
+	CanSeeTimeOff bool `json:"canSeeTimeOff"`
+	CanSetAccount bool `json:"canSetAccount"`
 
 	// Fields Only those that the person may see.
 	Fields []ProfileField `json:"fields"`
@@ -6484,18 +6599,31 @@ type ReportRows struct {
 
 // ReviewAboutMe defines model for ReviewAboutMe.
 type ReviewAboutMe struct {
-	ManagerDue openapi_types.Date `json:"managerDue"`
+	ManagerDue   openapi_types.Date `json:"managerDue"`
+	ManagerFinal bool               `json:"managerFinal"`
 
 	// ManagerReview Whether a manager's review is written at all.
 	ManagerReview bool `json:"managerReview"`
 
 	// Notes Names of earlier managers who are asked for a note.
-	Notes   []string           `json:"notes"`
-	Round   ReviewRoundName    `json:"round"`
-	SelfDue openapi_types.Date `json:"selfDue"`
+	Notes []string `json:"notes"`
+
+	// Opened Both sides can read.
+	Opened    bool               `json:"opened"`
+	Round     ReviewRoundName    `json:"round"`
+	SelfDue   openapi_types.Date `json:"selfDue"`
+	SelfFinal bool               `json:"selfFinal"`
 
 	// Writer Nobody while somebody has to decide.
 	Writer *ReviewPerson `json:"writer"`
+}
+
+// ReviewAnswer defines model for ReviewAnswer.
+type ReviewAnswer struct {
+	// Level From 0 for the lowest.
+	Level    *int   `json:"level"`
+	Question string `json:"question"`
+	Text     string `json:"text"`
 }
 
 // ReviewAsk defines model for ReviewAsk.
@@ -6515,8 +6643,14 @@ type ReviewCandidates struct {
 type ReviewDecision struct {
 	Do ReviewDecisionDo `json:"do"`
 
+	// ManagerDue For moreTime. It moves along if the self-review gets a later day.
+	ManagerDue *openapi_types.Date `json:"managerDue,omitempty"`
+
 	// Seen The person's as it was read. Empty for somebody who wasn't in the list.
 	Seen string `json:"seen"`
+
+	// SelfDue For moreTime: later than the day that counts now, and not in the past.
+	SelfDue *openapi_types.Date `json:"selfDue,omitempty"`
 
 	// Writer For choose: who writes the manager's review.
 	Writer *string `json:"writer,omitempty"`
@@ -6555,7 +6689,13 @@ type ReviewLevel struct {
 
 // ReviewMember defines model for ReviewMember.
 type ReviewMember struct {
-	Asks   []ReviewAsk  `json:"asks"`
+	Asks []ReviewAsk `json:"asks"`
+
+	// AwayUntil The last day of an absence of the writer on the day on which it is due, or today if that is later. Never why.
+	AwayUntil struct {
+		Manager *openapi_types.Date `json:"manager"`
+		Self    *openapi_types.Date `json:"self"`
+	} `json:"awayUntil"`
 	Chosen bool         `json:"chosen"`
 	Duties []ReviewDuty `json:"duties"`
 
@@ -6568,13 +6708,17 @@ type ReviewMember struct {
 	In        bool   `json:"in"`
 	JobTitle  string `json:"jobTitle"`
 
+	// Late What of it was due before today.
+	Late []ReviewMemberLate `json:"late"`
+
 	// Manager Today's manager.
 	Manager *ReviewPerson `json:"manager"`
 
 	// ManagerCanWrite Whether today's manager works here and has an account.
-	ManagerCanWrite bool   `json:"managerCanWrite"`
-	ManagerReview   bool   `json:"managerReview"`
-	Name            string `json:"name"`
+	ManagerCanWrite bool               `json:"managerCanWrite"`
+	ManagerDue      openapi_types.Date `json:"managerDue"`
+	ManagerReview   bool               `json:"managerReview"`
+	Name            string             `json:"name"`
 
 	// Omitted Earlier managers who can't write a note.
 	Omitted []struct {
@@ -6582,18 +6726,36 @@ type ReviewMember struct {
 		Name   string                    `json:"name"`
 		Reason ReviewMemberOmittedReason `json:"reason"`
 	} `json:"omitted"`
+
+	// Opened Both sides can read.
+	Opened      bool     `json:"opened"`
 	OtherRounds []string `json:"otherRounds"`
 
 	// Seen Changes with everything above. A decision sends it back.
-	Seen       string `json:"seen"`
-	SelfReview bool   `json:"selfReview"`
+	Seen string `json:"seen"`
+
+	// SelfDue The later of the round's day and this person's own.
+	SelfDue    openapi_types.Date `json:"selfDue"`
+	SelfReview bool               `json:"selfReview"`
 
 	// Stopped They left, so nobody writes about them.
 	Stopped bool `json:"stopped"`
+
+	// Unfinished What is still missing, also if nobody can write it now. Empty unless the round runs.
+	Unfinished []ReviewMemberUnfinished `json:"unfinished"`
 }
+
+// ReviewMemberLate defines model for ReviewMember.Late.
+type ReviewMemberLate string
 
 // ReviewMemberOmittedReason defines model for ReviewMember.Omitted.Reason.
 type ReviewMemberOmittedReason string
+
+// ReviewMemberUnfinished defines model for ReviewMember.Unfinished.
+type ReviewMemberUnfinished string
+
+// ReviewMissing defines model for ReviewMissing.
+type ReviewMissing string
 
 // ReviewOption defines model for ReviewOption.
 type ReviewOption struct {
@@ -6609,12 +6771,118 @@ type ReviewOptions struct {
 	Locations   []ReviewOption `json:"locations"`
 }
 
+// ReviewPaper defines model for ReviewPaper.
+type ReviewPaper struct {
+	About struct {
+		Id       string `json:"id"`
+		JobTitle string `json:"jobTitle"`
+		Name     string `json:"name"`
+	} `json:"about"`
+	Answers  []ReviewAnswer     `json:"answers"`
+	CanWrite bool               `json:"canWrite"`
+	Due      openapi_types.Date `json:"due"`
+
+	// EarlierText Beside a note: what the person had written as the manager's review before somebody else got it.
+	EarlierText *struct {
+		Answers   []ReviewAnswer   `json:"answers"`
+		Levels    []ReviewLevel    `json:"levels"`
+		Questions []ReviewQuestion `json:"questions"`
+		Rating    *int             `json:"rating"`
+	} `json:"earlierText"`
+	Goals  []GoalLine    `json:"goals"`
+	Kind   ReviewKind    `json:"kind"`
+	Levels []ReviewLevel `json:"levels"`
+	Note   string        `json:"note"`
+
+	// Notes Final notes of earlier managers, for who writes the manager's review.
+	Notes []struct {
+		Name string `json:"name"`
+		Text string `json:"text"`
+	} `json:"notes"`
+
+	// Opened Both sides can read what is final, and nothing can change anymore.
+	Opened bool `json:"opened"`
+
+	// OtherFinal Whether the other side is final. Nothing if there is none.
+	OtherFinal *bool            `json:"otherFinal"`
+	Overall    bool             `json:"overall"`
+	Questions  []ReviewQuestion `json:"questions"`
+
+	// Rating The overall rating.
+	Rating *int            `json:"rating"`
+	Round  ReviewRoundName `json:"round"`
+	State  ReviewProgress  `json:"state"`
+
+	// Version 0 before the first word.
+	Version int `json:"version"`
+
+	// Writer The signed-in person.
+	Writer string `json:"writer"`
+}
+
+// ReviewPaperChange defines model for ReviewPaperChange.
+type ReviewPaperChange struct {
+	Answers *[]struct {
+		// Level Nothing takes it away.
+		Level    *int    `json:"level"`
+		Question string  `json:"question"`
+		Text     *string `json:"text,omitempty"`
+	} `json:"answers,omitempty"`
+	Note   *string `json:"note,omitempty"`
+	Rating *int    `json:"rating"`
+
+	// Save A new id for each save. Sending the same save again is safe.
+	Save    string `json:"save"`
+	Version int    `json:"version"`
+
+	// Writer Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done.
+	Writer *string `json:"writer,omitempty"`
+}
+
+// ReviewPaperFinal defines model for ReviewPaperFinal.
+type ReviewPaperFinal struct {
+	// Opened Both sides can read now.
+	Opened  bool           `json:"opened"`
+	State   ReviewProgress `json:"state"`
+	Version int            `json:"version"`
+}
+
+// ReviewPaperFinalize defines model for ReviewPaperFinalize.
+type ReviewPaperFinalize struct {
+	// Opens Whether the person was told that it opens at once. With false, nothing is done if it would.
+	Opens   *bool `json:"opens,omitempty"`
+	Version int   `json:"version"`
+
+	// Writer Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done.
+	Writer *string `json:"writer,omitempty"`
+}
+
+// ReviewPaperSaved defines model for ReviewPaperSaved.
+type ReviewPaperSaved struct {
+	State   ReviewProgress `json:"state"`
+	Version int            `json:"version"`
+}
+
+// ReviewPaperVersion defines model for ReviewPaperVersion.
+type ReviewPaperVersion struct {
+	Version int `json:"version"`
+
+	// Writer Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done.
+	Writer *string `json:"writer,omitempty"`
+}
+
 // ReviewPeoplePage defines model for ReviewPeoplePage.
 type ReviewPeoplePage struct {
-	Count     int            `json:"count"`
-	Decisions int            `json:"decisions"`
-	HasMore   bool           `json:"hasMore"`
-	People    []ReviewMember `json:"people"`
+	Count     int  `json:"count"`
+	Decisions int  `json:"decisions"`
+	HasMore   bool `json:"hasMore"`
+
+	// Late Those of them for whom it is late.
+	Late   int            `json:"late"`
+	People []ReviewMember `json:"people"`
+
+	// Unfinished People about whom something is missing.
+	Unfinished int `json:"unfinished"`
 }
 
 // ReviewPerson defines model for ReviewPerson.
@@ -6637,9 +6905,12 @@ type ReviewProgress string
 type ReviewQuestion struct {
 	Asks        ReviewQuestionAsks `json:"asks"`
 	Explanation *string            `json:"explanation,omitempty"`
-	Kind        ReviewQuestionKind `json:"kind"`
-	Required    *bool              `json:"required,omitempty"`
-	Text        string             `json:"text"`
+
+	// Id Not in what is sent.
+	Id       *string            `json:"id,omitempty"`
+	Kind     ReviewQuestionKind `json:"kind"`
+	Required *bool              `json:"required,omitempty"`
+	Text     string             `json:"text"`
 }
 
 // ReviewQuestionAsks defines model for ReviewQuestion.Asks.
@@ -6692,7 +6963,10 @@ type ReviewRoundDetails struct {
 	Levels     []ReviewLevel       `json:"levels"`
 	ManagerDue openapi_types.Date  `json:"managerDue"`
 	Name       string              `json:"name"`
-	Overall    bool                `json:"overall"`
+
+	// Opens About how many people something final opens when the round ends.
+	Opens   int  `json:"opens"`
+	Overall bool `json:"overall"`
 
 	// Places Ids of options. Several departments are either of them, a department and a location are both. Empty is everyone.
 	Places    ReviewPlaces       `json:"places"`
@@ -6700,7 +6974,10 @@ type ReviewRoundDetails struct {
 	SelfDue   openapi_types.Date `json:"selfDue"`
 	Starts    openapi_types.Date `json:"starts"`
 	State     ReviewState        `json:"state"`
-	Version   int                `json:"version"`
+
+	// Unfinished How many people are still to get a self-review or a manager's review.
+	Unfinished int `json:"unfinished"`
+	Version    int `json:"version"`
 }
 
 // ReviewRoundId defines model for ReviewRoundId.
@@ -6741,6 +7018,16 @@ type ReviewRoundPage struct {
 	Rounds  []ReviewRoundLine `json:"rounds"`
 }
 
+// ReviewSide defines model for ReviewSide.
+type ReviewSide struct {
+	Answers []ReviewAnswer `json:"answers"`
+	FinalAt time.Time      `json:"finalAt"`
+	Rating  *int           `json:"rating"`
+
+	// Writer Empty if they were deleted.
+	Writer string `json:"writer"`
+}
+
 // ReviewState defines model for ReviewState.
 type ReviewState string
 
@@ -6751,13 +7038,19 @@ type ReviewToWrite struct {
 		JobTitle string `json:"jobTitle"`
 		Name     string `json:"name"`
 	} `json:"about"`
-	Due       openapi_types.Date `json:"due"`
-	Kind      ReviewKind         `json:"kind"`
-	Levels    []ReviewLevel      `json:"levels"`
-	Overall   bool               `json:"overall"`
-	Questions []ReviewQuestion   `json:"questions"`
-	Round     ReviewRoundName    `json:"round"`
-	State     ReviewProgress     `json:"state"`
+	Due    openapi_types.Date `json:"due"`
+	Kind   ReviewKind         `json:"kind"`
+	Levels []ReviewLevel      `json:"levels"`
+
+	// Opened Both sides can read.
+	Opened bool `json:"opened"`
+
+	// OtherFinal Whether the other side is final. Nothing if there is none.
+	OtherFinal *bool            `json:"otherFinal"`
+	Overall    bool             `json:"overall"`
+	Questions  []ReviewQuestion `json:"questions"`
+	Round      ReviewRoundName  `json:"round"`
+	State      ReviewProgress   `json:"state"`
 }
 
 // ReviewVersion defines model for ReviewVersion.
@@ -7602,6 +7895,11 @@ type UploadOwnEmployeeFileMultipartBody struct {
 type ListGoalsOfParams struct {
 	State *GoalState `form:"state,omitempty" json:"state,omitempty"`
 	Page  *int       `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListOpenReviewsParams defines parameters for ListOpenReviews.
+type ListOpenReviewsParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // GetTimeOffParams defines parameters for GetTimeOff.
@@ -8797,6 +9095,15 @@ type StartReviewRoundJSONRequestBody = ReviewVersion
 
 // WithdrawReviewRoundJSONRequestBody defines body for WithdrawReviewRound for application/json ContentType.
 type WithdrawReviewRoundJSONRequestBody = ReviewVersion
+
+// SaveReviewPaperJSONRequestBody defines body for SaveReviewPaper for application/json ContentType.
+type SaveReviewPaperJSONRequestBody = ReviewPaperChange
+
+// FinalizeReviewPaperJSONRequestBody defines body for FinalizeReviewPaper for application/json ContentType.
+type FinalizeReviewPaperJSONRequestBody = ReviewPaperFinalize
+
+// TakeBackReviewPaperJSONRequestBody defines body for TakeBackReviewPaper for application/json ContentType.
+type TakeBackReviewPaperJSONRequestBody = ReviewPaperVersion
 
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleChange

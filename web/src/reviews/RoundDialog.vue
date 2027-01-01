@@ -52,7 +52,12 @@ const next = computed<Step>(() => (round.value?.state === 'draft' ? 'start' : ro
 const others = computed<Step[]>(() => (round.value?.state === 'draft' ? ['delete'] : round.value?.state === 'running' ? ['withdraw'] : []))
 const step = ref<Step>('start')
 const stepping = ref(false)
-function take(one: Step) {
+async function take(one: Step) {
+  // What ending it opens may have changed since.
+  if (one === 'end') {
+    await load()
+    if (round.value?.state !== 'running') return
+  }
   step.value = one
   stepping.value = true
 }

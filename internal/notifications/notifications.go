@@ -1,5 +1,5 @@
 // Package notifications delivers in-app notifications and privacy-safe emails for
-// approvals, decisions, reminders, and deadlines.
+// approvals, decisions, reminders, deadlines, and reviews.
 package notifications
 
 import (
@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,6 +35,10 @@ const (
 	KindRequestApproved  = "requestApproved"
 	KindRequestRefused   = "requestRefused"
 	KindDeadline         = "deadline"
+	KindReviewToWrite    = "reviewToWrite"
+	KindReviewDue        = "reviewDue"
+	KindReviewOpen       = "reviewOpen"
+	KindReviewsLate      = "reviewsLate"
 )
 
 const (
@@ -46,7 +51,11 @@ const (
 	firstWaitDays = 3 // business days
 	weeklyDays    = 7 // calendar days
 	pageSize      = 50
+	beforeEvery   = 5 * time.Minute
 )
+
+// aboutReviews are the kinds of which Service.Still knows whether they are still true.
+var aboutReviews = []string{KindReviewToWrite, KindReviewDue, KindReviewOpen, KindReviewsLate}
 
 var retryBackoffs = []time.Duration{
 	1 * time.Minute,
@@ -104,6 +113,60 @@ type Service struct {
 	Site    string
 	// Now returns the current time. Tests inject a deterministic clock.
 	Now func() time.Time
+	// Before makes messages that depend on the day. It is asked every few minutes.
+	Before func(context.Context) error
+	// Still says whether a message about reviews is still true. It is asked before the message
+	// is shown and before each try of its email.
+	Still func(context.Context, Message) (bool, error)
+
+	mu    sync.Mutex
+	asked time.Time
+}
+
+// Message is one about reviews, for one account. What it is about is only for its link and for
+// Still, and never in its words.
+type Message struct {
+	Kind, User   string
+	Round, About int64
+	// Due is the date that it is about, and Days how many days before it.
+	Due  string
+	Days int
+	Link string
+}
+
+// Add writes messages into the outbox, to be sent from a time on. The zero time is now.
+func Add(ctx context.Context, tx pgx.Tx, all []Message, from time.Time) error {
+	if len(all) == 0 {
+		return nil
+	}
+	var at *time.Time
+	if !from.IsZero() {
+		at = &from
+	}
+	batch := &pgx.Batch{}
+	for _, m := range all {
+		batch.Queue(`INSERT INTO notification_deliveries (kind, entity_kind, entity_id, about_id, user_id, due_at, reminder_num, link, scheduled_for, message_token)
+			VALUES ($1, 'reviewRound', $2, nullif($3::bigint, 0), $4::text::uuid, nullif($5, '')::date, $6, $7, coalesce($8, now()), $9)`, m.Kind, m.Round, m.About, m.User, m.Due, m.Days, m.Link, at, randomHex(16))
+	}
+	return tx.SendBatch(ctx, batch).Close()
+}
+
+// before asks for new messages, unless it did so just now.
+func (s *Service) before(ctx context.Context) {
+	if s.Before == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if now := s.now(); now.Sub(s.asked) < beforeEvery {
+		return
+	} else {
+		s.asked = now
+	}
+	// The other messages don't depend on it.
+	if err := s.Before(ctx); err != nil && ctx.Err() == nil {
+		slog.Error("messages about reviews weren't made", "error", err)
+	}
 }
 
 func (s *Service) now() time.Time {
@@ -342,7 +405,7 @@ func OnDecisionStep(ctx context.Context, tx pgx.Tx, approvalID int64, entityKind
 }
 
 // ScheduleDeadline schedules deadline reminders (7d before, 2d before, and on dueDate at 09:00
-// in zone) for future items such as R2 review cycles and O1 checklists.
+// in zone) for future items such as O1 checklists. Reviews have their own, because their writers change.
 func ScheduleDeadline(ctx context.Context, tx pgx.Tx, userID, entityKind string, entityID int64, dueDate, link string, zone *time.Location, now time.Time) error {
 	if zone == nil {
 		zone = time.UTC
@@ -467,6 +530,7 @@ type delivery struct {
 	approvalStep   int
 	link           string
 	dueAt          *string
+	aboutID        int64
 	messageToken   string
 	scheduledFor   time.Time
 	firstAttemptAt time.Time
@@ -487,6 +551,7 @@ type plannedReminder struct {
 // ProcessOnce claims and processes due deliveries one at a time until none remain due.
 // Returns how many deliveries were claimed and handled.
 func (s *Service) ProcessOnce(ctx context.Context) (int, error) {
+	s.before(ctx)
 	handled := 0
 	for ctx.Err() == nil {
 		now := s.now()
@@ -516,7 +581,7 @@ func (s *Service) claimOne(ctx context.Context, now time.Time) (*delivery, error
 		err := tx.QueryRow(ctx,
 			`SELECT id, kind, entity_kind, entity_id, approval_id,
 			        coalesce(replace(user_id::text, '-', ''), ''),
-			        reminder_num, approval_step, link, due_at::text, message_token,
+			        reminder_num, approval_step, link, due_at::text, coalesce(about_id, 0), message_token,
 			        scheduled_for, first_attempt_at, attempts
 			 FROM notification_deliveries
 			 WHERE status = 'pending'
@@ -526,7 +591,7 @@ func (s *Service) claimOne(ctx context.Context, now time.Time) (*delivery, error
 			 FOR UPDATE SKIP LOCKED
 			 LIMIT 1`, now).Scan(
 			&d.id, &d.kind, &d.entityKind, &d.entityID, &d.approvalID,
-			&d.userID, &d.reminderNum, &d.approvalStep, &d.link, &d.dueAt, &d.messageToken,
+			&d.userID, &d.reminderNum, &d.approvalStep, &d.link, &d.dueAt, &d.aboutID, &d.messageToken,
 			&d.scheduledFor, &firstAttempt, &d.attempts)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -576,10 +641,29 @@ func (s *Service) renewClaim(ctx context.Context, id int64, token string, now ti
 func (s *Service) handleDelivery(ctx context.Context, d delivery, now time.Time) error {
 	today := now.In(s.zone()).Format(time.DateOnly)
 
+	// Whoever knows the reviews says whether the message is still true, however late it is.
+	about := slices.Contains(aboutReviews, d.kind)
+	if about {
+		m := Message{Kind: d.kind, User: d.userID, Round: d.entityID, About: d.aboutID, Days: d.reminderNum, Link: d.link}
+		if d.dueAt != nil {
+			m.Due = *d.dueAt
+		}
+		still := false
+		if s.Still != nil {
+			var err error
+			if still, err = s.Still(ctx, m); err != nil {
+				return err
+			}
+		}
+		if !still {
+			return s.finishDelivery(ctx, d, "superseded", "", nil, nil)
+		}
+	}
+
 	// Backup-restore guard: skip first-attempt non-reminder emails more than 1 day late.
 	// If a stale approvalWaiting belongs to an approval that is STILL open, schedule its
 	// next reminder (relative to now) in the same transaction so it is never abandoned.
-	if d.kind != KindApprovalReminder && d.attempts == 0 && now.Sub(d.scheduledFor) > staleCutoff {
+	if !about && d.kind != KindApprovalReminder && d.attempts == 0 && now.Sub(d.scheduledFor) > staleCutoff {
 		var next *plannedReminder
 		if d.kind == KindApprovalWaiting && d.approvalID != nil {
 			reqs, err := approvals.Load(ctx, s.DB, []int64{*d.approvalID})
@@ -631,14 +715,19 @@ func (s *Service) handleDelivery(ctx context.Context, d delivery, now time.Time)
 		}
 		recipients = people.Deciders(activeApproval)
 		for _, uid := range recipients {
-			_ = insertInApp(ctx, s.DB, d.id, uid, d.kind, d.entityKind, d.entityID, d.approvalID, d.link, d.dueAt)
+			// Without it, the delivery is tried again when its claim is over.
+			if err := insertInApp(ctx, s.DB, d.id, uid, d.kind, d.entityKind, d.entityID, d.approvalID, d.link, d.dueAt); err != nil {
+				return err
+			}
 		}
 	} else {
 		if d.userID != "" {
 			recipients = []string{d.userID}
 		}
-		if d.kind == KindDeadline && d.userID != "" {
-			_ = insertInApp(ctx, s.DB, d.id, d.userID, d.kind, d.entityKind, d.entityID, nil, d.link, d.dueAt)
+		if (d.kind == KindDeadline || about) && d.userID != "" {
+			if err := insertInApp(ctx, s.DB, d.id, d.userID, d.kind, d.entityKind, d.entityID, nil, d.link, d.dueAt); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -875,6 +964,14 @@ func phraseKey(kind string) string {
 		return "email.requestRefused"
 	case KindDeadline:
 		return "email.deadline"
+	case KindReviewToWrite:
+		return "email.reviewToWrite"
+	case KindReviewDue:
+		return "email.reviewDue"
+	case KindReviewOpen:
+		return "email.reviewOpen"
+	case KindReviewsLate:
+		return "email.reviewsLate"
 	default:
 		return "email.approvalWaiting"
 	}

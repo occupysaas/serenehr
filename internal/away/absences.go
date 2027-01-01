@@ -11,6 +11,9 @@ type Day struct {
 	Part    float64 // of the working day, all requests together; 1 is all of it
 }
 
+// wholeDay is a little less than 1: hours that were divided don't always add up to a whole day.
+const wholeDay = 1 - 1e-6
+
 // Absence is time without a day of work in it.
 type Absence struct {
 	Request    int64 // the lowest id in it
@@ -29,8 +32,7 @@ func absences(days []Day, works func(string) bool) []Absence {
 		}
 		last := &all[len(all)-1]
 		last.Request, last.End = min(last.Request, day.Request), day.Date
-		// Hours that were divided don't always add up to a whole day.
-		if day.Part < 1-1e-6 {
+		if day.Part < wholeDay {
 			last.Parts = append(last.Parts, day.Date)
 		}
 	}

@@ -10059,7 +10059,8 @@
               "type": "string",
               "enum": [
                 "all",
-                "decisions"
+                "decisions",
+                "unfinished"
               ]
             }
           }
@@ -10565,6 +10566,472 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/reviews/{round}/{employee}/{kind}": {
+      "get": {
+        "operationId": "get-review-paper",
+        "summary": "What the person writes about somebody: a self-review, a manager's review or a note. Nobody else gets it.",
+        "parameters": [
+          {
+            "name": "round",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPaper"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "save-review-paper",
+        "summary": "Saves what was typed since the last save. The first word begins the text.",
+        "parameters": [
+          {
+            "name": "round",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewPaperChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPaperSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not saved. fields.reason is changed, final, opened or ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reviews/{round}/{employee}/{kind}/final": {
+      "post": {
+        "operationId": "finalize-review-paper",
+        "summary": "Says that the person is done with what they write. Both sides can read as soon as both are final.",
+        "parameters": [
+          {
+            "name": "round",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewPaperFinalize"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPaperFinal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not done. fields.reason is changed, final, opened, ended, or missing with the names of what has to be answered: question.ID, rating, note or answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reviews/{round}/{employee}/{kind}/take-back": {
+      "post": {
+        "operationId": "take-back-review-paper",
+        "summary": "Lets the person go on with what was final, until both sides can read.",
+        "parameters": [
+          {
+            "name": "round",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewPaperVersion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPaperSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not done. fields.reason is changed, opened or ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/reviews/{round}/{employee}": {
+      "get": {
+        "operationId": "get-open-review",
+        "summary": "What both sides wrote about somebody, once it is open. For the person, who wrote the manager's review, and roles with access to reviews.",
+        "parameters": [
+          {
+            "name": "round",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenReview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/employees/{id}/reviews": {
+      "get": {
+        "operationId": "list-open-reviews",
+        "summary": "Open reviews of somebody else, newest first, 50 a page, for roles with access to them.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenReviewPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10893,7 +11360,8 @@
           "account",
           "canSeeTimeOff",
           "canSeeGoals",
-          "canSeeFiles"
+          "canSeeFiles",
+          "canSeeReviews"
         ],
         "properties": {
           "id": {
@@ -10932,6 +11400,10 @@
           },
           "canSeeFiles": {
             "type": "boolean"
+          },
+          "canSeeReviews": {
+            "type": "boolean",
+            "description": "Whether a role lets the viewer read this person's open reviews."
           }
         }
       },
@@ -15118,7 +15590,11 @@
               "approvalReminder",
               "requestApproved",
               "requestRefused",
-              "deadline"
+              "deadline",
+              "reviewToWrite",
+              "reviewDue",
+              "reviewOpen",
+              "reviewsLate"
             ]
           },
           "entityKind": {
@@ -17456,6 +17932,10 @@
           "kind"
         ],
         "properties": {
+          "id": {
+            "type": "string",
+            "description": "Not in what is sent."
+          },
           "text": {
             "type": "string"
           },
@@ -17685,7 +18165,9 @@
               "overall",
               "levels",
               "questions",
-              "version"
+              "version",
+              "unfinished",
+              "opens"
             ],
             "properties": {
               "places": {
@@ -17715,6 +18197,14 @@
               },
               "version": {
                 "type": "integer"
+              },
+              "unfinished": {
+                "type": "integer",
+                "description": "How many people are still to get a self-review or a manager's review."
+              },
+              "opens": {
+                "type": "integer",
+                "description": "About how many people something final opens when the round ends."
               }
             }
           }
@@ -17900,7 +18390,13 @@
           "otherRounds",
           "seen",
           "managerCanWrite",
-          "goneBegun"
+          "goneBegun",
+          "unfinished",
+          "late",
+          "opened",
+          "selfDue",
+          "managerDue",
+          "awayUntil"
         ],
         "properties": {
           "id": {
@@ -18006,6 +18502,73 @@
           "goneBegun": {
             "type": "boolean",
             "description": "Whether `gone` had begun to write."
+          },
+          "unfinished": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "self",
+                "manager"
+              ]
+            },
+            "description": "What is still missing, also if nobody can write it now. Empty unless the round runs."
+          },
+          "late": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "self",
+                "manager"
+              ]
+            },
+            "description": "What of it was due before today."
+          },
+          "opened": {
+            "type": "boolean",
+            "description": "Both sides can read."
+          },
+          "selfDue": {
+            "type": "string",
+            "format": "date",
+            "description": "The later of the round's day and this person's own."
+          },
+          "managerDue": {
+            "type": "string",
+            "format": "date"
+          },
+          "awayUntil": {
+            "type": "object",
+            "required": [
+              "self",
+              "manager"
+            ],
+            "properties": {
+              "self": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "manager": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "description": "The last day of an absence of the writer on the day on which it is due, or today if that is later. Never why."
           }
         }
       },
@@ -18015,7 +18578,9 @@
           "people",
           "count",
           "decisions",
-          "hasMore"
+          "hasMore",
+          "unfinished",
+          "late"
         ],
         "properties": {
           "people": {
@@ -18032,6 +18597,14 @@
           },
           "hasMore": {
             "type": "boolean"
+          },
+          "unfinished": {
+            "type": "integer",
+            "description": "People about whom something is missing."
+          },
+          "late": {
+            "type": "integer",
+            "description": "Those of them for whom it is late."
           }
         }
       },
@@ -18085,7 +18658,8 @@
               "follow",
               "selfOnly",
               "managerOnly",
-              "both"
+              "both",
+              "moreTime"
             ]
           },
           "seen": {
@@ -18095,6 +18669,16 @@
           "writer": {
             "type": "string",
             "description": "For choose: who writes the manager's review."
+          },
+          "selfDue": {
+            "type": "string",
+            "format": "date",
+            "description": "For moreTime: later than the day that counts now, and not in the past."
+          },
+          "managerDue": {
+            "type": "string",
+            "format": "date",
+            "description": "For moreTime. It moves along if the self-review gets a later day."
           }
         }
       },
@@ -18148,7 +18732,9 @@
           "state",
           "questions",
           "levels",
-          "overall"
+          "overall",
+          "otherFinal",
+          "opened"
         ],
         "properties": {
           "round": {
@@ -18197,6 +18783,21 @@
           },
           "overall": {
             "type": "boolean"
+          },
+          "otherFinal": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the other side is final. Nothing if there is none."
+          },
+          "opened": {
+            "type": "boolean",
+            "description": "Both sides can read."
           }
         }
       },
@@ -18208,7 +18809,10 @@
           "managerDue",
           "managerReview",
           "writer",
-          "notes"
+          "notes",
+          "selfFinal",
+          "managerFinal",
+          "opened"
         ],
         "properties": {
           "round": {
@@ -18243,6 +18847,16 @@
               "type": "string"
             },
             "description": "Names of earlier managers who are asked for a note."
+          },
+          "selfFinal": {
+            "type": "boolean"
+          },
+          "managerFinal": {
+            "type": "boolean"
+          },
+          "opened": {
+            "type": "boolean",
+            "description": "Both sides can read."
           }
         }
       },
@@ -18250,7 +18864,8 @@
         "type": "object",
         "required": [
           "write",
-          "about"
+          "about",
+          "earlier"
         ],
         "properties": {
           "write": {
@@ -18264,6 +18879,558 @@
             "items": {
               "$ref": "#/components/schemas/ReviewAboutMe"
             }
+          },
+          "earlier": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EarlierReview"
+            }
+          }
+        }
+      },
+      "ReviewAnswer": {
+        "type": "object",
+        "required": [
+          "question",
+          "text",
+          "level"
+        ],
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "level": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From 0 for the lowest."
+          }
+        }
+      },
+      "ReviewPaper": {
+        "type": "object",
+        "required": [
+          "round",
+          "kind",
+          "about",
+          "due",
+          "state",
+          "canWrite",
+          "questions",
+          "levels",
+          "overall",
+          "version",
+          "answers",
+          "rating",
+          "note",
+          "earlierText",
+          "notes",
+          "goals",
+          "otherFinal",
+          "opened",
+          "writer"
+        ],
+        "properties": {
+          "round": {
+            "$ref": "#/components/schemas/ReviewRoundName"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReviewKind"
+          },
+          "about": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "jobTitle"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "jobTitle": {
+                "type": "string"
+              }
+            }
+          },
+          "due": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReviewProgress"
+          },
+          "canWrite": {
+            "type": "boolean"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewQuestion"
+            }
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewLevel"
+            }
+          },
+          "overall": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "description": "0 before the first word."
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewAnswer"
+            }
+          },
+          "rating": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The overall rating."
+          },
+          "note": {
+            "type": "string"
+          },
+          "earlierText": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "questions",
+                  "answers",
+                  "rating",
+                  "levels"
+                ],
+                "properties": {
+                  "questions": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ReviewQuestion"
+                    }
+                  },
+                  "answers": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ReviewAnswer"
+                    }
+                  },
+                  "rating": {
+                    "oneOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "levels": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ReviewLevel"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Beside a note: what the person had written as the manager's review before somebody else got it."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "text"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Final notes of earlier managers, for who writes the manager's review."
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalLine"
+            }
+          },
+          "otherFinal": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the other side is final. Nothing if there is none."
+          },
+          "opened": {
+            "type": "boolean",
+            "description": "Both sides can read what is final, and nothing can change anymore."
+          },
+          "writer": {
+            "type": "string",
+            "description": "The signed-in person."
+          }
+        }
+      },
+      "ReviewPaperChange": {
+        "type": "object",
+        "required": [
+          "version",
+          "save"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "save": {
+            "type": "string",
+            "description": "A new id for each save. Sending the same save again is safe."
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "question"
+              ],
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "level": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Nothing takes it away."
+                }
+              }
+            }
+          },
+          "rating": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "writer": {
+            "type": "string",
+            "description": "Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done."
+          }
+        }
+      },
+      "ReviewPaperSaved": {
+        "type": "object",
+        "required": [
+          "state",
+          "version"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ReviewProgress"
+          },
+          "version": {
+            "type": "integer"
+          }
+        }
+      },
+      "ReviewPaperVersion": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "writer": {
+            "type": "string",
+            "description": "Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done."
+          }
+        }
+      },
+      "ReviewPaperFinal": {
+        "type": "object",
+        "required": [
+          "state",
+          "version",
+          "opened"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ReviewProgress"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "opened": {
+            "type": "boolean",
+            "description": "Both sides can read now."
+          }
+        }
+      },
+      "ReviewSide": {
+        "type": "object",
+        "required": [
+          "writer",
+          "finalAt",
+          "answers",
+          "rating"
+        ],
+        "properties": {
+          "writer": {
+            "type": "string",
+            "description": "Empty if they were deleted."
+          },
+          "finalAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewAnswer"
+            }
+          },
+          "rating": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ReviewMissing": {
+        "type": "string",
+        "enum": [
+          "notAsked",
+          "notFinished"
+        ]
+      },
+      "OpenReview": {
+        "type": "object",
+        "required": [
+          "round",
+          "about",
+          "questions",
+          "levels",
+          "overall",
+          "self",
+          "selfMissing",
+          "manager",
+          "managerMissing",
+          "notes"
+        ],
+        "properties": {
+          "round": {
+            "$ref": "#/components/schemas/ReviewRoundName"
+          },
+          "about": {
+            "$ref": "#/components/schemas/ReviewPerson"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewQuestion"
+            }
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewLevel"
+            }
+          },
+          "overall": {
+            "type": "boolean"
+          },
+          "self": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewSide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selfMissing": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewMissing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "manager": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewSide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "managerMissing": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewMissing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "text"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Empty for the person, who isn't shown notes."
+          }
+        }
+      },
+      "OpenReviewPage": {
+        "type": "object",
+        "required": [
+          "reviews",
+          "hasMore"
+        ],
+        "properties": {
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "round",
+                "openedAt"
+              ],
+              "properties": {
+                "round": {
+                  "$ref": "#/components/schemas/ReviewRoundName"
+                },
+                "openedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EarlierReview": {
+        "type": "object",
+        "required": [
+          "round",
+          "kind",
+          "about",
+          "state",
+          "readable"
+        ],
+        "properties": {
+          "round": {
+            "$ref": "#/components/schemas/ReviewRoundName"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReviewKind"
+          },
+          "about": {
+            "$ref": "#/components/schemas/ReviewPerson"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReviewProgress"
+          },
+          "readable": {
+            "type": "boolean",
+            "description": "Both sides are open. Otherwise it is only the person's own text."
+          }
+        }
+      },
+      "ReviewPaperFinalize": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "writer": {
+            "type": "string",
+            "description": "Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done."
+          },
+          "opens": {
+            "type": "boolean",
+            "description": "Whether the person was told that it opens at once. With false, nothing is done if it would."
           }
         }
       }

@@ -12,8 +12,15 @@ Issue: [#25](https://github.com/occupysaas/serenehr/issues/25)
 
 If this seems to need more, raise it on the issue rather than widening the item.
 
-- Share the finished review, let the person comment and confirm they have read it.
+- Let the person comment on the finished review and confirm they have read it.
 - A signed review can't change. A correction is a new version.
+
+## What R3 left for this item
+
+- There is no step of sharing anymore: both texts open at once when both are final (decision 145), and can't
+  change from then on. `review_people.opened_at` says when, and `opened_to` who reads it besides the person.
+- `mayRead` in `internal/reviews/read.go` is the only place that decides who reads what. Comments need it too.
+- The two talk about it in a meeting. A comment is for what should be kept in writing.
 
 ## Out of scope
 
@@ -27,6 +34,7 @@ If this seems to need more, raise it on the issue rather than widening the item.
 ## Decisions needed
 
 - What happens when someone won't confirm.
+- Who may correct an open review, and whether the person sees what it said before.
 
 ## How to start
 

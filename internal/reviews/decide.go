@@ -16,10 +16,13 @@ type decision struct {
 	// Seen is the person's as it was read. It is empty for somebody who wasn't in the list.
 	Seen   string `json:"seen"`
 	Writer string `json:"writer"`
+	// SelfDue and ManagerDue are for more time.
+	SelfDue    *string `json:"selfDue"`
+	ManagerDue *string `json:"managerDue"`
 }
 
-// ownWriter are the decisions about who writes, which nobody makes about themselves.
-var ownWriter = []string{"choose", "follow", "keep", "give", "selfOnly", "managerOnly", "both"}
+// ownWriter are the decisions about who writes and until when, which nobody makes about themselves.
+var ownWriter = []string{"choose", "follow", "keep", "give", "selfOnly", "managerOnly", "both", "moreTime"}
 
 var (
 	errDone    = conflict("done", "It is written already, so this can't change anymore.")
@@ -68,6 +71,9 @@ func (s *Service) decide(w http.ResponseWriter, req *http.Request, v *access.Vie
 			if err := b.apply(ctx, tx, r, id, body, v.Today); err != nil {
 				return err
 			}
+			if _, err := openIfReady(ctx, tx, r, id, v.Today); err != nil {
+				return err
+			}
 			if b, err = boardFor(ctx, tx, r, v.Today, id); err != nil {
 				return err
 			}
@@ -111,7 +117,10 @@ func (b *board) alone(ctx context.Context, db querier, r *round, id int64, today
 	if err != nil {
 		return member{}, err
 	}
-	one := []member{b.member(id, names, today)}
+	one := []member{b.member(r, id, names, today)}
+	if err := b.absences(ctx, db, r, one, today); err != nil {
+		return member{}, err
+	}
 	err = otherRounds(ctx, db, r.id, one)
 	return one[0], err
 }
@@ -124,6 +133,9 @@ func (b *board) apply(ctx context.Context, tx pgx.Tx, r *round, id int64, body d
 		c = *known
 	}
 	impossible := wrongField("do", "This isn't possible for this person.")
+	if c.opened && !slices.Contains([]string{"add", "takeOut", "leaveOut"}, body.Do) {
+		return errOpened
+	}
 	yes, no := true, false
 	follow := func() { c.manager, c.chosen, c.writer, c.keptFor = true, false, 0, 0 }
 	_, _, left := b.facts.stay(id, today)
@@ -200,6 +212,10 @@ func (b *board) apply(ctx context.Context, tx pgx.Tx, r *round, id int64, body d
 			c.self, c.manager = false, true
 		case "both":
 			c.self, c.manager = true, true
+		case "moreTime":
+			if err := b.moreTime(r, id, &c, body, today); err != nil {
+				return err
+			}
 		default:
 			return wrongField("do", "Nobody can do this.")
 		}
@@ -224,12 +240,47 @@ func (b *board) apply(ctx context.Context, tx pgx.Tx, r *round, id int64, body d
 	if err := b.move(ctx, tx, id, &c, was.Manager, body.Do); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO review_people (round_id, employee_id, single, taken, self, manager, chosen, writer_id, kept_for_id, added_on, asked_on, returned_for)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, nullif($8::bigint, 0), nullif($9::bigint, 0), nullif($10, '')::date, nullif($11, '')::date, nullif($12, '')::date)
+	_, err := tx.Exec(ctx, `INSERT INTO review_people (round_id, employee_id, single, taken, self, manager, chosen, writer_id, kept_for_id, added_on, asked_on, returned_for, self_due, manager_due)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, nullif($8::bigint, 0), nullif($9::bigint, 0), nullif($10, '')::date, nullif($11, '')::date, nullif($12, '')::date, nullif($13, '')::date, nullif($14, '')::date)
 		ON CONFLICT (round_id, employee_id) DO UPDATE SET single = excluded.single, taken = excluded.taken, self = excluded.self, manager = excluded.manager, chosen = excluded.chosen,
-			writer_id = excluded.writer_id, kept_for_id = excluded.kept_for_id, added_on = excluded.added_on, asked_on = excluded.asked_on, returned_for = excluded.returned_for`,
-		r.id, id, c.single, c.taken, c.self, c.manager, c.chosen, c.writer, c.keptFor, c.addedOn, c.askedOn, c.returnedFor)
+			writer_id = excluded.writer_id, kept_for_id = excluded.kept_for_id, added_on = excluded.added_on, asked_on = excluded.asked_on, returned_for = excluded.returned_for,
+			self_due = excluded.self_due, manager_due = excluded.manager_due`,
+		r.id, id, c.single, c.taken, c.self, c.manager, c.chosen, c.writer, c.keptFor, c.addedOn, c.askedOn, c.returnedFor, c.selfDue, c.managerDue)
 	return err
+}
+
+// moreTime gives somebody a later date for what is still missing about them.
+func (b *board) moreTime(r *round, id int64, c *choice, body decision, today string) error {
+	wrong, missing := map[string]string{}, b.unfinished(r, id)
+	days := map[Kind]string{}
+	for _, one := range []struct {
+		name string
+		kind Kind
+		day  *string
+	}{{"selfDue", Self, body.SelfDue}, {"managerDue", Manager, body.ManagerDue}} {
+		switch {
+		case one.day == nil:
+		case !slices.Contains(missing, one.kind):
+			wrong[one.name] = "Nobody has to write this now."
+		case !isDay(*one.day):
+			wrong[one.name] = "It must be a day such as 2026-12-31."
+		case *one.day <= r.due(c, one.kind) || *one.day < today:
+			wrong[one.name] = "It must be later than the day that counts now, and not in the past."
+		default:
+			days[one.kind] = *one.day
+		}
+	}
+	if len(wrong) == 0 && len(days) == 0 {
+		wrong["selfDue"] = "It is missing."
+	}
+	if len(wrong) > 0 {
+		return httpapi.Invalid(wrong)
+	}
+	c.selfDue, c.managerDue = max(c.selfDue, days[Self]), max(c.managerDue, days[Manager])
+	if c.selfDue > r.due(&choice{managerDue: c.managerDue}, Manager) {
+		c.managerDue = c.selfDue
+	}
+	return nil
 }
 
 // move sets a begun review aside that somebody else gets, and brings back what the one who gets

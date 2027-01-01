@@ -66,17 +66,37 @@ func (s *Service) Has(ctx context.Context, v *access.Viewer) (bool, error) {
 	has := false
 	err := s.atOnce(ctx, func(tx pgx.Tx) error {
 		write, rounds, standings, err := mine(ctx, tx, v)
+		if err != nil {
+			return err
+		}
 		has = len(write) > 0 || slices.ContainsFunc(rounds, func(r *round) bool { return standings[r.id].standings[v.Employee].In })
-		return err
+		if !has {
+			before, err := pastOf(ctx, tx, v, nil, nil)
+			has = len(before) > 0
+			return err
+		}
+		return nil
 	})
 	return has, err
 }
 
-func (d duty) due() string {
-	if d.Kind == Manager {
-		return d.round.managerDue
+// due is the day on which something has to be final: the later one of the round's and the
+// person's own. The manager's is never before the self-review's. Notes have the round's.
+func (r *round) due(c *choice, kind Kind) string {
+	if c == nil {
+		c = &choice{}
 	}
-	return d.round.selfDue
+	switch kind {
+	case Self:
+		return max(r.selfDue, c.selfDue)
+	case Manager:
+		day := max(r.managerDue, c.managerDue)
+		if c.self {
+			day = max(day, c.selfDue)
+		}
+		return day
+	}
+	return r.selfDue
 }
 
 // form is what the writer is asked. A note is one text without questions.
@@ -85,7 +105,8 @@ func (d duty) form() form {
 	if d.Kind == Note {
 		return f
 	}
-	for _, q := range d.round.Questions {
+	for i, q := range d.round.Questions {
+		q.ID = d.round.questionIDs[i]
 		if q.Asks == string(d.Kind) || q.Asks == "both" {
 			f.Questions = append(f.Questions, q)
 		}
@@ -116,6 +137,9 @@ func (s *Service) own(w http.ResponseWriter, req *http.Request, v *access.Viewer
 		About subject   `json:"about"`
 		Due   string    `json:"due"`
 		State string    `json:"state"`
+		// OtherFinal is nil if there is no other side.
+		OtherFinal *bool `json:"otherFinal"`
+		Opened     bool  `json:"opened"`
 		form
 	}
 	type aboutMe struct {
@@ -126,11 +150,16 @@ func (s *Service) own(w http.ResponseWriter, req *http.Request, v *access.Viewer
 		// Writer is nil while somebody has to decide.
 		Writer *person  `json:"writer"`
 		Notes  []string `json:"notes"`
+		// SelfFinal and ManagerFinal are all that is told before both are open.
+		SelfFinal    bool `json:"selfFinal"`
+		ManagerFinal bool `json:"managerFinal"`
+		Opened       bool `json:"opened"`
 	}
 	answer := struct {
-		Write []toWrite `json:"write"`
-		About []aboutMe `json:"about"`
-	}{[]toWrite{}, []aboutMe{}}
+		Write   []toWrite     `json:"write"`
+		About   []aboutMe     `json:"about"`
+		Earlier []earlierLine `json:"earlier"`
+	}{[]toWrite{}, []aboutMe{}, []earlierLine{}}
 	ctx := req.Context()
 	var write []duty
 	var rounds []*round
@@ -149,11 +178,37 @@ func (s *Service) own(w http.ResponseWriter, req *http.Request, v *access.Viewer
 				ids = append(ids, d.Writer)
 			}
 		}
-		names, err = named(ctx, tx, v.Today, ids)
-		return err
+		in := map[int64]bool{}
+		for _, r := range rounds {
+			in[r.id] = standings[r.id].standings[v.Employee].In
+		}
+		before, err := pastOf(ctx, tx, v, write, in)
+		if err != nil {
+			return err
+		}
+		wanted, old := []int64{}, map[int64]*round{}
+		for _, one := range before {
+			ids, wanted = append(ids, one.about), append(wanted, one.round)
+		}
+		them, err := load(ctx, tx, "WHERE r.id = ANY ($1)", wanted)
+		if err != nil {
+			return err
+		}
+		for _, r := range them {
+			old[r.id] = r
+		}
+		if names, err = named(ctx, tx, v.Today, ids); err != nil {
+			return err
+		}
+		for _, one := range before {
+			answer.Earlier = append(answer.Earlier, earlierLine{nameOf(old[one.round]), one.kind, names[one.about].person, one.state, one.readable})
+		}
+		sortEarlier(answer.Earlier)
+		return nil
 	}); err != nil {
 		return err
 	}
+	due := func(d duty) string { return d.round.due(standings[d.round.id].choices[d.about], d.Kind) }
 	slices.SortStableFunc(write, func(a, b duty) int {
 		later := func(d duty) int {
 			if d.Done {
@@ -161,10 +216,12 @@ func (s *Service) own(w http.ResponseWriter, req *http.Request, v *access.Viewer
 			}
 			return 0
 		}
-		return cmp.Or(cmp.Compare(later(a), later(b)), cmp.Compare(a.due(), b.due()), byName(names[a.about].person, names[b.about].person))
+		return cmp.Or(cmp.Compare(later(a), later(b)), cmp.Compare(due(a), due(b)), byName(names[a.about].person, names[b.about].person))
 	})
 	for _, d := range write {
-		answer.Write = append(answer.Write, toWrite{nameOf(d.round), d.Kind, subject{names[d.about].person, names[d.about].job}, d.due(), d.state(), d.form()})
+		b := standings[d.round.id]
+		answer.Write = append(answer.Write, toWrite{nameOf(d.round), d.Kind, subject{names[d.about].person, names[d.about].job}, due(d), d.state(),
+			(&desk{round: d.round, board: b, duty: d, has: true}).otherFinal(), b.standings[d.about].Opened, d.form()})
 	}
 	for _, r := range rounds {
 		b := standings[r.id]
@@ -173,7 +230,8 @@ func (s *Service) own(w http.ResponseWriter, req *http.Request, v *access.Viewer
 			continue
 		}
 		c := b.choices[v.Employee]
-		me := aboutMe{Round: nameOf(r), SelfDue: r.selfDue, ManagerDue: r.managerDue, ManagerReview: r.asks("manager") && (c == nil || c.manager), Notes: []string{}}
+		me := aboutMe{Round: nameOf(r), SelfDue: r.due(c, Self), ManagerDue: r.due(c, Manager), ManagerReview: r.asks("manager") && (c == nil || c.manager), Notes: []string{},
+			SelfFinal: b.final(v.Employee, Self), ManagerFinal: b.final(v.Employee, Manager), Opened: one.Opened}
 		for _, d := range one.Duties {
 			switch d.Kind {
 			case Manager:

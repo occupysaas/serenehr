@@ -12,10 +12,10 @@ import PageHeader from '../ui/PageHeader.vue'
 import TabList from '../ui/TabList.vue'
 import TabPanel from '../ui/TabPanel.vue'
 import { useTabs } from '../ui/tabs'
+import { aboutState, writePlace } from './reviews'
 import RoundList from './RoundList.vue'
-import WriteDialog from './WriteDialog.vue'
 
-// What the person has to write, who writes about them, and the rounds that they run.
+// What the person has to write, who writes about them, what is over, and the rounds that they run.
 const { t } = useI18n()
 const session = useSessionStore()
 const mine = ref<Schemas['MyReviews']>()
@@ -37,14 +37,9 @@ const tab = ref(useRoute().query.round ? 'rounds' : '')
 const { active, tabs } = useTabs(() => [
   ...(mine.value?.write.length ? [{ key: 'write', label: t('reviews.toWrite') }] : []),
   ...(mine.value?.about.length ? [{ key: 'about', label: t('reviews.aboutMe') }] : []),
+  ...(mine.value?.earlier.length ? [{ key: 'earlier', label: t('reviews.earlier') }] : []),
   ...(runs.value ? [{ key: 'rounds', label: t('reviews.rounds') }] : []),
 ], tab)
-const showing = ref(false)
-const chosen = ref<Schemas['ReviewToWrite']>()
-function show(one: Schemas['ReviewToWrite']) {
-  chosen.value = one
-  showing.value = true
-}
 </script>
 
 <template>
@@ -59,18 +54,22 @@ function show(one: Schemas['ReviewToWrite']) {
         <ul class="divide-y divide-hair border-y border-hair" :aria-label="t('reviews.toWrite')">
           <li v-for="one in mine.write" :key="`${one.round.id} ${one.kind} ${one.about.id}`" class="py-3 wrap-anywhere">
             <div class="flex flex-wrap items-center gap-x-3">
-              <button type="button" class="min-h-8 cursor-pointer text-start font-bold underline underline-offset-4 hover:text-accent" @click="show(one)"><bdi>{{ one.about.name }}</bdi></button>
+              <RouterLink :to="writePlace(one)" class="min-h-8 content-center font-bold underline underline-offset-4 hover:text-accent"><bdi>{{ one.about.name }}</bdi></RouterLink>
               <span class="rounded bg-tag px-2 py-0.5 text-sm font-bold">{{ t(`reviewKind.${one.kind}`) }}</span>
-              <span v-if="one.state !== 'open'" class="text-sm font-bold">{{ t(`reviewState.${one.state}`) }}</span>
+              <span v-if="one.state !== 'open'" class="text-sm font-bold">{{ t(one.state === 'done' && one.opened ? 'reviewAbout.open' : `reviewState.${one.state}`) }}</span>
             </div>
-            <p class="flex flex-wrap gap-x-3 text-muted"><bdi>{{ one.round.name }}</bdi><span>{{ t('reviews.due', { day: showDate(one.due) }) }}</span></p>
+            <p class="flex flex-wrap gap-x-3 text-muted"><bdi>{{ one.round.name }}</bdi><span>{{ t('reviews.due', { day: showDate(one.due) }) }}</span><span v-if="one.state === 'done' && !one.opened && one.otherFinal === false">{{ t(`reviewFinal.${one.kind}Waits`) }}</span></p>
           </li>
         </ul>
       </TabPanel>
       <TabPanel v-if="mine.about.length" tab="about">
         <ul class="divide-y divide-hair border-y border-hair" :aria-label="t('reviews.aboutMe')">
           <li v-for="one in mine.about" :key="one.round.id" class="py-3 wrap-anywhere">
-            <p class="font-bold"><bdi>{{ one.round.name }}</bdi></p>
+            <div class="flex flex-wrap items-center gap-x-3">
+              <RouterLink v-if="one.opened" :to="`/reviews/${one.round.id}/${session.access?.employeeId}`" class="min-h-8 content-center font-bold underline underline-offset-4 hover:text-accent"><bdi>{{ one.round.name }}</bdi></RouterLink>
+              <bdi v-else class="font-bold">{{ one.round.name }}</bdi>
+              <span v-if="aboutState(one)" class="text-sm font-bold">{{ t(aboutState(one)) }}</span>
+            </div>
             <p class="text-muted">{{ t('reviews.period', { from: showDate(one.round.starts), to: showDate(one.round.ends) }) }}</p>
             <p>{{ one.writer ? t('reviews.writesAboutYou', { name: one.writer.name }) : one.managerReview ? t('reviews.writerOpen') : t('reviews.noManagerReview') }}</p>
             <p v-if="one.notes.length">{{ t('reviews.notesAboutYou', { names: one.notes.join(', ') }) }}</p>
@@ -78,8 +77,20 @@ function show(one: Schemas['ReviewToWrite']) {
           </li>
         </ul>
       </TabPanel>
+      <TabPanel v-if="mine.earlier.length" tab="earlier">
+        <ul class="divide-y divide-hair border-y border-hair" :aria-label="t('reviews.earlier')">
+          <li v-for="one in mine.earlier" :key="`${one.round.id} ${one.kind} ${one.about.id}`" class="py-3 wrap-anywhere">
+            <div class="flex flex-wrap items-center gap-x-3">
+              <RouterLink :to="`/reviews/${one.round.id}/${one.about.id}${one.readable ? '' : `/${one.kind}`}`" class="min-h-8 content-center font-bold underline underline-offset-4 hover:text-accent"><bdi>{{ one.kind === 'self' ? one.round.name : one.about.name }}</bdi></RouterLink>
+              <span class="rounded bg-tag px-2 py-0.5 text-sm font-bold">{{ t(`reviewKind.${one.kind}`) }}</span>
+              <span v-if="!one.readable" class="text-sm font-bold">{{ t(`reviewState.${one.state}`) }}</span>
+              <RouterLink v-if="one.readable && one.state === 'begun'" :to="`/reviews/${one.round.id}/${one.about.id}/${one.kind}`" class="min-h-8 content-center underline underline-offset-4 hover:text-accent">{{ t('reviews.begunDraft') }}</RouterLink>
+            </div>
+            <p class="flex flex-wrap gap-x-3 text-muted"><bdi v-if="one.kind !== 'self'">{{ one.round.name }}</bdi><span>{{ t('reviews.period', { from: showDate(one.round.starts), to: showDate(one.round.ends) }) }}</span></p>
+          </li>
+        </ul>
+      </TabPanel>
       <TabPanel v-if="runs" tab="rounds"><RoundList v-if="active === 'rounds'" @changed="again" /></TabPanel>
     </template>
-    <WriteDialog v-if="chosen" v-model:open="showing" :review="chosen" />
   </section>
 </template>

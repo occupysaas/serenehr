@@ -44,6 +44,7 @@ job=
 custom_field=
 custom_table=
 imports=
+round=
 # snapshot <folder> keeps what each person gets for the same requests, also what is refused.
 snapshot() {
 	local who id path n
@@ -67,6 +68,7 @@ snapshot() {
 				[ -z "$files" ] || printf '%s\n' "/api/serenehr/1/employees/$id/files" "/api/v1/employees/$id/files/view"
 				[ -z "$custom_field" ] || printf '%s\n' "/api/v1/employees/$id?fields=firstName,$custom_field" "/api/v1/employees/$id/tables/$custom_table"
 			done
+			[ -z "$round" ] || printf '%s\n' /api/serenehr/1/reviews "/api/serenehr/1/reviews/$round/$mei" "/api/serenehr/1/employees/$mei/reviews"
 			[ -z "$goals" ] || printf '%s\n' /api/serenehr/1/goals/shared "/api/v1/performance/employees/$mei/goals/$goals/aggregate"
 			[ -z "$files" ] || printf '%s\n' /api/serenehr/1/file-categories
 			[ -z "$job" ] || printf '%s\n' /api/serenehr/1/jobs{,"/$job"} /api/serenehr/1/careers-settings /api/v1/applicant_tracking/{jobs,hiring_leads,locations}
@@ -116,9 +118,10 @@ compare() {
 						if .roles then .roles[].permissions |= map(select(. != "jobs.manage")) else . end
 					elif ($where | contains("/1/log?")) and .results then .results |= map(select(.subject != "role" or .fields != ["permissions"]))
 					else . end;
-				# The upgrade gives roles that may change everything the reviews.manage permission.
+				# The upgrade gives roles that may change everything the reviews.manage permission, and access can be given to reviews.
 				def without_reviews: if ($where | endswith("/1/access")) and .permissions then .permissions |= map(select(. != "reviews.manage"))
 					elif ($where | endswith("/1/roles")) then (if .permissions then .permissions |= map(select(. != "reviews.manage")) else . end) |
+						(if .fields then .fields |= map(select(.name != "reviews")) else . end) |
 						if .roles then .roles[].permissions |= map(select(. != "reviews.manage")) else . end
 					else . end;
 				($before[0] | tojson | contains("reviews.manage")) as $had_reviews |
@@ -235,6 +238,23 @@ set_custom() {
 }
 [ ! -d "$work/old/internal/customfields" ] || set_custom
 [ ! -d "$work/old/internal/imports" ] || imports=yes
+# write <person> <address of the paper> <JSON of what is written>
+write() {
+	local version
+	version=$(api "$1" PATCH "/api/serenehr/1/reviews/$2" "{\"version\":0,\"save\":\"first\",$3}" | jq .version)
+	api "$1" POST "/api/serenehr/1/reviews/$2/final" "{\"version\":$version}" >/dev/null
+}
+set_reviews() {
+	local question
+	round=$(api ada POST /api/serenehr/1/review-rounds '{"name":"Year-end","starts":"2026-01-01","ends":"2026-12-31","selfDue":"2027-01-15","managerDue":"2027-01-29","levels":[{"name":"Below"},{"name":"Meets"},{"name":"Above"}],"questions":[{"text":"What went well?","asks":"both","kind":"text","required":true}]}' | jq -r .id)
+	api ada PATCH "/api/serenehr/1/review-rounds/$round" '{"version":1,"hiredBy":"1900-01-01"}' >/dev/null
+	api ada POST "/api/serenehr/1/review-rounds/$round/people/$mei" '{"do":"add","seen":""}' >/dev/null
+	api ada POST "/api/serenehr/1/review-rounds/$round/start" "$(api ada GET "/api/serenehr/1/review-rounds/$round" | jq '{version}')" >/dev/null
+	question=$(api mei GET "/api/serenehr/1/reviews/$round/$mei/self" | jq -r '.questions[0].id')
+	write mei "$round/$mei/self" "\"answers\":[{\"question\":\"$question\",\"text\":\"The move\"}]"
+	write rosa "$round/$mei/manager" "\"answers\":[{\"question\":\"$question\",\"text\":\"A good year\"}],\"rating\":2"
+}
+[ ! -f "$work/old/internal/reviews/final.go" ] || set_reviews
 token=$(api mei POST /api/serenehr/1/tokens '{"name":"Script"}' | jq -r .token)
 
 snapshot "$work/before"

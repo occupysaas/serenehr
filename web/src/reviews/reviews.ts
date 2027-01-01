@@ -37,7 +37,7 @@ const answers: Record<Schemas['ReviewAsk'], Do[]> = {
 /** Who is asked anything in a round, and whether it is about the viewer, who can't decide who
  * writes about them unless they are an administrator. */
 type Form = { self: boolean; manager: boolean; own?: boolean }
-const notOwn: Do[] = ['choose', 'follow', 'keep', 'give', 'selfOnly', 'managerOnly', 'both']
+const notOwn: Do[] = ['choose', 'follow', 'keep', 'give', 'selfOnly', 'managerOnly', 'both', 'moreTime']
 
 /** What can be decided about a person, as buttons. */
 export function choicesFor(m: Member, form: Form): { do: Do; label: Words }[] {
@@ -51,10 +51,11 @@ export function choicesFor(m: Member, form: Form): { do: Do; label: Words }[] {
   return order.filter((one) => wanted.has(one)).map((one): { do: Do; label: Words } => ({ do: one, label: [`reviewDo.${one}`, one in names ? { name: names[one]! } : {}] }))
 }
 
-/** What else can be done about a person. What is done can't be changed anymore. */
+/** What else can be done about a person. What is done or open can't be changed anymore. */
 export function menuFor(m: Member, form: Form): Do[] {
   const done = (kind: string) => m.duties.some((d) => d.kind === kind && d.state === 'done')
   const all: [Do, boolean][] = [
+    ['moreTime', m.in && m.unfinished.length > 0],
     ['add', !m.in],
     ['choose', m.in && form.manager && !done('manager')],
     ['follow', m.in && m.chosen && !done('manager')],
@@ -64,7 +65,7 @@ export function menuFor(m: Member, form: Form): Do[] {
     ['takeOut', m.in],
   ]
   const shown = choicesFor(m, form).map((c) => c.do)
-  return all.filter(([one, may]) => may && !shown.includes(one) && !(form.own && notOwn.includes(one))).map(([one]) => one)
+  return all.filter(([one, may]) => may && !shown.includes(one) && !((form.own || m.opened) && notOwn.includes(one))).map(([one]) => one)
 }
 
 /** A list with one thing moved up (-1) or down (1). */
@@ -94,3 +95,56 @@ export const suggested = (t: (key: string) => string): { questions: Question[]; 
   ],
   levels: ['below', 'meets', 'above'].map((one) => ({ name: t(`reviewSuggested.${one}`), explanation: '' })),
 })
+
+/** As many characters as an answer may have. They are counted as the server does. */
+export const longAnswer = 10_000
+export const lengthOf = (text: string) => [...text].length
+
+export const answerOf = (answer: Schemas['ReviewAnswer'], levels: Level[]) => answer.text || (answer.level === null ? '' : (levels[answer.level]?.name ?? ''))
+
+/** What has to be answered before a paper can be final. `words` is for what has no question. */
+export function lacking(paper: Schemas['ReviewPaper'], texts: Record<string, string>, levels: Record<string, number | null>): { key: string; label?: string; words?: string }[] {
+  const empty = (key: string, scale: boolean) => (scale ? (levels[key] ?? null) === null : !texts[key]?.trim())
+  if (paper.kind === 'note') return empty('note', false) ? [{ key: 'note', words: 'reviewWrite.note' }] : []
+  const all = paper.questions.filter((q) => q.required && empty(q.id!, q.kind === 'scale')).map((q) => ({ key: q.id!, label: q.text }))
+  if (paper.overall && empty('rating', true)) return [...all, { key: 'rating', words: 'reviews.overall' }]
+  if (!all.length && !paper.overall && paper.questions.every((q) => empty(q.id!, q.kind === 'scale'))) return [{ key: paper.questions[0]?.id ?? '', words: 'reviewWrite.missingAny' }]
+  return all
+}
+
+/** Message keys: who can read a paper and when, before it is final and after. */
+export function finalText({ kind, otherFinal, opened }: Schemas['ReviewPaper']) {
+  if (kind === 'note') return { before: 'reviewFinal.noteText', state: opened ? 'reviewFinal.open' : 'reviewFinal.noteDone' }
+  // Without another side, or if that is final, nothing is waited for.
+  return { before: `reviewFinal.${kind}${otherFinal === false ? 'Later' : 'Now'}`, state: opened ? 'reviewFinal.open' : `reviewFinal.${kind}Done` }
+}
+
+/** A message key for where the two texts about the viewer stand, or nothing. */
+export function aboutState({ selfFinal, managerFinal, opened }: Pick<Schemas['ReviewAboutMe'], 'selfFinal' | 'managerFinal' | 'opened'>) {
+  if (opened) return 'reviewAbout.open'
+  return selfFinal ? 'reviewFinal.selfWaits' : managerFinal ? 'reviewAbout.waitsForYou' : ''
+}
+
+/** Where something that the viewer writes leads to: to both texts once they can read these. */
+export function writePlace(one: { round: { id: string }; about: { id: string }; kind: Schemas['ReviewKind']; state: Schemas['ReviewProgress']; opened: boolean }) {
+  const both = `/reviews/${one.round.id}/${one.about.id}`
+  return one.opened && one.kind !== 'note' && one.state === 'done' ? both : `${both}/${one.kind}`
+}
+
+export interface Standing { kind: 'self' | 'manager'; late: boolean; due?: string; away?: string }
+/** What is to know about each text that is still missing: whether it is late, a date of its own,
+ * and how long its writer is away. */
+export const standing = (m: Member, round: Pick<Round, 'selfDue' | 'managerDue'>): Standing[] => m.unfinished.map((kind): Standing => {
+  const due = m[`${kind}Due`]
+  const away = m.awayUntil[kind]
+  return { kind, late: m.late.includes(kind), ...(due !== round[`${kind}Due`] && { due }), ...(away && { away }) }
+}).filter((s) => s.late || s.due || s.away)
+
+/** Message keys for what happens when a round goes on without the text that is missing. */
+export function withoutText(m: Member, what: Do): string[] {
+  const [other, missing] = what === 'selfOnly' ? (['self', 'manager'] as const) : (['manager', 'self'] as const)
+  if (!['selfOnly', 'managerOnly'].includes(what) || !m.unfinished.includes(missing)) return []
+  const state = (kind: string) => m.duties.find((d) => d.kind === kind)?.state
+  const begun = state(missing) === 'begun' || (missing === 'manager' && m.goneBegun)
+  return [`reviewWithout.${other}${state(other) === 'done' ? 'Opens' : 'Later'}`, ...(begun ? ['reviewWithout.begunKept'] : [])]
+}

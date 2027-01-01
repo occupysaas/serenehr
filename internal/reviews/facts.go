@@ -73,13 +73,14 @@ func boards(ctx context.Context, db querier, rounds []*round, today string, only
 	writers := []int64{}
 	var round, id int64
 	rows, err := db.Query(ctx, `SELECT round_id, employee_id, single, taken, self, manager, chosen, coalesce(writer_id, 0), coalesce(kept_for_id, 0), coalesce(added_on::text, ''),
-		coalesce(asked_on::text, ''), coalesce(returned_for::text, '') FROM review_people WHERE round_id = ANY ($1) AND ($2::bigint[] IS NULL OR employee_id = ANY ($2))`, ids, only)
+		coalesce(asked_on::text, ''), coalesce(returned_for::text, ''), opened_at IS NOT NULL, coalesce(opened_to, 0),
+		coalesce(self_due::text, ''), coalesce(manager_due::text, '') FROM review_people WHERE round_id = ANY ($1) AND ($2::bigint[] IS NULL OR employee_id = ANY ($2))`, ids, only)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		c := &choice{}
-		if err := rows.Scan(&round, &id, &c.single, &c.taken, &c.self, &c.manager, &c.chosen, &c.writer, &c.keptFor, &c.addedOn, &c.askedOn, &c.returnedFor); err != nil {
+		if err := rows.Scan(&round, &id, &c.single, &c.taken, &c.self, &c.manager, &c.chosen, &c.writer, &c.keptFor, &c.addedOn, &c.askedOn, &c.returnedFor, &c.opened, &c.openedTo, &c.selfDue, &c.managerDue); err != nil {
 			return nil, err
 		}
 		all[round].choices[id] = c
@@ -146,7 +147,8 @@ func asTheyEnded(ctx context.Context, db querier, all map[int64]*board, rounds, 
 	_, err = pgx.ForEachRow(rows, []any{&round, &id, &stopped, &kind, &writer, &begun, &done}, func() error {
 		b := all[round]
 		s := b.standings[id]
-		s.In, s.Stopped = true, stopped
+		c := b.choices[id]
+		s.In, s.Stopped, s.Opened = true, stopped, c != nil && c.opened
 		if kind != nil {
 			s.Duties = append(s.Duties, Duty{*kind, writer, begun, done})
 		}

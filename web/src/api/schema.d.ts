@@ -2089,6 +2089,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/reviews/{round}/{employee}/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the person writes about somebody: a self-review, a manager's review or a note. Nobody else gets it. */
+        get: operations["get-review-paper"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Saves what was typed since the last save. The first word begins the text. */
+        patch: operations["save-review-paper"];
+        trace?: never;
+    };
+    "/api/serenehr/1/reviews/{round}/{employee}/{kind}/final": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Says that the person is done with what they write. Both sides can read as soon as both are final. */
+        post: operations["finalize-review-paper"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reviews/{round}/{employee}/{kind}/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lets the person go on with what was final, until both sides can read. */
+        post: operations["take-back-review-paper"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/reviews/{round}/{employee}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What both sides wrote about somebody, once it is open. For the person, who wrote the manager's review, and roles with access to reviews. */
+        get: operations["get-open-review"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/employees/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open reviews of somebody else, newest first, 50 a page, for roles with access to them. */
+        get: operations["list-open-reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applicant_tracking/hiring_leads": {
         parameters: {
             query?: never;
@@ -3308,6 +3394,8 @@ export interface components {
             canSeeTimeOff: boolean;
             canSeeGoals: boolean;
             canSeeFiles: boolean;
+            /** @description Whether a role lets the viewer read this person's open reviews. */
+            canSeeReviews: boolean;
         };
         AccountChoice: {
             /** @description The address of the account, or null for none. */
@@ -4405,7 +4493,7 @@ export interface components {
         Notification: {
             id: string;
             /** @enum {string} */
-            kind: "approvalWaiting" | "approvalReminder" | "requestApproved" | "requestRefused" | "deadline";
+            kind: "approvalWaiting" | "approvalReminder" | "requestApproved" | "requestRefused" | "deadline" | "reviewToWrite" | "reviewDue" | "reviewOpen" | "reviewsLate";
             entityKind: string;
             link: string;
             /** Format: date */
@@ -5048,6 +5136,8 @@ export interface components {
             explanation?: string;
         };
         ReviewQuestion: {
+            /** @description Not in what is sent. */
+            id?: string;
             text: string;
             explanation?: string;
             required?: boolean;
@@ -5135,6 +5225,10 @@ export interface components {
             levels: components["schemas"]["ReviewLevel"][];
             questions: components["schemas"]["ReviewQuestion"][];
             version: number;
+            /** @description How many people are still to get a self-review or a manager's review. */
+            unfinished: number;
+            /** @description About how many people something final opens when the round ends. */
+            opens: number;
         };
         ReviewVersion: {
             version: number;
@@ -5202,12 +5296,34 @@ export interface components {
             managerCanWrite: boolean;
             /** @description Whether `gone` had begun to write. */
             goneBegun: boolean;
+            /** @description What is still missing, also if nobody can write it now. Empty unless the round runs. */
+            unfinished: ("self" | "manager")[];
+            /** @description What of it was due before today. */
+            late: ("self" | "manager")[];
+            /** @description Both sides can read. */
+            opened: boolean;
+            /**
+             * Format: date
+             * @description The later of the round's day and this person's own.
+             */
+            selfDue: string;
+            /** Format: date */
+            managerDue: string;
+            /** @description The last day of an absence of the writer on the day on which it is due, or today if that is later. Never why. */
+            awayUntil: {
+                self: string | null;
+                manager: string | null;
+            };
         };
         ReviewPeoplePage: {
             people: components["schemas"]["ReviewMember"][];
             count: number;
             decisions: number;
             hasMore: boolean;
+            /** @description People about whom something is missing. */
+            unfinished: number;
+            /** @description Those of them for whom it is late. */
+            late: number;
         };
         ReviewRoundLine: components["schemas"]["ReviewRound"] & {
             people: number;
@@ -5217,11 +5333,21 @@ export interface components {
         };
         ReviewDecision: {
             /** @enum {string} */
-            do: "add" | "takeOut" | "leaveOut" | "goOn" | "keep" | "give" | "choose" | "follow" | "selfOnly" | "managerOnly" | "both";
+            do: "add" | "takeOut" | "leaveOut" | "goOn" | "keep" | "give" | "choose" | "follow" | "selfOnly" | "managerOnly" | "both" | "moreTime";
             /** @description The person's as it was read. Empty for somebody who wasn't in the list. */
             seen: string;
             /** @description For choose: who writes the manager's review. */
             writer?: string;
+            /**
+             * Format: date
+             * @description For moreTime: later than the day that counts now, and not in the past.
+             */
+            selfDue?: string;
+            /**
+             * Format: date
+             * @description For moreTime. It moves along if the self-review gets a later day.
+             */
+            managerDue?: string;
         };
         ReviewDecisionRefused: components["schemas"]["Error"] & {
             person?: components["schemas"]["ReviewMember"];
@@ -5248,6 +5374,10 @@ export interface components {
             questions: components["schemas"]["ReviewQuestion"][];
             levels: components["schemas"]["ReviewLevel"][];
             overall: boolean;
+            /** @description Whether the other side is final. Nothing if there is none. */
+            otherFinal: boolean | null;
+            /** @description Both sides can read. */
+            opened: boolean;
         };
         ReviewAboutMe: {
             round: components["schemas"]["ReviewRoundName"];
@@ -5261,10 +5391,141 @@ export interface components {
             writer: components["schemas"]["ReviewPerson"] | null;
             /** @description Names of earlier managers who are asked for a note. */
             notes: string[];
+            selfFinal: boolean;
+            managerFinal: boolean;
+            /** @description Both sides can read. */
+            opened: boolean;
         };
         MyReviews: {
             write: components["schemas"]["ReviewToWrite"][];
             about: components["schemas"]["ReviewAboutMe"][];
+            earlier: components["schemas"]["EarlierReview"][];
+        };
+        ReviewAnswer: {
+            question: string;
+            text: string;
+            /** @description From 0 for the lowest. */
+            level: number | null;
+        };
+        ReviewPaper: {
+            round: components["schemas"]["ReviewRoundName"];
+            kind: components["schemas"]["ReviewKind"];
+            about: {
+                id: string;
+                name: string;
+                jobTitle: string;
+            };
+            /** Format: date */
+            due: string;
+            state: components["schemas"]["ReviewProgress"];
+            canWrite: boolean;
+            questions: components["schemas"]["ReviewQuestion"][];
+            levels: components["schemas"]["ReviewLevel"][];
+            overall: boolean;
+            /** @description 0 before the first word. */
+            version: number;
+            answers: components["schemas"]["ReviewAnswer"][];
+            /** @description The overall rating. */
+            rating: number | null;
+            note: string;
+            /** @description Beside a note: what the person had written as the manager's review before somebody else got it. */
+            earlierText: {
+                questions: components["schemas"]["ReviewQuestion"][];
+                answers: components["schemas"]["ReviewAnswer"][];
+                rating: number | null;
+                levels: components["schemas"]["ReviewLevel"][];
+            } | null;
+            /** @description Final notes of earlier managers, for who writes the manager's review. */
+            notes: {
+                name: string;
+                text: string;
+            }[];
+            goals: components["schemas"]["GoalLine"][];
+            /** @description Whether the other side is final. Nothing if there is none. */
+            otherFinal: boolean | null;
+            /** @description Both sides can read what is final, and nothing can change anymore. */
+            opened: boolean;
+            /** @description The signed-in person. */
+            writer: string;
+        };
+        ReviewPaperChange: {
+            version: number;
+            /** @description A new id for each save. Sending the same save again is safe. */
+            save: string;
+            answers?: {
+                question: string;
+                text?: string;
+                /** @description Nothing takes it away. */
+                level?: number | null;
+            }[];
+            rating?: number | null;
+            note?: string;
+            /** @description Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done. */
+            writer?: string;
+        };
+        ReviewPaperSaved: {
+            state: components["schemas"]["ReviewProgress"];
+            version: number;
+        };
+        ReviewPaperVersion: {
+            version: number;
+            /** @description Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done. */
+            writer?: string;
+        };
+        ReviewPaperFinal: {
+            state: components["schemas"]["ReviewProgress"];
+            version: number;
+            /** @description Both sides can read now. */
+            opened: boolean;
+        };
+        ReviewSide: {
+            /** @description Empty if they were deleted. */
+            writer: string;
+            /** Format: date-time */
+            finalAt: string;
+            answers: components["schemas"]["ReviewAnswer"][];
+            rating: number | null;
+        };
+        /** @enum {string} */
+        ReviewMissing: "notAsked" | "notFinished";
+        OpenReview: {
+            round: components["schemas"]["ReviewRoundName"];
+            about: components["schemas"]["ReviewPerson"];
+            questions: components["schemas"]["ReviewQuestion"][];
+            levels: components["schemas"]["ReviewLevel"][];
+            overall: boolean;
+            self: components["schemas"]["ReviewSide"] | null;
+            selfMissing: components["schemas"]["ReviewMissing"] | null;
+            manager: components["schemas"]["ReviewSide"] | null;
+            managerMissing: components["schemas"]["ReviewMissing"] | null;
+            /** @description Empty for the person, who isn't shown notes. */
+            notes: {
+                name: string;
+                text: string;
+            }[];
+        };
+        OpenReviewPage: {
+            reviews: {
+                round: components["schemas"]["ReviewRoundName"];
+                /** Format: date-time */
+                openedAt: string;
+            }[];
+            hasMore: boolean;
+        };
+        EarlierReview: {
+            round: components["schemas"]["ReviewRoundName"];
+            kind: components["schemas"]["ReviewKind"];
+            about: components["schemas"]["ReviewPerson"];
+            state: components["schemas"]["ReviewProgress"];
+            /** @description Both sides are open. Otherwise it is only the person's own text. */
+            readable: boolean;
+        };
+        ReviewPaperFinalize: {
+            version: number;
+            /** @description Whoever opened the page, as its writer says. If somebody else is signed in by now, nothing is done. */
+            writer?: string;
+            /** @description Whether the person was told that it opens at once. With false, nothing is done if it would. */
+            opens?: boolean;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -14099,7 +14360,7 @@ export interface operations {
             query?: {
                 page?: number;
                 search?: string;
-                show?: "all" | "decisions";
+                show?: "all" | "decisions" | "unfinished";
             };
             header?: never;
             path: {
@@ -14524,6 +14785,332 @@ export interface operations {
             };
             /** @description Nobody is signed in. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-review-paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round: string;
+                employee: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPaper"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "save-review-paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round: string;
+                employee: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewPaperChange"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPaperSaved"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not saved. fields.reason is changed, final, opened or ended. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "finalize-review-paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round: string;
+                employee: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewPaperFinalize"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPaperFinal"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not done. fields.reason is changed, final, opened, ended, or missing with the names of what has to be answered: question.ID, rating, note or answers. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "take-back-review-paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round: string;
+                employee: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewPaperVersion"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPaperSaved"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not done. fields.reason is changed, opened or ended. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-open-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round: string;
+                employee: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenReview"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-open-reviews": {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenReviewPage"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

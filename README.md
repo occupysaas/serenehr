@@ -5,8 +5,8 @@ records, time off and reviews. It is made to work with programs written for
 BambooHR. It is an independent clean-room project, not affiliated with Bamboo HR
 LLC: see [CLEAN_ROOM.md](CLEAN_ROOM.md).
 
-**Status:** not released yet. Employee records, roles, time off, goals and reports work, review rounds
-can be set up, and people can be imported from a CSV file or a BambooHR account. The [roadmap](docs/paths/README.md) says what comes next, and you can
+**Status:** not released yet. Employee records, roles, time off, goals, reviews and reports work,
+and people can be imported from a CSV file or a BambooHR account. The [roadmap](docs/paths/README.md) says what comes next, and you can
 [vote for what comes after 0.1.0](https://github.com/occupysaas/serenehr/issues?q=is%3Aissue%20state%3Aopen%20label%3Aroadmap-vote%20sort%3Areactions-%2B1-desc).
 
 <picture>

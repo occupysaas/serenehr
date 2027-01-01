@@ -107,13 +107,13 @@ func withdraw(ctx context.Context, tx pgx.Tx, r *round, _ string) error {
 	if _, err := tx.Exec(ctx, "DELETE FROM review_people WHERE round_id = $1 AND single IS NULL AND self AND manager AND NOT chosen", r.id); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "UPDATE review_people SET taken = NULL, added_on = NULL, asked_on = NULL, returned_for = NULL, kept_for_id = NULL WHERE round_id = $1", r.id); err != nil {
+	if _, err := tx.Exec(ctx, "UPDATE review_people SET taken = NULL, added_on = NULL, asked_on = NULL, returned_for = NULL, kept_for_id = NULL, self_due = NULL, manager_due = NULL WHERE round_id = $1", r.id); err != nil {
 		return err
 	}
 	return r.set(ctx, tx, "started_at = NULL")
 }
 
-// end keeps who wrote what as it is now.
+// end keeps who wrote what as it is now, and opens what is final.
 func end(ctx context.Context, tx pgx.Tx, r *round, today string) error {
 	switch r.state() {
 	case draft:
@@ -143,6 +143,16 @@ func end(ctx context.Context, tx pgx.Tx, r *round, today string) error {
 		return err
 	}
 	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"review_ended"}, []string{"round_id", "employee_id", "kind", "writer_id", "begun", "done"}, pgx.CopyFromRows(duties)); err != nil {
+		return err
+	}
+	// Nobody waits any longer. What is final can be read, also about those who left.
+	final := []int64{}
+	for id := range b.standings {
+		if b.opensAtEnd(id) {
+			final = append(final, id)
+		}
+	}
+	if err := b.open(ctx, tx, r, final, today); err != nil {
 		return err
 	}
 	return r.set(ctx, tx, "ended_at = now()")

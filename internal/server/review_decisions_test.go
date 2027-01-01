@@ -174,7 +174,8 @@ func TestReviewKeepsDone(t *testing.T) {
 	o.decides(round, o.mei, "Mei", "choose", by(o.boss))
 	o.decides(round, o.mei, "Mei", "takeOut", "")
 	o.decides(round, o.mei, "Mei", "add", "")
-	equal(t, "still done", about(o.ada, round, "Mei"), done)
+	// Both are final, so the first decision opened them. Nobody is asked for a note then.
+	equal(t, "still done", about(o.ada, round, "Mei"), "self Mei done, manager Rosa done")
 }
 
 func TestReviewFull(t *testing.T) {
