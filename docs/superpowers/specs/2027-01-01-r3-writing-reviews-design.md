@@ -1,6 +1,6 @@
 # R3: Self-review and manager review
 
-Status: waiting for the maintainer. Codex read a draft as the builder, and its questions are settled below.
+Status: approved by the maintainer on 2027-01-01. Codex read a draft as the builder, and its questions are settled below.
 
 ## Goal
 
