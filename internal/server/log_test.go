@@ -212,6 +212,11 @@ func TestLogHasEveryTable(t *testing.T) {
 		"imported_ids":            "only has ids, and each change is in the log",
 		"imported_files":          "only has ids and sizes, and each file is in the log",
 		"notification_sent":       "tracks per-recipient email message ids for the outbox",
+		"review_questions":        "is told with its round, whose form_version changes",
+		"review_people":           "has a trigger for what somebody decides, and rows only go with a round or a person that is in the log",
+		"review_papers":           "has a trigger for a review that somebody else gets; who wrote when is in the row itself",
+		"review_ended":            "is what a round that ended looked like, and its end is in the log",
+		"review_ended_people":     "is what a round that ended looked like, and its end is in the log",
 	}
 	rows, err := s.db.Query(t.Context(), `SELECT c.relname FROM pg_class c WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace
 		AND (SELECT coalesce(bit_or(g.tgtype), 0) & 28 FROM pg_trigger g WHERE g.tgrelid = c.oid AND g.tgname LIKE 'log\_%' AND NOT g.tgisinternal) <> 28`)

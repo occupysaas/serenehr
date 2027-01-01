@@ -9598,6 +9598,316 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/review-rounds": {
+      "get": {
+        "operationId": "list-review-rounds",
+        "summary": "Rounds of reviews, newest first, 50 a page. Whoever has the permission without seeing everyone's job gets only what is missing.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewRoundPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create-review-round",
+        "summary": "Makes a draft of a round. Its questions, levels and overall rating are those of the newest round, and what is sent if there is none.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewReviewRound"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewRoundId"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/review-rounds/{id}": {
+      "get": {
+        "operationId": "get-review-round",
+        "summary": "One round with its form.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewRoundDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "change-review-round",
+        "summary": "Changes what is sent. Only the name and the due days change after the start.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRoundChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not done. fields.reason is changed, started or ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete-review-round",
+        "summary": "Deletes a draft.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The round has started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10238,6 +10548,7 @@
           "timeoff.manage",
           "files.manage",
           "jobs.manage",
+          "reviews.manage",
           "log.view"
         ]
       },
@@ -16428,6 +16739,324 @@
             "description": "The names of those who are here, by BambooHR's ids."
           }
         }
+      },
+      "ReviewState": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "running",
+          "ended"
+        ]
+      },
+      "ReviewPlaces": {
+        "type": "object",
+        "properties": {
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "divisions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Ids of options. Several departments are either of them, a department and a location are both. Empty is everyone."
+      },
+      "ReviewLevel": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "explanation": {
+            "type": "string"
+          }
+        }
+      },
+      "ReviewQuestion": {
+        "type": "object",
+        "required": [
+          "text",
+          "asks",
+          "kind"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "asks": {
+            "type": "string",
+            "enum": [
+              "self",
+              "manager",
+              "both"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "scale"
+            ]
+          }
+        }
+      },
+      "ReviewRound": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "state",
+          "starts",
+          "ends",
+          "selfDue",
+          "managerDue"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReviewState"
+          },
+          "starts": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends": {
+            "type": "string",
+            "format": "date"
+          },
+          "selfDue": {
+            "type": "string",
+            "format": "date"
+          },
+          "managerDue": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "ReviewRoundPage": {
+        "type": "object",
+        "required": [
+          "rounds",
+          "hasMore",
+          "manage",
+          "missing"
+        ],
+        "properties": {
+          "rounds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewRound"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "manage": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of fields that the person has to see of everyone to manage reviews."
+          }
+        }
+      },
+      "ReviewRoundId": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "NewReviewRound": {
+        "type": "object",
+        "required": [
+          "name",
+          "starts",
+          "ends",
+          "selfDue",
+          "managerDue"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "starts": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends": {
+            "type": "string",
+            "format": "date"
+          },
+          "selfDue": {
+            "type": "string",
+            "format": "date",
+            "description": "When self-reviews and notes of earlier managers are due."
+          },
+          "managerDue": {
+            "type": "string",
+            "format": "date",
+            "description": "When the managers' reviews are due."
+          },
+          "places": {
+            "$ref": "#/components/schemas/ReviewPlaces"
+          },
+          "hiredBy": {
+            "type": "string",
+            "description": "Leaves out who was hired after this day. Empty for nobody."
+          },
+          "overall": {
+            "type": "boolean"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewLevel"
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewQuestion"
+            }
+          }
+        }
+      },
+      "ReviewRoundChange": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "description": "The round's version as it was read."
+          },
+          "name": {
+            "type": "string"
+          },
+          "starts": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends": {
+            "type": "string",
+            "format": "date"
+          },
+          "selfDue": {
+            "type": "string",
+            "format": "date",
+            "description": "When self-reviews and notes of earlier managers are due."
+          },
+          "managerDue": {
+            "type": "string",
+            "format": "date",
+            "description": "When the managers' reviews are due."
+          },
+          "places": {
+            "$ref": "#/components/schemas/ReviewPlaces"
+          },
+          "hiredBy": {
+            "type": "string",
+            "description": "Leaves out who was hired after this day. Empty for nobody."
+          },
+          "overall": {
+            "type": "boolean"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewLevel"
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewQuestion"
+            }
+          }
+        }
+      },
+      "ReviewRoundDetails": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReviewRound"
+          },
+          {
+            "type": "object",
+            "required": [
+              "places",
+              "hiredBy",
+              "overall",
+              "levels",
+              "questions",
+              "version"
+            ],
+            "properties": {
+              "places": {
+                "$ref": "#/components/schemas/ReviewPlaces"
+              },
+              "hiredBy": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "overall": {
+                "type": "boolean"
+              },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ReviewLevel"
+                }
+              },
+              "questions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ReviewQuestion"
+                }
+              },
+              "version": {
+                "type": "integer"
+              }
+            }
+          }
+        ]
       }
     }
   }

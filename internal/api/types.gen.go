@@ -1851,6 +1851,7 @@ const (
 	JobsManage     Permission = "jobs.manage"
 	ListsManage    Permission = "lists.manage"
 	LogView        Permission = "log.view"
+	ReviewsManage  Permission = "reviews.manage"
 	TimeoffManage  Permission = "timeoff.manage"
 )
 
@@ -1868,6 +1869,8 @@ func (e Permission) Valid() bool {
 	case ListsManage:
 		return true
 	case LogView:
+		return true
+	case ReviewsManage:
 		return true
 	case TimeoffManage:
 		return true
@@ -1951,6 +1954,66 @@ func (e ReportChoicesWho) Valid() bool {
 	case ReportChoicesWhoAll:
 		return true
 	case ReportChoicesWhoWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewQuestionAsks.
+const (
+	ReviewQuestionAsksBoth    ReviewQuestionAsks = "both"
+	ReviewQuestionAsksManager ReviewQuestionAsks = "manager"
+	ReviewQuestionAsksSelf    ReviewQuestionAsks = "self"
+)
+
+// Valid indicates whether the value is a known member of the ReviewQuestionAsks enum.
+func (e ReviewQuestionAsks) Valid() bool {
+	switch e {
+	case ReviewQuestionAsksBoth:
+		return true
+	case ReviewQuestionAsksManager:
+		return true
+	case ReviewQuestionAsksSelf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewQuestionKind.
+const (
+	ReviewQuestionKindScale ReviewQuestionKind = "scale"
+	ReviewQuestionKindText  ReviewQuestionKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the ReviewQuestionKind enum.
+func (e ReviewQuestionKind) Valid() bool {
+	switch e {
+	case ReviewQuestionKindScale:
+		return true
+	case ReviewQuestionKindText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewState.
+const (
+	ReviewStateDraft   ReviewState = "draft"
+	ReviewStateEnded   ReviewState = "ended"
+	ReviewStateRunning ReviewState = "running"
+)
+
+// Valid indicates whether the value is a known member of the ReviewState enum.
+func (e ReviewState) Valid() bool {
+	switch e {
+	case ReviewStateDraft:
+		return true
+	case ReviewStateEnded:
+		return true
+	case ReviewStateRunning:
 		return true
 	default:
 		return false
@@ -5993,6 +6056,28 @@ type NewJob struct {
 	Title          string     `json:"title"`
 }
 
+// NewReviewRound defines model for NewReviewRound.
+type NewReviewRound struct {
+	Ends openapi_types.Date `json:"ends"`
+
+	// HiredBy Leaves out who was hired after this day. Empty for nobody.
+	HiredBy *string        `json:"hiredBy,omitempty"`
+	Levels  *[]ReviewLevel `json:"levels,omitempty"`
+
+	// ManagerDue When the managers' reviews are due.
+	ManagerDue openapi_types.Date `json:"managerDue"`
+	Name       string             `json:"name"`
+	Overall    *bool              `json:"overall,omitempty"`
+
+	// Places Ids of options. Several departments are either of them, a department and a location are both. Empty is everyone.
+	Places    *ReviewPlaces     `json:"places,omitempty"`
+	Questions *[]ReviewQuestion `json:"questions,omitempty"`
+
+	// SelfDue When self-reviews and notes of earlier managers are due.
+	SelfDue openapi_types.Date `json:"selfDue"`
+	Starts  openapi_types.Date `json:"starts"`
+}
+
 // NewStandIn defines model for NewStandIn.
 type NewStandIn struct {
 	// EmployeeId Who is away. Without it, whoever asks.
@@ -6231,6 +6316,107 @@ type ReportRows struct {
 	Rows    []ReportRow `json:"rows"`
 	Total   int         `json:"total"`
 }
+
+// ReviewLevel defines model for ReviewLevel.
+type ReviewLevel struct {
+	Explanation *string `json:"explanation,omitempty"`
+	Name        string  `json:"name"`
+}
+
+// ReviewPlaces Ids of options. Several departments are either of them, a department and a location are both. Empty is everyone.
+type ReviewPlaces struct {
+	Departments *[]string `json:"departments,omitempty"`
+	Divisions   *[]string `json:"divisions,omitempty"`
+	Locations   *[]string `json:"locations,omitempty"`
+}
+
+// ReviewQuestion defines model for ReviewQuestion.
+type ReviewQuestion struct {
+	Asks        ReviewQuestionAsks `json:"asks"`
+	Explanation *string            `json:"explanation,omitempty"`
+	Kind        ReviewQuestionKind `json:"kind"`
+	Required    *bool              `json:"required,omitempty"`
+	Text        string             `json:"text"`
+}
+
+// ReviewQuestionAsks defines model for ReviewQuestion.Asks.
+type ReviewQuestionAsks string
+
+// ReviewQuestionKind defines model for ReviewQuestion.Kind.
+type ReviewQuestionKind string
+
+// ReviewRound defines model for ReviewRound.
+type ReviewRound struct {
+	Ends       openapi_types.Date `json:"ends"`
+	Id         string             `json:"id"`
+	ManagerDue openapi_types.Date `json:"managerDue"`
+	Name       string             `json:"name"`
+	SelfDue    openapi_types.Date `json:"selfDue"`
+	Starts     openapi_types.Date `json:"starts"`
+	State      ReviewState        `json:"state"`
+}
+
+// ReviewRoundChange defines model for ReviewRoundChange.
+type ReviewRoundChange struct {
+	Ends *openapi_types.Date `json:"ends,omitempty"`
+
+	// HiredBy Leaves out who was hired after this day. Empty for nobody.
+	HiredBy *string        `json:"hiredBy,omitempty"`
+	Levels  *[]ReviewLevel `json:"levels,omitempty"`
+
+	// ManagerDue When the managers' reviews are due.
+	ManagerDue *openapi_types.Date `json:"managerDue,omitempty"`
+	Name       *string             `json:"name,omitempty"`
+	Overall    *bool               `json:"overall,omitempty"`
+
+	// Places Ids of options. Several departments are either of them, a department and a location are both. Empty is everyone.
+	Places    *ReviewPlaces     `json:"places,omitempty"`
+	Questions *[]ReviewQuestion `json:"questions,omitempty"`
+
+	// SelfDue When self-reviews and notes of earlier managers are due.
+	SelfDue *openapi_types.Date `json:"selfDue,omitempty"`
+	Starts  *openapi_types.Date `json:"starts,omitempty"`
+
+	// Version The round's version as it was read.
+	Version int `json:"version"`
+}
+
+// ReviewRoundDetails defines model for ReviewRoundDetails.
+type ReviewRoundDetails struct {
+	Ends       openapi_types.Date  `json:"ends"`
+	HiredBy    *openapi_types.Date `json:"hiredBy"`
+	Id         string              `json:"id"`
+	Levels     []ReviewLevel       `json:"levels"`
+	ManagerDue openapi_types.Date  `json:"managerDue"`
+	Name       string              `json:"name"`
+	Overall    bool                `json:"overall"`
+
+	// Places Ids of options. Several departments are either of them, a department and a location are both. Empty is everyone.
+	Places    ReviewPlaces       `json:"places"`
+	Questions []ReviewQuestion   `json:"questions"`
+	SelfDue   openapi_types.Date `json:"selfDue"`
+	Starts    openapi_types.Date `json:"starts"`
+	State     ReviewState        `json:"state"`
+	Version   int                `json:"version"`
+}
+
+// ReviewRoundId defines model for ReviewRoundId.
+type ReviewRoundId struct {
+	Id string `json:"id"`
+}
+
+// ReviewRoundPage defines model for ReviewRoundPage.
+type ReviewRoundPage struct {
+	HasMore bool `json:"hasMore"`
+	Manage  bool `json:"manage"`
+
+	// Missing Names of fields that the person has to see of everyone to manage reviews.
+	Missing []string      `json:"missing"`
+	Rounds  []ReviewRound `json:"rounds"`
+}
+
+// ReviewState defines model for ReviewState.
+type ReviewState string
 
 // Role defines model for Role.
 type Role struct {
@@ -7447,6 +7633,11 @@ type RunReportJSONBody struct {
 	Page    int           `json:"page"`
 }
 
+// ListReviewRoundsParams defines parameters for ListReviewRounds.
+type ListReviewRoundsParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // ListStandInsParams defines parameters for ListStandIns.
 type ListStandInsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -8217,6 +8408,12 @@ type ChangeListJSONRequestBody = ListToSave
 
 // RunReportJSONRequestBody defines body for RunReport for application/json ContentType.
 type RunReportJSONRequestBody RunReportJSONBody
+
+// CreateReviewRoundJSONRequestBody defines body for CreateReviewRound for application/json ContentType.
+type CreateReviewRoundJSONRequestBody = NewReviewRound
+
+// ChangeReviewRoundJSONRequestBody defines body for ChangeReviewRound for application/json ContentType.
+type ChangeReviewRoundJSONRequestBody = ReviewRoundChange
 
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleChange
