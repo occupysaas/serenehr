@@ -228,6 +228,9 @@ func (s *Service) passOn(ctx context.Context, tx pgx.Tx, v *access.Viewer, users
 		if err := approvals.PassOn(ctx, tx, number, to); err != nil {
 			return err
 		}
+		if err := forget(ctx, tx, user, number); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, "UPDATE saved_lists SET owner_id = $2 WHERE owner_id = $1 AND shared", user, v.User.ID); err != nil {
 			return err
 		}
@@ -290,26 +293,27 @@ func (s *Service) erase(ctx context.Context, tx pgx.Tx, v *access.Viewer, one ch
 
 // leave takes somebody out of what others have, before the profile goes.
 func (s *Service) leave(ctx context.Context, tx pgx.Tx, id int64) error {
-	batch := &pgx.Batch{}
 	// What they were still writing is nobody's. What was final stays with whom it is about.
-	batch.Queue("DELETE FROM review_papers WHERE writer_id = $1 AND done_at IS NULL", id)
-	batch.Queue("UPDATE employees SET changed_at = now() WHERE id IN (SELECT employee_id FROM job_rows WHERE manager_id = $1)", id)
-	batch.Queue("UPDATE job_rows SET manager_id = NULL, manager_gone = true WHERE manager_id = $1", id)
-	return tx.SendBatch(ctx, batch).Close()
+	if _, err := tx.Exec(ctx, "DELETE FROM review_papers WHERE writer_id = $1 AND done_at IS NULL", id); err != nil {
+		return err
+	}
+	if err := scrub(ctx, tx, id); err != nil {
+		return err
+	}
+	return unlink(ctx, tx, id)
 }
 
 type erasedShown struct {
-	ID       string   `json:"id"`
-	Employee string   `json:"employee"`
-	Sources  []string `json:"sources"`
-	Kinds    []string `json:"kinds"`
-	Whole    bool     `json:"whole"`
-	Action   string   `json:"action"`
-	// By is empty if that account doesn't exist anymore.
-	By      *string    `json:"by"`
-	At      time.Time  `json:"at"`
-	Reason  string     `json:"reason"`
-	Allowed *time.Time `json:"allowed"`
+	ID       string     `json:"id"`
+	Employee string     `json:"employee"`
+	Sources  []string   `json:"sources"`
+	Kinds    []string   `json:"kinds"`
+	Whole    bool       `json:"whole"`
+	Action   string     `json:"action"`
+	By       *string    `json:"by"`
+	At       time.Time  `json:"at"`
+	Reason   string     `json:"reason"`
+	Allowed  *time.Time `json:"allowed"`
 }
 
 // deleted is the list of what was deleted, newest first.
@@ -331,8 +335,8 @@ func (s *Service) deleted(w http.ResponseWriter, r *http.Request, _ *access.View
 		most = &n
 	}
 	rows, err := s.DB.Query(r.Context(), `SELECT x.id::text, x.employee_id::text, ARRAY(SELECT source FROM erased_sources WHERE erased_id = x.id ORDER BY site, source),
-			x.kinds, x.whole, x.action, u.name, x.at, x.reason, x.allowed_at
-		FROM erased x LEFT JOIN users u ON u.id = x.by WHERE $1 = 0 OR x.id < $1 ORDER BY x.id DESC LIMIT $2`, before, most)
+			x.kinds, x.whole, x.action, coalesce(u.name, $3), x.at, x.reason, x.allowed_at
+		FROM erased x LEFT JOIN users u ON u.id = x.by WHERE $1 = 0 OR x.id < $1 ORDER BY x.id DESC LIMIT $2`, before, most, fields.Redacted)
 	if err != nil {
 		return err
 	}

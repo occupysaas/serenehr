@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
@@ -521,12 +522,12 @@ func (s *Service) visibleFiles(ctx context.Context, v *access.Viewer, empID int6
 	fileRows, err := s.DB.Query(ctx, `
 		SELECT f.id, f.employee_id, f.category_id, c.name, c.is_medical,
 			f.name, f.original_name, f.size_bytes, f.share_with_employee,
-			coalesce(u.name, ''), f.created_at
+			coalesce(u.name, $2), f.created_at
 		FROM employee_files f
 		JOIN employee_file_categories c ON c.id = f.category_id
 		LEFT JOIN users u ON u.id = f.created_by
 		WHERE f.employee_id = $1
-		ORDER BY f.created_at DESC, f.id DESC`, empID)
+		ORDER BY f.created_at DESC, f.id DESC`, empID, fields.Redacted)
 	if err != nil {
 		return nil, err
 	}

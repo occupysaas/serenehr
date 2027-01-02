@@ -362,6 +362,7 @@ func (s *Service) changeCustom(r *http.Request, v *access.Viewer, t *fields.Tabl
 			}
 		}
 		before, err := formatCustomBefore(ctx, tx, t, starts, storedVals)
+		people := peopleIn(t, storedVals)
 		if err != nil {
 			return err
 		}
@@ -369,7 +370,7 @@ func (s *Service) changeCustom(r *http.Request, v *access.Viewer, t *fields.Tabl
 		if err != nil || !changed {
 			return err
 		}
-		return noteChange(ctx, tx, v, employee, t, id, removed, before)
+		return noteChange(ctx, tx, v, employee, t, id, removed, before, people)
 	})
 }
 

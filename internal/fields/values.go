@@ -232,6 +232,10 @@ func CleanCustomWrite(ctx context.Context, db DBReader, f *Field, raw any, exist
 			}
 			return nil, "", nil
 		}
+		// Who was deleted stays where they were.
+		if *text == Redacted && existing != nil && *existing == Redacted {
+			return existing, "", nil
+		}
 		id, problem, err := resolveEmployee(ctx, db, today, strings.TrimSpace(*text), existing, canRef)
 		return id, problem, err
 

@@ -2,6 +2,7 @@ package retention
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -71,6 +72,39 @@ func TestEveryTableIsKept(t *testing.T) {
 		}
 		if kept != (Unkept[table] == "") {
 			t.Errorf("%s: has the trigger keep_version is %v, and the reason against it is %q", table, kept, Unkept[table])
+		}
+	}
+}
+
+// Every column that loses an account or an employee says what people read there afterwards.
+func TestEveryTrace(t *testing.T) {
+	t.Parallel()
+	db := storetest.New(t)
+	rows, err := db.Query(t.Context(), `SELECT k.conrelid::regclass::text || '.' || a.attname FROM pg_constraint k JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
+		WHERE k.contype = 'f' AND k.confdeltype = 'n' AND k.confrelid IN ('employees'::regclass, 'users'::regclass)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	// These have no reference, or something else stays in them.
+	for _, name := range []string{"log.user_id", "log.account", "log.employees"} {
+		if !slices.Contains(empty, name) {
+			empty = append(empty, name)
+		}
+	}
+	for _, name := range empty {
+		if (saysRedacted[name] == "") == (saysNothing[name] == "") && name != "employees.user_id" && name != "job_rows.manager_id" {
+			t.Errorf("%s becomes empty when somebody is deleted. Add it to saysRedacted or to saysNothing, and only to one.", name)
+		}
+	}
+	for _, list := range []map[string]string{saysRedacted, saysNothing} {
+		for name := range list {
+			if !slices.Contains(empty, name) {
+				t.Errorf("%s doesn't become empty", name)
+			}
 		}
 	}
 }

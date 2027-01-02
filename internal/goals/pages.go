@@ -203,7 +203,7 @@ func (s *Service) pageOfComments(w http.ResponseWriter, r *http.Request, v *acce
 	if err := s.atOnce(r.Context(), func(tx pgx.Tx) error {
 		g, _, err := own(r, tx, v)
 		if err == nil {
-			all, err = comments(r.Context(), tx, v, g, "ORDER BY c.id DESC LIMIT $3 OFFSET $4", most+1, (page-1)*most)
+			all, err = comments(r.Context(), tx, v, g, "ORDER BY c.id DESC LIMIT $4 OFFSET $5", most+1, (page-1)*most)
 		}
 		return err
 	}); err != nil {

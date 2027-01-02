@@ -406,7 +406,7 @@ func (s *Service) paper(w http.ResponseWriter, req *http.Request, v *access.View
 			}
 			for _, p := range found {
 				if p.kind == Note {
-					page.Notes = append(page.Notes, noteText{names[p.writer].Name, p.note})
+					page.Notes = append(page.Notes, noteText{writerOf(names, p.writer), p.note})
 				}
 			}
 		}

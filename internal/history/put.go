@@ -39,6 +39,9 @@ func stores(ctx context.Context, tx pgx.Tx, t *fields.Table, where string, args 
 			if c.Field.Type == fields.Money {
 				column += " || ' ' || r.currency"
 			}
+			if c.Field.Type == fields.Person {
+				column = "CASE WHEN r.manager_gone THEN '" + fields.Redacted + "' ELSE " + column + " END"
+			}
 			pairs = append(pairs, "'"+c.Name+"', "+column)
 		}
 		values = "jsonb_build_object(" + strings.Join(pairs, ", ") + ")"
@@ -191,15 +194,14 @@ func (s *Service) Take(ctx context.Context, tx pgx.Tx, v *access.Viewer, employe
 // keep notes what a row says before it is corrected or removed.
 func (s *Service) keep(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64, removed bool) error {
 	var before json.RawMessage
-	var err error
+	found, err := stores(ctx, tx, t, "r.id = $1", row)
+	if err != nil {
+		return err
+	}
+	if len(found) == 0 {
+		return pgx.ErrNoRows
+	}
 	if t.Custom {
-		found, err := stores(ctx, tx, t, "r.id = $1", row)
-		if err != nil {
-			return err
-		}
-		if len(found) == 0 {
-			return pgx.ErrNoRows
-		}
 		before, err = formatCustomBefore(ctx, tx, t, &found[0].Date, found[0].Values)
 		if err != nil {
 			return err
@@ -207,12 +209,29 @@ func (s *Service) keep(ctx context.Context, tx pgx.Tx, v *access.Viewer, employe
 	} else if before, err = shown(ctx, tx, t, row); err != nil {
 		return err
 	}
-	return noteChange(ctx, tx, v, employee, t, row, removed, before)
+	return noteChange(ctx, tx, v, employee, t, row, removed, before, peopleIn(t, found[0].Values))
 }
 
-func noteChange(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64, removed bool, before json.RawMessage) error {
-	_, err := tx.Exec(ctx, "INSERT INTO history_changes (employee_id, table_name, row_id, removed, before, user_id) VALUES ($1, $2, $3, $4, $5, $6)",
-		employee, t.Name, row, removed, before, v.User.ID)
+// peopleIn are the numbers of the people in a row, by the names of columns.
+func peopleIn(t *fields.Table, values map[string]string) map[string]string {
+	all := map[string]string{}
+	columns := t.Columns
+	if t.Custom {
+		columns = t.AllColumns
+	}
+	for _, c := range columns {
+		if id := values[c.Name]; c.Field.IsPerson() && id != "" && id != fields.Redacted {
+			all[c.Name] = id
+		}
+	}
+	return all
+}
+
+// noteChange keeps what a row said. It has names as people saw them then. people are their
+// numbers, so that the right name can go if somebody is deleted.
+func noteChange(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64, removed bool, before json.RawMessage, people map[string]string) error {
+	_, err := tx.Exec(ctx, "INSERT INTO history_changes (employee_id, table_name, row_id, removed, before, user_id, people) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+		employee, t.Name, row, removed, before, v.User.ID, people)
 	return err
 }
 
@@ -246,6 +265,11 @@ func write(ctx context.Context, tx pgx.Tx, t *fields.Table, employee, row int64,
 			raw[c.Field.Column], raw["currency"] = &amount, &currency
 			continue
 		}
+		if c.Field.Type == fields.Person && value == fields.Redacted {
+			yes := "true"
+			raw[gone] = &yes
+			continue
+		}
 		raw[c.Field.Column] = &value
 	}
 	if row == 0 {
@@ -262,7 +286,7 @@ func replace(ctx context.Context, tx pgx.Tx, t *fields.Table, id int64, row rawR
 	kinds := stored(t)
 	for _, column := range slices.Sorted(maps.Keys(kinds)) {
 		values = append(values, row[column])
-		sets = append(sets, column+" = $"+itoa(len(values))+"::text::"+kinds[column])
+		sets = append(sets, column+" = "+place(column, kinds[column], len(values)))
 	}
 	_, err := tx.Exec(ctx, "UPDATE "+t.SQL+" SET "+strings.Join(sets, ", ")+" WHERE id = $1", values...)
 	return err

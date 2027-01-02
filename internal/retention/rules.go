@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/occupysaas/serenehr/internal/fields"
 )
 
 // What becomes of a person's records.
@@ -127,8 +128,8 @@ func (r *Rules) usPeriods() map[string]Period {
 // LoadRules reads them. Without confirmed ones there are no periods.
 func LoadRules(ctx context.Context, db querier) (*Rules, error) {
 	r := &Rules{Periods: map[string]Period{}}
-	if err := db.QueryRow(ctx, `SELECT s.confirmed_at IS NOT NULL, coalesce(s.preset, ''), s.version, s.confirmed_at, u.name
-		FROM retention_settings s LEFT JOIN users u ON u.id = s.confirmed_by`).Scan(&r.Confirmed, &r.Preset, &r.Version, &r.at, &r.by); err != nil {
+	if err := db.QueryRow(ctx, `SELECT s.confirmed_at IS NOT NULL, coalesce(s.preset, ''), s.version, s.confirmed_at, CASE WHEN s.confirmed_at IS NOT NULL THEN coalesce(u.name, $1) END
+		FROM retention_settings s LEFT JOIN users u ON u.id = s.confirmed_by`, fields.Redacted).Scan(&r.Confirmed, &r.Preset, &r.Version, &r.at, &r.by); err != nil {
 		return nil, err
 	}
 	rows, err := db.Query(ctx, "SELECT id, slug, name, is_medical FROM employee_file_categories ORDER BY position, id")

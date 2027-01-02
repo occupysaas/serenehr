@@ -140,7 +140,8 @@ func (f *Field) Select() string {
 	case f.Type == Money:
 		return column + "::text || ' ' || " + f.alias() + ".currency"
 	case f.Type == Person:
-		return "(SELECT coalesce(m.preferred_name, m.first_name) || ' ' || m.last_name FROM employees m WHERE m.id = " + column + ")"
+		// The only one is the manager.
+		return "CASE WHEN " + f.alias() + ".manager_gone THEN '" + Redacted + "' ELSE (SELECT coalesce(m.preferred_name, m.first_name) || ' ' || m.last_name FROM employees m WHERE m.id = " + column + ") END"
 	default:
 		return column
 	}

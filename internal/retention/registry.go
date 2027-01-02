@@ -229,6 +229,7 @@ var Columns = map[string]string{
 	"custom_field_values.value":        "becomes [Redacted] if it names them",
 	"custom_table_rows.values":         "becomes [Redacted] where it names them",
 	"history_changes.before":           "becomes [Redacted] where it names them",
+	"history_changes.people":           "their number goes",
 	"approvals.steps":                  "who decides by name is passed on first",
 	"change_requests.fields":           "has values of the person whose request it is",
 	"goal_shares.shared_with":          "the goal isn't shared with them anymore",

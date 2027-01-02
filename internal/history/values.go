@@ -18,13 +18,28 @@ import (
 // rawRow is a row as the database has it: columns with their values as text.
 type rawRow map[string]*string
 
+// gone is the column that says that the manager of a row was deleted. In a rawRow it is either
+// true or nil.
+const gone = "manager_gone"
+
+// place is the SQL for a value of a column.
+func place(column, kind string, n int) string {
+	text := "$" + strconv.Itoa(n) + "::text::" + kind
+	if column == gone {
+		text = "coalesce(" + text + ", false)"
+	}
+	return text
+}
+
 // stored are the database's columns of a table, with their types.
 func stored(t *fields.Table) map[string]string {
 	all := map[string]string{"starts": "date"}
 	for _, c := range t.Columns {
 		switch {
-		case c.Field.List || c.Field.Type == fields.Person:
+		case c.Field.List:
 			all[c.Field.Column] = "bigint"
+		case c.Field.Type == fields.Person:
+			all[c.Field.Column], all[gone] = "bigint", "boolean"
 		case c.Field.Type == fields.Money:
 			all[c.Field.Column] = "numeric"
 			all["currency"] = "text"
@@ -118,12 +133,18 @@ func (s *Service) read(ctx context.Context, tx pgx.Tx, employee int64, t *fields
 		var problem string
 		var err error
 		switch {
+		case f.Type == fields.Person && text != nil && *text == fields.Redacted && row[gone] != nil:
+			// Who was deleted stays where they were.
 		case text == nil || strings.TrimSpace(*text) == "":
 			row[f.Column] = nil
+			if f.Type == fields.Person {
+				row[gone] = nil
+			}
 		case f.List:
 			row[f.Column], problem, err = option(ctx, tx, f, strings.TrimSpace(*text), row[f.Column])
 		case f.Type == fields.Person:
 			row[f.Column], problem, err = manager(ctx, tx, employee, strings.TrimSpace(*text))
+			row[gone] = nil
 		default:
 			row[f.Column], problem = f.Clean(text)
 		}
@@ -214,6 +235,9 @@ func rowAt(ctx context.Context, tx pgx.Tx, t *fields.Table, where string, args .
 	for i, c := range columns {
 		row[c] = values[i]
 	}
+	if row[gone] != nil && *row[gone] == "false" {
+		row[gone] = nil
+	}
 	return row, id, err
 }
 
@@ -233,7 +257,7 @@ func insert(ctx context.Context, tx pgx.Tx, t *fields.Table, employee int64, row
 	for column, kind := range stored(t) {
 		names = append(names, column)
 		values = append(values, row[column])
-		places = append(places, "$"+strconv.Itoa(len(values))+"::text::"+kind)
+		places = append(places, place(column, kind, len(values)))
 	}
 	err = tx.QueryRow(ctx, "INSERT INTO "+t.SQL+" ("+strings.Join(names, ", ")+") VALUES ("+strings.Join(places, ", ")+") RETURNING id", values...).Scan(&id)
 	return id, err

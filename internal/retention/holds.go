@@ -36,9 +36,9 @@ type holdShown struct {
 func (s *Service) holds(w http.ResponseWriter, r *http.Request, _ *access.Viewer) error {
 	rows, err := s.DB.Query(r.Context(), `SELECT h.id::text, h.name, h.reason, h.everybody,
 			coalesce((SELECT jsonb_agg(jsonb_build_object('id', e.id::text, 'name', `+fields.Find("displayName").Select()+`) ORDER BY e.id) FROM hold_people p JOIN employees e ON e.id = p.employee_id WHERE p.hold_id = h.id), '[]'),
-			u.name, h.created_at, x.name, h.ended_at
+			coalesce(u.name, $1), h.created_at, CASE WHEN h.ended_at IS NOT NULL THEN coalesce(x.name, $1) END, h.ended_at
 		FROM holds h LEFT JOIN users u ON u.id = h.created_by LEFT JOIN users x ON x.id = h.ended_by
-		ORDER BY h.ended_at DESC NULLS FIRST, h.id DESC LIMIT 200`)
+		ORDER BY h.ended_at DESC NULLS FIRST, h.id DESC LIMIT 200`, fields.Redacted)
 	if err != nil {
 		return err
 	}
@@ -294,8 +294,8 @@ func (s *Service) versions(w http.ResponseWriter, r *http.Request, _ *access.Vie
 		if !exists {
 			return errNobody
 		}
-		rows, err := tx.Query(r.Context(), "SELECT k.id::text, k.source, k.removed, u.name, k.at, "+was+` FROM kept_versions k LEFT JOIN users u ON u.id = k.user_id
-			WHERE k.employee_id = $1 AND ($2 = 0 OR k.id < $2) ORDER BY k.id DESC LIMIT $3`, id, before, most)
+		rows, err := tx.Query(r.Context(), "SELECT k.id::text, k.source, k.removed, coalesce(u.name, $4), k.at, "+was+` FROM kept_versions k LEFT JOIN users u ON u.id = k.user_id
+			WHERE k.employee_id = $1 AND ($2 = 0 OR k.id < $2) ORDER BY k.id DESC LIMIT $3`, id, before, most, fields.Redacted)
 		if err != nil {
 			return err
 		}

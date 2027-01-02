@@ -355,9 +355,9 @@ func (s *Service) entries(w http.ResponseWriter, r *http.Request, v *access.View
 	}
 	rows, err := s.DB.Query(r.Context(), `SELECT e.id::text, e.day::text,
 			-- Only the first is the balance itself. The others match it again.
-			CASE WHEN e.kind = 'opening' AND EXISTS (SELECT FROM time_off_entries o WHERE o.employee_id = $1 AND o.type_id = $2 AND o.kind = 'opening' AND (o.day, o.id) < (e.day, e.id)) THEN 'matched' ELSE e.kind END, trim_scale(e.amount)::text, trim_scale(sum(e.amount) OVER (ORDER BY e.day, e.id))::text, e.note, u.name, e.from_day::text, e.to_day::text, trim_scale(e.hours)::text, e.created_at
+			CASE WHEN e.kind = 'opening' AND EXISTS (SELECT FROM time_off_entries o WHERE o.employee_id = $1 AND o.type_id = $2 AND o.kind = 'opening' AND (o.day, o.id) < (e.day, e.id)) THEN 'matched' ELSE e.kind END, trim_scale(e.amount)::text, trim_scale(sum(e.amount) OVER (ORDER BY e.day, e.id))::text, e.note, coalesce(u.name, CASE WHEN e.kind NOT IN ('accrued', 'expired', 'reset') OR e.hours IS NOT NULL THEN $5 END), e.from_day::text, e.to_day::text, trim_scale(e.hours)::text, e.created_at
 		FROM time_off_entries e LEFT JOIN users u ON u.id = e.created_by WHERE e.employee_id = $1 AND e.type_id = $2
-		ORDER BY e.day DESC, e.id DESC LIMIT $3 OFFSET $4`, id, kind, pageSize+1, (page-1)*pageSize)
+		ORDER BY e.day DESC, e.id DESC LIMIT $3 OFFSET $4`, id, kind, pageSize+1, (page-1)*pageSize, fields.Redacted)
 	if err != nil {
 		return err
 	}

@@ -185,6 +185,7 @@ CREATE TABLE record_requests (
     told_day    boolean NOT NULL DEFAULT false,
     CHECK (copy OR deletion)
 );
+ALTER TABLE history_changes ADD COLUMN people jsonb;
 CREATE INDEX record_requests_employee ON record_requests (employee_id);
 
 -- What was deleted, without a name. It has no references, because it outlives the person, and it
