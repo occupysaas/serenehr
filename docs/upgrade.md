@@ -16,6 +16,9 @@ after it and to its release. Each is tried automatically with made-up data.
    docker compose up -d --no-build
    ```
 
+After the upgrade to the first version with [records](retention.md), an administrator confirms its rules before anything can be deleted
+there. Until then everything is kept, and what the law may ask for about people who left can't be deleted.
+
 SereneHR changes the database when it starts, all of it or nothing. People stay signed in.
 `docker compose logs serenehr` says when it is ready, or what is wrong.
 

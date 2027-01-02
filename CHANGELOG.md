@@ -9,6 +9,8 @@
 - Import time off balances, requests, holidays, and files from a BambooHR account. It can be run again, and nothing comes twice.
 - Review rounds: who is reviewed, the questions and the rating scale, who writes, and what has to be decided when people join, leave or change managers.
 - Self-reviews, manager's reviews and notes of earlier managers. They are saved while somebody types, and both sides read each other's once both are final. Those who run a round see who is late or away, can give more time, or go on without a text. Messages and reminders, in the app and by email.
+- Rules for how long records are kept, with the US ones filled in. Administrators see what is due, delete it, answer people who ask for a copy or for deletion, and stop deletion during a claim. [Guide](docs/retention.md)
+- After the upgrade, records about people who left can't be deleted on the ordinary pages while the law may ask for them.
 
 ## 0.1.0-rc.1
 

@@ -25,6 +25,9 @@ services:
       SERENEHR_TIME_ZONE: ${SERENEHR_TIME_ZONE:-}
       # For amounts that name no currency.
       SERENEHR_CURRENCY: ${SERENEHR_CURRENCY:-}
+      # Keeping and deleting records: docs/retention.md says what both do.
+      SERENEHR_RETENTION_EARLY: ${SERENEHR_RETENTION_EARLY:-}
+      SERENEHR_RETENTION_ACTION: ${SERENEHR_RETENTION_ACTION:-}
       # Networks of proxies in front of SereneHR.
       SERENEHR_PROXIES: ${SERENEHR_PROXIES:-}
       # Sign-in with an OpenID Connect provider. It also needs SERENEHR_URL.

@@ -15,6 +15,7 @@ If this seems to need more, raise it on the issue rather than widening the item.
 - Upload a résumé, check what was read, and send.
 - Limits and spam checks that don't shut out people who use assistive programs.
 - A private link that shows where the application stands.
+- Applications and their files as a kind of record, with a period of its own: add them to `internal/retention`, where a test fails for a table that nobody listed.
 
 ## Out of scope
 
