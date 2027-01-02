@@ -62,3 +62,21 @@ export const keepingText = (t: T, reply: unknown) => t(keeping[reasonOf(reply)] 
 const refusals = ['changed', 'rules', 'held', 'here', 'required', 'kept', 'profile', 'passOn', 'yourself']
 /** Why the page for deleting couldn't. */
 export const refusedText = (t: T, reply: unknown) => (refusals.includes(reasonOf(reply)) ? t(`recordsRefused.${reasonOf(reply)}`) : t('error.connection'))
+
+const sources: Record<string, string> = {
+  employees: 'log.subject.employee', photos: 'log.subject.photo', goals: 'log.subject.goal', goal_milestones: 'log.subject.goalMilestone', goal_shares: 'log.subject.goalShare', goal_comments: 'log.subject.goalComment',
+  review_papers: 'log.subject.reviewPaper', custom_field_values: 'log.subject.customField', custom_table_rows: 'log.subject.customTable', time_off_requests: 'log.subject.timeOffRequest', time_off_request_days: 'log.subject.timeOffRequest',
+  time_off_entries: 'log.subject.timeOffEntry', time_off_assignments: 'log.subject.timeOffAssignment', approvals: 'log.subject.approval', approval_decisions: 'log.subject.approval', change_requests: 'log.subject.changeRequest',
+  pay_rows: 'table.compensation', job_rows: 'table.jobInfo', week_rows: 'table.workWeek', status_rows: 'table.employmentStatus', stand_ins: 'log.subject.standIn', employee_files: 'log.subject.employeeFile',
+}
+/** The name of what an earlier version is of. */
+export const sourceKey = (source: string) => sources[source] ?? 'log.subject.records'
+
+/** The request for deletion that is open, if there is one. */
+export const deletionAsked = (p: Person) => p.requests.find((q) => q.deletion && !q.closed)
+
+/** What somebody asked for. */
+export const askedFor = (q: Schemas['RecordsRequest']) => (q.copy && q.deletion ? 'recordsRequest.both' : q.copy ? 'recordsRequest.onlyCopy' : 'recordsRequest.onlyDeletion')
+
+/** The day it is here. */
+export const today = () => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())

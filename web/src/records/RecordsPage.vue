@@ -12,9 +12,11 @@ import PageHeader from '../ui/PageHeader.vue'
 import SearchInput from '../ui/SearchInput.vue'
 import type { Choice } from '../ui/search'
 import DeleteDialog from './DeleteDialog.vue'
+import LogDialog from './LogDialog.vue'
 import PresetChoice from './PresetChoice.vue'
+import RequestDialog from './RequestDialog.vue'
 import { anyone } from './people'
-import { kindName, namesIn, type Names } from './records'
+import { askedFor, kindName, namesIn, today, type Names } from './records'
 import { useRouter } from 'vue-router'
 
 // What is due to be deleted. Nothing goes by itself.
@@ -50,13 +52,21 @@ const all = computed({
 })
 const going = computed(() => data.value?.due.filter((p) => chosen.value.includes(p.id)) ?? [])
 const deleting = ref(false)
+const asking = ref(false)
+const cleaning = ref(false)
 const person = ref('')
 const go = (one: Choice) => one.value && void router.push(`/records/people/${one.value}`)
 const shown = (kinds: string[]) => kinds.filter((k) => k !== 'profile').map((k) => kindName(t, k, names.value)).join(', ')
 </script>
 
 <template>
-  <PageHeader :title="t('records.title')"><AppButton v-if="data?.confirmed" to="/records/rules">{{ t('records.rules') }}</AppButton></PageHeader>
+  <PageHeader :title="t('records.title')">
+    <template v-if="data?.confirmed">
+      <AppButton to="/records/rules">{{ t('records.rules') }}</AppButton>
+      <AppButton to="/records/holds">{{ t('holds.title') }}</AppButton>
+      <AppButton to="/records/deleted">{{ t('deleted.title') }}</AppButton>
+    </template>
+  </PageHeader>
   <EmptyState v-if="state === 'hidden'" :title="t('records.hidden')" :text="t('directory.hiddenText')" />
   <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load()">{{ t('error.retry') }}</AppButton></EmptyState>
   <LoadingSpinner v-else-if="state === 'loading' || !data" />
@@ -64,6 +74,23 @@ const shown = (kinds: string[]) => kinds.filter((k) => k !== 'profile').map((k) 
   <div v-else class="max-w-4xl">
     <p class="mb-6 max-w-prose text-muted">{{ t('records.text') }}</p>
     <div class="max-w-md"><FormField :label="t('records.find')" :hint="t('records.findHint')"><SearchInput v-model="person" :search="anyone" people @choose="go" /></FormField></div>
+    <section class="mb-8">
+      <div class="mb-2 flex flex-wrap items-center gap-4">
+        <h2 class="grow text-lg">{{ t('recordsRequest.title') }}</h2>
+        <AppButton @click="asking = true">{{ t('recordsRequest.add') }}</AppButton>
+      </div>
+      <EmptyState v-if="!data.requests.length" quiet :title="t('recordsRequest.none')" />
+      <ul v-else class="divide-y divide-hair border-y border-hair" :aria-label="t('recordsRequest.title')">
+        <li v-for="q in data.requests" :key="q.id" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+          <div class="min-w-0 grow basis-60 wrap-anywhere">
+            <p class="font-bold"><bdi>{{ q.name }}</bdi></p>
+            <p class="text-muted">{{ t(askedFor(q)) }}</p>
+            <p :class="q.answerBy <= today() ? 'font-bold text-accent' : 'text-muted'">{{ t('recordsRequest.answerBy', { day: showDate(q.answerBy) }) }}</p>
+          </div>
+          <AppButton :to="`/records/people/${q.person}`" :aria-label="t('records.lookAt', { name: q.name })">{{ t('records.look') }}</AppButton>
+        </li>
+      </ul>
+    </section>
     <section class="mb-8">
       <div class="mb-2 flex flex-wrap items-center gap-4">
         <h2 class="grow text-lg">{{ t('records.due', { n: data.dueCount }, data.dueCount) }}</h2>
@@ -91,6 +118,15 @@ const shown = (kinds: string[]) => kinds.filter((k) => k !== 'profile').map((k) 
       <h2 class="mb-2 text-lg">{{ t('records.held', { n: data.held }, data.held) }}</h2>
       <p class="max-w-prose text-muted">{{ t('records.heldText') }}</p>
     </section>
+    <section v-if="data.logDue" class="mb-8">
+      <div class="mb-2 flex flex-wrap items-center gap-4">
+        <h2 class="grow text-lg">{{ t('recordKind.log') }}</h2>
+        <AppButton variant="danger" @click="cleaning = true">{{ t('recordsLog.delete') }}</AppButton>
+      </div>
+      <p>{{ t('recordsLog.old', { n: data.logDue, day: showDate(data.logBefore) }, data.logDue) }}</p>
+    </section>
+    <RequestDialog v-model:open="asking" @saved="router.push(`/records/people/${$event}`)" />
+    <LogDialog v-model:open="cleaning" :count="data.logDue" :before="data.logBefore" :seen="data.logSeen" @changed="load(true)" />
     <DeleteDialog v-model:open="deleting" :people="going" :names="names" :action="data.settings.action" @done="load(true)" @changed="load(true)" />
   </div>
 </template>
