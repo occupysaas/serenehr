@@ -37,7 +37,7 @@ var subjects = map[string]string{
 	"goals": "goal", "goal_milestones": "goalMilestone", "goal_shares": "goalShare", "goal_comments": "goalComment",
 	"employee_files": "employeeFile", "employee_file_categories": "fileCategory",
 	"job_openings": "job", "job_teams": "jobTeam",
-	"retention_rules": "recordRules", "records": "records", "holds": "hold",
+	"retention_rules": "recordRules", "records": "records", "holds": "hold", "record_requests": "recordRequest",
 	"review_rounds": "reviewRound", "review_people": "reviewPerson", "review_papers": "reviewPaper",
 	"custom_fields": "customField", "custom_tables": "customTable", "custom_table_fields": "customTableField",
 	"notification_preferences": "notificationPreferences",
@@ -68,7 +68,7 @@ func names(cat *fields.Catalog, subject string, columns []string) []string {
 	for _, column := range columns {
 		name := other[column]
 		switch {
-		case subject == "", subject == "retention_rules", subject == "records", subject == "holds", subject == "role_access", subject == "change_requests", strings.HasPrefix(subject, "review_"):
+		case subject == "", subject == "retention_rules", subject == "records", subject == "holds", subject == "record_requests", subject == "role_access", subject == "change_requests", strings.HasPrefix(subject, "review_"):
 			name = column
 		case subject == "role_members", subject == "api_tokens", subject == "oidc_links", subject == "away_feeds":
 			name = ""

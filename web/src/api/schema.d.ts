@@ -5942,6 +5942,8 @@ export interface components {
                 us: {
                     required: number;
                     kept: number;
+                    /** @description The rules that ask for the required part, such as 29 CFR 516.5. */
+                    sources: string[];
                 };
             }[];
         };

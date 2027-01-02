@@ -320,6 +320,8 @@ type periodShown struct {
 type periodUS struct {
 	Required int `json:"required"`
 	Kept     int `json:"kept"`
+	// Sources are the rules that ask for the required part, such as 29 CFR 516.5.
+	Sources []string `json:"sources"`
 }
 
 func (s *Service) rules(w http.ResponseWriter, r *http.Request, _ *access.Viewer) error {
@@ -339,7 +341,7 @@ func (s *Service) rules(w http.ResponseWriter, r *http.Request, _ *access.Viewer
 		answer.Confirmed, answer.Preset, answer.Version, answer.At, answer.By = rules.Confirmed, rules.Preset, rules.Version, rules.at, rules.by
 		us := rules.usPeriods()
 		for _, kind := range rules.kinds() {
-			one := periodShown{Kind: kind, US: periodUS(us[kind])}
+			one := periodShown{Kind: kind, US: periodUS{us[kind].Required, us[kind].Kept, rules.sources(kind)}}
 			for _, c := range rules.files {
 				if c.id == Category(kind) {
 					one.Name = c.name

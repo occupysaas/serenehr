@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { keepingText } from '../records/records'
 import { api, type Schemas } from '../api/client'
 import { focusError } from '../app/focus'
 import AppButton from '../ui/AppButton.vue'
@@ -25,7 +26,7 @@ const categoryId = ref('')
 const share = ref(false)
 const error = ref('')
 const busy = ref(false)
-const failed = ref(false)
+const failed = ref('')
 
 const targets = computed(() =>
   props.categories.filter((c) => c.id === props.file.categoryId || c.canUpload)
@@ -38,7 +39,7 @@ watch(open, (shown) => {
   categoryId.value = props.file.categoryId
   share.value = props.file.shareWithEmployee
   error.value = ''
-  failed.value = false
+  failed.value = ''
 }, { immediate: true })
 
 const dirty = computed(() => name.value !== props.file.name || categoryId.value !== props.file.categoryId || share.value !== props.file.shareWithEmployee)
@@ -57,7 +58,7 @@ async function save() {
     return
   }
   busy.value = true
-  failed.value = false
+  failed.value = ''
   const reply = await api.PATCH('/api/serenehr/1/employees/{id}/files/{fileId}', {
     params: { path: { id: props.employee, fileId: props.file.id } },
     body,
@@ -67,7 +68,7 @@ async function save() {
     open.value = false
     emit('saved')
   } else {
-    failed.value = true
+    failed.value = keepingText(t, reply)
   }
 }
 </script>
@@ -82,7 +83,7 @@ async function save() {
         <SelectInput v-model="categoryId" :options="targets" />
       </FormField>
       <CheckBox v-model="share" :label="t('files.shareWithEmployee')" :hint="t('files.shareHint')" />
-      <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
+      <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ failed }}</p></div>
     </form>
     <template #footer="{ close }">
       <AppButton @click="close">{{ t('action.cancel') }}</AppButton>

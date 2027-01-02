@@ -35,7 +35,9 @@ watch([about, by, kind], () => void list.restart())
 
 const tables = ['jobInfo', 'compensation', 'employmentStatus', 'workWeek']
 const subject = (e: Entry) => t(`log.${e.action}`, { what: !e.subject ? '' : labels.value[e.subject] ?? t(tables.includes(e.subject) ? `table.${e.subject}` : `log.subject.${e.subject}`) })
-function field(name: string) {
+function field(name: string, subject?: string | null) {
+  // Kinds of records have names like those of fields.
+  if ((subject === 'records' || subject === 'recordRules') && te(`recordKind.${name}`, 'en')) return t(`recordKind.${name}`)
   const [scope, of] = name.split('.')
   if (of) {
     if (of === '*') return `${t(`scope.${scope}`)}: ${t('roles.everything')}`
@@ -72,7 +74,7 @@ const people = (e: Entry) => e.people.map((p) => p.name ?? t('log.hiddenPerson',
             <span v-if="e.peopleCount > e.people.length">{{ t('log.more', { n: e.peopleCount - e.people.length }, e.peopleCount - e.people.length) }}</span>
             <bdi v-if="e.account">{{ e.account }}</bdi>
           </p>
-          <p v-if="e.fields.length">{{ e.fields.map(field).join(', ') }}</p>
+          <p v-if="e.fields.length">{{ e.fields.map((f) => field(f, e.subject)).join(', ') }}</p>
           <p class="text-sm text-muted"><bdi>{{ e.by ?? t('log.server') }}</bdi> · {{ showTime(e.at) }}</p>
         </li>
       </ol>

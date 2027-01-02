@@ -81,6 +81,8 @@ func TestRecordsRequests(t *testing.T) {
 	equal(t, "nothing more with it", a.refuses(dana, "job", with), "changed")
 	equal(t, "said", ada.want(200, "GET", recordsPath+"/people/"+dana, "").at("requests", 0, "closed") != nil, true)
 	equal(t, "the log", a.text("SELECT string_agg(action || ' ' || array_to_string(fields, ','), '; ' ORDER BY id) FROM log WHERE subject = 'record_requests'"), "add copy,deletion; change until; change closed")
+	_, shown := ada.try("GET", "/api/serenehr/1/log", "")
+	equal(t, "the log's page", strings.Contains(shown, `"subject":"recordRequest"`) && !strings.Contains(shown, "record_requests"), true)
 
 	a.exec("UPDATE retention_periods SET required = 0, kept = 0 WHERE kind <> 'log'")
 	a.erases(dana, a.all(dana), "")

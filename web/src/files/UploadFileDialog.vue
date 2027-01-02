@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { keepingText } from '../records/records'
 import type { Schemas } from '../api/client'
 import { focusError } from '../app/focus'
 import AppButton from '../ui/AppButton.vue'
@@ -84,7 +85,7 @@ async function save() {
     errors.value.file = t('files.tooLarge')
     await focusError(`#${form}`)
   } else {
-    failed.value = t('error.connection')
+    failed.value = keepingText(t, { error: await reply?.json().catch(() => undefined) })
   }
 }
 </script>

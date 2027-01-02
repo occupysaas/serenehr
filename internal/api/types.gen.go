@@ -6778,6 +6778,9 @@ type RecordRules struct {
 		Us       struct {
 			Kept     int `json:"kept"`
 			Required int `json:"required"`
+
+			// Sources The rules that ask for the required part, such as 29 CFR 516.5.
+			Sources []string `json:"sources"`
 		} `json:"us"`
 	} `json:"periods"`
 	Preset  RecordRulesPreset `json:"preset"`

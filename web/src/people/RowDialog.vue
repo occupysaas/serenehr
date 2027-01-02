@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { keepingText } from '../records/records'
 import { api, type Schemas } from '../api/client'
 import { focusError } from '../app/focus'
 import AppButton from '../ui/AppButton.vue'
@@ -30,7 +31,7 @@ const multiValues = ref<Record<string, string[]>>({})
 const before = ref('')
 const errors = ref<Record<string, string>>({})
 const busy = ref(false)
-const failed = ref(false)
+const failed = ref('')
 // These are about one change, so the next row doesn't start with them.
 const once = ['comment', 'reason', 'terminationType', 'terminationReason']
 const isGrid = computed(() => props.table.kind === 'grid')
@@ -53,7 +54,7 @@ watch(open, (shown) => {
   )
   before.value = JSON.stringify([date.value, values.value, multiValues.value])
   errors.value = {}
-  failed.value = false
+  failed.value = ''
 }, { immediate: true })
 const dirty = computed(() => before.value !== JSON.stringify([date.value, values.value, multiValues.value]))
 type Column = Schemas['HistoryColumn']
@@ -96,7 +97,7 @@ async function save() {
   if (!isGrid.value && !date.value) missing.date = t('wrong.date')
   if (Object.keys(missing).length) return refuse(missing)
   busy.value = true
-  failed.value = false
+  failed.value = ''
   const fieldsBody = Object.fromEntries(
     props.table.columns
       .filter((c) => c.editable)
@@ -139,7 +140,7 @@ async function save() {
         }),
       ),
     )
-  } else failed.value = true
+  } else failed.value = keepingText(t, reply)
 }
 </script>
 
@@ -161,7 +162,7 @@ async function save() {
         </template>
       </FormRow>
       <WeekInput v-for="c in weeks" :key="c.name" v-model="values[c.name]!" :label="t('week.each')" :error="errors[c.name]" />
-      <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
+      <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ failed }}</p></div>
     </form>
     <template #footer="{ close }">
       <AppButton @click="close">{{ t('action.cancel') }}</AppButton>

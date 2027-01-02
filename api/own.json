@@ -21066,7 +21066,8 @@
                   "type": "object",
                   "required": [
                     "required",
-                    "kept"
+                    "kept",
+                    "sources"
                   ],
                   "properties": {
                     "required": {
@@ -21074,6 +21075,13 @@
                     },
                     "kept": {
                       "type": "integer"
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The rules that ask for the required part, such as 29 CFR 516.5."
                     }
                   }
                 }

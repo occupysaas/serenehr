@@ -69,6 +69,35 @@ var usFiles = map[string]Period{
 	"policies": {1 * years, 3 * years}, "general": {1 * years, 3 * years}, "medical": {30 * years, 30 * years},
 }
 
+// usSources say which rules ask for the required part, like the periods above.
+var usSources = map[string][]string{
+	Job: {"29 CFR 516.5", "29 CFR 1627.3(a)"}, Pay: {"26 CFR 31.6001-1(e)"}, TimeOff: {"29 CFR 825.500(b)"}, Reviews: {"29 CFR 1602.14", "29 CFR 1620.32(c)"}, Custom: {"29 CFR 1602.14"},
+}
+
+var usFileSources = map[string][]string{
+	"onboarding": {"29 CFR 516.5(b)"}, "tax": {"26 CFR 31.6001-1(e)"}, "work-authorization": {"8 CFR 274a.2(b)(2)(i)"}, "performance": {"29 CFR 1602.14", "29 CFR 1620.32(c)"},
+	"policies": {"29 CFR 1602.14"}, "general": {"29 CFR 1602.14"}, "medical": {"29 CFR 1910.1020(d)(1)(i)"},
+}
+
+// sources are those for a kind in the US.
+func (r *Rules) sources(kind string) []string {
+	all := usSources[kind]
+	for _, c := range r.files {
+		if c.id != Category(kind) {
+			continue
+		}
+		slug := c.slug
+		if usFileSources[slug] == nil {
+			slug = "general"
+		}
+		if c.medical {
+			slug = "medical"
+		}
+		all = usFileSources[slug]
+	}
+	return append([]string{}, all...)
+}
+
 type category struct {
 	id      int64
 	slug    string

@@ -126,6 +126,14 @@ func TestRecordsRules(t *testing.T) {
 	equal(t, "no days", a.standing(dana, "pay"), "1  ")
 	rules := ada.want(200, "GET", recordsPath+"/rules", "")
 	equal(t, "empty", spaced(rules.at("confirmed"), rules.at("version"), rules.at("periods", 0, "kind"), rules.at("periods", 0, "required"), rules.at("periods", 0, "us", "kept")), "false 1 job <nil> 36")
+	sources := []string{}
+	for _, one := range rules.at("periods").([]any) {
+		one := one.(map[string]any)
+		sources = append(sources, fmt.Sprint(one["kind"], " ", one["name"], " ", one["us"].(map[string]any)["sources"]))
+	}
+	equal(t, "the sources", sources[0], "job <nil> [29 CFR 516.5 29 CFR 1627.3(a)]")
+	equal(t, "of medical files", strings.Contains(strings.Join(sources, "; "), "Medical & Accommodations [29 CFR 1910.1020(d)(1)(i)]"), true)
+	equal(t, "of what no law asks for", sources[len(sources)-1], "log <nil> []")
 
 	for what, body := range map[string]string{
 		"a period is empty":   a.rulesOf("other", map[string][2]any{"pay": {nil, nil}}),
