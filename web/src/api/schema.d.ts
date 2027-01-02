@@ -5775,6 +5775,8 @@ export interface components {
             count: number;
             /** @description How many there are. */
             rows: number;
+            /** @description Whether facts without a name stay. */
+            kept: boolean;
             /** @description The day of the latest one, or empty. */
             made: string;
             /** @description The day from which no law asks for it. Empty for somebody who works here, and without rules. */

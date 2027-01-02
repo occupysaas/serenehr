@@ -148,7 +148,8 @@ func (f *Field) Select() string {
 }
 
 // Names of employees start with the preferred one.
-const displayName = "coalesce(e.preferred_name, e.first_name) || ' ' || e.last_name"
+// A record without a name has no last one.
+const displayName = "rtrim(coalesce(e.preferred_name, e.first_name) || ' ' || e.last_name)"
 
 // All lists the standard fields, in the order that the interface shows them.
 var All = []*Field{

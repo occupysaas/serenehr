@@ -179,8 +179,8 @@ func option(ctx context.Context, tx pgx.Tx, f *fields.Field, name string, now *s
 
 // manager finds an employee by id, or by the name if only one has it.
 func manager(ctx context.Context, tx pgx.Tx, employee int64, text string) (*string, string, error) {
-	rows, err := tx.Query(ctx, `SELECT id FROM employees e WHERE id::text = $1
-		OR lower(coalesce(preferred_name, first_name) || ' ' || last_name) = lower($1) OR lower(first_name || ' ' || last_name) = lower($1) LIMIT 2`, text)
+	rows, err := tx.Query(ctx, `SELECT id FROM employees e WHERE redacted_at IS NULL AND (id::text = $1
+		OR lower(coalesce(preferred_name, first_name) || ' ' || last_name) = lower($1) OR lower(first_name || ' ' || last_name) = lower($1)) LIMIT 2`, text)
 	if err != nil {
 		return nil, "", err
 	}

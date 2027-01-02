@@ -266,7 +266,13 @@ func (s *Service) erase(ctx context.Context, tx pgx.Tx, v *access.Viewer, one ch
 			}
 		}
 		for _, p := range k.Parts {
-			if p.With != "" || p.Employee == "" {
+			if p.Employee == "" || p.With != "" && s.action() != Redact {
+				continue
+			}
+			if s.redacts(p) {
+				if err := clear(ctx, tx, p, one.id); err != nil {
+					return err
+				}
 				continue
 			}
 			do := "DELETE FROM " + p.Table + " t"
@@ -282,7 +288,11 @@ func (s *Service) erase(ctx context.Context, tx pgx.Tx, v *access.Viewer, one ch
 			}
 		}
 	}
-	if !whole {
+	if whole && s.action() == Redact {
+		if err := nameless(ctx, tx, one.id); err != nil {
+			return err
+		}
+	} else if !whole {
 		// Programs that ask for changes read this person again.
 		if _, err := tx.Exec(ctx, "UPDATE employees SET changed_at = now() WHERE id = $1", one.id); err != nil {
 			return err

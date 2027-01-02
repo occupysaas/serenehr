@@ -6763,6 +6763,9 @@ type RecordStanding struct {
 	Due   string `json:"due"`
 	IsDue bool   `json:"isDue"`
 
+	// Kept Whether facts without a name stay.
+	Kept bool `json:"kept"`
+
 	// Kind job, pay, timeOff, reviews, custom, voluntary, account, profile, log, or file: with the id of a category.
 	Kind RecordKind `json:"kind"`
 

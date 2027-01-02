@@ -65,7 +65,9 @@ BEGIN
 END $$;
 
 -- Somebody whose name was scrubbed. Such a person left for good.
-ALTER TABLE employees ADD COLUMN redacted_at timestamptz;
+ALTER TABLE employees ADD COLUMN redacted_at timestamptz,
+    DROP CONSTRAINT employees_last_name_check,
+    ADD CONSTRAINT employees_last_name_check CHECK (last_name <> '' OR redacted_at IS NOT NULL);
 
 -- A hold keeps the records of some people, or of everybody, while a claim is open.
 CREATE TABLE holds (
@@ -169,6 +171,32 @@ END $$;
 CREATE TRIGGER held_stays BEFORE DELETE ON employee_files FOR EACH ROW EXECUTE FUNCTION held_stays();
 CREATE TRIGGER held_stays BEFORE DELETE ON employees FOR EACH ROW EXECUTE FUNCTION held_stays();
 
+-- Nobody changes or adds anything about somebody whose name was scrubbed. What a policy did and
+-- the time of the last change don't count.
+CREATE FUNCTION redacted_stays() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    quiet text[] := '{changed_at,paid,done}';
+    row   jsonb := to_jsonb(CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END);
+BEGIN
+    IF NOT erasing() AND (TG_OP <> 'UPDATE' OR to_jsonb(OLD) - quiet <> row - quiet)
+        AND EXISTS (SELECT FROM employees e WHERE e.redacted_at IS NOT NULL
+            AND e.id = (row ->> CASE TG_TABLE_NAME WHEN 'employees' THEN 'id' ELSE 'employee_id' END)::bigint) THEN
+        PERFORM refuse('redacted');
+    END IF;
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END $$;
+CREATE TRIGGER redacted_stays BEFORE UPDATE OR DELETE ON employees FOR EACH ROW WHEN (OLD.redacted_at IS NOT NULL) EXECUTE FUNCTION redacted_stays();
+DO $$
+DECLARE
+    name text;
+BEGIN
+    FOREACH name IN ARRAY '{photos,goals,goal_milestones,goal_shares,goal_comments,review_people,review_papers,custom_field_values,custom_table_rows,time_off_requests,time_off_assignments,approvals,change_requests,pay_rows,job_rows,week_rows,status_rows,stand_ins,employee_files,imported_ids,job_teams,hold_people,history_changes}'::text[] LOOP
+        EXECUTE format('CREATE TRIGGER redacted_stays BEFORE INSERT OR UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION redacted_stays()', name);
+    END LOOP;
+END $$;
+CREATE TRIGGER redacted_stays BEFORE INSERT ON time_off_entries FOR EACH ROW
+    WHEN (NEW.kind NOT IN ('accrued', 'expired', 'reset') OR NEW.hours IS NOT NULL) EXECUTE FUNCTION redacted_stays();
+
 -- Somebody asked for a copy of their records, for deletion, or both.
 CREATE TABLE record_requests (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -187,6 +215,7 @@ CREATE TABLE record_requests (
 );
 ALTER TABLE history_changes ADD COLUMN people jsonb;
 CREATE INDEX record_requests_employee ON record_requests (employee_id);
+CREATE TRIGGER redacted_stays BEFORE INSERT OR UPDATE OR DELETE ON record_requests FOR EACH ROW EXECUTE FUNCTION redacted_stays();
 
 -- What was deleted, without a name. It has no references, because it outlives the person, and it
 -- is kept without a limit: an import asks it whom to leave out.

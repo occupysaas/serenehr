@@ -20375,6 +20375,7 @@
           "kind",
           "count",
           "rows",
+          "kept",
           "made",
           "required",
           "due",
@@ -20392,6 +20393,10 @@
           "rows": {
             "type": "integer",
             "description": "How many there are."
+          },
+          "kept": {
+            "type": "boolean",
+            "description": "Whether facts without a name stay."
           },
           "made": {
             "type": "string",

@@ -34,6 +34,8 @@ type Standing struct {
 	// scrubbed.
 	Count int `json:"count"`
 	Rows  int `json:"rows"`
+	// Kept says that facts without a name stay.
+	Kept bool `json:"kept"`
 	// Made is the day of the latest record, if the kind has one.
 	Made string `json:"made"`
 	// Required and Due are the days from which the law doesn't ask for it, and from which the
@@ -82,42 +84,47 @@ func (p *Person) due(today string) []string {
 
 var moments = regexp.MustCompile(`\{([^}]*)\}`)
 
-// counting is the SQL that counts every part: kind, employee, rows, what would go, latest day.
+// counting is the SQL that counts every part: kind, employee, rows, what would go, whether facts
+// stay, latest day.
 func counting(zone, action string) string {
 	quoted := "'" + strings.ReplaceAll(zone, "'", "''") + "'"
 	var all []string
 	for _, k := range Kinds {
 		for _, p := range k.Parts {
-			if p.Quiet || p.Employee == "" || p.With != "" && p.Made == "" || p.Table == "employees" && p.Columns == nil {
+			if p.Quiet || p.Employee == "" || k.Key == Profile || p.With != "" && p.Made == "" && (action != Redact || len(p.Notes) == 0) || p.Table == "employees" && p.Columns == nil {
 				continue
 			}
 			made := "NULL::date"
 			if p.Made != "" {
 				made = moments.ReplaceAllString(p.Made, "($1 AT TIME ZONE "+quoted+")::date")
 			}
-			there, goes := "count(*)", "count(*)"
+			there, goes, stays := "count(*)", "count(*)", "false"
 			var where []string
 			if p.Columns != nil {
 				where = append(where, "num_nonnulls(t."+strings.Join(p.Columns, ", t.")+") > 0")
 			}
 			if action == Redact && p.Keep {
-				goes = "0"
+				goes, stays = "0", "true"
 				if len(p.Notes) > 0 {
 					goes = "count(*) FILTER (WHERE " + notes(p) + ")"
 				}
 			}
 			if p.With != "" {
-				there, goes = "0", "0"
+				// A note that stays would be there for good.
+				there = "0"
+				if len(p.Notes) == 0 || action != Redact || !p.Keep {
+					goes = "0"
+				}
 			}
 			if p.Where != "" {
 				where = append(where, p.Where)
 			}
 			where = append(where, "("+p.Employee+") = ANY($1)")
-			all = append(all, fmt.Sprintf("SELECT '%s' AS kind, (%s) AS employee, %s AS there, %s AS goes, max(%s) AS made FROM %s t WHERE %s GROUP BY 2",
-				k.Key, p.Employee, there, goes, made, p.Table, strings.Join(where, " AND ")))
+			all = append(all, fmt.Sprintf("SELECT '%s' AS kind, (%s) AS employee, %s AS there, %s AS goes, %s AS stays, max(%s) AS made FROM %s t WHERE %s GROUP BY 2",
+				k.Key, p.Employee, there, goes, stays, made, p.Table, strings.Join(where, " AND ")))
 		}
 	}
-	return "SELECT kind, employee, sum(there)::integer, sum(goes)::integer, coalesce(to_char(max(made), 'YYYY-MM-DD'), '') FROM (" + strings.Join(all, " UNION ALL ") + ") x GROUP BY kind, employee"
+	return "SELECT kind, employee, sum(there)::integer, sum(goes)::integer, bool_or(stays), coalesce(to_char(max(made), 'YYYY-MM-DD'), '') FROM (" + strings.Join(all, " UNION ALL ") + ") x GROUP BY kind, employee"
 }
 
 // notes is the SQL that says whether a row t has something in its columns for notes.
@@ -165,7 +172,7 @@ func (l *loader) load(ctx context.Context, ids []int64) ([]*Person, error) {
 			standings[id] = map[string]Standing{}
 		}
 		if was, ok := standings[id][s.Kind]; ok {
-			s = Standing{s.Kind, s.Count + was.Count, s.Rows + was.Rows, max(s.Made, was.Made), max(s.Required, was.Required), max(s.Due, was.Due)}
+			s = Standing{s.Kind, s.Count + was.Count, s.Rows + was.Rows, s.Kept || was.Kept, max(s.Made, was.Made), max(s.Required, was.Required), max(s.Due, was.Due)}
 		}
 		standings[id][s.Kind] = s
 	}
@@ -183,7 +190,7 @@ func (l *loader) load(ctx context.Context, ids []int64) ([]*Person, error) {
 	}
 	var id int64
 	var s Standing
-	if _, err = pgx.ForEachRow(rows, []any{&s.Kind, &id, &s.Rows, &s.Count, &s.Made}, func() error {
+	if _, err = pgx.ForEachRow(rows, []any{&s.Kind, &id, &s.Rows, &s.Count, &s.Kept, &s.Made}, func() error {
 		if s.Rows > 0 {
 			add(id, dated(by[id], s, l.rules.Periods[s.Kind]))
 		}
@@ -213,7 +220,7 @@ func (l *loader) load(ctx context.Context, ids []int64) ([]*Person, error) {
 	order := l.rules.kinds()
 	for _, p := range all {
 		// The profile goes last, and not before the history of jobs would.
-		last := dated(p, Standing{Kind: Profile, Count: 1, Rows: 1}, l.rules.Periods[Job])
+		last := dated(p, Standing{Kind: Profile, Count: 1, Rows: 1, Kept: l.action == Redact}, l.rules.Periods[Job])
 		for _, kind := range order {
 			s, ok := standings[p.ID][kind]
 			if !ok {

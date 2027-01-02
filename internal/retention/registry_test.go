@@ -108,3 +108,20 @@ func TestEveryTrace(t *testing.T) {
 		}
 	}
 }
+
+// Nobody can add something about a person whose name was scrubbed.
+func TestEveryTableRefuses(t *testing.T) {
+	t.Parallel()
+	db := storetest.New(t)
+	free := []string{"kept_versions", "review_ended", "review_ended_people", "time_off_cuts"} // are only written by the server itself
+	for table := range tables() {
+		var about, refuses bool
+		if err := db.QueryRow(t.Context(), `SELECT EXISTS (SELECT FROM pg_attribute WHERE attrelid = $1::text::regclass AND attname = 'employee_id'),
+			EXISTS (SELECT FROM pg_trigger WHERE tgrelid = $1::text::regclass AND tgname = 'redacted_stays')`, table).Scan(&about, &refuses); err != nil {
+			t.Fatal(err)
+		}
+		if about && refuses == slices.Contains(free, table) {
+			t.Errorf("%s: has the trigger redacted_stays is %v", table, refuses)
+		}
+	}
+}
