@@ -1,6 +1,6 @@
 # A4: Keeping and deleting records
 
-Status: waiting for the maintainer's approval. Codex read a draft as the builder, and its questions are settled below.
+Status: approved by the maintainer on 2027-01-01. Codex read a draft as the builder, and its questions are settled below.
 
 ## Goal
 
@@ -216,9 +216,10 @@ deleting by request what no law requires.
 
 ## Not here
 
-- Deleting by itself, and rules by country or by state (follow-up issues).
+- Deleting by itself ([#84](https://github.com/occupysaas/serenehr/issues/84)), and rules by country or by state
+  ([#85](https://github.com/occupysaas/serenehr/issues/85)).
 - Old records of people who still work here, such as requests from years ago.
-- Accounts of people without a record here, such as a consultant (a follow-up issue).
+- Accounts of people without a record here, such as a consultant ([#86](https://github.com/occupysaas/serenehr/issues/86)).
 - Applicants: H2 and H3 add them to the list of kinds. Limiting the use of data without deleting it (Article 18).
 - Legal advice.
 
