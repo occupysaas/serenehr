@@ -21,6 +21,12 @@ type Service struct {
 	DB       *pgxpool.Pool
 	Company  *company.Company
 	Settings Settings
+
+	// Transfer reserves one of the places for what holds files in memory: see files.Service.
+	Transfer func(http.ResponseWriter, *http.Request, *access.Viewer) (release func(), err error)
+
+	// looked is the day on which Tell last looked for what is due.
+	looked string
 }
 
 // Routes adds them. as asks for a person who is signed in.
@@ -39,6 +45,11 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/records/holds", as(administrators(s.addHold)))
 	mux.HandleFunc("PATCH "+auth.Path+"/records/holds/{id}", as(administrators(s.changeHold)))
 	mux.HandleFunc("POST "+auth.Path+"/records/holds/{id}/end", as(administrators(s.endHold)))
+	mux.HandleFunc("POST "+auth.Path+"/records/requests", as(administrators(s.addRequest)))
+	mux.HandleFunc("POST "+auth.Path+"/records/requests/{id}/extend", as(administrators(s.extendRequest)))
+	mux.HandleFunc("POST "+auth.Path+"/records/requests/{id}/close", as(administrators(s.closeRequest)))
+	mux.HandleFunc("GET "+auth.Path+"/records/people/{id}/copy", as(administrators(s.copy)))
+	mux.HandleFunc("GET "+auth.Path+"/records/people/{id}/copy/left-out", as(administrators(s.leftOut)))
 	mux.HandleFunc("GET "+auth.Path+"/records/people/{id}/versions", as(administrators(s.versions)))
 }
 
@@ -166,6 +177,8 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, v *access.Vie
 		LogBefore string `json:"logBefore"`
 		// LogSeen has to come back to delete them.
 		LogSeen string `json:"logSeen"`
+		// Requests are those that wait for an answer, the most urgent first.
+		Requests []requestShown `json:"requests"`
 	}{Settings: settingsShown{s.Settings.Early, s.action()}, Due: []dueShown{}}
 	if err := s.atOnce(r.Context(), func(tx pgx.Tx) error {
 		rules, err := LoadRules(r.Context(), tx)
@@ -173,6 +186,9 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, v *access.Vie
 			return err
 		}
 		answer.Confirmed = rules.Confirmed
+		if answer.Requests, err = requestsOf(r.Context(), tx, "q.closed_at IS NULL ORDER BY "+answerBy+", q.id LIMIT 500"); err != nil {
+			return err
+		}
 		if err := tx.QueryRow(r.Context(), "SELECT count(*) FROM employees e WHERE on_hold(e.id)").Scan(&answer.Held); err != nil || !rules.Confirmed {
 			return err
 		}
@@ -246,6 +262,8 @@ func (s *Service) person(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		// PassOn is what somebody else has to decide before the account can go.
 		PassOn []approvals.Named `json:"passOn"`
 		Seen   string            `json:"seen"`
+		// Requests are all that somebody made, the newest first.
+		Requests []requestShown `json:"requests"`
 	}{Settings: settingsShown{s.Settings.Early, s.action()}, Kinds: []kindShown{}, Moved: []movedShown{}, PassOn: []approvals.Named{}}
 	if err := s.atOnce(r.Context(), func(tx pgx.Tx) error {
 		rules, err := LoadRules(r.Context(), tx)
@@ -258,6 +276,9 @@ func (s *Service) person(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		}
 		if len(people) == 0 {
 			return errNobody
+		}
+		if answer.Requests, err = requestsOf(r.Context(), tx, "q.employee_id = $1 ORDER BY q.id DESC LIMIT 100", id); err != nil {
+			return err
 		}
 		p := people[0]
 		answer.ID, answer.Name, answer.Left, answer.Redacted, answer.Held, answer.Confirmed, answer.Seen = text(p.ID), p.Name, p.Left, p.Redacted, p.Held, rules.Confirmed, p.seen(rules)

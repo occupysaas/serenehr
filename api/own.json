@@ -11934,6 +11934,351 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/records/requests": {
+      "post": {
+        "operationId": "addRecordsRequest",
+        "summary": "Note that somebody asked for their records. For administrators",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordsRequestToAdd"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsAdded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/records/requests/{id}/extend": {
+      "post": {
+        "operationId": "extendRecordsRequest",
+        "summary": "Move the day by which to answer, once. For administrators",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordsRequestUntil"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It was moved already, or is closed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/records/requests/{id}/close": {
+      "post": {
+        "operationId": "closeRecordsRequest",
+        "summary": "Say that somebody was answered. For administrators",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is closed already.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/records/people/{id}/copy/left-out": {
+      "get": {
+        "operationId": "getRecordsLeftOut",
+        "summary": "What isn't in the copy of somebody's records, and why. For administrators",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsLeftOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/records/people/{id}/copy": {
+      "get": {
+        "operationId": "getRecordsCopy",
+        "summary": "A copy of somebody's records to give to them, as a zip. For administrators",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too many files are on their way. Try again shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -16496,7 +16841,9 @@
               "reviewToWrite",
               "reviewDue",
               "reviewOpen",
-              "reviewsLate"
+              "reviewsLate",
+              "recordsDue",
+              "recordsRequestDue"
             ]
           },
           "entityKind": {
@@ -20420,7 +20767,8 @@
           "held",
           "logDue",
           "logBefore",
-          "logSeen"
+          "logSeen",
+          "requests"
         ],
         "properties": {
           "confirmed": {
@@ -20455,6 +20803,13 @@
           "logSeen": {
             "type": "string",
             "description": "Send it back to delete them."
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordsRequest"
+            },
+            "description": "Those that wait for an answer, the most urgent first."
           }
         }
       },
@@ -20521,7 +20876,8 @@
           "kinds",
           "moved",
           "seen",
-          "passOn"
+          "passOn",
+          "requests"
         ],
         "properties": {
           "id": {
@@ -20612,6 +20968,13 @@
               }
             },
             "description": "What the person decides by name: rules for a kind of request, and requests that wait. Somebody else has to, before the account can go."
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordsRequest"
+            },
+            "description": "All of this person, the newest first."
           }
         }
       },
@@ -21183,6 +21546,156 @@
           }
         },
         "description": "How many people it leaves out because of what was deleted here."
+      },
+      "RecordsRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "person",
+          "name",
+          "copy",
+          "deletion",
+          "askedOn",
+          "answerBy",
+          "mostUntil",
+          "extendedTo",
+          "extension",
+          "closed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "copy": {
+            "type": "boolean"
+          },
+          "deletion": {
+            "type": "boolean"
+          },
+          "askedOn": {
+            "type": "string"
+          },
+          "answerBy": {
+            "type": "string",
+            "description": "The last day to answer: a month after they asked, if it wasn't moved."
+          },
+          "mostUntil": {
+            "type": "string",
+            "description": "The last day to which it can be moved."
+          },
+          "extendedTo": {
+            "type": "string",
+            "description": "Empty if it wasn't moved."
+          },
+          "extension": {
+            "type": "string",
+            "description": "Why it was moved."
+          },
+          "closed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "Somebody asked for a copy of their records, or to delete them."
+      },
+      "RecordsRequestToAdd": {
+        "type": "object",
+        "required": [
+          "employeeId",
+          "copy",
+          "deletion",
+          "askedOn"
+        ],
+        "properties": {
+          "employeeId": {
+            "type": "string"
+          },
+          "copy": {
+            "type": "boolean"
+          },
+          "deletion": {
+            "type": "boolean"
+          },
+          "askedOn": {
+            "type": "string",
+            "description": "The day on which they asked, such as 2027-01-31."
+          }
+        }
+      },
+      "RecordsRequestUntil": {
+        "type": "object",
+        "required": [
+          "until",
+          "reason"
+        ],
+        "properties": {
+          "until": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RecordsAdded": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "RecordsLeftOut": {
+        "type": "object",
+        "required": [
+          "leftOut"
+        ],
+        "properties": {
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "reason",
+                "count"
+              ],
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "managerNotes",
+                    "closedReviews",
+                    "privateFiles",
+                    "goalShares",
+                    "holds",
+                    "enteredBy",
+                    "log",
+                    "signIn"
+                  ]
+                },
+                "count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Null for what is never in a copy, whether there is some or not."
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

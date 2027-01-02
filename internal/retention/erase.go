@@ -252,6 +252,11 @@ func (s *Service) erase(ctx context.Context, tx pgx.Tx, v *access.Viewer, one ch
 			}
 		}
 	}
+	if slices.Contains(one.kinds, Voluntary) {
+		if err := unask(ctx, tx, one.id); err != nil {
+			return err
+		}
+	}
 	for _, k := range Kinds {
 		if !slices.Contains(one.kinds, k.Key) {
 			continue

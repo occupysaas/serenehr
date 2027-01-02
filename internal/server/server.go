@@ -162,7 +162,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&directory.Service{DB: c.DB}).Routes(mux, as)
 	(&reports.Service{DB: c.DB}).Routes(mux, as)
 	(&goals.Service{DB: c.DB, Company: c.Company}).Routes(mux, as)
-	(&retention.Service{DB: c.DB, Company: c.Company, Settings: c.Retention}).Routes(mux, as)
+	(&retention.Service{DB: c.DB, Company: c.Company, Settings: c.Retention, Transfer: papers.Transfer}).Routes(mux, as)
 	(&jobs.Service{DB: c.DB, Company: c.Company, Origin: origin}).Routes(mux, as)
 	(&notifications.Service{DB: c.DB, Company: c.Company, Mail: c.Mail, Site: c.URL}).Routes(mux, as)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {

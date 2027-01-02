@@ -26,6 +26,8 @@ const kindKey: Record<Item['kind'], string> = {
   reviewDue: 'notifications.reviewDue',
   reviewOpen: 'notifications.reviewOpen',
   reviewsLate: 'notifications.reviewsLate',
+  recordsDue: 'notifications.recordsDue',
+  recordsRequestDue: 'notifications.recordsRequestDue',
 }
 
 const unread = ref(0)

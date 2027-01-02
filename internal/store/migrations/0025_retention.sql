@@ -283,3 +283,15 @@ CREATE TRIGGER message_about BEFORE INSERT OR UPDATE OF link, approval_id ON not
 CREATE TRIGGER message_about BEFORE INSERT OR UPDATE OF link, approval_id ON notifications FOR EACH ROW EXECUTE FUNCTION message_about();
 UPDATE notification_deliveries SET link = link;
 UPDATE notifications SET link = link;
+
+-- Messages to administrators. None says whom it is about.
+ALTER TABLE notification_deliveries
+    DROP CONSTRAINT notification_deliveries_kind_check,
+    ADD CONSTRAINT notification_deliveries_kind_check CHECK (kind IN (
+        'approvalWaiting', 'approvalReminder', 'requestApproved', 'requestRefused', 'deadline',
+        'reviewToWrite', 'reviewDue', 'reviewOpen', 'reviewsLate', 'recordsDue', 'recordsRequestDue'));
+ALTER TABLE notifications
+    DROP CONSTRAINT notifications_kind_check,
+    ADD CONSTRAINT notifications_kind_check CHECK (kind IN (
+        'approvalWaiting', 'approvalReminder', 'requestApproved', 'requestRefused', 'deadline',
+        'reviewToWrite', 'reviewDue', 'reviewOpen', 'reviewsLate', 'recordsDue', 'recordsRequestDue'));

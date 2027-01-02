@@ -1818,15 +1818,17 @@ func (e LogEntryAction) Valid() bool {
 
 // Defines values for NotificationKind.
 const (
-	NotificationKindApprovalReminder NotificationKind = "approvalReminder"
-	NotificationKindApprovalWaiting  NotificationKind = "approvalWaiting"
-	NotificationKindDeadline         NotificationKind = "deadline"
-	NotificationKindRequestApproved  NotificationKind = "requestApproved"
-	NotificationKindRequestRefused   NotificationKind = "requestRefused"
-	NotificationKindReviewDue        NotificationKind = "reviewDue"
-	NotificationKindReviewOpen       NotificationKind = "reviewOpen"
-	NotificationKindReviewToWrite    NotificationKind = "reviewToWrite"
-	NotificationKindReviewsLate      NotificationKind = "reviewsLate"
+	NotificationKindApprovalReminder  NotificationKind = "approvalReminder"
+	NotificationKindApprovalWaiting   NotificationKind = "approvalWaiting"
+	NotificationKindDeadline          NotificationKind = "deadline"
+	NotificationKindRecordsDue        NotificationKind = "recordsDue"
+	NotificationKindRecordsRequestDue NotificationKind = "recordsRequestDue"
+	NotificationKindRequestApproved   NotificationKind = "requestApproved"
+	NotificationKindRequestRefused    NotificationKind = "requestRefused"
+	NotificationKindReviewDue         NotificationKind = "reviewDue"
+	NotificationKindReviewOpen        NotificationKind = "reviewOpen"
+	NotificationKindReviewToWrite     NotificationKind = "reviewToWrite"
+	NotificationKindReviewsLate       NotificationKind = "reviewsLate"
 )
 
 // Valid indicates whether the value is a known member of the NotificationKind enum.
@@ -1837,6 +1839,10 @@ func (e NotificationKind) Valid() bool {
 	case NotificationKindApprovalWaiting:
 		return true
 	case NotificationKindDeadline:
+		return true
+	case NotificationKindRecordsDue:
+		return true
+	case NotificationKindRecordsRequestDue:
 		return true
 	case NotificationKindRequestApproved:
 		return true
@@ -2023,6 +2029,42 @@ func (e RecordsDeletedDeletedAction) Valid() bool {
 	case RecordsDeletedDeletedActionDelete:
 		return true
 	case RecordsDeletedDeletedActionRedact:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecordsLeftOutLeftOutReason.
+const (
+	RecordsLeftOutLeftOutReasonClosedReviews RecordsLeftOutLeftOutReason = "closedReviews"
+	RecordsLeftOutLeftOutReasonEnteredBy     RecordsLeftOutLeftOutReason = "enteredBy"
+	RecordsLeftOutLeftOutReasonGoalShares    RecordsLeftOutLeftOutReason = "goalShares"
+	RecordsLeftOutLeftOutReasonHolds         RecordsLeftOutLeftOutReason = "holds"
+	RecordsLeftOutLeftOutReasonLog           RecordsLeftOutLeftOutReason = "log"
+	RecordsLeftOutLeftOutReasonManagerNotes  RecordsLeftOutLeftOutReason = "managerNotes"
+	RecordsLeftOutLeftOutReasonPrivateFiles  RecordsLeftOutLeftOutReason = "privateFiles"
+	RecordsLeftOutLeftOutReasonSignIn        RecordsLeftOutLeftOutReason = "signIn"
+)
+
+// Valid indicates whether the value is a known member of the RecordsLeftOutLeftOutReason enum.
+func (e RecordsLeftOutLeftOutReason) Valid() bool {
+	switch e {
+	case RecordsLeftOutLeftOutReasonClosedReviews:
+		return true
+	case RecordsLeftOutLeftOutReasonEnteredBy:
+		return true
+	case RecordsLeftOutLeftOutReasonGoalShares:
+		return true
+	case RecordsLeftOutLeftOutReasonHolds:
+		return true
+	case RecordsLeftOutLeftOutReasonLog:
+		return true
+	case RecordsLeftOutLeftOutReasonManagerNotes:
+		return true
+	case RecordsLeftOutLeftOutReasonPrivateFiles:
+		return true
+	case RecordsLeftOutLeftOutReasonSignIn:
 		return true
 	default:
 		return false
@@ -6846,8 +6888,16 @@ type Records struct {
 	LogDue int `json:"logDue"`
 
 	// LogSeen Send it back to delete them.
-	LogSeen  string         `json:"logSeen"`
-	Settings RecordSettings `json:"settings"`
+	LogSeen string `json:"logSeen"`
+
+	// Requests Those that wait for an answer, the most urgent first.
+	Requests []RecordsRequest `json:"requests"`
+	Settings RecordSettings   `json:"settings"`
+}
+
+// RecordsAdded defines model for RecordsAdded.
+type RecordsAdded struct {
+	Id string `json:"id"`
 }
 
 // RecordsDelete defines model for RecordsDelete.
@@ -6916,6 +6966,18 @@ type RecordsDue struct {
 	Seen string `json:"seen"`
 }
 
+// RecordsLeftOut defines model for RecordsLeftOut.
+type RecordsLeftOut struct {
+	LeftOut []struct {
+		// Count Null for what is never in a copy, whether there is some or not.
+		Count  *int                        `json:"count"`
+		Reason RecordsLeftOutLeftOutReason `json:"reason"`
+	} `json:"leftOut"`
+}
+
+// RecordsLeftOutLeftOutReason defines model for RecordsLeftOut.LeftOut.Reason.
+type RecordsLeftOutLeftOutReason string
+
 // RecordsPerson defines model for RecordsPerson.
 type RecordsPerson struct {
 	Confirmed bool             `json:"confirmed"`
@@ -6943,6 +7005,9 @@ type RecordsPerson struct {
 	} `json:"passOn"`
 	Redacted bool `json:"redacted"`
 
+	// Requests All of this person, the newest first.
+	Requests []RecordsRequest `json:"requests"`
+
 	// Seen Send it back to delete. It changes with anything that decides about it.
 	Seen     string         `json:"seen"`
 	Settings RecordSettings `json:"settings"`
@@ -6950,6 +7015,43 @@ type RecordsPerson struct {
 
 // RecordsPersonPassOnWhat defines model for RecordsPerson.PassOn.What.
 type RecordsPersonPassOnWhat string
+
+// RecordsRequest Somebody asked for a copy of their records, or to delete them.
+type RecordsRequest struct {
+	// AnswerBy The last day to answer: a month after they asked, if it wasn't moved.
+	AnswerBy string     `json:"answerBy"`
+	AskedOn  string     `json:"askedOn"`
+	Closed   *time.Time `json:"closed"`
+	Copy     bool       `json:"copy"`
+	Deletion bool       `json:"deletion"`
+
+	// ExtendedTo Empty if it wasn't moved.
+	ExtendedTo string `json:"extendedTo"`
+
+	// Extension Why it was moved.
+	Extension string `json:"extension"`
+	Id        string `json:"id"`
+
+	// MostUntil The last day to which it can be moved.
+	MostUntil string `json:"mostUntil"`
+	Name      string `json:"name"`
+	Person    string `json:"person"`
+}
+
+// RecordsRequestToAdd defines model for RecordsRequestToAdd.
+type RecordsRequestToAdd struct {
+	// AskedOn The day on which they asked, such as 2027-01-31.
+	AskedOn    string `json:"askedOn"`
+	Copy       bool   `json:"copy"`
+	Deletion   bool   `json:"deletion"`
+	EmployeeId string `json:"employeeId"`
+}
+
+// RecordsRequestUntil defines model for RecordsRequestUntil.
+type RecordsRequestUntil struct {
+	Reason string `json:"reason"`
+	Until  string `json:"until"`
+}
 
 // ReorderCustomTableFieldsRequest defines model for ReorderCustomTableFieldsRequest.
 type ReorderCustomTableFieldsRequest struct {
@@ -8688,6 +8790,11 @@ type GetDeletedRecordsParams struct {
 // GetDeletedRecordsParamsFormat defines parameters for GetDeletedRecords.
 type GetDeletedRecordsParamsFormat string
 
+// GetRecordsCopyParams defines parameters for GetRecordsCopy.
+type GetRecordsCopyParams struct {
+	Language string `form:"language" json:"language"`
+}
+
 // GetRecordVersionsParams defines parameters for GetRecordVersions.
 type GetRecordVersionsParams struct {
 	Before *string                        `form:"before,omitempty" json:"before,omitempty"`
@@ -9530,6 +9637,12 @@ type ChangeRecordHoldJSONRequestBody = RecordHoldChange
 
 // DeleteOldLogJSONRequestBody defines body for DeleteOldLog for application/json ContentType.
 type DeleteOldLogJSONRequestBody = LogDelete
+
+// AddRecordsRequestJSONRequestBody defines body for AddRecordsRequest for application/json ContentType.
+type AddRecordsRequestJSONRequestBody = RecordsRequestToAdd
+
+// ExtendRecordsRequestJSONRequestBody defines body for ExtendRecordsRequest for application/json ContentType.
+type ExtendRecordsRequestJSONRequestBody = RecordsRequestUntil
 
 // SetRecordRulesJSONRequestBody defines body for SetRecordRules for application/json ContentType.
 type SetRecordRulesJSONRequestBody = RecordRulesChange

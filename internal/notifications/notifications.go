@@ -39,6 +39,9 @@ const (
 	KindReviewDue        = "reviewDue"
 	KindReviewOpen       = "reviewOpen"
 	KindReviewsLate      = "reviewsLate"
+	// The next two are for administrators, about records to delete and who waits for an answer.
+	KindRecordsDue        = "recordsDue"
+	KindRecordsRequestDue = "recordsRequestDue"
 )
 
 const (
@@ -54,8 +57,8 @@ const (
 	beforeEvery   = 5 * time.Minute
 )
 
-// aboutReviews are the kinds of which Service.Still knows whether they are still true.
-var aboutReviews = []string{KindReviewToWrite, KindReviewDue, KindReviewOpen, KindReviewsLate}
+// sourced are the kinds of which a Source knows whether they are still true.
+var sourced = []string{KindReviewToWrite, KindReviewDue, KindReviewOpen, KindReviewsLate, KindRecordsDue, KindRecordsRequestDue}
 
 var retryBackoffs = []time.Duration{
 	1 * time.Minute,
@@ -113,25 +116,44 @@ type Service struct {
 	Site    string
 	// Now returns the current time. Tests inject a deterministic clock.
 	Now func() time.Time
-	// Before makes messages that depend on the day. It is asked every few minutes.
-	Before func(context.Context) error
-	// Still says whether a message about reviews is still true. It is asked before the message
-	// is shown and before each try of its email.
-	Still func(context.Context, Message) (bool, error)
+	// Sources make messages that depend on the day.
+	Sources []Source
 
 	mu    sync.Mutex
 	asked time.Time
 }
 
-// Message is one about reviews, for one account. What it is about is only for its link and for
+// Source makes messages of some kinds.
+type Source interface {
+	Kinds() []string
+	// Tell makes the messages that are to be sent now. It is asked every few minutes.
+	Tell(context.Context) error
+	// Still says whether a message is still true. It is asked before the message is shown and
+	// before each try of its email.
+	Still(context.Context, Message) (bool, error)
+}
+
+// Message is one of a Source, for one account. What it is about is only for its link and for
 // Still, and never in its words.
 type Message struct {
-	Kind, User   string
+	Kind, User string
+	// Round is the round of reviews, or the request for records, and About an employee.
 	Round, About int64
 	// Due is the date that it is about, and Days how many days before it.
 	Due  string
 	Days int
 	Link string
+}
+
+// entityKind is what Message.Round is the number of.
+func (m *Message) entityKind() string {
+	switch m.Kind {
+	case KindRecordsDue:
+		return "records"
+	case KindRecordsRequestDue:
+		return "recordRequest"
+	}
+	return "reviewRound"
 }
 
 // Add writes messages into the outbox, to be sent from a time on. The zero time is now.
@@ -146,16 +168,13 @@ func Add(ctx context.Context, tx pgx.Tx, all []Message, from time.Time) error {
 	batch := &pgx.Batch{}
 	for _, m := range all {
 		batch.Queue(`INSERT INTO notification_deliveries (kind, entity_kind, entity_id, about_id, user_id, due_at, reminder_num, link, scheduled_for, message_token)
-			VALUES ($1, 'reviewRound', $2, nullif($3::bigint, 0), $4::text::uuid, nullif($5, '')::date, $6, $7, coalesce($8, now()), $9)`, m.Kind, m.Round, m.About, m.User, m.Due, m.Days, m.Link, at, randomHex(16))
+			VALUES ($1, $10, $2, nullif($3::bigint, 0), $4::text::uuid, nullif($5, '')::date, $6, $7, coalesce($8, now()), $9)`, m.Kind, m.Round, m.About, m.User, m.Due, m.Days, m.Link, at, randomHex(16), m.entityKind())
 	}
 	return tx.SendBatch(ctx, batch).Close()
 }
 
 // before asks for new messages, unless it did so just now.
 func (s *Service) before(ctx context.Context) {
-	if s.Before == nil {
-		return
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if now := s.now(); now.Sub(s.asked) < beforeEvery {
@@ -163,9 +182,11 @@ func (s *Service) before(ctx context.Context) {
 	} else {
 		s.asked = now
 	}
-	// The other messages don't depend on it.
-	if err := s.Before(ctx); err != nil && ctx.Err() == nil {
-		slog.Error("messages about reviews weren't made", "error", err)
+	// The other messages don't depend on them.
+	for _, source := range s.Sources {
+		if err := source.Tell(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("messages weren't made", "kinds", source.Kinds(), "error", err)
+		}
 	}
 }
 
@@ -641,18 +662,20 @@ func (s *Service) renewClaim(ctx context.Context, id int64, token string, now ti
 func (s *Service) handleDelivery(ctx context.Context, d delivery, now time.Time) error {
 	today := now.In(s.zone()).Format(time.DateOnly)
 
-	// Whoever knows the reviews says whether the message is still true, however late it is.
-	about := slices.Contains(aboutReviews, d.kind)
+	// Whoever made it says whether the message is still true, however late it is.
+	about := slices.Contains(sourced, d.kind)
 	if about {
 		m := Message{Kind: d.kind, User: d.userID, Round: d.entityID, About: d.aboutID, Days: d.reminderNum, Link: d.link}
 		if d.dueAt != nil {
 			m.Due = *d.dueAt
 		}
 		still := false
-		if s.Still != nil {
-			var err error
-			if still, err = s.Still(ctx, m); err != nil {
-				return err
+		for _, source := range s.Sources {
+			if slices.Contains(source.Kinds(), d.kind) {
+				var err error
+				if still, err = source.Still(ctx, m); err != nil {
+					return err
+				}
 			}
 		}
 		if !still {
@@ -972,6 +995,10 @@ func phraseKey(kind string) string {
 		return "email.reviewOpen"
 	case KindReviewsLate:
 		return "email.reviewsLate"
+	case KindRecordsDue:
+		return "email.recordsDue"
+	case KindRecordsRequestDue:
+		return "email.recordsRequestDue"
 	default:
 		return "email.approvalWaiting"
 	}

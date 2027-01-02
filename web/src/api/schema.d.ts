@@ -2398,6 +2398,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/records/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Note that somebody asked for their records. For administrators */
+        post: operations["addRecordsRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/records/requests/{id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move the day by which to answer, once. For administrators */
+        post: operations["extendRecordsRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/records/requests/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say that somebody was answered. For administrators */
+        post: operations["closeRecordsRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/records/people/{id}/copy/left-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What isn't in the copy of somebody's records, and why. For administrators */
+        get: operations["getRecordsLeftOut"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/records/people/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A copy of somebody's records to give to them, as a zip. For administrators */
+        get: operations["getRecordsCopy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applicant_tracking/hiring_leads": {
         parameters: {
             query?: never;
@@ -4716,7 +4801,7 @@ export interface components {
         Notification: {
             id: string;
             /** @enum {string} */
-            kind: "approvalWaiting" | "approvalReminder" | "requestApproved" | "requestRefused" | "deadline" | "reviewToWrite" | "reviewDue" | "reviewOpen" | "reviewsLate";
+            kind: "approvalWaiting" | "approvalReminder" | "requestApproved" | "requestRefused" | "deadline" | "reviewToWrite" | "reviewDue" | "reviewOpen" | "reviewsLate" | "recordsDue" | "recordsRequestDue";
             entityKind: string;
             link: string;
             /** Format: date */
@@ -5791,6 +5876,8 @@ export interface components {
             logBefore: string;
             /** @description Send it back to delete them. */
             logSeen: string;
+            /** @description Those that wait for an answer, the most urgent first. */
+            requests: components["schemas"]["RecordsRequest"][];
         };
         RecordStanding: {
             kind: components["schemas"]["RecordKind"];
@@ -5836,6 +5923,8 @@ export interface components {
                 kind: string;
                 count: number;
             }[];
+            /** @description All of this person, the newest first. */
+            requests: components["schemas"]["RecordsRequest"][];
         };
         RecordRules: {
             confirmed: boolean;
@@ -5974,6 +6063,47 @@ export interface components {
             people: number;
             /** @description Those of whom something was deleted. */
             parts: number;
+        };
+        /** @description Somebody asked for a copy of their records, or to delete them. */
+        RecordsRequest: {
+            id: string;
+            person: string;
+            name: string;
+            copy: boolean;
+            deletion: boolean;
+            askedOn: string;
+            /** @description The last day to answer: a month after they asked, if it wasn't moved. */
+            answerBy: string;
+            /** @description The last day to which it can be moved. */
+            mostUntil: string;
+            /** @description Empty if it wasn't moved. */
+            extendedTo: string;
+            /** @description Why it was moved. */
+            extension: string;
+            /** Format: date-time */
+            closed: string | null;
+        };
+        RecordsRequestToAdd: {
+            employeeId: string;
+            copy: boolean;
+            deletion: boolean;
+            /** @description The day on which they asked, such as 2027-01-31. */
+            askedOn: string;
+        };
+        RecordsRequestUntil: {
+            until: string;
+            reason: string;
+        };
+        RecordsAdded: {
+            id: string;
+        };
+        RecordsLeftOut: {
+            leftOut: {
+                /** @enum {string} */
+                reason: "managerNotes" | "closedReviews" | "privateFiles" | "goalShares" | "holds" | "enteredBy" | "log" | "signIn";
+                /** @description Null for what is never in a copy, whether there is some or not. */
+                count: number | null;
+            }[];
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -16345,6 +16475,300 @@ export interface operations {
             };
             /** @description fields.reason says why nothing was deleted: changed or rules. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addRecordsRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordsRequestToAdd"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordsAdded"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    extendRecordsRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordsRequestUntil"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It was moved already, or is closed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    closeRecordsRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It is closed already. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRecordsLeftOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordsLeftOut"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRecordsCopy: {
+        parameters: {
+            query: {
+                language: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many files are on their way. Try again shortly. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

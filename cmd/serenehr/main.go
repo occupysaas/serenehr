@@ -273,9 +273,9 @@ func run(ctx context.Context, ready func(address string)) error {
 	working, stop := context.WithCancel(ctx)
 	var work sync.WaitGroup
 	work.Go(func() { (&timeoff.Service{DB: db, Company: ours}).Run(working) })
-	rounds := &reviews.Service{DB: db, Company: ours}
+	sources := []notifications.Source{&reviews.Service{DB: db, Company: ours}, &retention.Service{DB: db, Company: ours, Settings: keeping}}
 	work.Go(func() {
-		(&notifications.Service{DB: db, Company: ours, Mail: mailSender, Site: site, Before: rounds.Tell, Still: rounds.Still}).Run(working)
+		(&notifications.Service{DB: db, Company: ours, Mail: mailSender, Site: site, Sources: sources}).Run(working)
 	})
 	defer work.Wait()
 	defer stop()

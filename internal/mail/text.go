@@ -79,7 +79,8 @@ func form(code, text string, n int) string {
 	return strings.TrimSpace(forms[len(forms)-1])
 }
 
-func direction(language string) string {
+// Direction is ltr or rtl.
+func Direction(language string) string {
 	for _, l := range languages {
 		if l.Code == language {
 			return l.Dir
@@ -113,7 +114,7 @@ func (p Phrase) fill(language string, words, value func(string) string) string {
 func (p Phrase) text(language string) string {
 	same := func(s string) string { return s }
 	value := same
-	if direction(language) == "rtl" {
+	if Direction(language) == "rtl" {
 		// Keeps a left-to-right name from reordering the words around it.
 		value = func(s string) string { return "\u2068" + s + "\u2069" }
 	}
