@@ -6,6 +6,7 @@ import { showAmount, showRange, type Units } from '../../timeoff/amounts'
 import AppButton from '../../ui/AppButton.vue'
 import FormField from '../../ui/FormField.vue'
 import SelectInput from '../../ui/SelectInput.vue'
+import ErasedNote from '../ErasedNote.vue'
 import PagedList from '../PagedList.vue'
 import { changes, problems, type Result } from './away'
 
@@ -48,6 +49,7 @@ const left = (p: Person) => p.requests.filter((q) => q.what === 'leftOut')
       <dd :aria-labelledby="`${id}-${n.what}`" class="text-2xl font-bold">{{ n.n }}</dd>
     </div>
   </dl>
+  <ErasedNote :erased="result.erased" />
   <div v-if="kept.length" class="mb-4 max-w-prose rounded border border-rule p-3">
     <p class="font-bold">{{ t('awayImport.nobodyEarns') }}</p>
     <ul class="list-disc ps-6 wrap-anywhere"><li v-for="name in kept" :key="name"><bdi>{{ name }}</bdi></li></ul>

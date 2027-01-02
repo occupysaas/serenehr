@@ -4417,7 +4417,10 @@ type AwayImportRequestWhat string
 // AwayImportResult defines model for AwayImportResult.
 type AwayImportResult struct {
 	// Digest Send it as seen to import exactly this.
-	Digest   string `json:"digest"`
+	Digest string `json:"digest"`
+
+	// Erased How many people it leaves out because of what was deleted here.
+	Erased   ImportErased `json:"erased"`
 	Holidays []struct {
 		Date openapi_types.Date `json:"date"`
 		Name string             `json:"name"`
@@ -4584,10 +4587,13 @@ type BambooHRFilesOverview struct {
 	// Deleted How many were copied and deleted here. They don't come back.
 	Deleted int `json:"deleted"`
 
+	// Erased How many belong to records that were deleted here. They don't come back.
+	Erased int `json:"erased"`
+
 	// Here How many were copied and are still here.
 	Here int `json:"here"`
 
-	// Known The ids of both.
+	// Known The ids of all of these.
 	Known []string `json:"known"`
 
 	// People The names of those who are here, by BambooHR's ids.
@@ -6061,6 +6067,15 @@ type ImportColumns struct {
 	Suggestions []string `json:"suggestions"`
 }
 
+// ImportErased How many people it leaves out because of what was deleted here.
+type ImportErased struct {
+	// Parts Those of whom something was deleted.
+	Parts int `json:"parts"`
+
+	// People Those who were deleted as a whole.
+	People int `json:"people"`
+}
+
 // ImportPerson defines model for ImportPerson.
 type ImportPerson struct {
 	// Cells The line of someone who is left out.
@@ -6097,7 +6112,10 @@ type ImportResult struct {
 	Added   int    `json:"added"`
 	Changed int    `json:"changed"`
 	Digest  string `json:"digest"`
-	LeftOut int    `json:"leftOut"`
+
+	// Erased How many people it leaves out because of what was deleted here.
+	Erased  *ImportErased `json:"erased,omitempty"`
+	LeftOut int           `json:"leftOut"`
 
 	// Linked Whether it notes which people and rows of BambooHR ours are, also if nothing else changes.
 	Linked *bool `json:"linked,omitempty"`
@@ -8431,7 +8449,10 @@ type CompareBamboohrFilesJSONBody struct {
 	Files []struct {
 		Category string `json:"category"`
 		Id       string `json:"id"`
-		Size     int    `json:"size"`
+
+		// Person BambooHR's id of whose it is.
+		Person *string `json:"person,omitempty"`
+		Size   int     `json:"size"`
 	} `json:"files"`
 
 	// Site The name of the account, or its address.

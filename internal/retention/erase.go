@@ -243,6 +243,10 @@ func (s *Service) erase(ctx context.Context, tx pgx.Tx, v *access.Viewer, one ch
 	}
 	for _, kind := range one.kinds {
 		if c := Category(kind); c != 0 {
+			// An import knows them, and brings them again when it may.
+			if _, err := tx.Exec(ctx, "UPDATE imported_files i SET erased_id = $3 FROM employee_files f WHERE f.id = i.file_id AND f.employee_id = $1 AND f.category_id = $2", one.id, c, id); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(ctx, "DELETE FROM employee_files WHERE employee_id = $1 AND category_id = $2", one.id, c); err != nil {
 				return err
 			}

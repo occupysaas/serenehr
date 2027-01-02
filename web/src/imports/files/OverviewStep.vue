@@ -30,6 +30,7 @@ function copy() {
     <ul class="mb-6 max-w-prose list-disc ps-6">
       <li v-if="overview.here">{{ t('filesImport.here', { n: overview.here }, overview.here) }}</li>
       <li v-if="overview.deleted">{{ t('filesImport.deleted', { n: overview.deleted }, overview.deleted) }}</li>
+      <li v-if="overview.erased">{{ t('filesImport.erased', { n: overview.erased }, overview.erased) }}</li>
       <li v-if="undated">{{ t('filesImport.undated', { n: undated }, undated) }}</li>
       <li v-if="hidden">{{ t('filesImport.hidden', { n: hidden }, hidden) }}</li>
     </ul>

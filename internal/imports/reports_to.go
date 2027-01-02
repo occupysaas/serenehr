@@ -59,6 +59,9 @@ func (o *others) byID(id string) (employee int64, problem string) {
 	if n := o.account.ids.all[thing{"person", id}].employee; n != 0 && o.people.byID[n] != nil {
 		return n, ""
 	}
+	if o.account.erased.whole(id) {
+		return 0, ""
+	}
 	if _, there := o.lines[id]; there {
 		return 0, "managerLeftOut"
 	}
@@ -75,6 +78,9 @@ func (o *others) find(text string) (employee int64, problem string) {
 	}
 	switch those := o.names[inOrder(text)]; len(those) {
 	case 0:
+		if o.account.erasedName(inOrder(text)) {
+			return 0, ""
+		}
 		return 0, "managerUnknown"
 	case 1:
 		return o.byID(o.account.s.People[those[0]].ID)

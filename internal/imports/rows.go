@@ -221,6 +221,9 @@ func (r *running) rows(ctx context.Context, p *Person, line int, employee int64)
 		told := len(p.Rows)
 		x := &tableRun{running: r, p: p, t: &r.account.tables[i], person: person.ID, employee: employee}
 		x.ours = r.v.Catalog.FindTable(x.t.to)
+		if r.account.erased.kinds(person.ID)[kindOfTable(x.ours)] {
+			continue
+		}
 		if err := x.copy(ctx, person.Values); err != nil {
 			return err
 		}

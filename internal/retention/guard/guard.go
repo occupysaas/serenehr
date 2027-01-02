@@ -28,8 +28,12 @@ const (
 	File = "file"
 )
 
-// VoluntaryColumns are those of employees that no law asks for. The others count as job.
-var VoluntaryColumns = []string{"pronouns", "marital_status", "mobile_phone", "home_phone", "home_email", "linkedin_url"}
+// VoluntaryColumns are those of employees that no law asks for, and JobColumns those that go with
+// the job. The others stay until the whole person goes, and count as job for who empties them.
+var (
+	VoluntaryColumns = []string{"pronouns", "marital_status", "mobile_phone", "home_phone", "home_email", "linkedin_url"}
+	JobColumns       = []string{"birth_date", "gender", "address1", "address2", "city", "state", "zipcode", "country", "work_email", "work_phone", "work_extension"}
+)
 
 // FileKind is the kind of the files in a category.
 func FileKind(category int64) string { return File + ":" + strconv.FormatInt(category, 10) }

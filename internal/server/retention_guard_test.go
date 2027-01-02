@@ -7,12 +7,15 @@ import (
 )
 
 // year are rules that ask for a year of everything.
-func (a *archive) year() {
+func (a *archive) year() { a.each(12) }
+
+// each are rules with the same number of months for everything except the log.
+func (a *archive) each(months int) {
 	a.t.Helper()
 	all := map[string][2]any{}
 	for _, one := range a.adaC.want(200, "GET", recordsPath+"/rules", "").at("periods").([]any) {
 		if kind := one.(map[string]any)["kind"].(string); kind != "log" {
-			all[kind] = [2]any{12, 12}
+			all[kind] = [2]any{months, months}
 		}
 	}
 	a.adaC.want(204, "PUT", recordsPath+"/rules", a.rulesOf("other", all))

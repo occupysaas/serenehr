@@ -113,7 +113,7 @@ var Kinds = []struct {
 		changes("t.table_name = 'compensation'"),
 	}},
 	{Job, []Part{
-		{Table: "employees", Employee: "t.id", Columns: []string{"birth_date", "gender", "address1", "address2", "city", "state", "zipcode", "country", "work_email", "work_phone", "work_extension"}},
+		{Table: "employees", Employee: "t.id", Columns: guard.JobColumns},
 		{Table: "job_rows", Employee: own, Made: "coalesce({t.made_at}, t.starts)", Keep: true},
 		{Table: "week_rows", Employee: own, Made: "coalesce({t.made_at}, t.starts)", Keep: true},
 		{Table: "approvals", Employee: own, Where: "t.kind = 'details'", Made: "{t.created_at}"},

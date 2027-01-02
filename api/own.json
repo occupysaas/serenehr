@@ -9163,6 +9163,10 @@
                         },
                         "category": {
                           "type": "string"
+                        },
+                        "person": {
+                          "type": "string",
+                          "description": "BambooHR's id of whose it is."
                         }
                       }
                     }
@@ -16843,6 +16847,9 @@
           "linked": {
             "type": "boolean",
             "description": "Whether it notes which people and rows of BambooHR ours are, also if nothing else changes."
+          },
+          "erased": {
+            "$ref": "#/components/schemas/ImportErased"
           }
         }
       },
@@ -18478,7 +18485,8 @@
           "holidays",
           "same",
           "linked",
-          "digest"
+          "digest",
+          "erased"
         ],
         "properties": {
           "made": {
@@ -18587,6 +18595,9 @@
           "digest": {
             "type": "string",
             "description": "Send it as seen to import exactly this."
+          },
+          "erased": {
+            "$ref": "#/components/schemas/ImportErased"
           }
         }
       },
@@ -18735,7 +18746,8 @@
           "known",
           "changed",
           "categories",
-          "people"
+          "people",
+          "erased"
         ],
         "properties": {
           "here": {
@@ -18751,7 +18763,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The ids of both."
+            "description": "The ids of all of these."
           },
           "changed": {
             "type": "array",
@@ -18773,6 +18785,10 @@
               "type": "string"
             },
             "description": "The names of those who are here, by BambooHR's ids."
+          },
+          "erased": {
+            "type": "integer",
+            "description": "How many belong to records that were deleted here. They don't come back."
           }
         }
       },
@@ -21149,6 +21165,24 @@
             "description": "How many entries it is."
           }
         }
+      },
+      "ImportErased": {
+        "type": "object",
+        "required": [
+          "people",
+          "parts"
+        ],
+        "properties": {
+          "people": {
+            "type": "integer",
+            "description": "Those who were deleted as a whole."
+          },
+          "parts": {
+            "type": "integer",
+            "description": "Those of whom something was deleted."
+          }
+        },
+        "description": "How many people it leaves out because of what was deleted here."
       }
     }
   }

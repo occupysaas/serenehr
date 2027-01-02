@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"maps"
+	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
@@ -23,9 +24,13 @@ func scrubbing(t *testing.T) *archive {
 }
 
 // restarts starts the server again with other settings, for the same company.
-func (a *archive) restarts(with retention.Settings) {
+func (a *archive) restarts(with retention.Settings, accounts ...http.RoundTripper) {
 	a.t.Helper()
-	handler, err := New(Config{App: fstest.MapFS{}, DB: a.db, Company: &company.Company{Now: func() time.Time { return *a.clock.at.Load() }}, Retention: with})
+	config := Config{App: fstest.MapFS{}, DB: a.db, Company: &company.Company{Now: func() time.Time { return *a.clock.at.Load() }}, Retention: with}
+	if len(accounts) > 0 {
+		config.BambooHR = accounts[0]
+	}
+	handler, err := New(config)
 	if err != nil {
 		a.t.Fatal(err)
 	}

@@ -253,6 +253,8 @@ CREATE TABLE erased_sources (
     PRIMARY KEY (erased_id, site, source)
 );
 CREATE INDEX erased_sources_source ON erased_sources (site, source);
+-- With which deletion a file went, so that it comes again when that is allowed.
+ALTER TABLE imported_files ADD COLUMN erased_id bigint REFERENCES erased;
 
 -- One entry says what an administrator deleted, instead of one for every row.
 CREATE FUNCTION log_erasing() RETURNS trigger LANGUAGE plpgsql AS $$

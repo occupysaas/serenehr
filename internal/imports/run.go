@@ -57,8 +57,10 @@ type Result struct {
 	// Made is what is new here, from a BambooHR account.
 	Made []Made `json:"made,omitempty"`
 	// Linked says that it notes which of BambooHR's things ours are, also if nobody changes.
-	Linked bool   `json:"linked,omitempty"`
-	Digest string `json:"digest"`
+	Linked bool `json:"linked,omitempty"`
+	// Erased is what doesn't come back, from a BambooHR account.
+	Erased *Erased `json:"erased,omitempty"`
+	Digest string  `json:"digest"`
 }
 
 // What happens to a person.
@@ -237,8 +239,14 @@ func (s *Service) inTransaction(ctx context.Context, r *running) (*Result, error
 	if r.account != nil {
 		seen = r.account.c.Seen
 	}
+	stale := false
+	if r.account != nil && r.keep {
+		if stale, err = r.account.erased.stale(ctx, tx); err != nil {
+			return nil, err
+		}
+	}
 	// Without the entries about what was opened there must be no answer.
-	if !r.keep || seen != r.result.Digest {
+	if !r.keep || stale || seen != r.result.Digest {
 		if err := tx.Rollback(ctx); err != nil {
 			return nil, err
 		}
@@ -294,7 +302,7 @@ func (r *running) digest() (string, error) {
 	for _, d := range r.done {
 		about = append(about, d.about)
 	}
-	text, err := json.Marshal([]any{r.result.People, about, choices, read, r.result.Made})
+	text, err := json.Marshal([]any{r.result.People, about, choices, read, r.result.Made, r.result.Erased})
 	if err != nil {
 		return "", err
 	}

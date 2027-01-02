@@ -4823,6 +4823,7 @@ export interface components {
             }[];
             /** @description Whether it notes which people and rows of BambooHR ours are, also if nothing else changes. */
             linked?: boolean;
+            erased?: components["schemas"]["ImportErased"];
         };
         ImportColumns: {
             columns: {
@@ -5287,6 +5288,7 @@ export interface components {
             linked: boolean;
             /** @description Send it as seen to import exactly this. */
             digest: string;
+            erased: components["schemas"]["ImportErased"];
         };
         BambooHRParts: {
             /** @description BambooHR's ids of those who came from the account. */
@@ -5333,7 +5335,7 @@ export interface components {
             here: number;
             /** @description How many were copied and deleted here. They don't come back. */
             deleted: number;
-            /** @description The ids of both. */
+            /** @description The ids of all of these. */
             known: string[];
             /** @description The ids of those that have another size now. */
             changed: string[];
@@ -5345,6 +5347,8 @@ export interface components {
             people: {
                 [key: string]: string;
             };
+            /** @description How many belong to records that were deleted here. They don't come back. */
+            erased: number;
         };
         /** @enum {string} */
         ReviewState: "draft" | "running" | "ended";
@@ -5963,6 +5967,13 @@ export interface components {
             seen: string;
             /** @description How many entries it is. */
             typed: string;
+        };
+        /** @description How many people it leaves out because of what was deleted here. */
+        ImportErased: {
+            /** @description Those who were deleted as a whole. */
+            people: number;
+            /** @description Those of whom something was deleted. */
+            parts: number;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -14104,6 +14115,8 @@ export interface operations {
                         id: string;
                         size: number;
                         category: string;
+                        /** @description BambooHR's id of whose it is. */
+                        person?: string;
                     }[];
                 };
             };
