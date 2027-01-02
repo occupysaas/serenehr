@@ -2175,6 +2175,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which records are due to be deleted. For administrators */
+        get: operations["getRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/records/people/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All kinds of records about somebody, and until when they are kept. For administrators */
+        get: operations["getPersonsRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/records/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How long each kind of record is kept. For administrators */
+        get: operations["getRecordRules"];
+        /** Confirm or change how long records are kept. For administrators */
+        put: operations["setRecordRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/records/rules/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** How many people more would have something due with other rules. For administrators */
+        post: operations["checkRecordRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/records/files/{id}/category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let a file that was moved have the periods of its category. For administrators */
+        post: operations["confirmRecordCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applicant_tracking/hiring_leads": {
         parameters: {
             query?: never;
@@ -5526,6 +5612,110 @@ export interface components {
             writer?: string;
             /** @description Whether the person was told that it opens at once. With false, nothing is done if it would. */
             opens?: boolean;
+        };
+        RecordSettings: {
+            /** @description Whether the server lets administrators delete what the law still requires, with a reason. */
+            early: boolean;
+            /**
+             * @description Whether a person's records are deleted, or only the name is removed from job, pay and time off.
+             * @enum {string}
+             */
+            action: "delete" | "redact";
+        };
+        RecordsDue: {
+            id: string;
+            name: string;
+            /** Format: date */
+            left: string;
+            kinds: components["schemas"]["RecordKind"][];
+            /** @description Whether the profile is due too. */
+            everything: boolean;
+        };
+        /** @description job, pay, timeOff, reviews, custom, voluntary, account, profile, log, or file: with the id of a category. */
+        RecordKind: string;
+        Records: {
+            /** @description Whether an administrator confirmed the rules. Without that nothing is due. */
+            confirmed: boolean;
+            settings: components["schemas"]["RecordSettings"];
+            /** @description 50 to a page, those who left first before others. */
+            due: components["schemas"]["RecordsDue"][];
+            dueCount: number;
+            /** @description How many people are on hold. */
+            held: number;
+            /** @description How many entries of the log are due. */
+            logDue: number;
+            /** @description The first day whose entries stay, or empty. */
+            logBefore: string;
+        };
+        RecordStanding: {
+            kind: components["schemas"]["RecordKind"];
+            /** @description How many records would go. */
+            count: number;
+            /** @description How many there are. */
+            rows: number;
+            /** @description The day of the latest one, or empty. */
+            made: string;
+            /** @description The day from which no law asks for it. Empty for somebody who works here, and without rules. */
+            required: string;
+            /** @description The day from which the company doesn't keep it. */
+            due: string;
+            isDue: boolean;
+            /** @description Whether the required time is over. */
+            over: boolean;
+        };
+        RecordsPerson: {
+            id: string;
+            name: string;
+            /** @description The day, or empty for somebody who works here. */
+            left: string;
+            redacted: boolean;
+            held: boolean;
+            confirmed: boolean;
+            settings: components["schemas"]["RecordSettings"];
+            kinds: components["schemas"]["RecordStanding"][];
+            /** @description Files that keep the longer periods of a category that they were in. */
+            moved: {
+                id: string;
+                name: string;
+                category: string;
+                earlier: string[];
+            }[];
+            /** @description Send it back to delete. It changes with anything that decides about it. */
+            seen: string;
+        };
+        RecordRules: {
+            confirmed: boolean;
+            /** @enum {string} */
+            preset: "" | "us" | "other";
+            version: number;
+            at: string | null;
+            by: string | null;
+            periods: {
+                kind: components["schemas"]["RecordKind"];
+                /** @description The name of a category of files. */
+                name?: string;
+                required: number | null;
+                kept: number | null;
+                us: {
+                    required: number;
+                    kept: number;
+                };
+            }[];
+        };
+        RecordRulesChange: {
+            version: number;
+            /** @enum {string} */
+            preset: "us" | "other";
+            /** @description Every kind, in months. */
+            periods: {
+                kind: components["schemas"]["RecordKind"];
+                required: number | null;
+                kept: number | null;
+            }[];
+        };
+        RecordRulesCheck: {
+            /** @description How many people more have something due because of it. */
+            more: number;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -15102,6 +15292,298 @@ export interface operations {
             };
             /** @description Nobody is signed in. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRecords: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Records"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPersonsRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordsPerson"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRecordRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordRules"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setRecordRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordRulesChange"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Somebody changed them meanwhile. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkRecordRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordRulesChange"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordRulesCheck"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    confirmRecordCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

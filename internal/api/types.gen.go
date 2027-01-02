@@ -1954,6 +1954,63 @@ func (e ProfileFieldType) Valid() bool {
 	}
 }
 
+// Defines values for RecordRulesPreset.
+const (
+	RecordRulesPresetEmpty RecordRulesPreset = ""
+	RecordRulesPresetOther RecordRulesPreset = "other"
+	RecordRulesPresetUs    RecordRulesPreset = "us"
+)
+
+// Valid indicates whether the value is a known member of the RecordRulesPreset enum.
+func (e RecordRulesPreset) Valid() bool {
+	switch e {
+	case RecordRulesPresetEmpty:
+		return true
+	case RecordRulesPresetOther:
+		return true
+	case RecordRulesPresetUs:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecordRulesChangePreset.
+const (
+	RecordRulesChangePresetOther RecordRulesChangePreset = "other"
+	RecordRulesChangePresetUs    RecordRulesChangePreset = "us"
+)
+
+// Valid indicates whether the value is a known member of the RecordRulesChangePreset enum.
+func (e RecordRulesChangePreset) Valid() bool {
+	switch e {
+	case RecordRulesChangePresetOther:
+		return true
+	case RecordRulesChangePresetUs:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecordSettingsAction.
+const (
+	Delete RecordSettingsAction = "delete"
+	Redact RecordSettingsAction = "redact"
+)
+
+// Valid indicates whether the value is a known member of the RecordSettingsAction enum.
+func (e RecordSettingsAction) Valid() bool {
+	switch e {
+	case Delete:
+		return true
+	case Redact:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReportChoicesWho.
 const (
 	ReportChoicesWhoAll     ReportChoicesWho = "all"
@@ -6521,6 +6578,150 @@ type PublicListValuesCustomFieldSettingsResponse struct {
 	} `json:"values,omitempty"`
 }
 
+// RecordKind job, pay, timeOff, reviews, custom, voluntary, account, profile, log, or file: with the id of a category.
+type RecordKind = string
+
+// RecordRules defines model for RecordRules.
+type RecordRules struct {
+	At        *time.Time `json:"at"`
+	By        *string    `json:"by"`
+	Confirmed bool       `json:"confirmed"`
+	Periods   []struct {
+		Kept *int `json:"kept"`
+
+		// Kind job, pay, timeOff, reviews, custom, voluntary, account, profile, log, or file: with the id of a category.
+		Kind RecordKind `json:"kind"`
+
+		// Name The name of a category of files.
+		Name     *string `json:"name,omitempty"`
+		Required *int    `json:"required"`
+		Us       struct {
+			Kept     int `json:"kept"`
+			Required int `json:"required"`
+		} `json:"us"`
+	} `json:"periods"`
+	Preset  RecordRulesPreset `json:"preset"`
+	Version int               `json:"version"`
+}
+
+// RecordRulesPreset defines model for RecordRules.Preset.
+type RecordRulesPreset string
+
+// RecordRulesChange defines model for RecordRulesChange.
+type RecordRulesChange struct {
+	// Periods Every kind, in months.
+	Periods []struct {
+		Kept *int `json:"kept"`
+
+		// Kind job, pay, timeOff, reviews, custom, voluntary, account, profile, log, or file: with the id of a category.
+		Kind     RecordKind `json:"kind"`
+		Required *int       `json:"required"`
+	} `json:"periods"`
+	Preset  RecordRulesChangePreset `json:"preset"`
+	Version int                     `json:"version"`
+}
+
+// RecordRulesChangePreset defines model for RecordRulesChange.Preset.
+type RecordRulesChangePreset string
+
+// RecordRulesCheck defines model for RecordRulesCheck.
+type RecordRulesCheck struct {
+	// More How many people more have something due because of it.
+	More int `json:"more"`
+}
+
+// RecordSettings defines model for RecordSettings.
+type RecordSettings struct {
+	// Action Whether a person's records are deleted, or only the name is removed from job, pay and time off.
+	Action RecordSettingsAction `json:"action"`
+
+	// Early Whether the server lets administrators delete what the law still requires, with a reason.
+	Early bool `json:"early"`
+}
+
+// RecordSettingsAction Whether a person's records are deleted, or only the name is removed from job, pay and time off.
+type RecordSettingsAction string
+
+// RecordStanding defines model for RecordStanding.
+type RecordStanding struct {
+	// Count How many records would go.
+	Count int `json:"count"`
+
+	// Due The day from which the company doesn't keep it.
+	Due   string `json:"due"`
+	IsDue bool   `json:"isDue"`
+
+	// Kind job, pay, timeOff, reviews, custom, voluntary, account, profile, log, or file: with the id of a category.
+	Kind RecordKind `json:"kind"`
+
+	// Made The day of the latest one, or empty.
+	Made string `json:"made"`
+
+	// Over Whether the required time is over.
+	Over bool `json:"over"`
+
+	// Required The day from which no law asks for it. Empty for somebody who works here, and without rules.
+	Required string `json:"required"`
+
+	// Rows How many there are.
+	Rows int `json:"rows"`
+}
+
+// Records defines model for Records.
+type Records struct {
+	// Confirmed Whether an administrator confirmed the rules. Without that nothing is due.
+	Confirmed bool `json:"confirmed"`
+
+	// Due 50 to a page, those who left first before others.
+	Due      []RecordsDue `json:"due"`
+	DueCount int          `json:"dueCount"`
+
+	// Held How many people are on hold.
+	Held int `json:"held"`
+
+	// LogBefore The first day whose entries stay, or empty.
+	LogBefore string `json:"logBefore"`
+
+	// LogDue How many entries of the log are due.
+	LogDue   int            `json:"logDue"`
+	Settings RecordSettings `json:"settings"`
+}
+
+// RecordsDue defines model for RecordsDue.
+type RecordsDue struct {
+	// Everything Whether the profile is due too.
+	Everything bool               `json:"everything"`
+	Id         string             `json:"id"`
+	Kinds      []RecordKind       `json:"kinds"`
+	Left       openapi_types.Date `json:"left"`
+	Name       string             `json:"name"`
+}
+
+// RecordsPerson defines model for RecordsPerson.
+type RecordsPerson struct {
+	Confirmed bool             `json:"confirmed"`
+	Held      bool             `json:"held"`
+	Id        string           `json:"id"`
+	Kinds     []RecordStanding `json:"kinds"`
+
+	// Left The day, or empty for somebody who works here.
+	Left string `json:"left"`
+
+	// Moved Files that keep the longer periods of a category that they were in.
+	Moved []struct {
+		Category string   `json:"category"`
+		Earlier  []string `json:"earlier"`
+		Id       string   `json:"id"`
+		Name     string   `json:"name"`
+	} `json:"moved"`
+	Name     string `json:"name"`
+	Redacted bool   `json:"redacted"`
+
+	// Seen Send it back to delete. It changes with anything that decides about it.
+	Seen     string         `json:"seen"`
+	Settings RecordSettings `json:"settings"`
+}
+
 // ReorderCustomTableFieldsRequest defines model for ReorderCustomTableFieldsRequest.
 type ReorderCustomTableFieldsRequest struct {
 	Columns []int `json:"columns"`
@@ -8241,6 +8442,11 @@ type StartSingleSignOnParams struct {
 	Return *string `form:"return,omitempty" json:"return,omitempty"`
 }
 
+// GetRecordsParams defines parameters for GetRecords.
+type GetRecordsParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // ExportReportJSONBody defines body for ExportReport for application/json ContentType.
 type ExportReportJSONBody struct {
 	// Choices What a list shows.
@@ -9062,6 +9268,12 @@ type SetNotificationPreferencesJSONRequestBody = NotificationPreferencesUpdate
 
 // SetNotificationSettingsJSONRequestBody defines body for SetNotificationSettings for application/json ContentType.
 type SetNotificationSettingsJSONRequestBody = NotificationSettings
+
+// SetRecordRulesJSONRequestBody defines body for SetRecordRules for application/json ContentType.
+type SetRecordRulesJSONRequestBody = RecordRulesChange
+
+// CheckRecordRulesJSONRequestBody defines body for CheckRecordRules for application/json ContentType.
+type CheckRecordRulesJSONRequestBody = RecordRulesChange
 
 // ExportReportJSONRequestBody defines body for ExportReport for application/json ContentType.
 type ExportReportJSONRequestBody ExportReportJSONBody

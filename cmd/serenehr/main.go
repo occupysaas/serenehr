@@ -28,6 +28,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/mail"
 	"github.com/occupysaas/serenehr/internal/notifications"
+	"github.com/occupysaas/serenehr/internal/retention"
 	"github.com/occupysaas/serenehr/internal/reviews"
 	"github.com/occupysaas/serenehr/internal/server"
 	"github.com/occupysaas/serenehr/internal/store"
@@ -66,6 +67,10 @@ Settings, from the environment:
                                 header says where a request comes from, which limits sign-in attempts
   SERENEHR_BACKUP_KEY          public key that backups are encrypted for, from serenehr backup-key. Several
                                 have commas between them, and any of their private keys opens a backup
+  SERENEHR_RETENTION_EARLY     allow, to let administrators delete records of people who left before the
+                                time is over that the law asks for. See docs/retention.md
+  SERENEHR_RETENTION_ACTION    delete, which is the default, or redact, to replace names by [Redacted]
+                                and keep job, pay and time off without them
   SERENEHR_OIDC_ISSUER         provider URL, paired with SERENEHR_OIDC_CLIENT_ID
   SERENEHR_OIDC_CLIENT_ID      registered client ID
   SERENEHR_OIDC_CLIENT_SECRET  leave empty for a public client
@@ -237,6 +242,10 @@ func run(ctx context.Context, ready func(address string)) error {
 	if err != nil {
 		return err
 	}
+	keeping, err := retention.FromEnv(os.Getenv)
+	if err != nil {
+		return err
+	}
 	addr := os.Getenv("SERENEHR_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
@@ -251,7 +260,7 @@ func run(ctx context.Context, ready func(address string)) error {
 		return err
 	}
 	defer db.Close()
-	handler, err := server.New(server.Config{App: web.Dist(), DB: db, URL: site, OIDC: oidc, Proxies: networks, Company: ours, Mail: mailSender})
+	handler, err := server.New(server.Config{App: web.Dist(), DB: db, URL: site, OIDC: oidc, Proxies: networks, Company: ours, Mail: mailSender, Retention: keeping})
 	if err != nil {
 		return err
 	}

@@ -467,7 +467,7 @@ func SetCustom(ctx context.Context, tx pgx.Tx, employee int64, values map[int]*s
 			continue
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO custom_field_values (employee_id, field_id, value) VALUES ($1, $2, $3)
-			ON CONFLICT (employee_id, field_id) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, employee, fieldID, *val); err != nil {
+			ON CONFLICT (employee_id, field_id) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), made_at = EXCLUDED.made_at`, employee, fieldID, *val); err != nil {
 			return err
 		}
 	}

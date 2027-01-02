@@ -1,0 +1,62 @@
+package retention
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/serenehr/internal/store/storetest"
+)
+
+// unknown lists the tables and columns that may say something about a person and that the
+// registry doesn't know.
+func unknown(ctx context.Context, db *pgxpool.Pool) ([]string, error) {
+	rows, err := db.Query(ctx, `SELECT c.relname, a.attname, t.typname,
+			coalesce((SELECT k.confrelid::regclass::text FROM pg_constraint k WHERE k.contype = 'f' AND k.conrelid = c.oid AND a.attnum = ANY (k.conkey) AND k.confrelid IN ('employees'::regclass, 'users'::regclass) LIMIT 1), '')
+		FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped JOIN pg_type t ON t.oid = a.atttypid
+		WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace ORDER BY c.relname, a.attnum`)
+	if err != nil {
+		return nil, err
+	}
+	known := tables()
+	var all []string
+	var table, column, kind, refers string
+	seen := map[string]bool{}
+	_, err = pgx.ForEachRow(rows, []any{&table, &column, &kind, &refers}, func() error {
+		if !known[table] && Exceptions[table] == "" && !seen[table] {
+			seen[table] = true
+			all = append(all, table)
+		}
+		mayRefer := refers != "" || kind == "jsonb" || kind == "_int8" || kind == "uuid" || column == "link" ||
+			(strings.HasSuffix(column, "_id") || strings.HasSuffix(column, "_by")) && column != "id"
+		if known[table] && mayRefer && Columns[table+"."+column] == "" {
+			all = append(all, table+"."+column)
+		}
+		return nil
+	})
+	return all, err
+}
+
+func TestEveryTable(t *testing.T) {
+	t.Parallel()
+	db := storetest.New(t)
+	all, err := unknown(t.Context(), db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range all {
+		t.Errorf("%s isn't in the registry. If it can say something about a person, add it to a kind, so that it is deleted, copied and kept with the others. If not, add it to Exceptions or Columns with the reason.", name)
+	}
+	if _, err := db.Exec(t.Context(), "CREATE TABLE forgotten (employee_id bigint); ALTER TABLE goals ADD COLUMN coach_id bigint"); err != nil {
+		t.Fatal(err)
+	}
+	all, err = unknown(t.Context(), db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(all, " "); got != "forgotten goals.coach_id" {
+		t.Errorf("the check finds %q", got)
+	}
+}

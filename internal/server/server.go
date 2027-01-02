@@ -31,6 +31,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/notifications"
 	"github.com/occupysaas/serenehr/internal/reports"
 	"github.com/occupysaas/serenehr/internal/requests"
+	"github.com/occupysaas/serenehr/internal/retention"
 	"github.com/occupysaas/serenehr/internal/reviews"
 	"github.com/occupysaas/serenehr/internal/timeoff"
 )
@@ -50,6 +51,8 @@ type Config struct {
 	Company *company.Company
 	// Mail sends notification emails when SMTP is configured.
 	Mail *mail.Sender
+	// Retention says what may be deleted early, and whether names are only scrubbed.
+	Retention retention.Settings
 	// BambooHR is only set by tests, to lead requests to a made-up account.
 	BambooHR http.RoundTripper
 }
@@ -159,6 +162,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&directory.Service{DB: c.DB}).Routes(mux, as)
 	(&reports.Service{DB: c.DB}).Routes(mux, as)
 	(&goals.Service{DB: c.DB}).Routes(mux, as)
+	(&retention.Service{DB: c.DB, Company: c.Company, Settings: c.Retention}).Routes(mux, as)
 	(&jobs.Service{DB: c.DB, Company: c.Company, Origin: origin}).Routes(mux, as)
 	(&notifications.Service{DB: c.DB, Company: c.Company, Mail: c.Mail, Site: c.URL}).Routes(mux, as)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {

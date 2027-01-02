@@ -202,6 +202,10 @@ func (s *Service) inTransaction(ctx context.Context, r *running) (*Result, error
 	if !free {
 		return nil, httpapi.Fail(http.StatusConflict, "Another import is running.")
 	}
+	// Nobody knows when the rows that come were made: see made_here in migration 0025.
+	if _, err := tx.Exec(ctx, "SELECT set_config('serenehr.importing', 'on', true)"); err != nil {
+		return nil, err
+	}
 	if r.account != nil {
 		if err := r.prepare(ctx); err != nil {
 			return nil, err
