@@ -41,6 +41,9 @@ async function imported(page: Page, last: string, ...names: string[]) {
   }).toPass({ timeout: 20_000 })
 }
 
+// A page can still be loading something when its test ends.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
+
 /** Changes the answer of the server. */
 const changing = (change: (json: Json) => void) => async (route: Route) => {
   if (route.request().method() !== 'GET') return route.fallback()
