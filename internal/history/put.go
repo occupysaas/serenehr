@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/fields"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 // Stored is a row of any table as it is kept: choices and people by our ids, amounts as in
@@ -38,6 +39,9 @@ func stores(ctx context.Context, tx pgx.Tx, t *fields.Table, where string, args 
 			column := "r." + c.Field.Column + "::text"
 			if c.Field.Type == fields.Money {
 				column += " || ' ' || r.currency"
+			}
+			if c.Field.Type == fields.Person {
+				column = "CASE WHEN r.manager_gone THEN '" + fields.Redacted + "' ELSE " + column + " END"
 			}
 			pairs = append(pairs, "'"+c.Name+"', "+column)
 		}
@@ -172,7 +176,20 @@ func (s *Service) Become(ctx context.Context, tx pgx.Tx, v *access.Viewer, emplo
 	return err
 }
 
-// Take removes a row and keeps what it said.
+// mayGo asks whether a row can be deleted now.
+func (s *Service) mayGo(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64) error {
+	table, kind := t.SQL, guard.Job
+	switch {
+	case t.Custom:
+		table, kind = "custom_table_rows", guard.Custom
+	case t.Name == "compensation":
+		kind = guard.Pay
+	}
+	return guard.At(s.Company, v.Today).Allow(ctx, tx, employee, guard.Made{SQL: "(SELECT coalesce({made_at}, starts) FROM " + table + " WHERE id = $1)", Args: []any{row}}, kind)
+}
+
+// Take removes a row and keeps what it said. It doesn't ask whether the row has to be kept,
+// because that isn't so if another one has the same: see MayTake.
 func (s *Service) Take(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64) error {
 	if err := lock(ctx, tx, employee); err != nil {
 		return err
@@ -188,18 +205,26 @@ func (s *Service) Take(ctx context.Context, tx pgx.Tx, v *access.Viewer, employe
 	return err
 }
 
+// MayTake says whether the rules for keeping records let a row go.
+func (s *Service) MayTake(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64) (bool, error) {
+	err := s.mayGo(ctx, tx, v, employee, t, row)
+	if guard.Refused(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // keep notes what a row says before it is corrected or removed.
 func (s *Service) keep(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64, removed bool) error {
 	var before json.RawMessage
-	var err error
+	found, err := stores(ctx, tx, t, "r.id = $1", row)
+	if err != nil {
+		return err
+	}
+	if len(found) == 0 {
+		return pgx.ErrNoRows
+	}
 	if t.Custom {
-		found, err := stores(ctx, tx, t, "r.id = $1", row)
-		if err != nil {
-			return err
-		}
-		if len(found) == 0 {
-			return pgx.ErrNoRows
-		}
 		before, err = formatCustomBefore(ctx, tx, t, &found[0].Date, found[0].Values)
 		if err != nil {
 			return err
@@ -207,12 +232,29 @@ func (s *Service) keep(ctx context.Context, tx pgx.Tx, v *access.Viewer, employe
 	} else if before, err = shown(ctx, tx, t, row); err != nil {
 		return err
 	}
-	return noteChange(ctx, tx, v, employee, t, row, removed, before)
+	return noteChange(ctx, tx, v, employee, t, row, removed, before, peopleIn(t, found[0].Values))
 }
 
-func noteChange(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64, removed bool, before json.RawMessage) error {
-	_, err := tx.Exec(ctx, "INSERT INTO history_changes (employee_id, table_name, row_id, removed, before, user_id) VALUES ($1, $2, $3, $4, $5, $6)",
-		employee, t.Name, row, removed, before, v.User.ID)
+// peopleIn are the numbers of the people in a row, by the names of columns.
+func peopleIn(t *fields.Table, values map[string]string) map[string]string {
+	all := map[string]string{}
+	columns := t.Columns
+	if t.Custom {
+		columns = t.AllColumns
+	}
+	for _, c := range columns {
+		if id := values[c.Name]; c.Field.IsPerson() && id != "" && id != fields.Redacted {
+			all[c.Name] = id
+		}
+	}
+	return all
+}
+
+// noteChange keeps what a row said. It has names as people saw them then. people are their
+// numbers, so that the right name can go if somebody is deleted.
+func noteChange(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64, removed bool, before json.RawMessage, people map[string]string) error {
+	_, err := tx.Exec(ctx, "INSERT INTO history_changes (employee_id, table_name, row_id, removed, before, user_id, people) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+		employee, t.Name, row, removed, before, v.User.ID, people)
 	return err
 }
 
@@ -246,6 +288,11 @@ func write(ctx context.Context, tx pgx.Tx, t *fields.Table, employee, row int64,
 			raw[c.Field.Column], raw["currency"] = &amount, &currency
 			continue
 		}
+		if c.Field.Type == fields.Person && value == fields.Redacted {
+			yes := "true"
+			raw[gone] = &yes
+			continue
+		}
 		raw[c.Field.Column] = &value
 	}
 	if row == 0 {
@@ -262,7 +309,7 @@ func replace(ctx context.Context, tx pgx.Tx, t *fields.Table, id int64, row rawR
 	kinds := stored(t)
 	for _, column := range slices.Sorted(maps.Keys(kinds)) {
 		values = append(values, row[column])
-		sets = append(sets, column+" = $"+itoa(len(values))+"::text::"+kinds[column])
+		sets = append(sets, column+" = "+place(column, kinds[column], len(values)))
 	}
 	_, err := tx.Exec(ctx, "UPDATE "+t.SQL+" SET "+strings.Join(sets, ", ")+" WHERE id = $1", values...)
 	return err

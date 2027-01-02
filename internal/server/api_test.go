@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/auth"
 	"github.com/occupysaas/serenehr/internal/company"
+	"github.com/occupysaas/serenehr/internal/retention"
 	"github.com/occupysaas/serenehr/internal/store/storetest"
 )
 
@@ -35,8 +36,14 @@ func newSite(t *testing.T) *site {
 // newSiteOf is newSite for a company with settings of its own.
 func newSiteOf(t *testing.T, c *company.Company) *site {
 	t.Helper()
+	return newSiteWith(t, c, retention.Settings{})
+}
+
+// newSiteWith also says what may be deleted.
+func newSiteWith(t *testing.T, c *company.Company, keeping retention.Settings) *site {
+	t.Helper()
 	db := storetest.New(t)
-	handler, err := New(Config{App: fstest.MapFS{}, DB: db, Company: c})
+	handler, err := New(Config{App: fstest.MapFS{}, DB: db, Company: c, Retention: keeping})
 	if err != nil {
 		t.Fatal(err)
 	}

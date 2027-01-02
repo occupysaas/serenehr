@@ -365,8 +365,8 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 		// Source is file, bamboohr, timeOff or files.
 		Source string `json:"source"`
 	}
-	rows, err := s.DB.Query(r.Context(), `SELECT i.id::text, i.at, u.name, i.added, i.changed, i.same, i.left_out, i.source
-		FROM imports i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.id DESC LIMIT 100`)
+	rows, err := s.DB.Query(r.Context(), `SELECT i.id::text, i.at, coalesce(u.name, $1), i.added, i.changed, i.same, i.left_out, i.source
+		FROM imports i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.id DESC LIMIT 100`, fields.Redacted)
 	if err != nil {
 		return err
 	}

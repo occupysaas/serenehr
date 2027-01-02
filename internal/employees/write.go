@@ -12,6 +12,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 // Add adds an employee and returns the id. The caller has asked whether v may. body has fields
@@ -44,7 +45,7 @@ func (s *Service) Add(ctx context.Context, tx pgx.Tx, v *access.Viewer, body map
 		strings.Join(c.columns, ", "), strings.Join(places, ", ")), c.values...).Scan(&id); err != nil {
 		return 0, taken(err)
 	}
-	if err := SetCustom(ctx, tx, id, c.custom); err != nil {
+	if err := SetCustom(ctx, tx, guard.At(s.Company, v.Today), id, c.custom); err != nil {
 		return 0, err
 	}
 	days := map[string]string{}
@@ -80,11 +81,11 @@ func (s *Service) Change(ctx context.Context, tx pgx.Tx, v *access.Viewer, id in
 	}
 	maps.Copy(days, dates)
 	if len(c.columns) > 0 {
-		if err := Set(ctx, tx, id, c.columns, c.values); err != nil {
+		if err := Set(ctx, tx, guard.At(s.Company, v.Today), id, c.columns, c.values); err != nil {
 			return err
 		}
 	}
-	if err := SetCustom(ctx, tx, id, c.custom); err != nil {
+	if err := SetCustom(ctx, tx, guard.At(s.Company, v.Today), id, c.custom); err != nil {
 		return err
 	}
 	return s.addRows(ctx, tx, id, c, days, v.Today)

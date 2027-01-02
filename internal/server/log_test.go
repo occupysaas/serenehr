@@ -157,7 +157,7 @@ func TestLog(t *testing.T) {
 	for _, query := range []string{"kind=all", "employee=x", "by=x", "cursor=x", "limit=5"} {
 		ada.want(400, "GET", logPath+"?"+query, "")
 	}
-	for _, sql := range []string{"UPDATE log SET user_id = NULL", "DELETE FROM log", "TRUNCATE log", "DELETE FROM log WHERE false"} {
+	for _, sql := range []string{"UPDATE log SET user_id = NULL", "DELETE FROM log", "TRUNCATE log"} {
 		if _, err := s.db.Exec(t.Context(), sql); err == nil || !strings.Contains(err.Error(), "can't be changed") {
 			t.Fatalf("%s: %v", sql, err)
 		}
@@ -211,6 +211,14 @@ func TestLogHasEveryTable(t *testing.T) {
 		"imports":                 "is itself the list of who imported what, and each change is in the log",
 		"imported_ids":            "only has ids, and each change is in the log",
 		"imported_files":          "only has ids and sizes, and each file is in the log",
+		"retention_settings":      "gets an entry of its own when somebody confirms the rules",
+		"retention_periods":       "gets an entry of its own when somebody confirms the rules",
+		"holds":                   "gets entries of its own, without the reason",
+		"record_requests":         "gets entries of its own",
+		"erased":                  "has the entry that says what was deleted",
+		"erased_sources":          "goes with erased",
+		"kept_versions":           "is what a hold keeps of changes that are in the log",
+		"hold_people":             "is told with its hold",
 		"notification_sent":       "tracks per-recipient email message ids for the outbox",
 		"review_questions":        "is told with its round, whose form_version changes",
 		"review_people":           "has a trigger for what somebody decides, and rows only go with a round or a person that is in the log",

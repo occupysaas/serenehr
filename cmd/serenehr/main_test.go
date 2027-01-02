@@ -76,6 +76,8 @@ func TestRunRefusesIncompleteSettings(t *testing.T) {
 		"provider": {"SERENEHR_OIDC_CLIENT_SECRET", "hidden", "SERENEHR_OIDC_CLIENT_ID"},
 		"sign out": {"SERENEHR_OIDC_SIGN_OUT", "perhaps", "SERENEHR_OIDC_SIGN_OUT"},
 		"mail":     {"SERENEHR_SMTP_PASSWORD", "hidden", "SERENEHR_SMTP_ADDR"},
+		"early":    {"SERENEHR_RETENTION_EARLY", "yes", "SERENEHR_RETENTION_EARLY"},
+		"redact":   {"SERENEHR_RETENTION_ACTION", "scrub", "SERENEHR_RETENTION_ACTION"},
 		"a proxy":  {"SERENEHR_PROXIES", "10.0.0.1", "SERENEHR_PROXIES"},
 	} {
 		t.Run(name, func(t *testing.T) {

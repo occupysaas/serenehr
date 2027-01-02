@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="{{.Language}}" dir="{{.Direction}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}: {{.Name}}</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 72rem; padding: 0 1rem; color: #1c1c1c; background: #fff }
+h2 { margin: 2rem 0 .5rem; font-size: 1.2rem }
+div { overflow-x: auto }
+table { border-collapse: collapse; font-size: .9rem }
+th, td { border: 1px solid #bbb; padding: .3rem .6rem; text-align: start; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 5rem }
+th { background: #f2f2f2 }
+@media print { body { margin: 0; max-width: none } div { overflow: visible } }
+</style>
+</head>
+<body>
+<h1>{{.Title}}: <bdi>{{.Name}}</bdi></h1>
+<p>{{.MadeOn}} <bdi>{{.Made}}</bdi></p>
+{{- range .Sections}}
+<h2>{{.Title}}</h2>
+<div tabindex="0" role="region" aria-label="{{.Title}}"><table>
+<thead><tr>{{range .Columns}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+<tbody>
+{{- range .Rows}}
+<tr>{{range .}}<td dir="auto">{{.Text}}{{range .Pairs}}<div>{{.Label}}: <bdi>{{.Value}}</bdi></div>{{end}}</td>{{end}}</tr>
+{{- end}}
+</tbody>
+</table></div>
+{{- end}}
+</body>
+</html>

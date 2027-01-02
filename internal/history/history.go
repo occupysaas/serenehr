@@ -86,7 +86,7 @@ func Rows(ctx context.Context, db *pgxpool.Pool, v *access.Viewer, t *fields.Tab
 	}
 	managed := t.Find("reportsTo") != nil
 	if managed {
-		columns = append(columns, t.Alias+".manager_id::text")
+		columns = append(columns, "CASE WHEN "+t.Alias+".manager_gone THEN '"+fields.Redacted+"' ELSE "+t.Alias+".manager_id::text END")
 	}
 	rows, err := db.Query(ctx, "SELECT "+strings.Join(columns, ", ")+" FROM "+t.SQL+" "+t.Alias+
 		" WHERE $1::bigint[] IS NULL OR employee_id = ANY($1) ORDER BY employee_id, starts, id", ids)
@@ -291,11 +291,15 @@ func (s *Service) change(r *http.Request, v *access.Viewer, removed bool, do fun
 		if err != nil {
 			return err
 		}
+		people := map[string]string{}
+		if manager := row["manager_id"]; manager != nil {
+			people["reportsTo"] = *manager
+		}
 		changed, err := do(tx, t, employee, id, row)
 		if err != nil || !changed {
 			return err
 		}
-		return noteChange(ctx, tx, v, employee, t, id, removed, before)
+		return noteChange(ctx, tx, v, employee, t, id, removed, before, people)
 	})
 }
 
@@ -355,7 +359,10 @@ func (s *Service) remove(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if t := v.Catalog.FindTable(r.PathValue("table")); t != nil && t.Custom {
 		return s.removeCustom(w, r, v, t)
 	}
-	err := s.change(r, v, true, func(tx pgx.Tx, t *fields.Table, _, id int64, _ rawRow) (bool, error) {
+	err := s.change(r, v, true, func(tx pgx.Tx, t *fields.Table, employee, id int64, _ rawRow) (bool, error) {
+		if err := s.mayGo(r.Context(), tx, v, employee, t, id); err != nil {
+			return false, err
+		}
 		_, err := tx.Exec(r.Context(), "DELETE FROM "+t.SQL+" WHERE id = $1", id)
 		return true, err
 	})
@@ -489,8 +496,8 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request, v *access.View
 		}
 		// Whoever can correct rows sees what they said before.
 		if canEdit && editsAll(v, employee, t) {
-			rows, err := s.DB.Query(r.Context(), `SELECT c.row_id::text, c.removed, u.name, c.changed_at, c.before FROM history_changes c
-				LEFT JOIN users u ON u.id = c.user_id WHERE c.employee_id = $1 AND c.table_name = $2 ORDER BY c.id DESC LIMIT 100`, employee, t.Name)
+			rows, err := s.DB.Query(r.Context(), `SELECT c.row_id::text, c.removed, coalesce(u.name, $3), c.changed_at, c.before FROM history_changes c
+				LEFT JOIN users u ON u.id = c.user_id WHERE c.employee_id = $1 AND c.table_name = $2 ORDER BY c.id DESC LIMIT 100`, employee, t.Name, fields.Redacted)
 			if err != nil {
 				return err
 			}
@@ -566,6 +573,6 @@ func (s *Service) SetManager(ctx context.Context, tx pgx.Tx, employee int64, dat
 	if circular, err := s.circular(ctx, tx, employee, rawRow{"starts": &date, "manager_id": &id}); err != nil || circular {
 		return false, err
 	}
-	_, err := tx.Exec(ctx, "UPDATE job_rows SET manager_id = $1 WHERE id = $2 AND employee_id = $3", manager, row, employee)
+	_, err := tx.Exec(ctx, "UPDATE job_rows SET manager_id = $1, manager_gone = false WHERE id = $2 AND employee_id = $3", manager, row, employee)
 	return err == nil, err
 }

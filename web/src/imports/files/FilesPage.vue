@@ -114,7 +114,7 @@ async function read() {
 }
 async function compare() {
   const [about, mine] = await Promise.all([
-    api.POST('/api/serenehr/1/imports/bamboohr/files/overview', { body: { site: site.value, files: lists.value!.files.map(({ id, size, category }) => ({ id, size, category })) } }).catch(() => undefined),
+    api.POST('/api/serenehr/1/imports/bamboohr/files/overview', { body: { site: site.value, files: lists.value!.files.map(({ id, size, category, person }) => ({ id, size, category, person })) } }).catch(() => undefined),
     api.GET('/api/serenehr/1/file-categories').catch(() => undefined),
   ])
   if (!about?.data || !mine?.data) return void (stopped.value = t('error.connection'))

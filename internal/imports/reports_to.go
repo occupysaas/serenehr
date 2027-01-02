@@ -12,6 +12,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/employees"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/history"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 const reportsToColumn = "reportsTo"
@@ -58,6 +59,9 @@ func (o *others) byID(id string) (employee int64, problem string) {
 	if n := o.account.ids.all[thing{"person", id}].employee; n != 0 && o.people.byID[n] != nil {
 		return n, ""
 	}
+	if o.account.erased.whole(id) {
+		return 0, ""
+	}
 	if _, there := o.lines[id]; there {
 		return 0, "managerLeftOut"
 	}
@@ -74,8 +78,15 @@ func (o *others) find(text string) (employee int64, problem string) {
 	}
 	switch those := o.names[inOrder(text)]; len(those) {
 	case 0:
+		if o.account.erasedName(inOrder(text)) {
+			return 0, ""
+		}
 		return 0, "managerUnknown"
 	case 1:
+		if o.account.erasedName(inOrder(text)) {
+			// The one who was deleted may be meant.
+			return 0, "managerSeveral"
+		}
 		return o.byID(o.account.s.People[those[0]].ID)
 	}
 	return 0, "managerSeveral"
@@ -515,7 +526,7 @@ func (o *others) inFields(ctx context.Context, line int) error {
 			p.What = changed
 		}
 		stored = strconv.FormatInt(to, 10)
-		if err := employees.SetCustom(ctx, o.tx, id, map[int]*string{f.ID: &stored}); err != nil {
+		if err := employees.SetCustom(ctx, o.tx, guard.At(o.Employees.Company, o.v.Today), id, map[int]*string{f.ID: &stored}); err != nil {
 			return err
 		}
 	}

@@ -39,6 +39,9 @@ type account struct {
 	fresh map[string]bool
 	// placed are our rows for those of BambooHR that this import could write, by their sources.
 	placed map[string]int64
+	// erased is what was deleted here, and gone are the people who are left out for it.
+	erased *erasedSources
+	gone   []bamboohr.Person
 }
 
 // personField is a field with another employee, and the name of ours.
@@ -262,6 +265,9 @@ func (r *running) prepare(ctx context.Context) error {
 		if _, err := r.tx.Exec(ctx, "UPDATE imported_files SET site = $1 WHERE site = $2", a.s.Site, other); err != nil {
 			return err
 		}
+		if _, err := r.tx.Exec(ctx, "UPDATE erased_sources SET site = $1 WHERE site = $2", a.s.Site, other); err != nil {
+			return err
+		}
 		r.result.Linked = true
 	}
 	if a.ids, err = loadIDs(ctx, r.tx, a.s.Site); err != nil {
@@ -272,6 +278,9 @@ func (r *running) prepare(ctx context.Context) error {
 	}
 	r.reuse()
 	if err := r.makeAll(ctx); err != nil {
+		return err
+	}
+	if err := r.leaveOut(ctx); err != nil {
 		return err
 	}
 

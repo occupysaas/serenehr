@@ -292,6 +292,11 @@ func (s *Service) reportAway(w http.ResponseWriter, r *http.Request, v *access.V
 	if err != nil {
 		return err
 	}
+	erased, err := loadErased(r.Context(), s.DB, snapshot.Site)
+	if err != nil {
+		return err
+	}
+	snapshot.leaveOut(erased)
 	httpapi.JSON(w, http.StatusOK, awayReport(snapshot, known, here, ours))
 	return nil
 }

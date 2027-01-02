@@ -126,7 +126,7 @@ func (s *Service) both(w http.ResponseWriter, req *http.Request, v *access.Viewe
 		}
 		page.Round, page.About, page.form = nameOf(r), names[about].person, r.toRead()
 		for _, p := range found {
-			text := &side{names[p.writer].Name, p.finalAt, p.answers, p.overall}
+			text := &side{writerOf(names, p.writer), p.finalAt, p.answers, p.overall}
 			switch {
 			// A draft is only on the page where it is written.
 			case !p.done || p.aside:

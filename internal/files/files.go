@@ -21,7 +21,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/company"
+	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 const (
@@ -124,7 +127,8 @@ func (l *transferLimiter) acquire(ctx context.Context, userID string, wait time.
 
 // Service answers the operations on employee files and categories.
 type Service struct {
-	DB *pgxpool.Pool
+	DB      *pgxpool.Pool
+	Company *company.Company
 	// MaxBytes overrides MaxFileSize in tests when positive.
 	MaxBytes int64
 	// MaxTransfers overrides defaultMaxTransfers in tests when positive.
@@ -521,12 +525,12 @@ func (s *Service) visibleFiles(ctx context.Context, v *access.Viewer, empID int6
 	fileRows, err := s.DB.Query(ctx, `
 		SELECT f.id, f.employee_id, f.category_id, c.name, c.is_medical,
 			f.name, f.original_name, f.size_bytes, f.share_with_employee,
-			coalesce(u.name, ''), f.created_at
+			coalesce(u.name, $2), f.created_at
 		FROM employee_files f
 		JOIN employee_file_categories c ON c.id = f.category_id
 		LEFT JOIN users u ON u.id = f.created_by
 		WHERE f.employee_id = $1
-		ORDER BY f.created_at DESC, f.id DESC`, empID)
+		ORDER BY f.created_at DESC, f.id DESC`, empID, fields.Redacted)
 	if err != nil {
 		return nil, err
 	}
@@ -1251,13 +1255,14 @@ func (s *Service) removeFile(r *http.Request, v *access.Viewer) error {
 			catID     int64
 			isMedical bool
 			shared    bool
+			earlier   []int64
 		)
 		err := tx.QueryRow(r.Context(), `
-			SELECT f.category_id, c.is_medical, f.share_with_employee
+			SELECT f.category_id, c.is_medical, f.share_with_employee, f.earlier
 			FROM employee_files f
 			JOIN employee_file_categories c ON c.id = f.category_id
 			WHERE f.id = $1 AND f.employee_id = $2
-			FOR UPDATE OF f`, fileID, empID).Scan(&catID, &isMedical, &shared)
+			FOR UPDATE OF f`, fileID, empID).Scan(&catID, &isMedical, &shared, &earlier)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpapi.Fail(http.StatusNotFound, "There is no file with this id.")
 		}
@@ -1269,6 +1274,15 @@ func (s *Service) removeFile(r *http.Request, v *access.Viewer) error {
 		}
 		if v.FileCategory(empID, catID, isMedical) < access.Edit {
 			return httpapi.Fail(http.StatusForbidden, "You don't have permission to delete this file.")
+		}
+		// It has the longest time of all the categories that it was ever in.
+		kinds := []string{guard.FileKind(catID)}
+		for _, c := range earlier {
+			kinds = append(kinds, guard.FileKind(c))
+		}
+		made := guard.Made{SQL: "(SELECT {created_at} FROM employee_files WHERE id = $1)", Args: []any{fileID}}
+		if err := guard.At(s.Company, v.Today).Allow(r.Context(), tx, empID, made, kinds...); err != nil {
+			return err
 		}
 		_, err = tx.Exec(r.Context(), "DELETE FROM employee_files WHERE id = $1", fileID)
 		return err

@@ -232,6 +232,10 @@ func CleanCustomWrite(ctx context.Context, db DBReader, f *Field, raw any, exist
 			}
 			return nil, "", nil
 		}
+		// Who was deleted stays where they were.
+		if *text == Redacted && existing != nil && *existing == Redacted {
+			return existing, "", nil
+		}
 		id, problem, err := resolveEmployee(ctx, db, today, strings.TrimSpace(*text), existing, canRef)
 		return id, problem, err
 
@@ -298,9 +302,9 @@ func resolveEmployee(ctx context.Context, db DBReader, today, token string, exis
 	rows, err := db.Query(ctx, `SELECT e.id,
 			(`+Find("status").Select()+` = 'Active' AND coalesce(e.hire_date <= $1::text::date, true)) AS in_directory
 		FROM `+From+`
-		WHERE e.id::text = $2
+		WHERE e.redacted_at IS NULL AND (e.id::text = $2
 			OR lower(coalesce(e.preferred_name, e.first_name) || ' ' || e.last_name) = lower($2)
-			OR lower(e.first_name || ' ' || e.last_name) = lower($2)`, today, token)
+			OR lower(e.first_name || ' ' || e.last_name) = lower($2))`, today, token)
 	if err != nil {
 		return nil, "", err
 	}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { isKept, keepingText } from '../records/records'
 import { focusError } from '../app/focus'
 import AppButton from './AppButton.vue'
 import AppDialog from './AppDialog.vue'
@@ -14,11 +15,11 @@ const emit = defineEmits<{ saved: [] }>()
 const { t } = useI18n()
 const form = useId()
 const busy = ref(false)
-const failed = ref(false)
-watch(open, () => (failed.value = false))
+const failed = ref('')
+watch(open, () => (failed.value = ''))
 async function go() {
   if (busy.value) return
-  failed.value = false
+  failed.value = ''
   const sent = props.save()
   if (!sent) return focusError(`#${form}`)
   busy.value = true
@@ -27,8 +28,8 @@ async function go() {
   if (reply?.response.ok) {
     open.value = false
     emit('saved')
-  } else if (reply && props.refused?.(reply.response.status)) await focusError(`#${form}`)
-  else failed.value = true
+  } else if (reply && !isKept(reply) && props.refused?.(reply.response.status)) await focusError(`#${form}`)
+  else failed.value = keepingText(t, reply)
 }
 </script>
 
@@ -36,7 +37,7 @@ async function go() {
   <AppDialog v-model:open="open" :title="title" :dirty="dirty" :large="large">
     <form :id="form" novalidate @submit.prevent="go">
       <slot />
-      <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
+      <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ failed }}</p></div>
     </form>
     <template #footer="{ close }">
       <AppButton @click="close">{{ t('action.cancel') }}</AppButton>

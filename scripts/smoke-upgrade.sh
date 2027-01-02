@@ -283,6 +283,19 @@ api ada GET /api/serenehr/1/roles | jq -e '[.roles[] | select(.permissions | ind
 	{ echo "Other roles manage reviews than expected"; exit 1; }
 echo "Everyone gets the same answers, with the sessions and tokens from before"
 
+echo "Nothing is due before the rules are confirmed. Then delete Omar"
+records=/api/serenehr/1/records
+api ada GET $records/rules | jq -e '.confirmed == false' >/dev/null || { echo "Somebody confirmed the rules"; exit 1; }
+api ada GET "$records?page=1" | jq -e '.dueCount == 0 and .logDue == 0' >/dev/null || { echo "Something is due without rules"; exit 1; }
+api ada PUT $records/rules "$(api ada GET $records/rules | jq '{version, preset: "us", periods: [.periods[] | {kind, required: .us.required, kept: .us.kept}]}')" >/dev/null
+api ada POST $records/delete "$(api ada GET "$records/people/$omar" | jq '{people: [{id, seen, kinds: [.kinds[].kind]}], typed: .name}')" >/dev/null
+gone() {
+	[ "$(curl -sS -o /dev/null -w '%{http_code}' -b "$work/ada.cookies" "$site/api/serenehr/1/employees/$omar/profile")" = 404 ] || { echo "Omar is still there"; exit 1; }
+	api ada GET $records/deleted | jq -e --arg id "$omar" '[.deleted[] | select(.employee == $id and .whole)] | length == 1' >/dev/null || { echo "Omar isn't in the list of deletions"; exit 1; }
+	if docker compose exec -T db pg_dump -U serenehr --data-only serenehr | grep -n Haddad; then echo "Omar's name is still in the database"; exit 1; fi
+}
+gone
+
 echo "Back up and restore into a new installation"
 keys=$(docker compose run --rm -T backup backup-key)
 SERENEHR_BACKUP_KEY=$(grep '^age1' <<<"$keys")
@@ -307,6 +320,7 @@ docker compose up -d --no-build
 healthy
 snapshot "$work/restored"
 same "$work/kept" "$work/restored"
+gone
 curl -sS --fail --max-time 60 -b "$work/mei.cookies" "$site/api/v1/employees/$mei/files/$files" | cmp -s "$work/offer.txt" - ||
 	{ echo "Restored employee file bytes differ"; exit 1; }
 public_job

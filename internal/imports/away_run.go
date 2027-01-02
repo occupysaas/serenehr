@@ -21,6 +21,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/calendar"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 	"github.com/occupysaas/serenehr/internal/timeoff"
 )
 
@@ -33,7 +34,9 @@ type AwayResult struct {
 	// Same is how many people stay as they are.
 	Same int `json:"same"`
 	// Linked says that it notes which of BambooHR's things ours are, also if nobody changes.
-	Linked bool   `json:"linked"`
+	Linked bool `json:"linked"`
+	// Erased is what was deleted here and doesn't come back.
+	Erased Erased `json:"erased"`
 	Digest string `json:"digest"`
 }
 
@@ -108,6 +111,7 @@ type awayRun struct {
 	keep     bool
 	ids      *ids
 	here     *them
+	erased   *erasedSources
 	ours     AwayOurs
 	// kinds are the categories there.
 	kinds  []AwayType
@@ -182,6 +186,11 @@ func (a *awayRun) run(ctx context.Context) error {
 	if a.here, err = loadThem(ctx, tx, a.v, a.ids); err != nil {
 		return err
 	}
+	if a.erased, err = loadErased(ctx, tx, a.s.Site); err != nil {
+		return err
+	}
+	a.result.Erased.People = a.s.leaveOut(a.erased)
+	maps.DeleteFunc(a.here.ids, func(source string, _ int64) bool { return a.erased.whole(source) })
 	if len(a.here.ids) == 0 {
 		return errNobody
 	}
@@ -218,8 +227,14 @@ func (a *awayRun) run(ctx context.Context) error {
 	if err := a.today(); err != nil {
 		return err
 	}
+	stale := false
+	if a.keep {
+		if stale, err = a.erased.stale(ctx, tx); err != nil {
+			return err
+		}
+	}
 	// Without the entries about what was opened there must be no answer.
-	if !a.keep || a.c.Seen != a.result.Digest {
+	if !a.keep || stale || a.c.Seen != a.result.Digest {
 		if err := tx.Rollback(ctx); err != nil {
 			return err
 		}
@@ -250,7 +265,7 @@ func (a *awayRun) digest() (string, error) {
 	// Ids of what is made differ from run to run, so they aren't in it.
 	c := a.asked
 	c.Seen = ""
-	text, err := json.Marshal([]any{a.result.Made, a.result.People, a.result.Holidays, a.result.Same, a.result.Linked, c, a.s})
+	text, err := json.Marshal([]any{a.result.Made, a.result.People, a.result.Holidays, a.result.Same, a.result.Linked, a.result.Erased, c, a.s})
 	if err != nil {
 		return "", err
 	}
@@ -429,6 +444,12 @@ func (a *awayRun) people(ctx context.Context) error {
 			}
 		}
 		id := a.here.ids[source]
+		if a.erased.kinds(source)[guard.TimeOff] {
+			if read[source] != nil || len(requests[source]) > 0 {
+				a.result.Erased.Parts++
+			}
+			continue
+		}
 		one := awayOne{awayRun: a, id: id, person: read[source], known: known[id], touched: map[int64]bool{}, change: AwayChange{source, a.here.names[id], []CategoryChange{}, []RequestChange{}}}
 		if err := one.bring(ctx, requests[source]); err != nil {
 			return fmt.Errorf("time off of %d: %w", id, err)

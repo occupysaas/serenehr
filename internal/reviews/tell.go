@@ -54,6 +54,11 @@ func (n *news) add(t told, send bool) {
 	n.send[t] = send
 }
 
+// Kinds are the messages that this package makes.
+func (s *Service) Kinds() []string {
+	return []string{notifications.KindReviewToWrite, notifications.KindReviewDue, notifications.KindReviewOpen, notifications.KindReviewsLate}
+}
+
 // Tell makes the messages about rounds that run: that somebody has something to write, that it is
 // due, and for those who run rounds that something is missing after its date. Who gets them is
 // asked again when they are sent.

@@ -20,6 +20,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/history"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 // Service answers the operations on employees.
@@ -440,8 +441,30 @@ func taken(err error) error {
 	return err
 }
 
-// Set writes columns of an employee. The caller has asked who may, and checked the values.
-func Set(ctx context.Context, tx pgx.Tx, employee int64, columns []string, values []any) error {
+// Set writes columns of an employee. The caller has asked who may, and checked the values. g
+// decides what can be emptied.
+func Set(ctx context.Context, tx pgx.Tx, g guard.Guard, employee int64, columns []string, values []any) error {
+	emptied := map[string][]string{}
+	for i, column := range columns {
+		if text, ok := values[i].(*string); values[i] == nil || ok && text == nil {
+			kind := guard.Job
+			if slices.Contains(guard.VoluntaryColumns, column) {
+				kind = guard.Voluntary
+			}
+			emptied[kind] = append(emptied[kind], column)
+		}
+	}
+	for kind, some := range emptied {
+		var loses bool
+		if err := tx.QueryRow(ctx, "SELECT num_nonnulls("+strings.Join(some, ", ")+") > 0 FROM employees WHERE id = $1 FOR NO KEY UPDATE", employee).Scan(&loses); err != nil {
+			return err
+		}
+		if loses {
+			if err := g.Allow(ctx, tx, employee, guard.Made{}, kind); err != nil {
+				return err
+			}
+		}
+	}
 	sets := []string{"changed_at = now()"}
 	for i, column := range columns {
 		sets = append(sets, column+" = $"+strconv.Itoa(i+2))
@@ -450,13 +473,32 @@ func Set(ctx context.Context, tx pgx.Tx, employee int64, columns []string, value
 	return taken(err)
 }
 
-// SetCustom writes standalone custom field values for an employee. A nil value clears the field.
-func SetCustom(ctx context.Context, tx pgx.Tx, employee int64, values map[int]*string) error {
+// SetCustom writes standalone custom field values for an employee. A nil value clears the field,
+// if g lets it.
+func SetCustom(ctx context.Context, tx pgx.Tx, g guard.Guard, employee int64, values map[int]*string) error {
 	if len(values) == 0 {
 		return nil
 	}
 	if _, err := tx.Exec(ctx, "UPDATE employees SET changed_at = now() WHERE id = $1", employee); err != nil {
 		return err
+	}
+	var cleared []int
+	for id, value := range values {
+		if value == nil {
+			cleared = append(cleared, id)
+		}
+	}
+	if len(cleared) > 0 {
+		const which = "FROM custom_field_values WHERE employee_id = $1 AND field_id = ANY($2)"
+		var loses bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT "+which+")", employee, cleared).Scan(&loses); err != nil {
+			return err
+		}
+		if loses {
+			if err := g.Allow(ctx, tx, employee, guard.Made{SQL: "(SELECT max({made_at}) " + which + ")", Args: []any{employee, cleared}}, guard.Custom); err != nil {
+				return err
+			}
+		}
 	}
 	for _, fieldID := range slices.Sorted(maps.Keys(values)) {
 		val := values[fieldID]
@@ -467,7 +509,7 @@ func SetCustom(ctx context.Context, tx pgx.Tx, employee int64, values map[int]*s
 			continue
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO custom_field_values (employee_id, field_id, value) VALUES ($1, $2, $3)
-			ON CONFLICT (employee_id, field_id) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, employee, fieldID, *val); err != nil {
+			ON CONFLICT (employee_id, field_id) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), made_at = EXCLUDED.made_at`, employee, fieldID, *val); err != nil {
 			return err
 		}
 	}

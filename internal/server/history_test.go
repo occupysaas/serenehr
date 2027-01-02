@@ -76,6 +76,11 @@ func TestHistory(t *testing.T) {
 	ada.want(200, "POST", job+"/"+row, `{"department":"Shop"}`)
 	ada.want(200, "POST", job+"/"+row, `{"department":"Shop"}`) // no difference
 	equal(t, "corrected", read(ada).at("department"), "Shop")
+	// Mei left, so the company's rules decide.
+	equal(t, "without rules", conflict(ada, "DELETE", job+"/"+row, ""), "rules")
+	s.exec("INSERT INTO retention_periods (kind, required, kept) VALUES ('job', 0, 0)")
+	s.exec("UPDATE retention_settings SET confirmed_at = now(), preset = 'other'")
+	s.exec("UPDATE job_rows SET made_at = NULL") // the database has its own clock
 	equal(t, "removed", ada.want(200, "DELETE", job+"/"+row, "").at("success"), true)
 	equal(t, "after removing", read(ada).at("jobTitle"), "Mechanic")
 	h := ada.want(200, "GET", "/api/serenehr/1/employees/"+id+"/history", "")

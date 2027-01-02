@@ -25,9 +25,9 @@ var (
 	inside  = regexp.MustCompile(`([,;\t\r\n][\s"]*)([=+\-@＝＋－＠])`)
 )
 
-// harmless keeps a spreadsheet from running a value as a formula. Anyone can choose their own
+// Harmless keeps a spreadsheet from running a value as a formula. Anyone can choose their own
 // preferred name, and HR opens the file.
-func harmless(text string) string {
+func Harmless(text string) string {
 	start := ""
 	if formula.MatchString(text) {
 		start = "'"
@@ -91,9 +91,9 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		if !f.Custom {
 			name = mail.Translate(body.Language, "field."+f.Name)
 		}
-		line = append(line, harmless(name))
+		line = append(line, Harmless(name))
 		if f.IsMoney() {
-			line = append(line, harmless(strings.ReplaceAll(mail.Translate(body.Language, "reports.currency"), "{name}", name)))
+			line = append(line, Harmless(strings.ReplaceAll(mail.Translate(body.Language, "reports.currency"), "{name}", name)))
 		}
 	}
 	_ = lines.Write(line)
@@ -110,7 +110,7 @@ func (s *Service) export(w http.ResponseWriter, r *http.Request, v *access.Viewe
 			if f.IsMoney() {
 				line = append(line, amount, currency)
 			} else {
-				line = append(line, harmless(words(body.Language, f, text)))
+				line = append(line, Harmless(words(body.Language, f, text)))
 			}
 		}
 		_ = lines.Write(line)

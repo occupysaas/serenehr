@@ -8,6 +8,7 @@ import { showDate, tableLabel } from '../people/fields'
 import FormField from '../ui/FormField.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import { problemText, shown, targetLabel, type Info, type Result } from './imports'
+import ErasedNote from './ErasedNote.vue'
 import { leftOutFile } from './leftOut'
 
 // What an import would do, and afterwards what it did.
@@ -54,6 +55,7 @@ function saveLeftOut() {
       <dd :aria-labelledby="`${id}-${what}`" class="text-2xl font-bold">{{ n }}</dd>
     </div>
   </dl>
+  <ErasedNote :erased="result.erased" />
   <div v-if="made.length" class="mb-4 max-w-prose">
     <h3 :id="`${id}-made`" class="text-lg">{{ t('bamboohr.made') }}</h3>
     <ul :aria-labelledby="`${id}-made`" class="list-disc ps-6 wrap-anywhere"><li v-for="(m, i) in made" :key="i"><bdi>{{ m }}</bdi></li></ul>

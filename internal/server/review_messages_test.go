@@ -38,7 +38,7 @@ func newPost(t *testing.T) *post {
 func (p *post) worker() *notifications.Service {
 	ours := &company.Company{Now: func() time.Time { return *p.now.at.Load() }}
 	rounds := &reviews.Service{DB: p.db, Company: ours}
-	return &notifications.Service{DB: p.db, Company: ours, Mail: p.sender, Site: "https://hr.example.com", Now: ours.Now, Before: rounds.Tell, Still: rounds.Still}
+	return &notifications.Service{DB: p.db, Company: ours, Mail: p.sender, Site: "https://hr.example.com", Now: ours.Now, Sources: []notifications.Source{rounds}}
 }
 
 // works sends at a time what is to be sent, as a server that just started.

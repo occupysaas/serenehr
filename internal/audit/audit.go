@@ -37,6 +37,7 @@ var subjects = map[string]string{
 	"goals": "goal", "goal_milestones": "goalMilestone", "goal_shares": "goalShare", "goal_comments": "goalComment",
 	"employee_files": "employeeFile", "employee_file_categories": "fileCategory",
 	"job_openings": "job", "job_teams": "jobTeam",
+	"retention_rules": "recordRules", "records": "records", "holds": "hold", "record_requests": "recordRequest",
 	"review_rounds": "reviewRound", "review_people": "reviewPerson", "review_papers": "reviewPaper",
 	"custom_fields": "customField", "custom_tables": "customTable", "custom_table_fields": "customTableField",
 	"notification_preferences": "notificationPreferences",
@@ -67,7 +68,7 @@ func names(cat *fields.Catalog, subject string, columns []string) []string {
 	for _, column := range columns {
 		name := other[column]
 		switch {
-		case subject == "", subject == "role_access", subject == "change_requests", strings.HasPrefix(subject, "review_"):
+		case subject == "", subject == "retention_rules", subject == "records", subject == "holds", subject == "record_requests", subject == "role_access", subject == "change_requests", strings.HasPrefix(subject, "review_"):
 			name = column
 		case subject == "role_members", subject == "api_tokens", subject == "oidc_links", subject == "away_feeds":
 			name = ""
@@ -181,7 +182,8 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	if err != nil {
 		return err
 	}
-	rows, err := s.DB.Query(r.Context(), `SELECT l.id, l.at, u.name, l.action, l.subject, l.employees, a.name, l.label, l.fields
+	rows, err := s.DB.Query(r.Context(), `SELECT l.id, l.at, coalesce(u.name, CASE WHEN l.user_id IS NOT NULL THEN $8 END), l.action, l.subject, l.employees,
+			coalesce(a.name, CASE WHEN l.account IS NOT NULL THEN $8 END), l.label, l.fields
 		FROM log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN users a ON a.id = l.account
 		WHERE ($1::bigint IS NULL OR l.employees @> ARRAY[$1::bigint] OR l.account = (SELECT user_id FROM employees WHERE id = $1))
 			AND ($2::bigint IS NULL OR l.user_id = (SELECT user_id FROM employees WHERE id = $2))
@@ -192,7 +194,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 				WHERE (s->>'field') = ANY(l.fields)
 					AND NOT (l.employees <@ ARRAY(SELECT (x)::bigint FROM jsonb_array_elements_text(s->'allowed') AS x))
 			)
-		ORDER BY l.id DESC LIMIT $5`, about, by, kind, before, pageSize+1, hiddenMed, scopedJSON)
+		ORDER BY l.id DESC LIMIT $5`, about, by, kind, before, pageSize+1, hiddenMed, scopedJSON, fields.Redacted)
 	if err != nil {
 		return err
 	}
@@ -238,6 +240,17 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, v *access.Viewer)
 	called := map[string]*string{}
 	for _, record := range found {
 		called[strconv.FormatInt(record.ID, 10)] = record.Values[name.Name]
+	}
+	// Entries outlive the people that they are about.
+	var here []int64
+	if err := s.DB.QueryRow(r.Context(), "SELECT ARRAY(SELECT id FROM employees WHERE id = ANY($1))", ids).Scan(&here); err != nil {
+		return err
+	}
+	gone := fields.Redacted
+	for _, id := range ids {
+		if !slices.Contains(here, id) {
+			called[strconv.FormatInt(id, 10)] = &gone
+		}
 	}
 	for i := range all {
 		for j := range all[i].People {

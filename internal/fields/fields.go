@@ -14,6 +14,9 @@ import (
 	"unicode/utf8"
 )
 
+// Redacted stands where the name of somebody was who was deleted.
+const Redacted = "[Redacted]"
+
 // Types of fields.
 const (
 	Text       = "text"
@@ -137,14 +140,16 @@ func (f *Field) Select() string {
 	case f.Type == Money:
 		return column + "::text || ' ' || " + f.alias() + ".currency"
 	case f.Type == Person:
-		return "(SELECT coalesce(m.preferred_name, m.first_name) || ' ' || m.last_name FROM employees m WHERE m.id = " + column + ")"
+		// The only one is the manager.
+		return "CASE WHEN " + f.alias() + ".manager_gone THEN '" + Redacted + "' ELSE (SELECT coalesce(m.preferred_name, m.first_name) || ' ' || m.last_name FROM employees m WHERE m.id = " + column + ") END"
 	default:
 		return column
 	}
 }
 
 // Names of employees start with the preferred one.
-const displayName = "coalesce(e.preferred_name, e.first_name) || ' ' || e.last_name"
+// A record without a name has no last one.
+const displayName = "rtrim(coalesce(e.preferred_name, e.first_name) || ' ' || e.last_name)"
 
 // All lists the standard fields, in the order that the interface shows them.
 var All = []*Field{

@@ -14,6 +14,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/bamboohr"
 	"github.com/occupysaas/serenehr/internal/files"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 // Files of an account are copied one by one, and nothing that is here is changed. Names of files are
@@ -81,6 +82,8 @@ func (s *Service) overviewFiles(w http.ResponseWriter, r *http.Request, v *acces
 			ID       string `json:"id"`
 			Size     int64  `json:"size"`
 			Category string `json:"category"`
+			// Person says whose it is, so that what was deleted here is left out.
+			Person string `json:"person"`
 		} `json:"files"`
 	}
 	in, err := readFiles(w, r, v, func(b *body) *string { return &b.Site })
@@ -100,7 +103,9 @@ func (s *Service) overviewFiles(w http.ResponseWriter, r *http.Request, v *acces
 		// Here and Deleted are how many were copied before, and are still here or not.
 		Here    int `json:"here"`
 		Deleted int `json:"deleted"`
-		// Known are both, and Changed are those with another size now.
+		// Erased are how many belong to records that were deleted with all of their kind.
+		Erased int `json:"erased"`
+		// Known are all of these, and Changed are those with another size now.
 		Known      []string          `json:"known"`
 		Changed    []string          `json:"changed"`
 		Categories map[string]string `json:"categories"`
@@ -108,6 +113,10 @@ func (s *Service) overviewFiles(w http.ResponseWriter, r *http.Request, v *acces
 		People map[string]string `json:"people"`
 	}{Known: []string{}, Changed: []string{}, People: map[string]string{}}
 	if answer.Categories, err = fileCategories(ctx, s.DB, known); err != nil {
+		return err
+	}
+	erased, err := loadErased(ctx, s.DB, in.Site)
+	if err != nil {
 		return err
 	}
 	for source, id := range here.ids {
@@ -118,7 +127,7 @@ func (s *Service) overviewFiles(w http.ResponseWriter, r *http.Request, v *acces
 		here bool
 	}
 	was := map[string]copied{}
-	rows, err := s.DB.Query(ctx, "SELECT source, size, file_id IS NOT NULL FROM imported_files WHERE site = $1", in.Site)
+	rows, err := s.DB.Query(ctx, "SELECT f.source, f.size, f.file_id IS NOT NULL FROM imported_files f LEFT JOIN erased x ON x.id = f.erased_id WHERE f.site = $1 AND x.allowed_at IS NULL", in.Site)
 	if err != nil {
 		return err
 	}
@@ -131,6 +140,11 @@ func (s *Service) overviewFiles(w http.ResponseWriter, r *http.Request, v *acces
 		return err
 	}
 	for _, f := range in.Files {
+		if c := answer.Categories[f.Category]; erased.whole(f.Person) || c != "" && erased.kinds(f.Person)[guard.File+":"+c] {
+			answer.Erased++
+			answer.Known = append(answer.Known, f.ID)
+			continue
+		}
 		one, had := was[f.ID]
 		if !had {
 			continue
@@ -267,7 +281,21 @@ func goes(ctx context.Context, db querier, site, person, category string) (emplo
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, 0, unable("category", "Nobody has said where the files of this category go.")
 	}
-	return employee, ours, err
+	if err != nil {
+		return 0, 0, err
+	}
+	// Whoever deletes something about this person waits now, or is done.
+	if _, err := db.Exec(ctx, "SELECT FROM employees WHERE id = $1 FOR SHARE", employee); err != nil {
+		return 0, 0, err
+	}
+	var gone bool
+	if err := db.QueryRow(ctx, "SELECT EXISTS (SELECT "+stillErased+" AND s.source = $2 AND (x.whole OR $3 = ANY (x.kinds)))", site, person, guard.FileKind(ours)).Scan(&gone); err != nil {
+		return 0, 0, err
+	}
+	if gone {
+		return 0, 0, unable("erased", "Files of this category were deleted here about this person.")
+	}
+	return employee, ours, nil
 }
 
 // copyFile brings one file, if it didn't come before.
@@ -314,7 +342,7 @@ func (s *Service) copyFile(w http.ResponseWriter, r *http.Request, v *access.Vie
 		return nil
 	}
 	var had bool
-	if err := s.DB.QueryRow(ctx, "SELECT EXISTS (SELECT FROM imported_files WHERE site = $1 AND source = $2)", in.Site, f.ID).Scan(&had); err != nil {
+	if err := s.DB.QueryRow(ctx, "SELECT EXISTS (SELECT FROM imported_files f LEFT JOIN erased x ON x.id = f.erased_id WHERE f.site = $1 AND f.source = $2 AND x.allowed_at IS NULL)", in.Site, f.ID).Scan(&had); err != nil {
 		return err
 	}
 	if had {
@@ -347,6 +375,10 @@ func (s *Service) copyFile(w http.ResponseWriter, r *http.Request, v *access.Vie
 		}
 		employee, category, err := goes(ctx, tx, in.Site, in.Person, f.Category)
 		if err != nil {
+			return err
+		}
+		// What was deleted here with all of its kind, and may come again.
+		if _, err := tx.Exec(ctx, "DELETE FROM imported_files f USING erased x WHERE x.id = f.erased_id AND x.allowed_at IS NOT NULL AND f.site = $1 AND f.source = $2", in.Site, f.ID); err != nil {
 			return err
 		}
 		// Whoever comes second waits here for the first, and then there is nothing to do.

@@ -14,7 +14,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F4 | BambooHR's API can also answer in XML, and does so for some operations when a program names no format. SereneHR always answers in JSON. | Ask for JSON, as BambooHR's own libraries do. |
 | F4 | Programs can't get access with OAuth yet, only with an API token. | C3 decides. |
 | E1 | Social security numbers and ethnicity aren't kept. The first needs encryption in the database, the second separate access. | Don't put them in other fields. |
-| E1 | Ending someone's employment doesn't stop their account from signing in. | Empty the account in the employee's profile, so that it shows no record. An account can't be removed yet. |
+| E1 | Ending someone's employment doesn't stop their account from signing in. | Empty the account in the employee's profile, so that it shows no record. It can be deleted under [Records](retention.md) 3 months after they left. |
 | E1 | The list and `get employee` say nothing for BambooHR fields that SereneHR doesn't have yet. | `GET /api/v1/meta/fields` lists those it has. |
 | E2 | The names of the columns in the pay and employment status tables aren't in the description. SereneHR's are our guess, and it also takes the names of the fields. | BambooHR's libraries accept any name, so C1 couldn't confirm them. `GET /api/v1/meta/tables` lists them. |
 | E2 | Only the status that came as Terminated ends employment. It can be renamed, but there can't be a second one. | Use the reason and the kind of ending to tell them apart. |
@@ -29,7 +29,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | A3 | Signing in isn't in the log, and neither are requests that were refused. | |
 | A3 | Whoever runs the database can still remove the log's protection. | Give that access to few people, and keep backups elsewhere. |
 | A3 | A connection pooler such as PgBouncer must keep a connection for a whole session (`pool_mode = session`). Otherwise the log can name the wrong person. | |
-| A3 | The log grows forever. | A4 decides how long it is kept. |
 | T4 | Time can't carry over on the work anniversary, only on one day of the year for everyone with the policy. | Give each group its own policy with its own day. |
 | T4 | Someone who already earned time gets another accruing policy only from today, not from a later day. | Change it on that day, or plan a new schedule for the policy. |
 | T4 | If someone's leaving is recorded late, what they earned since then stays. | Adjust the balance. |
@@ -39,7 +38,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | T5 | Calendar apps read a feed when they like, often only once a day. | The page is always current. |
 | T5 | `list-calendar-events` isn't there yet. | C3 adds it. |
 | E6 | Programs written for BambooHR can't ask for a change that needs approval. | The web app, or our own API under `/api/serenehr/1`. |
-| E6 | What was asked for is kept with the request forever, also after it was refused. | A4 decides how long it is kept. |
 | E6 | A work email address or employee number that someone else has can be asked for, if a role allows it, and then can't be approved. | The approver is told, and can refuse. |
 | E7 | Someone who came back counts only from the new hire date, if it was never recorded that they left. | Add the day they left to the employment status history. |
 | E7 | Choices of a list that weren't saved are gone after leaving the page. | Save the list. |
@@ -51,6 +49,12 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | R1 | There are no goals of the company or a team, and progress doesn't add up from one goal to another. | A manager sets a goal, and other goals say that they help with it. |
 | R1 | Nobody gets a message about a goal that was set, shared or commented on. | |
 | R1 | Whoever can't see the goal that another one helps with isn't told that there is one. | |
+| A4 | Nothing is deleted by itself. | Administrators get a message each month. Issue [#84](https://github.com/occupysaas/serenehr/issues/84). |
+| A4 | There is one set of rules, also for a company in several countries or states. | Use the longest period. Issue [#85](https://github.com/occupysaas/serenehr/issues/85). |
+| A4 | Accounts of people without a record here can't be deleted. | Issue [#86](https://github.com/occupysaas/serenehr/issues/86). |
+| A4 | Old records of people who still work here are never due, such as requests from years ago. | |
+| A4 | Texts by others, files, and a name somebody had earlier aren't searched for the name of who is deleted. | [What to look at yourself](retention.md#delete-what-is-due) |
+| A4 | The list of deletions can't recognize somebody in a CSV file, because it has no names. | Take them out of the file. |
 | L1 | Nothing starts backups by itself or says that one failed. | Use the computer's timetable, which can send an email: see [Backups](backup.md). |
 | L1 | A backup doesn't have the settings in `.env`, nor the private key. | Keep both in a password manager. |
 | L1 | Moving to the next major version of PostgreSQL isn't automatic. | Make a backup, and restore it into a new installation with the newer version. |

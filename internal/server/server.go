@@ -31,6 +31,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/notifications"
 	"github.com/occupysaas/serenehr/internal/reports"
 	"github.com/occupysaas/serenehr/internal/requests"
+	"github.com/occupysaas/serenehr/internal/retention"
 	"github.com/occupysaas/serenehr/internal/reviews"
 	"github.com/occupysaas/serenehr/internal/timeoff"
 )
@@ -50,6 +51,8 @@ type Config struct {
 	Company *company.Company
 	// Mail sends notification emails when SMTP is configured.
 	Mail *mail.Sender
+	// Retention says what may be deleted early, and whether names are only scrubbed.
+	Retention retention.Settings
 	// BambooHR is only set by tests, to lead requests to a made-up account.
 	BambooHR http.RoundTripper
 }
@@ -147,7 +150,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	absences := &timeoff.Service{DB: c.DB, Company: c.Company}
 	absences.Routes(mux, as)
 	// Uploads and copies share the places for files in memory.
-	papers := &files.Service{DB: c.DB}
+	papers := &files.Service{DB: c.DB, Company: c.Company}
 	papers.Routes(mux, as)
 	accountsThere := bamboohr.Client{Transport: c.BambooHR}
 	(&imports.Service{DB: c.DB, Employees: staff, TimeOff: absences, Calendar: holidays, Files: papers, BambooHR: &accountsThere}).Routes(mux, as)
@@ -158,7 +161,8 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&away.Service{DB: c.DB, Company: c.Company, Accounts: accounts}).Routes(mux, as, browser)
 	(&directory.Service{DB: c.DB}).Routes(mux, as)
 	(&reports.Service{DB: c.DB}).Routes(mux, as)
-	(&goals.Service{DB: c.DB}).Routes(mux, as)
+	(&goals.Service{DB: c.DB, Company: c.Company}).Routes(mux, as)
+	(&retention.Service{DB: c.DB, Company: c.Company, Settings: c.Retention, Transfer: papers.Transfer}).Routes(mux, as)
 	(&jobs.Service{DB: c.DB, Company: c.Company, Origin: origin}).Routes(mux, as)
 	(&notifications.Service{DB: c.DB, Company: c.Company, Mail: c.Mail, Site: c.URL}).Routes(mux, as)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {

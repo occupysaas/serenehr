@@ -14,6 +14,7 @@ Issue: [#46](https://github.com/occupysaas/serenehr/issues/46)
 If this seems to need more, raise it on the issue rather than widening the item.
 
 - Review access on every read path, exports, email, files, the import key and the log.
+- Look through a database after somebody was deleted, and compare [the guide](../retention.md) with what stays.
 
 ## Out of scope
 

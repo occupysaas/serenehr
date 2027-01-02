@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/serenehr/internal/access"
+	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 )
 
@@ -32,10 +33,10 @@ func addComment(ctx context.Context, tx pgx.Tx, v *access.Viewer, g *goal, text 
 // comments reads those of a goal that the viewer may see, newest first.
 func comments(ctx context.Context, db querier, v *access.Viewer, g *goal, where string, args ...any) ([]comment, error) {
 	may := may(v, g)
-	rows, err := db.Query(ctx, `SELECT c.id, u.number, c.created_at, c.text, coalesce(c.author_id = $2, false), coalesce(e.name, u.name)
+	rows, err := db.Query(ctx, `SELECT c.id, u.number, c.created_at, c.text, coalesce(c.author_id = $2, false), coalesce(e.name, u.name, $3)
 		FROM goal_comments c LEFT JOIN users u ON u.id = c.author_id
 			LEFT JOIN LATERAL (SELECT coalesce(nullif(preferred_name, ''), first_name) || ' ' || last_name AS name FROM employees WHERE user_id = u.id) e ON true
-		WHERE c.goal_id = $1 `+where, append([]any{g.id, v.User.ID}, args...)...)
+		WHERE c.goal_id = $1 `+where, append([]any{g.id, v.User.ID, fields.Redacted}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +54,7 @@ func comments(ctx context.Context, db querier, v *access.Viewer, g *goal, where 
 
 // newest are the last comments in the order in which they were written.
 func newest(ctx context.Context, db querier, v *access.Viewer, g *goal) ([]comment, error) {
-	all, err := comments(ctx, db, v, g, "ORDER BY c.id DESC LIMIT $3", most)
+	all, err := comments(ctx, db, v, g, "ORDER BY c.id DESC LIMIT $4", most)
 	slices.Reverse(all)
 	return all, err
 }
@@ -102,7 +103,7 @@ func (s *Service) onComments(r *http.Request, v *access.Viewer, do func(context.
 		if err != nil || id == 0 {
 			return err
 		}
-		all, err := comments(ctx, tx, v, g, "AND c.id = $3", id)
+		all, err := comments(ctx, tx, v, g, "AND c.id = $4", id)
 		if err == nil {
 			answer = &all[0]
 		}
@@ -131,7 +132,7 @@ func theComment(r *http.Request, tx pgx.Tx, v *access.Viewer, g *goal) (int64, c
 	if !ok {
 		return 0, comment{}, missing
 	}
-	all, err := comments(r.Context(), tx, v, g, "AND c.id = $3", id)
+	all, err := comments(r.Context(), tx, v, g, "AND c.id = $4", id)
 	if err != nil {
 		return 0, comment{}, err
 	}
@@ -172,6 +173,9 @@ func (s *Service) removeComment(w http.ResponseWriter, r *http.Request, v *acces
 		}
 		if !c.Delete {
 			return 0, httpapi.Fail(http.StatusForbidden, "Only whoever wrote a comment and administrators can delete it.")
+		}
+		if err := s.mayGo(ctx, tx, v, g, commentMade, id); err != nil {
+			return 0, err
 		}
 		_, err = tx.Exec(ctx, "DELETE FROM goal_comments WHERE id = $1", id)
 		return 0, err

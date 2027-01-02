@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { isKept, keepingText } from '../records/records'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
 
@@ -19,7 +20,7 @@ async function go() {
   failed.value = ''
   const reply = await props.remove().catch(() => undefined)
   busy.value = false
-  if (!reply?.response.ok) return void (failed.value = (reply?.response.status === 409 && props.conflict) || t('error.connection'))
+  if (!reply?.response.ok) return void (failed.value = isKept(reply) ? keepingText(t, reply) : (reply?.response.status === 409 && props.conflict) || t('error.connection'))
   open.value = false
   emit('removed')
 }

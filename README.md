@@ -42,6 +42,7 @@ including single sign-on and email.
 ## Run it for real
 
 - [Backups](docs/backup.md): encrypted, and how to restore one.
+- [Keeping and deleting records](docs/retention.md): how long, and what to do when somebody asks.
 - [Upgrade](docs/upgrade.md) to another version.
 
 ## Take part

@@ -10,6 +10,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 type assignment struct {
@@ -250,8 +251,11 @@ func (s *Service) unassign(w http.ResponseWriter, r *http.Request, v *access.Vie
 		if err := s.finish(r.Context(), tx, id, kind); err != nil {
 			return err
 		}
-		_, err := tx.Exec(r.Context(), "DELETE FROM time_off_assignments WHERE employee_id = $1 AND type_id = $2", id, kind)
-		return err
+		done, err := tx.Exec(r.Context(), "DELETE FROM time_off_assignments WHERE employee_id = $1 AND type_id = $2", id, kind)
+		if err != nil || done.RowsAffected() == 0 {
+			return err
+		}
+		return guard.At(s.Company, v.Today).Allow(r.Context(), tx, id, guard.Made{}, guard.TimeOff)
 	}); err != nil {
 		return err
 	}

@@ -14,6 +14,7 @@ If this seems to need more, raise it on the issue rather than widening the item.
 
 - Stages, notes, email to applicants, and search, on the compatible API.
 - Only the hiring team sees an applicant.
+- Notes, stages and emails about applicants go with the application when it is deleted: add their tables to `internal/retention`.
 
 ## Out of scope
 

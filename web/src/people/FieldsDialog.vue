@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { keepingText } from '../records/records'
 import { api } from '../api/client'
 import { focusError } from '../app/focus'
 import AppButton from '../ui/AppButton.vue'
@@ -26,7 +27,7 @@ const errors = ref<Record<string, string>>({})
 // Several of these dialogs can be on a page, and a button submits the form with its id.
 const form = useId()
 const busy = ref(false)
-const failed = ref(false)
+const failed = ref('')
 const sameList = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((v, i) => v === b[i])
 
 watch(open, (shown) => {
@@ -47,7 +48,7 @@ watch(open, (shown) => {
   values.value = { ...before.value }
   multiValues.value = Object.fromEntries(Object.entries(beforeMulti.value).map(([k, v]) => [k, [...v]]))
   errors.value = {}
-  failed.value = false
+  failed.value = ''
 }, { immediate: true })
 
 const changed = computed(() =>
@@ -80,7 +81,7 @@ async function ask(id: string, fields: Record<string, string | string[] | null>)
 async function explain(fields: Record<string, string> = {}) {
   const wrong = Object.keys(fields).filter((name) => props.fields.some((f) => f.name === name))
   if (wrong.length) await refuse(wrong)
-  else failed.value = true
+  else failed.value = keepingText(t, { error: { error: { fields } } })
 }
 async function save() {
   if (busy.value) return
@@ -90,7 +91,7 @@ async function save() {
   if (empty.length) return refuse(empty)
   if (props.employee && !changed.value.length) return void (open.value = false)
   busy.value = true
-  failed.value = false
+  failed.value = ''
   const body = Object.fromEntries(
     changed.value.map((f) => {
       if (f.type === 'multilist') {
@@ -133,7 +134,7 @@ async function save() {
         />
       </FormRow>
       <FormField v-if="asks" :label="t('timeOff.note')" :hint="t('details.noteHint')"><TextArea v-model="note" maxlength="1000" /></FormField>
-      <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
+      <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ failed }}</p></div>
     </form>
     <template #footer="{ close }">
       <AppButton @click="close">{{ t('action.cancel') }}</AppButton>

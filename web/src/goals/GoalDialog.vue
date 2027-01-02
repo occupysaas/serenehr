@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { keepingText } from '../records/records'
 import { api, type Schemas } from '../api/client'
 import { showDate } from '../people/fields'
 import RemoveDialog from '../people/RemoveDialog.vue'
@@ -23,7 +24,7 @@ const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const goal = ref<Schemas['GoalDetails']>()
 const state = ref<'loading' | 'failed' | 'gone' | 'done'>('loading')
-const failed = ref(false)
+const failed = ref('')
 // Closing a goal can add a comment.
 const comments = ref(0)
 let latest = 0
@@ -38,11 +39,11 @@ watch([() => props.goal, open], ([, shown]) => {
   if (!shown) return
   state.value = 'loading'
   goal.value = undefined
-  failed.value = false
+  failed.value = ''
   void load()
 }, { immediate: true })
 async function changed() {
-  failed.value = false
+  failed.value = ''
   comments.value++
   await load()
   emit('changed')
@@ -53,7 +54,7 @@ const ticking = ref('')
 async function tick(step: Schemas['GoalStep'], complete: boolean) {
   if (ticking.value) return
   ticking.value = step.id
-  failed.value = false
+  failed.value = ''
   const reply = await api.PUT('/api/v1/performance/employees/{employeeId}/goals/{goalId}/milestones/{milestoneId}/progress', {
     params: { path: { ...params.value.path, milestoneId: step.id } }, body: { complete },
   }).catch(() => undefined)
@@ -63,16 +64,16 @@ async function tick(step: Schemas['GoalStep'], complete: boolean) {
   await nextTick()
   if (document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-milestone="${step.id}"] input`)?.focus()
   if (reply?.response.ok) emit('changed')
-  else failed.value = true
+  else failed.value = keepingText(t, reply)
 }
 const reopening = ref(false)
 async function reopen() {
   if (reopening.value) return
   reopening.value = true
-  failed.value = false
+  failed.value = ''
   const reply = await api.POST('/api/v1/performance/employees/{employeeId}/goals/{goalId}/reopen', { params: params.value }).catch(() => undefined)
   if (reply?.response.ok) await changed()
-  else failed.value = true
+  else failed.value = keepingText(t, reply)
   reopening.value = false
 }
 function removed() {
@@ -105,7 +106,7 @@ const removing = ref(false)
         <AppButton v-if="goal.rights.canReopen" :aria-busy="reopening" @click="reopen">{{ t('goals.reopen') }}</AppButton>
         <AppButton v-if="goal.rights.canDelete" variant="danger" @click="removing = true">{{ t('goals.deleteShort') }}</AppButton>
       </div>
-      <div role="alert"><p v-if="failed" class="mb-3 font-bold text-accent">{{ t('error.connection') }}</p></div>
+      <div role="alert"><p v-if="failed" class="mb-3 font-bold text-accent">{{ failed }}</p></div>
       <p v-if="goal.description" class="mb-4 max-w-prose whitespace-pre-line wrap-anywhere"><bdi>{{ goal.description }}</bdi></p>
       <p v-if="goal.alignedWith" class="mb-4 wrap-anywhere">{{ t('goals.helps') }}: <bdi class="font-bold">{{ goal.alignedWith.name }}</bdi></p>
 

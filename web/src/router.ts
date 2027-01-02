@@ -43,6 +43,7 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/lists', meta: { title: 'lists.title', permission: 'lists.manage' }, component: () => import('./admin/ListsPage.vue') },
   { path: '/custom-fields', meta: { title: 'customFields.title', administrators: true }, component: () => import('./admin/CustomFieldsPage.vue') },
   { path: '/roles', meta: { title: 'roles.title', administrators: true }, component: () => import('./admin/RolesPage.vue') },
+  { path: '/records', meta: { title: 'records.title', administrators: true }, component: () => import('./records/RecordsPage.vue') },
   { path: '/log', meta: { title: 'log.title', permission: 'log.view' }, component: () => import('./log/LogPage.vue') },
 ]
 
@@ -52,6 +53,10 @@ export const router = createRouter({
     ...navigation,
     { path: '/reviews/:round(\\d+)/:employee(\\d+)', meta: { title: 'reviews.title' }, component: () => import('./reviews/ReadPage.vue') },
     { path: '/reviews/:round(\\d+)/:employee(\\d+)/:kind(self|manager|note)', meta: { title: 'reviews.title' }, component: () => import('./reviews/WritePage.vue') },
+    { path: '/records/rules', meta: { title: 'records.rules' }, component: () => import('./records/RulesPage.vue') },
+    { path: '/records/holds', meta: { title: 'holds.title' }, component: () => import('./records/HoldsPage.vue') },
+    { path: '/records/deleted', meta: { title: 'deleted.title' }, component: () => import('./records/DeletedPage.vue') },
+    { path: '/records/people/:id(\\d+)', meta: { title: 'records.title' }, component: () => import('./records/PersonPage.vue') },
     { path: '/people/import', meta: { title: 'imports.title' }, component: () => import('./imports/ImportStart.vue') },
     { path: '/people/import/file', meta: { title: 'imports.title' }, component: () => import('./imports/ImportPage.vue') },
     { path: '/people/import/bamboohr', meta: { title: 'bamboohr.title' }, component: () => import('./imports/PartsPage.vue') },

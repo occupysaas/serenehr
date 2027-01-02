@@ -18,6 +18,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/employees"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 // Choices are what the person chose for a file.
@@ -56,8 +57,10 @@ type Result struct {
 	// Made is what is new here, from a BambooHR account.
 	Made []Made `json:"made,omitempty"`
 	// Linked says that it notes which of BambooHR's things ours are, also if nobody changes.
-	Linked bool   `json:"linked,omitempty"`
-	Digest string `json:"digest"`
+	Linked bool `json:"linked,omitempty"`
+	// Erased is what doesn't come back, from a BambooHR account.
+	Erased *Erased `json:"erased,omitempty"`
+	Digest string  `json:"digest"`
 }
 
 // What happens to a person.
@@ -202,6 +205,10 @@ func (s *Service) inTransaction(ctx context.Context, r *running) (*Result, error
 	if !free {
 		return nil, httpapi.Fail(http.StatusConflict, "Another import is running.")
 	}
+	// Nobody knows when the rows that come were made: see made_here in migration 0025.
+	if _, err := tx.Exec(ctx, "SELECT set_config('serenehr.importing', 'on', true)"); err != nil {
+		return nil, err
+	}
 	if r.account != nil {
 		if err := r.prepare(ctx); err != nil {
 			return nil, err
@@ -232,8 +239,14 @@ func (s *Service) inTransaction(ctx context.Context, r *running) (*Result, error
 	if r.account != nil {
 		seen = r.account.c.Seen
 	}
+	stale := false
+	if r.account != nil && r.keep {
+		if stale, err = r.account.erased.stale(ctx, tx); err != nil {
+			return nil, err
+		}
+	}
 	// Without the entries about what was opened there must be no answer.
-	if !r.keep || seen != r.result.Digest {
+	if !r.keep || stale || seen != r.result.Digest {
 		if err := tx.Rollback(ctx); err != nil {
 			return nil, err
 		}
@@ -289,7 +302,7 @@ func (r *running) digest() (string, error) {
 	for _, d := range r.done {
 		about = append(about, d.about)
 	}
-	text, err := json.Marshal([]any{r.result.People, about, choices, read, r.result.Made})
+	text, err := json.Marshal([]any{r.result.People, about, choices, read, r.result.Made, r.result.Erased})
 	if err != nil {
 		return "", err
 	}
@@ -760,7 +773,7 @@ func (r *running) write(ctx context.Context, p *Person, line Line, pl *plan, bef
 		}
 	}
 	if err == nil && len(pl.kept) > 0 {
-		err = employees.SetCustom(ctx, tx, id, pl.kept)
+		err = employees.SetCustom(ctx, tx, guard.At(r.Employees.Company, r.v.Today), id, pl.kept)
 	}
 	if err == nil && len(end) > 0 {
 		err = r.Employees.Change(ctx, tx, r.v, id, end, map[string]string{"employmentStatus": pl.ends})

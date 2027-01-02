@@ -39,7 +39,9 @@ MAILTO=you@example.com
 
 Then **copy the files to another computer or storage.** A backup beside the database burns with it.
 
-Backups have people's data for as long as you keep them, also of those you deleted since.
+Backups have people's data for as long as you keep them, also of those you deleted since. Say that to
+whoever asks for deletion. From time to time, keep the list under **Records**, **Deletions** as a file in
+another place: after restoring, it says what to [delete again](retention.md#backups).
 
 ## Restore
 
@@ -55,7 +57,7 @@ docker compose up -d --no-build
 It checks the whole file first, and only restores into an empty database.
 
 An old backup also brings back accounts, access and tokens that were removed since. Go through
-them before you let people in.
+them before you let people in. Then [delete again](retention.md#backups) what was deleted since.
 
 ### Try it now and then
 

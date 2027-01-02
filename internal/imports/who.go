@@ -44,7 +44,7 @@ type index struct {
 }
 
 const readSomeone = `SELECT id, coalesce(employee_number, ''), coalesce(work_email, ''), first_name, last_name, coalesce(preferred_name, ''),
-	coalesce(to_char(hire_date, 'YYYY-MM-DD'), '') FROM employees`
+	coalesce(to_char(hire_date, 'YYYY-MM-DD'), '') FROM employees WHERE redacted_at IS NULL`
 
 func readPeople(rows pgx.Rows) ([]*someone, error) {
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (*someone, error) {
@@ -86,7 +86,7 @@ func (x *index) add(p *someone) {
 
 // reload notes what a person is found by now.
 func (x *index) reload(ctx context.Context, tx pgx.Tx, id int64, lookup *fields.ValueLookup) error {
-	rows, err := tx.Query(ctx, readSomeone+" WHERE id = $1", id)
+	rows, err := tx.Query(ctx, readSomeone+" AND id = $1", id)
 	if err != nil {
 		return err
 	}

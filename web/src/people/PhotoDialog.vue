@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { keepingText } from '../records/records'
 import { api } from '../api/client'
 import { focusError } from '../app/focus'
 import AppButton from '../ui/AppButton.vue'
@@ -18,13 +19,14 @@ const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 const chosen = ref(false)
 const error = ref('')
 const busy = ref(false)
-const failed = ref(false)
+const failed = ref('')
 // A new input each time, because only a person can choose a file.
 const round = ref(0)
 watch(open, (shown) => {
   if (!shown) return
   round.value++
-  chosen.value = failed.value = false
+  chosen.value = false
+  failed.value = ''
   error.value = ''
 }, { immediate: true })
 
@@ -55,10 +57,10 @@ async function choose(file: File | undefined) {
 async function send(call: () => Promise<{ response: Response }>) {
   if (busy.value) return
   busy.value = true
-  failed.value = false
+  failed.value = ''
   const reply = await call().catch(() => undefined)
   busy.value = false
-  if (!reply?.response.ok) return void (failed.value = true)
+  if (!reply?.response.ok) return void (failed.value = keepingText(t, reply))
   open.value = false
   emit('saved')
 }
@@ -78,7 +80,7 @@ const remove = () => send(() => api.DELETE('/api/serenehr/1/employees/{employeeI
     <form :id="form" novalidate @submit.prevent="save">
       <FormField :key="round" :label="t('photo.file')" :hint="t('photo.hint')" :error="error"><FileInput accept="image/*" @choose="choose" /></FormField>
       <canvas v-if="chosen" ref="canvas" role="img" :aria-label="t('photo.preview')" class="mx-auto mb-4 size-40 rounded-full" />
-      <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
+      <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ failed }}</p></div>
     </form>
     <template #footer="{ close }">
       <AppButton v-if="has" variant="danger" class="me-auto" @click="remove">{{ t('photo.remove') }}</AppButton>

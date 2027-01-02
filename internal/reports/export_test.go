@@ -10,7 +10,7 @@ func TestHarmless(t *testing.T) {
 		"x;=1+1;y": "x;'=1+1;y", "x, \"=1": "x, \"'=1", "x\t@y": "x\t'@y", " =1": "' =1", "\"=1": "'\"=1", "a;b, c-d": "a;b, c-d", "x;=1;=2": "x;'=1;'=2",
 		"＝1": "'＝1", "＋1": "'＋1", "－1": "'－1", "＠x": "'＠x",
 	} {
-		if got := harmless(text); got != want {
+		if got := Harmless(text); got != want {
 			t.Errorf("%q became %q, want %q", text, got, want)
 		}
 	}

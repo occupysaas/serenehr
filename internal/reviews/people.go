@@ -43,6 +43,14 @@ func named(ctx context.Context, db querier, today string, ids []int64) (map[int6
 	return all, err
 }
 
+// writerOf is the name of who wrote something, also if they were deleted.
+func writerOf(names map[int64]details, id int64) string {
+	if id == 0 {
+		return fields.Redacted
+	}
+	return names[id].Name
+}
+
 // who is nil for somebody who was deleted or never was.
 func who(names map[int64]details, id int64) *person {
 	if d, ok := names[id]; ok {
