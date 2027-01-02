@@ -1995,16 +1995,52 @@ func (e RecordRulesChangePreset) Valid() bool {
 
 // Defines values for RecordSettingsAction.
 const (
-	Delete RecordSettingsAction = "delete"
-	Redact RecordSettingsAction = "redact"
+	RecordSettingsActionDelete RecordSettingsAction = "delete"
+	RecordSettingsActionRedact RecordSettingsAction = "redact"
 )
 
 // Valid indicates whether the value is a known member of the RecordSettingsAction enum.
 func (e RecordSettingsAction) Valid() bool {
 	switch e {
-	case Delete:
+	case RecordSettingsActionDelete:
 		return true
-	case Redact:
+	case RecordSettingsActionRedact:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecordsDeletedDeletedAction.
+const (
+	RecordsDeletedDeletedActionDelete RecordsDeletedDeletedAction = "delete"
+	RecordsDeletedDeletedActionRedact RecordsDeletedDeletedAction = "redact"
+)
+
+// Valid indicates whether the value is a known member of the RecordsDeletedDeletedAction enum.
+func (e RecordsDeletedDeletedAction) Valid() bool {
+	switch e {
+	case RecordsDeletedDeletedActionDelete:
+		return true
+	case RecordsDeletedDeletedActionRedact:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecordsPersonPassOnWhat.
+const (
+	RecordsPersonPassOnWhatRule    RecordsPersonPassOnWhat = "rule"
+	RecordsPersonPassOnWhatWaiting RecordsPersonPassOnWhat = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the RecordsPersonPassOnWhat enum.
+func (e RecordsPersonPassOnWhat) Valid() bool {
+	switch e {
+	case RecordsPersonPassOnWhatRule:
+		return true
+	case RecordsPersonPassOnWhatWaiting:
 		return true
 	default:
 		return false
@@ -2881,6 +2917,21 @@ func (e ListLogParamsKind) Valid() bool {
 	case Changes:
 		return true
 	case Views:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetDeletedRecordsParamsFormat.
+const (
+	Csv GetDeletedRecordsParamsFormat = "csv"
+)
+
+// Valid indicates whether the value is a known member of the GetDeletedRecordsParamsFormat enum.
+func (e GetDeletedRecordsParamsFormat) Valid() bool {
+	switch e {
+	case Csv:
 		return true
 	default:
 		return false
@@ -6767,6 +6818,59 @@ type Records struct {
 	Settings RecordSettings `json:"settings"`
 }
 
+// RecordsDelete defines model for RecordsDelete.
+type RecordsDelete struct {
+	// PassTo The number of the account that decides instead.
+	PassTo *string `json:"passTo,omitempty"`
+
+	// People At most 50.
+	People []struct {
+		Id    string       `json:"id"`
+		Kinds []RecordKind `json:"kinds"`
+		Seen  string       `json:"seen"`
+	} `json:"people"`
+
+	// Reason Why it is deleted before its time, without a name.
+	Reason *string `json:"reason,omitempty"`
+
+	// Request The id of the person's request for deletion.
+	Request *string `json:"request,omitempty"`
+
+	// Typed The name of the person, or the number of people if there are several.
+	Typed string `json:"typed"`
+}
+
+// RecordsDeleted defines model for RecordsDeleted.
+type RecordsDeleted struct {
+	Deleted []struct {
+		Action RecordsDeletedDeletedAction `json:"action"`
+
+		// Allowed Since when an import may bring it again.
+		Allowed *time.Time `json:"allowed"`
+		At      time.Time  `json:"at"`
+		By      *string    `json:"by"`
+
+		// Employee The number of the person here.
+		Employee string       `json:"employee"`
+		Id       string       `json:"id"`
+		Kinds    []RecordKind `json:"kinds"`
+		Reason   string       `json:"reason"`
+
+		// Sources BambooHR's numbers of the person.
+		Sources []string `json:"sources"`
+		Whole   bool     `json:"whole"`
+	} `json:"deleted"`
+	More bool `json:"more"`
+}
+
+// RecordsDeletedDeletedAction defines model for RecordsDeleted.Deleted.Action.
+type RecordsDeletedDeletedAction string
+
+// RecordsDeletedCount defines model for RecordsDeletedCount.
+type RecordsDeletedCount struct {
+	Deleted int `json:"deleted"`
+}
+
 // RecordsDue defines model for RecordsDue.
 type RecordsDue struct {
 	// Everything Whether the profile is due too.
@@ -6775,6 +6879,9 @@ type RecordsDue struct {
 	Kinds      []RecordKind       `json:"kinds"`
 	Left       openapi_types.Date `json:"left"`
 	Name       string             `json:"name"`
+
+	// Seen Send it back to delete.
+	Seen string `json:"seen"`
 }
 
 // RecordsPerson defines model for RecordsPerson.
@@ -6794,13 +6901,23 @@ type RecordsPerson struct {
 		Id       string   `json:"id"`
 		Name     string   `json:"name"`
 	} `json:"moved"`
-	Name     string `json:"name"`
-	Redacted bool   `json:"redacted"`
+	Name string `json:"name"`
+
+	// PassOn What the person decides by name: rules for a kind of request, and requests that wait. Somebody else has to, before the account can go.
+	PassOn []struct {
+		Count int                     `json:"count"`
+		Kind  string                  `json:"kind"`
+		What  RecordsPersonPassOnWhat `json:"what"`
+	} `json:"passOn"`
+	Redacted bool `json:"redacted"`
 
 	// Seen Send it back to delete. It changes with anything that decides about it.
 	Seen     string         `json:"seen"`
 	Settings RecordSettings `json:"settings"`
 }
+
+// RecordsPersonPassOnWhat defines model for RecordsPerson.PassOn.What.
+type RecordsPersonPassOnWhat string
 
 // ReorderCustomTableFieldsRequest defines model for ReorderCustomTableFieldsRequest.
 type ReorderCustomTableFieldsRequest struct {
@@ -8527,6 +8644,15 @@ type GetRecordsParams struct {
 	Page *int `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// GetDeletedRecordsParams defines parameters for GetDeletedRecords.
+type GetDeletedRecordsParams struct {
+	Before *string                        `form:"before,omitempty" json:"before,omitempty"`
+	Format *GetDeletedRecordsParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+}
+
+// GetDeletedRecordsParamsFormat defines parameters for GetDeletedRecords.
+type GetDeletedRecordsParamsFormat string
+
 // GetRecordVersionsParams defines parameters for GetRecordVersions.
 type GetRecordVersionsParams struct {
 	Before *string                        `form:"before,omitempty" json:"before,omitempty"`
@@ -9357,6 +9483,9 @@ type SetNotificationPreferencesJSONRequestBody = NotificationPreferencesUpdate
 
 // SetNotificationSettingsJSONRequestBody defines body for SetNotificationSettings for application/json ContentType.
 type SetNotificationSettingsJSONRequestBody = NotificationSettings
+
+// DeleteRecordsJSONRequestBody defines body for DeleteRecords for application/json ContentType.
+type DeleteRecordsJSONRequestBody = RecordsDelete
 
 // AddRecordHoldJSONRequestBody defines body for AddRecordHold for application/json ContentType.
 type AddRecordHoldJSONRequestBody = RecordHoldNew

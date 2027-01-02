@@ -3,7 +3,7 @@
 CREATE TABLE retention_settings (
     one          boolean PRIMARY KEY DEFAULT true CHECK (one),
     confirmed_at timestamptz,
-    confirmed_by uuid,
+    confirmed_by uuid REFERENCES users ON DELETE SET NULL,
     preset       text CHECK (preset IN ('us', 'other')),
     version      integer NOT NULL DEFAULT 1,
     told         date, -- the day of the last message that something is due
@@ -168,3 +168,74 @@ BEGIN
 END $$;
 CREATE TRIGGER held_stays BEFORE DELETE ON employee_files FOR EACH ROW EXECUTE FUNCTION held_stays();
 CREATE TRIGGER held_stays BEFORE DELETE ON employees FOR EACH ROW EXECUTE FUNCTION held_stays();
+
+-- Somebody asked for a copy of their records, for deletion, or both.
+CREATE TABLE record_requests (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    employee_id bigint NOT NULL REFERENCES employees ON DELETE CASCADE,
+    copy        boolean NOT NULL,
+    deletion    boolean NOT NULL,
+    asked_on    date NOT NULL,
+    extended_to date,
+    extension   text NOT NULL DEFAULT '',
+    closed_at   timestamptz,
+    created_by  uuid REFERENCES users ON DELETE SET NULL,
+    -- Whether the administrators were told a week before the answer is due, and on the day.
+    told_week   boolean NOT NULL DEFAULT false,
+    told_day    boolean NOT NULL DEFAULT false,
+    CHECK (copy OR deletion)
+);
+CREATE INDEX record_requests_employee ON record_requests (employee_id);
+
+-- What was deleted, without a name. It has no references, because it outlives the person, and it
+-- is kept without a limit: an import asks it whom to leave out.
+CREATE TABLE erased (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    employee_id bigint NOT NULL,
+    kinds       text[] NOT NULL,
+    whole       boolean NOT NULL,
+    action      text NOT NULL CHECK (action IN ('delete', 'redact')),
+    at          timestamptz NOT NULL DEFAULT now(),
+    by          uuid,
+    reason      text NOT NULL DEFAULT '',
+    -- An administrator lets an import bring it again.
+    allowed_at  timestamptz,
+    allowed_by  uuid
+);
+CREATE INDEX erased_employee ON erased (employee_id);
+-- BambooHR's number of the person.
+CREATE TABLE erased_sources (
+    erased_id bigint NOT NULL REFERENCES erased ON DELETE CASCADE,
+    site      text NOT NULL,
+    source    text NOT NULL,
+    PRIMARY KEY (erased_id, site, source)
+);
+CREATE INDEX erased_sources_source ON erased_sources (site, source);
+
+-- One entry says what an administrator deleted, instead of one for every row.
+CREATE FUNCTION log_erasing() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RETURN CASE WHEN erasing() AND NEW.subject <> 'records' THEN NULL ELSE NEW END;
+END $$;
+CREATE TRIGGER log_erasing BEFORE INSERT ON log FOR EACH ROW EXECUTE FUNCTION log_erasing();
+
+-- The manager was deleted. Then manager_id is empty, and the row says [Redacted].
+ALTER TABLE job_rows ADD COLUMN manager_gone boolean NOT NULL DEFAULT false,
+    ADD CHECK (NOT manager_gone OR manager_id IS NULL);
+
+-- Whom a message is about, so that it goes with them.
+ALTER TABLE notifications ADD COLUMN about_id bigint REFERENCES employees ON DELETE CASCADE;
+CREATE INDEX notifications_about ON notifications (about_id) WHERE about_id IS NOT NULL;
+CREATE FUNCTION message_about() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.about_id IS NULL AND TG_TABLE_NAME = 'notifications' THEN
+        NEW.about_id := (SELECT d.about_id FROM notification_deliveries d WHERE d.id = (to_jsonb(NEW) ->> 'delivery_id')::bigint);
+    END IF;
+    NEW.about_id := coalesce(NEW.about_id, (SELECT a.employee_id FROM approvals a WHERE a.id = NEW.approval_id),
+        (SELECT e.id FROM employees e WHERE e.id = coalesce(substring(NEW.link FROM '[?&]employee=(\d{1,18})'), substring(NEW.link FROM '^/reviews/\d+/(\d{1,18})'))::bigint));
+    RETURN NEW;
+END $$;
+CREATE TRIGGER message_about BEFORE INSERT OR UPDATE OF link, approval_id ON notification_deliveries FOR EACH ROW EXECUTE FUNCTION message_about();
+CREATE TRIGGER message_about BEFORE INSERT OR UPDATE OF link, approval_id ON notifications FOR EACH ROW EXECUTE FUNCTION message_about();
+UPDATE notification_deliveries SET link = link;
+UPDATE notifications SET link = link;

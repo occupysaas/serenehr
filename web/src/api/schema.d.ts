@@ -2330,6 +2330,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/serenehr/1/records/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete kinds of records of people who left. For administrators */
+        post: operations["deleteRecords"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/records/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What was deleted, by number. For administrators */
+        get: operations["getDeletedRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/serenehr/1/records/deleted/{id}/allow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let an import bring somebody again. For administrators */
+        post: operations["allowDeletedRecords"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applicant_tracking/hiring_leads": {
         parameters: {
             query?: never;
@@ -5699,6 +5750,8 @@ export interface components {
             kinds: components["schemas"]["RecordKind"][];
             /** @description Whether the profile is due too. */
             everything: boolean;
+            /** @description Send it back to delete. */
+            seen: string;
         };
         /** @description job, pay, timeOff, reviews, custom, voluntary, account, profile, log, or file: with the id of a category. */
         RecordKind: string;
@@ -5751,6 +5804,13 @@ export interface components {
             }[];
             /** @description Send it back to delete. It changes with anything that decides about it. */
             seen: string;
+            /** @description What the person decides by name: rules for a kind of request, and requests that wait. Somebody else has to, before the account can go. */
+            passOn: {
+                /** @enum {string} */
+                what: "rule" | "waiting";
+                kind: string;
+                count: number;
+            }[];
         };
         RecordRules: {
             confirmed: boolean;
@@ -5838,6 +5898,45 @@ export interface components {
                 };
             }[];
             more: boolean;
+        };
+        RecordsDelete: {
+            /** @description At most 50. */
+            people: {
+                id: string;
+                kinds: components["schemas"]["RecordKind"][];
+                seen: string;
+            }[];
+            /** @description The name of the person, or the number of people if there are several. */
+            typed: string;
+            /** @description The number of the account that decides instead. */
+            passTo?: string;
+            /** @description Why it is deleted before its time, without a name. */
+            reason?: string;
+            /** @description The id of the person's request for deletion. */
+            request?: string;
+        };
+        RecordsDeleted: {
+            deleted: {
+                id: string;
+                /** @description The number of the person here. */
+                employee: string;
+                /** @description BambooHR's numbers of the person. */
+                sources: string[];
+                kinds: components["schemas"]["RecordKind"][];
+                whole: boolean;
+                /** @enum {string} */
+                action: "delete" | "redact";
+                by: string | null;
+                /** Format: date-time */
+                at: string;
+                reason: string;
+                /** @description Since when an import may bring it again. */
+                allowed: string | null;
+            }[];
+            more: boolean;
+        };
+        RecordsDeletedCount: {
+            deleted: number;
         };
         AdjustTimeOffBalance: {
             /** Format: date */
@@ -15969,6 +16068,163 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordsDelete"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordsDeletedCount"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description fields.reason says why nothing was deleted: changed, rules, held, here, required, kept, profile, passOn or yourself. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDeletedRecords: {
+        parameters: {
+            query?: {
+                before?: string;
+                format?: "csv";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordsDeleted"];
+                };
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    allowDeletedRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Nobody is signed in. */
             401: {

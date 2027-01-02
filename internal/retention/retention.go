@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
+	"github.com/occupysaas/serenehr/internal/approvals"
 	"github.com/occupysaas/serenehr/internal/auth"
 	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/httpapi"
@@ -30,6 +31,9 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("PUT "+auth.Path+"/records/rules", as(administrators(s.setRules)))
 	mux.HandleFunc("POST "+auth.Path+"/records/rules/check", as(administrators(s.checkRules)))
 	mux.HandleFunc("POST "+auth.Path+"/records/files/{id}/category", as(administrators(s.confirmCategory)))
+	mux.HandleFunc("POST "+auth.Path+"/records/delete", as(administrators(s.delete)))
+	mux.HandleFunc("GET "+auth.Path+"/records/deleted", as(administrators(s.deleted)))
+	mux.HandleFunc("POST "+auth.Path+"/records/deleted/{id}/allow", as(administrators(s.allow)))
 	mux.HandleFunc("GET "+auth.Path+"/records/holds", as(administrators(s.holds)))
 	mux.HandleFunc("POST "+auth.Path+"/records/holds", as(administrators(s.addHold)))
 	mux.HandleFunc("PATCH "+auth.Path+"/records/holds/{id}", as(administrators(s.changeHold)))
@@ -116,6 +120,8 @@ type dueShown struct {
 	Kinds []string `json:"kinds"`
 	// Everything says that the profile is due too.
 	Everything bool `json:"everything"`
+	// Seen has to come back to delete.
+	Seen string `json:"seen"`
 }
 
 // overview is the page with all that is due.
@@ -162,7 +168,7 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, v *access.Vie
 			}
 			answer.DueCount++
 			if n := answer.DueCount - 1; n >= (page-1)*peoplePerPage && n < page*peoplePerPage {
-				answer.Due = append(answer.Due, dueShown{text(p.ID), p.Name, p.Left, kinds, slices.Contains(kinds, Profile)})
+				answer.Due = append(answer.Due, dueShown{text(p.ID), p.Name, p.Left, kinds, slices.Contains(kinds, Profile), p.seen(rules)})
 			}
 		}
 		answer.LogBefore = logBefore(rules, v.Today)
@@ -215,8 +221,10 @@ func (s *Service) person(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		Kinds     []kindShown   `json:"kinds"`
 		// Moved are files that keep the longer periods of a category they were in.
 		Moved []movedShown `json:"moved"`
-		Seen  string       `json:"seen"`
-	}{Settings: settingsShown{s.Settings.Early, s.action()}, Kinds: []kindShown{}, Moved: []movedShown{}}
+		// PassOn is what somebody else has to decide before the account can go.
+		PassOn []approvals.Named `json:"passOn"`
+		Seen   string            `json:"seen"`
+	}{Settings: settingsShown{s.Settings.Early, s.action()}, Kinds: []kindShown{}, Moved: []movedShown{}, PassOn: []approvals.Named{}}
 	if err := s.atOnce(r.Context(), func(tx pgx.Tx) error {
 		rules, err := LoadRules(r.Context(), tx)
 		if err != nil {
@@ -240,7 +248,14 @@ func (s *Service) person(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		if err != nil {
 			return err
 		}
-		answer.Moved, err = pgx.AppendRows(answer.Moved, rows, pgx.RowToStructByPos[movedShown])
+		if answer.Moved, err = pgx.AppendRows(answer.Moved, rows, pgx.RowToStructByPos[movedShown]); err != nil || p.user == "" {
+			return err
+		}
+		var number int64
+		if err := tx.QueryRow(r.Context(), "SELECT number FROM users WHERE id = $1", p.user).Scan(&number); err != nil {
+			return err
+		}
+		answer.PassOn, err = approvals.NamedIn(r.Context(), tx, number)
 		return err
 	}); err != nil {
 		return err

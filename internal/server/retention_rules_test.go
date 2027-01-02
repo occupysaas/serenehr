@@ -253,6 +253,7 @@ func recordsRoutes(id string) [][3]string {
 		{"GET", "", ""}, {"GET", "/people/" + id, ""}, {"GET", "/rules", ""}, {"PUT", "/rules", `{"version":1,"preset":"us","periods":[]}`},
 		{"POST", "/rules/check", `{"version":1,"preset":"us","periods":[]}`}, {"POST", "/files/1/category", ""},
 		{"GET", "/holds", ""}, {"POST", "/holds", `{"name":"x","everybody":true}`}, {"PATCH", "/holds/1", `{}`}, {"POST", "/holds/1/end", ""}, {"GET", "/people/" + id + "/versions", ""},
+		{"POST", "/delete", `{"people":[{"id":"` + id + `","kinds":["profile"],"seen":"x"}],"typed":"x"}`}, {"GET", "/deleted", ""}, {"POST", "/deleted/1/allow", ""},
 	}
 }
 

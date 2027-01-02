@@ -11676,6 +11676,193 @@
         }
       }
     },
+    "/api/serenehr/1/records/delete": {
+      "post": {
+        "operationId": "deleteRecords",
+        "summary": "Delete kinds of records of people who left. For administrators",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordsDelete"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsDeletedCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "fields.reason says why nothing was deleted: changed, rules, held, here, required, kept, profile, passOn or yourself.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/records/deleted": {
+      "get": {
+        "operationId": "getDeletedRecords",
+        "summary": "What was deleted, by number. For administrators",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ],
+              "description": "All of it as a file."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsDeleted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/serenehr/1/records/deleted/{id}/allow": {
+      "post": {
+        "operationId": "allowDeletedRecords",
+        "summary": "Let an import bring somebody again. For administrators",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person may not see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/applicant_tracking/hiring_leads": {
       "get": {
         "operationId": "get-hiring-leads",
@@ -28563,7 +28750,8 @@
           "name",
           "left",
           "kinds",
-          "everything"
+          "everything",
+          "seen"
         ],
         "properties": {
           "id": {
@@ -28585,6 +28773,10 @@
           "everything": {
             "type": "boolean",
             "description": "Whether the profile is due too."
+          },
+          "seen": {
+            "type": "string",
+            "description": "Send it back to delete."
           }
         }
       },
@@ -28692,7 +28884,8 @@
           "settings",
           "kinds",
           "moved",
-          "seen"
+          "seen",
+          "passOn"
         ],
         "properties": {
           "id": {
@@ -28756,6 +28949,33 @@
           "seen": {
             "type": "string",
             "description": "Send it back to delete. It changes with anything that decides about it."
+          },
+          "passOn": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "what",
+                "kind",
+                "count"
+              ],
+              "properties": {
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "rule",
+                    "waiting"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            },
+            "description": "What the person decides by name: rules for a kind of request, and requests that wait. Somebody else has to, before the account can go."
           }
         }
       },
@@ -29138,6 +29358,159 @@
           },
           "more": {
             "type": "boolean"
+          }
+        }
+      },
+      "RecordsDelete": {
+        "type": "object",
+        "required": [
+          "people",
+          "typed"
+        ],
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kinds",
+                "seen"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordKind"
+                  }
+                },
+                "seen": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "At most 50."
+          },
+          "typed": {
+            "type": "string",
+            "description": "The name of the person, or the number of people if there are several."
+          },
+          "passTo": {
+            "type": "string",
+            "description": "The number of the account that decides instead."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why it is deleted before its time, without a name."
+          },
+          "request": {
+            "type": "string",
+            "description": "The id of the person's request for deletion."
+          }
+        }
+      },
+      "RecordsDeleted": {
+        "type": "object",
+        "required": [
+          "deleted",
+          "more"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "employee",
+                "sources",
+                "kinds",
+                "whole",
+                "action",
+                "by",
+                "at",
+                "reason",
+                "allowed"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "employee": {
+                  "type": "string",
+                  "description": "The number of the person here."
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "BambooHR's numbers of the person."
+                },
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordKind"
+                  }
+                },
+                "whole": {
+                  "type": "boolean"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "delete",
+                    "redact"
+                  ]
+                },
+                "by": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "allowed": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Since when an import may bring it again."
+                }
+              }
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RecordsDeletedCount": {
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "integer"
           }
         }
       },

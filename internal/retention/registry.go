@@ -3,6 +3,7 @@
 package retention
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -142,6 +143,7 @@ var Kinds = []struct {
 		{Table: "job_teams", Employee: own, With: "employees"},
 		{Table: "hold_people", Employee: own, With: "employees"},
 		{Table: "kept_versions", Employee: own, With: "employees"},
+		{Table: "record_requests", Employee: own, With: "employees"},
 	}},
 }
 
@@ -158,6 +160,9 @@ func tables() map[string]bool {
 	}
 	return all
 }
+
+// Tables are the names of all tables with records about people, in order.
+func Tables() []string { return slices.Sorted(maps.Keys(tables())) }
 
 // Exceptions are the tables that belong to no kind, with the reason.
 var Exceptions = map[string]string{
@@ -183,8 +188,10 @@ var Exceptions = map[string]string{
 	"imported_files":           "only has BambooHR's numbers of files, so that they don't come twice",
 	"review_rounds":            "is about the company. Who made it becomes empty with the account",
 	"review_questions":         "is about the company",
+	"erased":                   "is what was deleted, with numbers only, so that it doesn't come back",
+	"erased_sources":           "is what was deleted, with numbers only, so that it doesn't come back",
 	"holds":                    "is about the company. Who made it becomes empty with the account",
-	"retention_settings":       "is about the company. Who confirmed the rules is only told while the account is there",
+	"retention_settings":       "is about the company. Who confirmed the rules becomes empty with the account",
 	"retention_periods":        "is about the company",
 }
 
@@ -204,7 +211,7 @@ var Columns = map[string]string{
 	"notification_preferences.user_id": "whose it is", "notification_deliveries.user_id": "whose it is", "notifications.user_id": "whose it is", "notification_sent.user_id": "whose it is", "review_told.user_id": "whose it is",
 
 	"kept_versions.employee_id": "whose it is", "kept_versions.was": "becomes [Redacted] where it names them", "kept_versions.user_id": "becomes empty",
-	"hold_people.employee_id": "whose it is", "hold_people.hold_id": "is a hold",
+	"hold_people.employee_id": "whose it is", "record_requests.employee_id": "whose it is", "record_requests.created_by": "becomes empty", "notifications.about_id": "the message goes with them", "hold_people.hold_id": "is a hold",
 	"goals.aligns_with": "is a goal", "goal_milestones.goal_id": "is a goal", "goal_shares.goal_id": "is a goal", "goal_comments.goal_id": "is a goal",
 	"review_papers.round_id": "is a round", "review_people.round_id": "is a round", "review_ended.round_id": "is a round", "review_ended_people.round_id": "is a round", "review_told.round_id": "is a round",
 	"review_answers.paper_id": "is a review", "review_answers.question_id": "is a question", "custom_field_values.field_id": "is a field", "custom_table_rows.table_id": "is a table",
@@ -254,6 +261,7 @@ var Unkept = map[string]string{
 	"job_teams":                "is about a job opening",
 	"hold_people":              "is the hold",
 	"kept_versions":            "is what was kept",
+	"record_requests":          "is a request, and only its state changes",
 	"log":                      "can't change",
 	"users":                    "has nothing that can be changed except the password",
 	"role_members":             "is what an account may do, and is in the log",

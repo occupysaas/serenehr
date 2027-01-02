@@ -14,6 +14,9 @@ import (
 	"unicode/utf8"
 )
 
+// Redacted stands where the name of somebody was who was deleted.
+const Redacted = "[Redacted]"
+
 // Types of fields.
 const (
 	Text       = "text"
