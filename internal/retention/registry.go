@@ -141,6 +141,7 @@ var Kinds = []struct {
 		{Table: "imported_ids", Employee: own, With: "employees"},
 		{Table: "job_teams", Employee: own, With: "employees"},
 		{Table: "hold_people", Employee: own, With: "employees"},
+		{Table: "kept_versions", Employee: own, With: "employees"},
 	}},
 }
 
@@ -202,6 +203,7 @@ var Columns = map[string]string{
 	"sessions.user_id": "whose it is", "api_tokens.user_id": "whose it is", "oidc_links.user_id": "whose it is", "known_browsers.user_id": "whose it is", "away_feeds.user_id": "whose it is", "role_members.user_id": "whose it is",
 	"notification_preferences.user_id": "whose it is", "notification_deliveries.user_id": "whose it is", "notifications.user_id": "whose it is", "notification_sent.user_id": "whose it is", "review_told.user_id": "whose it is",
 
+	"kept_versions.employee_id": "whose it is", "kept_versions.was": "becomes [Redacted] where it names them", "kept_versions.user_id": "becomes empty",
 	"hold_people.employee_id": "whose it is", "hold_people.hold_id": "is a hold",
 	"goals.aligns_with": "is a goal", "goal_milestones.goal_id": "is a goal", "goal_shares.goal_id": "is a goal", "goal_comments.goal_id": "is a goal",
 	"review_papers.round_id": "is a round", "review_people.round_id": "is a round", "review_ended.round_id": "is a round", "review_ended_people.round_id": "is a round", "review_told.round_id": "is a round",
@@ -237,6 +239,35 @@ var Columns = map[string]string{
 	"time_off_entries.created_by": "becomes empty", "time_off_requests.created_by": "becomes empty", "time_off_requests.changed_by": "becomes empty", "approvals.asked_by": "becomes empty",
 	"approval_decisions.user_id": "becomes empty", "employee_files.created_by": "becomes empty",
 	"log.user_id": "stays, and shows as [Redacted]", "log.employees": "stays, and shows as [Redacted]", "log.account": "stays, and shows as [Redacted]",
+}
+
+// Unkept are the tables of people whose earlier versions a hold doesn't keep, with the reason.
+var Unkept = map[string]string{
+	"history_changes":          "is itself what was there before, and nobody can change it",
+	"review_answers":           "is kept with its review, once that is final",
+	"review_people":            "is who was asked to write, and the log has who decided that",
+	"review_ended":             "is worked out when a round ends",
+	"review_ended_people":      "is worked out when a round ends",
+	"time_off_cuts":            "is worked out",
+	"employee_file_blobs":      "can't change, and the file can't be deleted",
+	"imported_ids":             "only has numbers",
+	"job_teams":                "is about a job opening",
+	"hold_people":              "is the hold",
+	"kept_versions":            "is what was kept",
+	"log":                      "can't change",
+	"users":                    "has nothing that can be changed except the password",
+	"role_members":             "is what an account may do, and is in the log",
+	"saved_lists":              "has fields and choices, never people",
+	"sessions":                 "is signing in",
+	"api_tokens":               "is signing in",
+	"oidc_links":               "is signing in",
+	"known_browsers":           "is signing in",
+	"away_feeds":               "is signing in",
+	"notification_preferences": "is a setting",
+	"notification_deliveries":  "tells what is somewhere else",
+	"notifications":            "tells what is somewhere else",
+	"notification_sent":        "tells what is somewhere else",
+	"review_told":              "tells what is somewhere else",
 }
 
 // partsOf are the parts of a kind.

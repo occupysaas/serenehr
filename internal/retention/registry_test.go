@@ -60,3 +60,17 @@ func TestEveryTable(t *testing.T) {
 		t.Errorf("the check finds %q", got)
 	}
 }
+
+func TestEveryTableIsKept(t *testing.T) {
+	t.Parallel()
+	db := storetest.New(t)
+	for table := range tables() {
+		var kept bool
+		if err := db.QueryRow(t.Context(), "SELECT EXISTS (SELECT FROM pg_trigger WHERE tgrelid = $1::text::regclass AND tgname = 'keep_version')", table).Scan(&kept); err != nil {
+			t.Fatal(err)
+		}
+		if kept != (Unkept[table] == "") {
+			t.Errorf("%s: has the trigger keep_version is %v, and the reason against it is %q", table, kept, Unkept[table])
+		}
+	}
+}

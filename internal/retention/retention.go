@@ -30,6 +30,11 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("PUT "+auth.Path+"/records/rules", as(administrators(s.setRules)))
 	mux.HandleFunc("POST "+auth.Path+"/records/rules/check", as(administrators(s.checkRules)))
 	mux.HandleFunc("POST "+auth.Path+"/records/files/{id}/category", as(administrators(s.confirmCategory)))
+	mux.HandleFunc("GET "+auth.Path+"/records/holds", as(administrators(s.holds)))
+	mux.HandleFunc("POST "+auth.Path+"/records/holds", as(administrators(s.addHold)))
+	mux.HandleFunc("PATCH "+auth.Path+"/records/holds/{id}", as(administrators(s.changeHold)))
+	mux.HandleFunc("POST "+auth.Path+"/records/holds/{id}/end", as(administrators(s.endHold)))
+	mux.HandleFunc("GET "+auth.Path+"/records/people/{id}/versions", as(administrators(s.versions)))
 }
 
 // administrators keeps everybody else out. Pay, medical files and all the rest are in one place

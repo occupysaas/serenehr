@@ -2887,6 +2887,21 @@ func (e ListLogParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for GetRecordVersionsParamsFormat.
+const (
+	GetRecordVersionsParamsFormatJson GetRecordVersionsParamsFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the GetRecordVersionsParamsFormat enum.
+func (e GetRecordVersionsParamsFormat) Valid() bool {
+	switch e {
+	case GetRecordVersionsParamsFormatJson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ShowHeadcountParamsBy.
 const (
 	ShowHeadcountParamsByDepartment              ShowHeadcountParamsBy = "department"
@@ -6578,6 +6593,52 @@ type PublicListValuesCustomFieldSettingsResponse struct {
 	} `json:"values,omitempty"`
 }
 
+// RecordHold defines model for RecordHold.
+type RecordHold struct {
+	At        time.Time  `json:"at"`
+	By        *string    `json:"by"`
+	EndedAt   *time.Time `json:"endedAt"`
+	EndedBy   *string    `json:"endedBy"`
+	Everybody bool       `json:"everybody"`
+	Id        string     `json:"id"`
+	Name      string     `json:"name"`
+	People    []struct {
+		Id   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"people"`
+	Reason string `json:"reason"`
+}
+
+// RecordHoldChange defines model for RecordHoldChange.
+type RecordHoldChange struct {
+	// Add More people. Nobody is taken out: end the hold for that.
+	Add    *[]string `json:"add,omitempty"`
+	Name   *string   `json:"name,omitempty"`
+	Reason *string   `json:"reason,omitempty"`
+}
+
+// RecordHoldMade defines model for RecordHoldMade.
+type RecordHoldMade struct {
+	Id string `json:"id"`
+}
+
+// RecordHoldNew defines model for RecordHoldNew.
+type RecordHoldNew struct {
+	// Everybody Also covers whoever is hired later.
+	Everybody *bool     `json:"everybody,omitempty"`
+	Name      string    `json:"name"`
+	People    *[]string `json:"people,omitempty"`
+
+	// Reason Only administrators see it.
+	Reason *string `json:"reason,omitempty"`
+}
+
+// RecordHolds defines model for RecordHolds.
+type RecordHolds struct {
+	// Holds Open ones first.
+	Holds []RecordHold `json:"holds"`
+}
+
 // RecordKind job, pay, timeOff, reviews, custom, voluntary, account, profile, log, or file: with the id of a category.
 type RecordKind = string
 
@@ -6665,6 +6726,25 @@ type RecordStanding struct {
 
 	// Rows How many there are.
 	Rows int `json:"rows"`
+}
+
+// RecordVersions defines model for RecordVersions.
+type RecordVersions struct {
+	More bool `json:"more"`
+
+	// Versions 50 to a page, newest first.
+	Versions []struct {
+		At time.Time `json:"at"`
+		By *string   `json:"by"`
+		Id string    `json:"id"`
+
+		// Removed Whether it was deleted, not changed.
+		Removed bool `json:"removed"`
+
+		// Source The table.
+		Source string         `json:"source"`
+		Was    map[string]any `json:"was"`
+	} `json:"versions"`
 }
 
 // Records defines model for Records.
@@ -8447,6 +8527,15 @@ type GetRecordsParams struct {
 	Page *int `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// GetRecordVersionsParams defines parameters for GetRecordVersions.
+type GetRecordVersionsParams struct {
+	Before *string                        `form:"before,omitempty" json:"before,omitempty"`
+	Format *GetRecordVersionsParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+}
+
+// GetRecordVersionsParamsFormat defines parameters for GetRecordVersions.
+type GetRecordVersionsParamsFormat string
+
 // ExportReportJSONBody defines body for ExportReport for application/json ContentType.
 type ExportReportJSONBody struct {
 	// Choices What a list shows.
@@ -9268,6 +9357,12 @@ type SetNotificationPreferencesJSONRequestBody = NotificationPreferencesUpdate
 
 // SetNotificationSettingsJSONRequestBody defines body for SetNotificationSettings for application/json ContentType.
 type SetNotificationSettingsJSONRequestBody = NotificationSettings
+
+// AddRecordHoldJSONRequestBody defines body for AddRecordHold for application/json ContentType.
+type AddRecordHoldJSONRequestBody = RecordHoldNew
+
+// ChangeRecordHoldJSONRequestBody defines body for ChangeRecordHold for application/json ContentType.
+type ChangeRecordHoldJSONRequestBody = RecordHoldChange
 
 // SetRecordRulesJSONRequestBody defines body for SetRecordRules for application/json ContentType.
 type SetRecordRulesJSONRequestBody = RecordRulesChange

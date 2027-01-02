@@ -98,3 +98,73 @@ CREATE FUNCTION log_may_go(at timestamptz, by uuid, about bigint[], of uuid) RET
             SELECT FROM hold_people p LEFT JOIN employees e ON e.id = p.employee_id
             WHERE p.hold_id = h.id AND (p.employee_id = ANY (about) OR e.user_id IN (by, of)))))
 $$;
+
+-- What was there before a change, of people on hold. It goes when no hold covers them anymore.
+CREATE TABLE kept_versions (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    employee_id bigint NOT NULL REFERENCES employees ON DELETE CASCADE,
+    source      text NOT NULL, -- the table
+    was         jsonb NOT NULL,
+    removed     boolean NOT NULL,
+    user_id     uuid REFERENCES users ON DELETE SET NULL,
+    at          timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX kept_versions_employee ON kept_versions (employee_id, id);
+
+-- Set while an administrator deletes somebody: then the log gets one entry, and nothing is kept.
+CREATE FUNCTION erasing() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT coalesce(current_setting('serenehr.erasing', true), '') <> '' $$;
+
+-- TG_ARGV[0] is the SQL for whose row old is.
+CREATE FUNCTION keep_version() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    was      jsonb := to_jsonb(OLD);
+    quiet    text[] := '{changed_at,updated_at,changed_by,made_at,version,last_save,paid,done,earlier}';
+    employee bigint;
+BEGIN
+    IF erasing() OR TG_OP = 'UPDATE' AND was - quiet = to_jsonb(NEW) - quiet THEN
+        RETURN NULL;
+    END IF;
+    employee := CASE TG_TABLE_NAME
+        WHEN 'employees' THEN (was ->> 'id')::bigint
+        WHEN 'approval_decisions' THEN (SELECT a.employee_id FROM approvals a WHERE a.id = (was ->> 'approval_id')::bigint)
+        WHEN 'time_off_request_days' THEN (SELECT q.employee_id FROM time_off_requests q WHERE q.id = (was ->> 'request_id')::bigint)
+        ELSE (was ->> 'employee_id')::bigint END;
+    IF employee IS NULL OR NOT on_hold(employee) OR NOT EXISTS (SELECT FROM employees e WHERE e.id = employee) THEN
+        RETURN NULL;
+    END IF;
+    IF TG_TABLE_NAME = 'review_papers' THEN
+        was := was || jsonb_build_object('answers', (SELECT coalesce(jsonb_agg(jsonb_build_object('question', q.text, 'text', a.text, 'level', a.level) ORDER BY q.position), '[]')
+            FROM review_answers a JOIN review_questions q ON q.id = a.question_id WHERE a.paper_id = (was ->> 'id')::bigint));
+    END IF;
+    INSERT INTO kept_versions (employee_id, source, was, removed, user_id)
+    VALUES (employee, TG_TABLE_NAME, was, TG_OP = 'DELETE', (SELECT u.id FROM users u WHERE u.id = log_user()));
+    RETURN NULL;
+END $$;
+DO $$
+DECLARE
+    name text;
+BEGIN
+    FOREACH name IN ARRAY '{employees,goals,goal_milestones,goal_shares,goal_comments,custom_field_values,custom_table_rows,time_off_requests,time_off_request_days,time_off_assignments,approvals,approval_decisions,change_requests,pay_rows,job_rows,week_rows,status_rows,stand_ins,employee_files}'::text[] LOOP
+        EXECUTE format('CREATE TRIGGER keep_version AFTER UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION keep_version()', name);
+    END LOOP;
+END $$;
+CREATE TRIGGER keep_version AFTER UPDATE OR DELETE ON photos FOR EACH ROW WHEN (OLD.size = 'original') EXECUTE FUNCTION keep_version();
+-- What a policy does by itself can be worked out again.
+CREATE TRIGGER keep_version AFTER UPDATE OR DELETE ON time_off_entries FOR EACH ROW WHEN (OLD.kind NOT IN ('accrued', 'expired', 'reset')) EXECUTE FUNCTION keep_version();
+-- Drafts aren't kept. What was final is, with its answers, before its writer goes on with it.
+CREATE TRIGGER keep_version AFTER UPDATE OR DELETE ON review_papers FOR EACH ROW WHEN (OLD.done_at IS NOT NULL) EXECUTE FUNCTION keep_version();
+
+-- The server answers 409 to this, with the detail as the reason.
+CREATE FUNCTION refuse(reason text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'This can''t be done with this record: %.', reason USING ERRCODE = 'SR409', DETAIL = reason;
+END $$;
+CREATE FUNCTION held_stays() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF on_hold(CASE TG_TABLE_NAME WHEN 'employees' THEN (to_jsonb(OLD) ->> 'id')::bigint ELSE (to_jsonb(OLD) ->> 'employee_id')::bigint END) THEN
+        PERFORM refuse('held');
+    END IF;
+    RETURN OLD;
+END $$;
+CREATE TRIGGER held_stays BEFORE DELETE ON employee_files FOR EACH ROW EXECUTE FUNCTION held_stays();
+CREATE TRIGGER held_stays BEFORE DELETE ON employees FOR EACH ROW EXECUTE FUNCTION held_stays();

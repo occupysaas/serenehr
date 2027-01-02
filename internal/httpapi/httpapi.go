@@ -53,6 +53,9 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &known):
 	case errors.As(err, &pg) && (pg.Code == "22021" || pg.Code == "22P05"):
 		known = Fail(http.StatusBadRequest, "The request contains characters that can't be stored.")
+	case errors.As(err, &pg) && pg.Code == "SR409":
+		// The database itself keeps a record: see refuse in migration 0025.
+		known = &Error{Status: http.StatusConflict, Message: "This record can't be changed or deleted now. Ask an administrator.", Fields: map[string]string{"reason": pg.Detail}}
 	case errors.As(err, &pg) && pg.Code == "40P01":
 		// PostgreSQL ended one of two requests that waited for each other.
 		slog.Warn("two requests blocked each other", "method", r.Method, "path", r.URL.Path, "error", err)

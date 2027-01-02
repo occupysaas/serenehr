@@ -214,6 +214,7 @@ func TestLogHasEveryTable(t *testing.T) {
 		"retention_settings":      "gets an entry of its own when somebody confirms the rules",
 		"retention_periods":       "gets an entry of its own when somebody confirms the rules",
 		"holds":                   "gets entries of its own, without the reason",
+		"kept_versions":           "is what a hold keeps of changes that are in the log",
 		"hold_people":             "is told with its hold",
 		"notification_sent":       "tracks per-recipient email message ids for the outbox",
 		"review_questions":        "is told with its round, whose form_version changes",
