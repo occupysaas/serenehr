@@ -781,6 +781,7 @@
   "importProblem.date": "Isto não é uma data: {value}",
   "importProblem.differs": "A lista de pessoas no BambooHR diz outra coisa: {value}",
   "importProblem.emptyThere": "Vazio no BambooHR, mas não aqui, por isso fica: {value}",
+  "importProblem.keptHere": "Segundo o BambooHR, esta pessoa trabalha lá, mas o dia da saída precisa ser mantido aqui por enquanto: {value}",
   "importProblem.leftBefore": "Esta pessoa já saiu em outro dia. Corrija no perfil: {value}",
   "importProblem.leftSince": "Falta o dia em que esta pessoa saiu.",
   "importProblem.managerCircle": "Não definido, porque estas pessoas responderiam umas às outras: {value}",

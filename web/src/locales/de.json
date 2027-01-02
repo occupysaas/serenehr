@@ -781,6 +781,7 @@
   "importProblem.date": "Das ist kein Datum: {value}",
   "importProblem.differs": "Die Personenliste in BambooHR sagt etwas anderes: {value}",
   "importProblem.emptyThere": "In BambooHR leer, aber hier nicht, deshalb bleibt es: {value}",
+  "importProblem.keptHere": "Laut BambooHR arbeitet diese Person dort, aber der Tag des Austritts muss hier vorerst bleiben: {value}",
   "importProblem.leftBefore": "Die Person ist schon an einem anderen Tag ausgeschieden. Korrigieren Sie das im Profil: {value}",
   "importProblem.leftSince": "Der Tag, an dem die Person ausgeschieden ist, fehlt.",
   "importProblem.managerCircle": "Nicht eingetragen, weil diese Personen einander unterstellt wären: {value}",

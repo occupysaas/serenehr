@@ -417,7 +417,10 @@ func (s *Service) updateCustom(w http.ResponseWriter, r *http.Request, v *access
 }
 
 func (s *Service) removeCustom(w http.ResponseWriter, r *http.Request, v *access.Viewer, t *fields.Table) error {
-	err := s.changeCustom(r, v, t, true, func(tx pgx.Tx, _, id int64, _ *string, _ map[string]string) (bool, error) {
+	err := s.changeCustom(r, v, t, true, func(tx pgx.Tx, employee, id int64, _ *string, _ map[string]string) (bool, error) {
+		if err := s.mayGo(r.Context(), tx, v, employee, t, id); err != nil {
+			return false, err
+		}
 		_, err := tx.Exec(r.Context(), "DELETE FROM custom_table_rows WHERE id = $1", id)
 		return true, err
 	})

@@ -18,6 +18,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 	_ "golang.org/x/image/bmp" // One more format.
 	scale "golang.org/x/image/draw"
 )
@@ -160,7 +161,16 @@ func (s *Service) removePhoto(w http.ResponseWriter, r *http.Request, v *access.
 	if err != nil {
 		return err
 	}
-	if _, err := s.DB.Exec(r.Context(), "WITH gone AS (DELETE FROM photos WHERE employee_id = $1) UPDATE employees SET changed_at = now() WHERE id = $1", id); err != nil {
+	if err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(r.Context(), "UPDATE employees SET changed_at = now() WHERE id = $1", id); err != nil {
+			return err
+		}
+		done, err := tx.Exec(r.Context(), "DELETE FROM photos WHERE employee_id = $1", id)
+		if err != nil || done.RowsAffected() == 0 {
+			return err
+		}
+		return guard.At(nil, v.Today).Allow(r.Context(), tx, id, guard.Made{}, guard.Voluntary)
+	}); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

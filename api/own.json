@@ -11862,6 +11862,74 @@
           }
         }
       }
+    },
+    "/api/serenehr/1/records/log/delete": {
+      "post": {
+        "operationId": "deleteOldLog",
+        "summary": "Delete the entries of the log that are due. For administrators",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogDelete"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsDeletedCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "fields.reason says why nothing was deleted: changed or rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -20335,7 +20403,8 @@
           "dueCount",
           "held",
           "logDue",
-          "logBefore"
+          "logBefore",
+          "logSeen"
         ],
         "properties": {
           "confirmed": {
@@ -20366,6 +20435,10 @@
           "logBefore": {
             "type": "string",
             "description": "The first day whose entries stay, or empty."
+          },
+          "logSeen": {
+            "type": "string",
+            "description": "Send it back to delete them."
           }
         }
       },
@@ -21058,6 +21131,22 @@
         "properties": {
           "deleted": {
             "type": "integer"
+          }
+        }
+      },
+      "LogDelete": {
+        "type": "object",
+        "required": [
+          "seen",
+          "typed"
+        ],
+        "properties": {
+          "seen": {
+            "type": "string"
+          },
+          "typed": {
+            "type": "string",
+            "description": "How many entries it is."
           }
         }
       }

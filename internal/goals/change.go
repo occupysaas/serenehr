@@ -369,7 +369,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		if body.Enabled == nil {
 			return nil
 		}
-		return body.setMilestones(ctx, tx, v, g)
+		return s.setMilestones(ctx, tx, v, g, &body)
 	})
 }
 
@@ -399,7 +399,12 @@ func (body *changedGoal) checkMilestones(wrong problems, g *goal) {
 	}
 }
 
-func (body *changedGoal) setMilestones(ctx context.Context, tx pgx.Tx, v *access.Viewer, g *goal) error {
+func (s *Service) setMilestones(ctx context.Context, tx pgx.Tx, v *access.Viewer, g *goal, body *changedGoal) error {
+	if !*body.Enabled && len(g.milestones) > 0 || len(body.Removed) > 0 {
+		if err := s.mayGo(ctx, tx, v, g, goalMade, g.id); err != nil {
+			return err
+		}
+	}
 	if !*body.Enabled {
 		_, err := tx.Exec(ctx, "DELETE FROM goal_milestones WHERE goal_id = $1", g.id)
 		return err
@@ -472,6 +477,9 @@ func (s *Service) remove(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		}
 		if !may.Delete {
 			return httpapi.Fail(http.StatusForbidden, "You don't have permission to delete this goal. Whoever has a goal that someone else set can close it.")
+		}
+		if err := s.mayGo(r.Context(), tx, v, g, goalMade, g.id); err != nil {
+			return err
 		}
 		_, err = tx.Exec(r.Context(), "DELETE FROM goals WHERE id = $1", g.id)
 		return err

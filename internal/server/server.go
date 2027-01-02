@@ -150,7 +150,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	absences := &timeoff.Service{DB: c.DB, Company: c.Company}
 	absences.Routes(mux, as)
 	// Uploads and copies share the places for files in memory.
-	papers := &files.Service{DB: c.DB}
+	papers := &files.Service{DB: c.DB, Company: c.Company}
 	papers.Routes(mux, as)
 	accountsThere := bamboohr.Client{Transport: c.BambooHR}
 	(&imports.Service{DB: c.DB, Employees: staff, TimeOff: absences, Calendar: holidays, Files: papers, BambooHR: &accountsThere}).Routes(mux, as)
@@ -161,7 +161,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&away.Service{DB: c.DB, Company: c.Company, Accounts: accounts}).Routes(mux, as, browser)
 	(&directory.Service{DB: c.DB}).Routes(mux, as)
 	(&reports.Service{DB: c.DB}).Routes(mux, as)
-	(&goals.Service{DB: c.DB}).Routes(mux, as)
+	(&goals.Service{DB: c.DB, Company: c.Company}).Routes(mux, as)
 	(&retention.Service{DB: c.DB, Company: c.Company, Settings: c.Retention}).Routes(mux, as)
 	(&jobs.Service{DB: c.DB, Company: c.Company, Origin: origin}).Routes(mux, as)
 	(&notifications.Service{DB: c.DB, Company: c.Company, Mail: c.Mail, Site: c.URL}).Routes(mux, as)

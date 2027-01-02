@@ -32,6 +32,7 @@ func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.Handle
 	mux.HandleFunc("POST "+auth.Path+"/records/rules/check", as(administrators(s.checkRules)))
 	mux.HandleFunc("POST "+auth.Path+"/records/files/{id}/category", as(administrators(s.confirmCategory)))
 	mux.HandleFunc("POST "+auth.Path+"/records/delete", as(administrators(s.delete)))
+	mux.HandleFunc("POST "+auth.Path+"/records/log/delete", as(administrators(s.deleteLog)))
 	mux.HandleFunc("GET "+auth.Path+"/records/deleted", as(administrators(s.deleted)))
 	mux.HandleFunc("POST "+auth.Path+"/records/deleted/{id}/allow", as(administrators(s.allow)))
 	mux.HandleFunc("GET "+auth.Path+"/records/holds", as(administrators(s.holds)))
@@ -85,6 +86,22 @@ func (s *Service) atOnce(ctx context.Context, do func(pgx.Tx) error) error {
 func lock(ctx context.Context, tx pgx.Tx) error {
 	_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('serenehr.retention'))")
 	return err
+}
+
+// begin lets nobody else delete until the transaction ends, and asks again whether v may:
+// somebody else could have deleted this administrator while the request waited.
+func (s *Service) begin(ctx context.Context, tx pgx.Tx, v *access.Viewer) error {
+	if err := lock(ctx, tx); err != nil {
+		return err
+	}
+	var still bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM users WHERE id = $1 AND administrator AND active)", v.User.ID).Scan(&still); err != nil {
+		return err
+	}
+	if !still {
+		return httpapi.Fail(http.StatusForbidden, "Only administrators can do this.")
+	}
+	return nil
 }
 
 // note writes what somebody did here into the log.
@@ -147,6 +164,8 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, v *access.Vie
 		LogDue    int           `json:"logDue"`
 		// LogBefore is the day before which entries of the log are due.
 		LogBefore string `json:"logBefore"`
+		// LogSeen has to come back to delete them.
+		LogSeen string `json:"logSeen"`
 	}{Settings: settingsShown{s.Settings.Early, s.action()}, Due: []dueShown{}}
 	if err := s.atOnce(r.Context(), func(tx pgx.Tx) error {
 		rules, err := LoadRules(r.Context(), tx)
@@ -171,8 +190,11 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, v *access.Vie
 				answer.Due = append(answer.Due, dueShown{text(p.ID), p.Name, p.Left, kinds, slices.Contains(kinds, Profile), p.seen(rules)})
 			}
 		}
-		answer.LogBefore = logBefore(rules, v.Today)
-		return tx.QueryRow(r.Context(), "SELECT count(*) FROM log l WHERE log_may_go(l.at, l.user_id, l.employees, l.account)").Scan(&answer.LogDue)
+		old, err := s.oldLog(r.Context(), tx, rules, v.Today)
+		if err == nil {
+			answer.LogDue, answer.LogBefore, answer.LogSeen = old.count, old.before, old.seen
+		}
+		return err
 	}); err != nil {
 		return err
 	}

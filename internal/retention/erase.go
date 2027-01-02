@@ -115,16 +115,8 @@ func (s *Service) delete(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		ids[i] = one.id
 	}
 	if err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		if err := lock(r.Context(), tx); err != nil {
+		if err := s.begin(r.Context(), tx, v); err != nil {
 			return err
-		}
-		// Somebody else could have deleted this administrator while the request waited.
-		var still bool
-		if err := tx.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM users WHERE id = $1 AND administrator AND active)", v.User.ID).Scan(&still); err != nil {
-			return err
-		}
-		if !still {
-			return httpapi.Fail(http.StatusForbidden, "Only administrators can do this.")
 		}
 		// Whoever adds something about them waits, and then there is nobody to add it to.
 		if _, err := lockPeople(r.Context(), tx, ids); err != nil {

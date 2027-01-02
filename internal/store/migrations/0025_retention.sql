@@ -101,6 +101,18 @@ CREATE FUNCTION log_may_go(at timestamptz, by uuid, about bigint[], of uuid) RET
             WHERE p.hold_id = h.id AND (p.employee_id = ANY (about) OR e.user_id IN (by, of)))))
 $$;
 
+-- Nothing in the log changes, and only what is old enough can be deleted, whoever asks.
+DROP TRIGGER log_is_final ON log;
+CREATE TRIGGER log_is_final BEFORE UPDATE OR TRUNCATE ON log FOR EACH STATEMENT EXECUTE FUNCTION log_is_final();
+CREATE FUNCTION log_stays() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT log_may_go(OLD.at, OLD.user_id, OLD.employees, OLD.account) THEN
+        RAISE EXCEPTION 'The log can''t be changed.';
+    END IF;
+    RETURN OLD;
+END $$;
+CREATE TRIGGER log_stays BEFORE DELETE ON log FOR EACH ROW EXECUTE FUNCTION log_stays();
+
 -- What was there before a change, of people on hold. It goes when no hold covers them anymore.
 CREATE TABLE kept_versions (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

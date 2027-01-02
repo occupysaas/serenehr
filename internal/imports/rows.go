@@ -698,11 +698,21 @@ func (x *tableRun) left(ctx context.Context, list map[string]any) error {
 		o := x.option(fields.Find("employmentHistoryStatus"), func(o option) bool { return o.id == row.Values["employmentStatus"] })
 		return o != nil && o.ends
 	}
-	if ends(x.counts(made)) || state != "" && !inactive {
-		if made != 0 {
-			return x.take(ctx, source, made)
+	another := ends(x.counts(made))
+	if another || state != "" && !inactive {
+		if made == 0 {
+			return nil
 		}
-		return nil
+		// If another row says the same, nothing is lost.
+		if !another {
+			if may, err := x.Employees.History.MayTake(ctx, x.tx, x.v, x.employee, x.ours, made); err != nil {
+				return err
+			} else if !may {
+				x.p.Problems = append(x.p.Problems, Problem{"employmentHistoryStatus", "keptHere", x.row(made).Date})
+				return nil
+			}
+		}
+		return x.take(ctx, source, made)
 	}
 	if !inactive {
 		return nil

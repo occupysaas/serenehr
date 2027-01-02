@@ -1,6 +1,10 @@
 package retention
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/occupysaas/serenehr/internal/retention/guard"
+)
 
 func TestUntil(t *testing.T) {
 	t.Parallel()
@@ -17,8 +21,8 @@ func TestUntil(t *testing.T) {
 		{"2020-01-31", "2020-02-10", 12, "2021-02-10"}, // a tax form that came later
 		{"2020-01-31", "", 0, "2020-01-31"},
 	} {
-		if got := Until(tt.left, tt.made, tt.months); got != tt.want {
-			t.Errorf("Until(%s, %s, %d) = %s, want %s", tt.left, tt.made, tt.months, got, tt.want)
+		if got := guard.Until(tt.left, tt.made, tt.months); got != tt.want {
+			t.Errorf("guard.Until(%s, %s, %d) = %s, want %s", tt.left, tt.made, tt.months, got, tt.want)
 		}
 	}
 }

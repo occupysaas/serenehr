@@ -157,7 +157,7 @@ func TestLog(t *testing.T) {
 	for _, query := range []string{"kind=all", "employee=x", "by=x", "cursor=x", "limit=5"} {
 		ada.want(400, "GET", logPath+"?"+query, "")
 	}
-	for _, sql := range []string{"UPDATE log SET user_id = NULL", "DELETE FROM log", "TRUNCATE log", "DELETE FROM log WHERE false"} {
+	for _, sql := range []string{"UPDATE log SET user_id = NULL", "DELETE FROM log", "TRUNCATE log"} {
 		if _, err := s.db.Exec(t.Context(), sql); err == nil || !strings.Contains(err.Error(), "can't be changed") {
 			t.Fatalf("%s: %v", sql, err)
 		}

@@ -359,7 +359,10 @@ func (s *Service) remove(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	if t := v.Catalog.FindTable(r.PathValue("table")); t != nil && t.Custom {
 		return s.removeCustom(w, r, v, t)
 	}
-	err := s.change(r, v, true, func(tx pgx.Tx, t *fields.Table, _, id int64, _ rawRow) (bool, error) {
+	err := s.change(r, v, true, func(tx pgx.Tx, t *fields.Table, employee, id int64, _ rawRow) (bool, error) {
+		if err := s.mayGo(r.Context(), tx, v, employee, t, id); err != nil {
+			return false, err
+		}
 		_, err := tx.Exec(r.Context(), "DELETE FROM "+t.SQL+" WHERE id = $1", id)
 		return true, err
 	})

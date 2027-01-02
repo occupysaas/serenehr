@@ -12,6 +12,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/employees"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/history"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 const reportsToColumn = "reportsTo"
@@ -515,7 +516,7 @@ func (o *others) inFields(ctx context.Context, line int) error {
 			p.What = changed
 		}
 		stored = strconv.FormatInt(to, 10)
-		if err := employees.SetCustom(ctx, o.tx, id, map[int]*string{f.ID: &stored}); err != nil {
+		if err := employees.SetCustom(ctx, o.tx, guard.At(o.Employees.Company, o.v.Today), id, map[int]*string{f.ID: &stored}); err != nil {
 			return err
 		}
 	}

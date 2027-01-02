@@ -18,6 +18,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/employees"
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 // Choices are what the person chose for a file.
@@ -764,7 +765,7 @@ func (r *running) write(ctx context.Context, p *Person, line Line, pl *plan, bef
 		}
 	}
 	if err == nil && len(pl.kept) > 0 {
-		err = employees.SetCustom(ctx, tx, id, pl.kept)
+		err = employees.SetCustom(ctx, tx, guard.At(r.Employees.Company, r.v.Today), id, pl.kept)
 	}
 	if err == nil && len(end) > 0 {
 		err = r.Employees.Change(ctx, tx, r.v, id, end, map[string]string{"employmentStatus": pl.ends})

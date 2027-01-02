@@ -6346,6 +6346,14 @@ type ListToSave struct {
 	Shared  bool          `json:"shared"`
 }
 
+// LogDelete defines model for LogDelete.
+type LogDelete struct {
+	Seen string `json:"seen"`
+
+	// Typed How many entries it is.
+	Typed string `json:"typed"`
+}
+
 // LogEntry defines model for LogEntry.
 type LogEntry struct {
 	// Account The account that it is about.
@@ -6817,7 +6825,10 @@ type Records struct {
 	LogBefore string `json:"logBefore"`
 
 	// LogDue How many entries of the log are due.
-	LogDue   int            `json:"logDue"`
+	LogDue int `json:"logDue"`
+
+	// LogSeen Send it back to delete them.
+	LogSeen  string         `json:"logSeen"`
 	Settings RecordSettings `json:"settings"`
 }
 
@@ -9495,6 +9506,9 @@ type AddRecordHoldJSONRequestBody = RecordHoldNew
 
 // ChangeRecordHoldJSONRequestBody defines body for ChangeRecordHold for application/json ContentType.
 type ChangeRecordHoldJSONRequestBody = RecordHoldChange
+
+// DeleteOldLogJSONRequestBody defines body for DeleteOldLog for application/json ContentType.
+type DeleteOldLogJSONRequestBody = LogDelete
 
 // SetRecordRulesJSONRequestBody defines body for SetRecordRules for application/json ContentType.
 type SetRecordRulesJSONRequestBody = RecordRulesChange

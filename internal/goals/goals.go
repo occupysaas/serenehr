@@ -12,11 +12,27 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/auth"
+	"github.com/occupysaas/serenehr/internal/company"
 	"github.com/occupysaas/serenehr/internal/httpapi"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 // Service answers the operations on goals.
-type Service struct{ DB *pgxpool.Pool }
+type Service struct {
+	DB      *pgxpool.Pool
+	Company *company.Company
+}
+
+// mayGo asks whether something of a goal can be deleted now. The goal counts from its own day
+// and from that of its last comment.
+func (s *Service) mayGo(ctx context.Context, tx pgx.Tx, v *access.Viewer, g *goal, made string, id int64) error {
+	return guard.At(s.Company, v.Today).Allow(ctx, tx, g.employee, guard.Made{SQL: made, Args: []any{id}}, guard.Reviews)
+}
+
+const (
+	goalMade    = "greatest((SELECT {created_at} FROM goals WHERE id = $1), (SELECT max({created_at}) FROM goal_comments WHERE goal_id = $1))"
+	commentMade = "(SELECT {created_at} FROM goal_comments WHERE id = $1)"
+)
 
 // Routes adds the operations. as asks for a person who is signed in.
 func (s *Service) Routes(mux *http.ServeMux, as func(access.Handler) http.HandlerFunc) {

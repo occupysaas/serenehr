@@ -174,6 +174,9 @@ func (s *Service) removeComment(w http.ResponseWriter, r *http.Request, v *acces
 		if !c.Delete {
 			return 0, httpapi.Fail(http.StatusForbidden, "Only whoever wrote a comment and administrators can delete it.")
 		}
+		if err := s.mayGo(ctx, tx, v, g, commentMade, id); err != nil {
+			return 0, err
+		}
 		_, err = tx.Exec(ctx, "DELETE FROM goal_comments WHERE id = $1", id)
 		return 0, err
 	}); err != nil {

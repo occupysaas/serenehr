@@ -7,25 +7,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/serenehr/internal/fields"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
-
-// Until is the day on which so many months are over: counted from the day somebody left, or the
-// day on which a record was made if that is later. A day that a month doesn't have is the next
-// one that there is, so nothing is ever due too early.
-func Until(left, made string, months int) string {
-	from, err := time.Parse(time.DateOnly, max(left, made))
-	if err != nil {
-		return "9999-12-31"
-	}
-	return from.AddDate(0, months, 0).Format(time.DateOnly)
-}
 
 // Standing is how it is with one kind of a person's records.
 type Standing struct {
@@ -82,12 +70,9 @@ func (p *Person) due(today string) []string {
 	return all
 }
 
-var moments = regexp.MustCompile(`\{([^}]*)\}`)
-
 // counting is the SQL that counts every part: kind, employee, rows, what would go, whether facts
 // stay, latest day.
 func counting(zone, action string) string {
-	quoted := "'" + strings.ReplaceAll(zone, "'", "''") + "'"
 	var all []string
 	for _, k := range Kinds {
 		for _, p := range k.Parts {
@@ -96,7 +81,7 @@ func counting(zone, action string) string {
 			}
 			made := "NULL::date"
 			if p.Made != "" {
-				made = moments.ReplaceAllString(p.Made, "($1 AT TIME ZONE "+quoted+")::date")
+				made = guard.Days(p.Made, zone)
 			}
 			there, goes, stays := "count(*)", "count(*)", "false"
 			var where []string
@@ -178,7 +163,7 @@ func (l *loader) load(ctx context.Context, ids []int64) ([]*Person, error) {
 	}
 	dated := func(p *Person, s Standing, period Period) Standing {
 		if p.Left != "" && l.rules.Confirmed {
-			s.Required, s.Due = Until(p.Left, s.Made, period.Required), Until(p.Left, s.Made, period.Kept)
+			s.Required, s.Due = guard.Until(p.Left, s.Made, period.Required), guard.Until(p.Left, s.Made, period.Kept)
 		}
 		return s
 	}

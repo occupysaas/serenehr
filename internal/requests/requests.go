@@ -25,6 +25,7 @@ import (
 	"github.com/occupysaas/serenehr/internal/fields"
 	"github.com/occupysaas/serenehr/internal/httpapi"
 	"github.com/occupysaas/serenehr/internal/notifications"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 // kind is what the approvals call these requests.
@@ -218,7 +219,7 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, v *access.Viewe
 		if err := lock(ctx, tx, id); err != nil {
 			return err
 		}
-		if err := write(ctx, tx, v.Catalog, id, now); err != nil {
+		if err := write(ctx, tx, guard.At(s.Company, v.Today), v.Catalog, id, now); err != nil {
 			return err
 		}
 		asked, err = s.ask(ctx, tx, v, id, now, ask, body.Note)
@@ -231,7 +232,7 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, v *access.Viewe
 	return nil
 }
 
-func write(ctx context.Context, tx pgx.Tx, cat *fields.Catalog, employee int64, values map[string]*string) error {
+func write(ctx context.Context, tx pgx.Tx, g guard.Guard, cat *fields.Catalog, employee int64, values map[string]*string) error {
 	if len(values) == 0 {
 		return nil
 	}
@@ -248,11 +249,11 @@ func write(ctx context.Context, tx pgx.Tx, cat *fields.Catalog, employee int64, 
 		columns, all = append(columns, f.Column), append(all, values[f.Name])
 	}
 	if len(columns) > 0 {
-		if err := employees.Set(ctx, tx, employee, columns, all); err != nil {
+		if err := employees.Set(ctx, tx, g, employee, columns, all); err != nil {
 			return err
 		}
 	}
-	return employees.SetCustom(ctx, tx, employee, custom)
+	return employees.SetCustom(ctx, tx, g, employee, custom)
 }
 
 func formatAsked(f *fields.Field, raw *string, lookup *fields.ValueLookup) *string {
@@ -644,7 +645,7 @@ func (s *Service) decide(w http.ResponseWriter, r *http.Request, v *access.Viewe
 			return err
 		}
 		if state == approvals.Approved {
-			err = write(ctx, tx, v.Catalog, employee, all[0].fields)
+			err = write(ctx, tx, guard.At(s.Company, v.Today), v.Catalog, employee, all[0].fields)
 			// 409 is for a request that is over. This one still waits.
 			var problem *httpapi.Error
 			if errors.As(err, &problem) && len(problem.Fields) > 0 {

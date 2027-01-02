@@ -7,27 +7,29 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 // The kinds of records. Files have one for each category: see FileKind.
 const (
-	Job       = "job"
-	Pay       = "pay"
-	TimeOff   = "timeOff"
-	Reviews   = "reviews"
-	Custom    = "custom"
-	Voluntary = "voluntary"
+	Job       = guard.Job
+	Pay       = guard.Pay
+	TimeOff   = guard.TimeOff
+	Reviews   = guard.Reviews
+	Custom    = guard.Custom
+	Voluntary = guard.Voluntary
 	Account   = "account"
 	// Profile is what is left at the end: the name, the number and the status.
 	Profile = "profile"
 	// Log isn't about one person, and is counted from each entry.
 	Log = "log"
 	// File is the kind of every category in retention_periods.
-	File = "file"
+	File = guard.File
 )
 
 // FileKind is the kind of the files in a category.
-func FileKind(category int64) string { return File + ":" + strconv.FormatInt(category, 10) }
+func FileKind(category int64) string { return guard.FileKind(category) }
 
 // Category is the one of a kind of files, or 0.
 func Category(kind string) int64 {
@@ -75,7 +77,7 @@ var Kinds = []struct {
 	Parts []Part
 }{
 	{Voluntary, []Part{
-		{Table: "employees", Employee: "t.id", Columns: []string{"pronouns", "marital_status", "mobile_phone", "home_phone", "home_email", "linkedin_url"}},
+		{Table: "employees", Employee: "t.id", Columns: guard.VoluntaryColumns},
 		{Table: "photos", Employee: own, Where: "t.size = 'original'"},
 		{Table: "photos", Employee: own, Quiet: true},
 	}},

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/serenehr/internal/access"
 	"github.com/occupysaas/serenehr/internal/fields"
+	"github.com/occupysaas/serenehr/internal/retention/guard"
 )
 
 // Stored is a row of any table as it is kept: choices and people by our ids, amounts as in
@@ -175,7 +176,20 @@ func (s *Service) Become(ctx context.Context, tx pgx.Tx, v *access.Viewer, emplo
 	return err
 }
 
-// Take removes a row and keeps what it said.
+// mayGo asks whether a row can be deleted now.
+func (s *Service) mayGo(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64) error {
+	table, kind := t.SQL, guard.Job
+	switch {
+	case t.Custom:
+		table, kind = "custom_table_rows", guard.Custom
+	case t.Name == "compensation":
+		kind = guard.Pay
+	}
+	return guard.At(s.Company, v.Today).Allow(ctx, tx, employee, guard.Made{SQL: "(SELECT coalesce({made_at}, starts) FROM " + table + " WHERE id = $1)", Args: []any{row}}, kind)
+}
+
+// Take removes a row and keeps what it said. It doesn't ask whether the row has to be kept,
+// because that isn't so if another one has the same: see MayTake.
 func (s *Service) Take(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64) error {
 	if err := lock(ctx, tx, employee); err != nil {
 		return err
@@ -189,6 +203,15 @@ func (s *Service) Take(ctx context.Context, tx pgx.Tx, v *access.Viewer, employe
 	}
 	_, err := tx.Exec(ctx, "DELETE FROM "+table+" WHERE id = $1 AND employee_id = $2", row, employee)
 	return err
+}
+
+// MayTake says whether the rules for keeping records let a row go.
+func (s *Service) MayTake(ctx context.Context, tx pgx.Tx, v *access.Viewer, employee int64, t *fields.Table, row int64) (bool, error) {
+	err := s.mayGo(ctx, tx, v, employee, t, row)
+	if guard.Refused(err) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // keep notes what a row says before it is corrected or removed.
