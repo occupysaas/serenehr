@@ -6107,6 +6107,12 @@ export interface components {
                 count: number | null;
             }[];
         };
+        RecordCategoryConfirm: {
+            /** @description The category that the file is in now. */
+            category: string;
+            /** @description Those it was in, as the page shows them. If that changed, the answer is 409. */
+            earlier: string[];
+        };
         AdjustTimeOffBalance: {
             /** Format: date */
             date: string;
@@ -15956,7 +15962,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCategoryConfirm"];
+            };
+        };
         responses: {
             /** @description Done. */
             204: {
@@ -15964,6 +15974,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Something in the request is wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             /** @description Nobody is signed in. */
             401: {
@@ -15985,6 +16004,15 @@ export interface operations {
             };
             /** @description It doesn't exist, or the person may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description fields.reason is changed: the file was moved again. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

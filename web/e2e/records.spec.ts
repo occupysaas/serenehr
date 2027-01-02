@@ -21,6 +21,26 @@ async function former(page: Page, first: string, last: string) {
   return id
 }
 
+/** Somebody who left long ago and came from another program, so that nothing about them was written today. */
+async function imported(page: Page, last: string, ...names: string[]) {
+  const field = (key: string, name: string, type = 'text') => ({ key, name, label: name, type, listed: true, options: null, never: false })
+  const snapshot = {
+    site: 'acme', total: names.length, tables: [], rows: {}, more: {},
+    fields: [field('1', 'firstName'), field('2', 'lastName'), field('3', 'hireDate', 'date'), field('4', 'mobilePhone', 'phone'), field('5', 'status', 'status'), field('6', 'terminationDate', 'date')],
+    people: names.map((firstName) => ({ id: `${Math.floor(Math.random() * 1e12) + 1e6}`, values: { firstName, lastName: last, hireDate: '2010-01-01', mobilePhone: '555-0100', status: 'Inactive', terminationDate: '2015-01-01' }, held: [] })),
+  }
+  const choices = { fields: { 1: 'firstName', 2: 'lastName', 3: 'hireDate', 4: 'mobilePhone' }, tables: {}, values: {}, sameName: false, gaps: true, sameSite: '-', seen: '' }
+  const post = (path: string) => page.request.post(`/api/serenehr/1/imports/bamboohr${path}`, { multipart: { snapshot: JSON.stringify(snapshot), choices: JSON.stringify(choices) } })
+  // Another test can be importing.
+  await expect(async () => {
+    const preview = await post('/preview')
+    expect(preview.ok(), await preview.text()).toBe(true)
+    choices.seen = ((await preview.json()) as { digest: string }).digest
+    const done = await post('')
+    expect(done.ok(), await done.text()).toBe(true)
+  }).toPass({ timeout: 20_000 })
+}
+
 /** Changes the answer of the server. */
 const changing = (change: (json: Json) => void) => async (route: Route) => {
   if (route.request().method() !== 'GET') return route.fallback()
@@ -63,11 +83,18 @@ test('the first visit asks for the rules, and the US ones are filled in', async 
 
 test('other rules start empty, and every period has to be filled in', async ({ page }) => {
   await page.route(`**${api}/rules`, changing((json) => Object.assign(json, { confirmed: false, preset: '', periods: (json.periods as Json[]).slice(0, 2).map((p) => ({ ...p, required: null, kept: null })) })))
-  await page.route(`**${api}/rules/check`, (route) => route.fulfill({ json: { more: 2 } }))
-  await page.route(`**${api}/rules`, (route) => (route.request().method() === 'PUT' ? route.fulfill({ status: 409, json: { error: { message: 'x', fields: { reason: 'changed' } } } }) : route.fallback()))
+  const checks: unknown[] = []
+  const sent: unknown[] = []
+  await page.route(`**${api}/rules/check`, async (route) => {
+    checks.push(route.request().postDataJSON())
+    // Somebody who goes on typing meanwhile confirms what the question is about.
+    await pay.getByLabel('Kept for').fill('1')
+    await route.fulfill({ json: { more: 2 } })
+  })
+  await page.route(`**${api}/rules`, (route) => (route.request().method() === 'PUT' ? (sent.push(route.request().postDataJSON()), route.fulfill({ status: 409, json: { error: { message: 'x', fields: { reason: 'changed' } } } })) : route.fallback()))
+  const [job, pay] = [page.getByRole('group', { name: 'Personal details and job history' }), page.getByRole('group', { name: 'Pay history' })]
   await open(page, '/records/rules?preset=other')
   await expect(page.getByText('The GDPR has none of its own')).toBeVisible()
-  const [job, pay] = [page.getByRole('group', { name: 'Personal details and job history' }), page.getByRole('group', { name: 'Pay history' })]
   await expect(job.getByRole('link')).toHaveCount(0)
   await job.getByLabel('Required for').fill('36')
   await job.getByLabel('Kept for').fill('18')
@@ -82,8 +109,10 @@ test('other rules start empty, and every period has to be filled in', async ({ p
   await page.getByRole('button', { name: 'Confirm the rules' }).click()
   const ask = page.getByRole('dialog', { name: 'Confirm these rules?' })
   await expect(ask.getByText('2 people more will have something due because of this.')).toBeVisible()
+  expect(checks).toHaveLength(1)
   await ask.getByRole('button', { name: 'Confirm the rules' }).click()
   await expect(ask.getByText('Somebody else changed the rules meanwhile.')).toBeVisible()
+  expect(sent).toEqual(checks)
 })
 
 test('look at somebody and delete one kind', async ({ page }) => {
@@ -97,7 +126,9 @@ test('look at somebody and delete one kind', async ({ page }) => {
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
   const kinds = page.getByRole('list', { name: 'What there is' })
   await expect(kinds.getByRole('listitem')).toHaveCount(3)
-  await expect(kinds.getByText('Due since')).toHaveCount(3)
+  // The last day was only written down today, so the name stays for now.
+  await expect(kinds.getByText('Due since')).toHaveCount(2)
+  await expect(page.getByRole('checkbox', { name: 'Name, number and status' })).toHaveCount(0)
   await checkPage(page)
   await page.getByRole('checkbox', { name: 'Photo and voluntary details' }).check()
   await page.getByRole('button', { name: 'Delete what is chosen' }).click()
@@ -126,8 +157,10 @@ test('look at somebody and delete one kind', async ({ page }) => {
 test('everything of several people goes at once', async ({ page }) => {
   await confirmRules(page)
   const last = `Aaberg${unique()}`
-  const ids = [await former(page, 'Dana', last), await former(page, 'Ivo', last)]
+  await imported(page, last, 'Dana', 'Ivo')
   const all = (await Promise.all([1, 2, 3].map(async (n) => ((await (await page.request.get(`${api}?page=${n}`)).json()) as { due: Json[] }).due))).flat()
+  const ids = all.filter((p) => String(p.name).endsWith(last)).map((p) => String(p.id))
+  expect(ids).toHaveLength(2)
   await page.route(`**${api}?*`, changing((json) => Object.assign(json, { due: all.filter((p) => ids.includes(p.id as string)), dueCount: 2 })))
   await open(page, '/records')
   const list = page.getByRole('list', { name: 'People with something due' })
@@ -160,7 +193,7 @@ test('somebody who decides by name needs a successor, and only names can go', as
   const dialog = page.getByRole('dialog', { name: `Delete records of Ivo ${last}` })
   await expect(dialog.getByText('Own details: a step of who approves')).toBeVisible()
   await expect(dialog.getByText('Time off: 2 requests that wait')).toBeVisible()
-  await expect(dialog.getByText('The name goes, and facts')).toBeVisible()
+  await expect(dialog.getByText('The name stays too, until nothing else is left.')).toBeVisible()
   await dialog.getByLabel(/^Type/).fill(`Ivo ${last}`)
   await dialog.getByRole('button', { name: 'Delete for good' }).click()
   await expect(dialog.getByText('Fill this in.')).toBeVisible()

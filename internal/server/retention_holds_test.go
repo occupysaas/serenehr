@@ -185,7 +185,7 @@ func TestHoldFiles(t *testing.T) {
 	hold := holds(ada, dana)
 	for _, path := range []string{own, compat} {
 		got := ada.want(409, "DELETE", path, "")
-		equal(t, "why", got.at("error", "fields", "reason"), "held")
+		equal(t, "why", got.at("error", "fields", "reason"), "stays")
 		if text := asJSON(got.body); strings.Contains(text, "secret") || strings.Contains(text, "claim") {
 			t.Errorf("the answer tells about the hold: %s", text)
 		}

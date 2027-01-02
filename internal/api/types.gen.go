@@ -6712,6 +6712,15 @@ type PublicListValuesCustomFieldSettingsResponse struct {
 	} `json:"values,omitempty"`
 }
 
+// RecordCategoryConfirm defines model for RecordCategoryConfirm.
+type RecordCategoryConfirm struct {
+	// Category The category that the file is in now.
+	Category string `json:"category"`
+
+	// Earlier Those it was in, as the page shows them. If that changed, the answer is 409.
+	Earlier []string `json:"earlier"`
+}
+
 // RecordHold defines model for RecordHold.
 type RecordHold struct {
 	At        time.Time  `json:"at"`
@@ -9631,6 +9640,9 @@ type SetNotificationSettingsJSONRequestBody = NotificationSettings
 
 // DeleteRecordsJSONRequestBody defines body for DeleteRecords for application/json ContentType.
 type DeleteRecordsJSONRequestBody = RecordsDelete
+
+// ConfirmRecordCategoryJSONRequestBody defines body for ConfirmRecordCategory for application/json ContentType.
+type ConfirmRecordCategoryJSONRequestBody = RecordCategoryConfirm
 
 // AddRecordHoldJSONRequestBody defines body for AddRecordHold for application/json ContentType.
 type AddRecordHoldJSONRequestBody = RecordHoldNew

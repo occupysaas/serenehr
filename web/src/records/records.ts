@@ -53,7 +53,7 @@ export function standingText(t: T, s: Standing, p: Person) {
 /** Why the server refused something, such as "changed". */
 export const reasonOf = (reply: unknown) => (reply as { error?: { error?: { fields?: Record<string, string> } } } | undefined)?.error?.error?.fields?.reason ?? ''
 
-const keeping: Record<string, string> = { held: 'keeping.held', required: 'keeping.required', rules: 'keeping.rules', redacted: 'keeping.redacted' }
+const keeping: Record<string, string> = { stays: 'keeping.stays', required: 'keeping.required', rules: 'keeping.rules', redacted: 'keeping.redacted' }
 /** Whether an ordinary page can't change something because of the rules for keeping records. */
 export const isKept = (reply: unknown) => reasonOf(reply) in keeping
 /** Why an ordinary page couldn't save or delete something. */

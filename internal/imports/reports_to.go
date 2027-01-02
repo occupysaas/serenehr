@@ -83,6 +83,10 @@ func (o *others) find(text string) (employee int64, problem string) {
 		}
 		return 0, "managerUnknown"
 	case 1:
+		if o.account.erasedName(inOrder(text)) {
+			// The one who was deleted may be meant.
+			return 0, "managerSeveral"
+		}
 		return o.byID(o.account.s.People[those[0]].ID)
 	}
 	return 0, "managerSeveral"

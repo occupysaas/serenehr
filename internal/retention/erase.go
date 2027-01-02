@@ -223,6 +223,9 @@ func (s *Service) passOn(ctx context.Context, tx pgx.Tx, v *access.Viewer, users
 		if err := forget(ctx, tx, user, number); err != nil {
 			return err
 		}
+		if err := unfilter(ctx, tx, user); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, "UPDATE saved_lists SET owner_id = $2 WHERE owner_id = $1 AND shared", user, v.User.ID); err != nil {
 			return err
 		}
@@ -267,7 +270,7 @@ func (s *Service) erase(ctx context.Context, tx pgx.Tx, v *access.Viewer, one ch
 			}
 		}
 		for _, p := range k.Parts {
-			if p.Employee == "" || p.With != "" && s.action() != Redact {
+			if p.Employee == "" || p.Counted || p.With != "" && s.action() != Redact {
 				continue
 			}
 			if s.redacts(p) {

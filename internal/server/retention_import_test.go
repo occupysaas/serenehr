@@ -144,3 +144,37 @@ func TestImportErased(t *testing.T) {
 	equal(t, "once", copies(200, "11", 0).at("copied"), false)
 	equal(t, "Ivo's too", copies(200, "12", 0).at("copied"), true)
 }
+
+// Somebody who has the name of a manager who was deleted doesn't become the manager.
+func TestImportErasedNamesake(t *testing.T) {
+	t.Parallel()
+	fake := resting()
+	full := acme()
+	fake.Fields, fake.Tables, fake.Lists = append(full.Fields[:6:6], full.Fields[8]), full.Tables[:1], nil
+	fake.Rows = map[string][]object{"jobInfo": {{"id": "501", "employeeId": "11", "date": "2020-01-06", "jobTitle": "Head", "reportsTo": "Ivo Marin"}}}
+	for _, one := range fake.People {
+		for _, name := range []string{"addressLine1", "birthDate", "4340", "customLanguages", "customBudget", "customBuddy", "jobTitleName", "payRate", "reportsToId"} {
+			delete(one, name)
+		}
+	}
+	maps.Copy(fake.People[1], object{"status": "Inactive", "terminationDate": "2012-05-31", "hireDate": "2010-01-01"})
+	fake.Requests = nil
+	m := newMoving(t, fake)
+	a := &archive{m.site, m.now, m.ada}
+	again := func() {
+		t.Helper()
+		read := readAll(m.ada)
+		with := everythingNew(m.ada, read)
+		with.Gaps = true
+		with.Seen = account(m.ada, 200, "/preview", read, with).at("digest").(string)
+		account(m.ada, 200, "", read, with)
+	}
+	again()
+	a.old()
+	a.us()
+	equal(t, "the manager", m.text("SELECT string_agg(DISTINCT coalesce(manager_id::text, '-'), ' ') FROM job_rows"), m.ivo)
+	a.erases(m.ivo, a.all(m.ivo), "")
+	fake.People = append(fake.People, person("15", "Ivo", "Marin", object{"hireDate": "2021-01-01"}))
+	again()
+	equal(t, "nobody is the manager now", m.text("SELECT count(manager_id)::text FROM job_rows"), "0")
+}

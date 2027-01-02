@@ -18,8 +18,20 @@ import (
 const logAtOnce = 10_000
 
 // dueLog is the SQL for the entries l of the log that are due, where $1 is the first day that
-// stays and $2 the time zone. The database refuses to delete any other.
-const dueLog = "l.at < $1::text::date::timestamp AT TIME ZONE $2 AND log_may_go(l.at, l.user_id, l.employees, l.account)"
+// stays and $2 the time zone. The database refuses to delete any other: log_may_go says the same
+// for one entry. Here the period and who is on hold are read once, because that function takes
+// seconds for a log of some years.
+const dueLog = `l.at < $1::text::date::timestamp AT TIME ZONE $2
+	AND l.at < (SELECT now() - make_interval(months => p.kept) FROM retention_periods p, retention_settings s WHERE p.kind = 'log' AND s.confirmed_at IS NOT NULL)
+	AND NOT EXISTS (SELECT FROM holds WHERE ended_at IS NULL AND everybody)
+	AND NOT l.employees && ARRAY(SELECT p.employee_id ` + onHold + `)
+	AND (l.user_id IS NULL OR l.user_id <> ALL (ARRAY(SELECT e.user_id ` + heldAccounts + `)))
+	AND (l.account IS NULL OR l.account <> ALL (ARRAY(SELECT e.user_id ` + heldAccounts + `)))`
+
+const (
+	onHold       = "FROM hold_people p JOIN holds h ON h.id = p.hold_id AND h.ended_at IS NULL"
+	heldAccounts = onHold + " JOIN employees e ON e.id = p.employee_id AND e.user_id IS NOT NULL"
+)
 
 // oldLog is how much of the log is due.
 type oldLog struct {
@@ -73,6 +85,10 @@ func (s *Service) deleteLog(w http.ResponseWriter, r *http.Request, v *access.Vi
 					return httpapi.Invalid(map[string]string{"typed": "This isn't the same."})
 				}
 				old = now
+			} else if now, err := s.oldLog(ctx, tx, rules, v.Today); err != nil || now.count != old.count-deleted || now.before != old.before {
+				// Another number than the one that was confirmed, such as after a hold.
+				more = false
+				return err
 			}
 			done, err := tx.Exec(ctx, "DELETE FROM log WHERE id IN (SELECT l.id FROM log l WHERE "+dueLog+" ORDER BY l.id LIMIT $3)", old.before, old.zone, logAtOnce)
 			if err != nil {
@@ -80,7 +96,7 @@ func (s *Service) deleteLog(w http.ResponseWriter, r *http.Request, v *access.Vi
 			}
 			more = done.RowsAffected() == logAtOnce
 			if !more {
-				_, err = tx.Exec(ctx, "UPDATE erased SET reason = '' WHERE reason <> '' AND at < $1::text::date::timestamp AT TIME ZONE $2 AND NOT on_hold(employee_id)", old.before, old.zone)
+				_, err = tx.Exec(ctx, "UPDATE erased SET reason = '' WHERE reason <> '' AND at < $1::text::date::timestamp AT TIME ZONE $2 AND log_may_go(at, by, ARRAY[employee_id], NULL)", old.before, old.zone)
 			}
 			if err == nil {
 				deleted += int(done.RowsAffected())

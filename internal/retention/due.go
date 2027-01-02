@@ -41,6 +41,8 @@ type Person struct {
 	Redacted bool
 	Held     bool
 	user     string
+	// requests are what they asked for, and until when.
+	requests string
 	Kinds    []Standing
 }
 
@@ -133,15 +135,16 @@ type loader struct {
 
 // load reads them: these people, or all who left.
 func (l *loader) load(ctx context.Context, ids []int64) ([]*Person, error) {
-	left := fields.Find("terminationDate").Select()
-	rows, err := l.db.Query(ctx, "SELECT e.id, "+fields.Find("displayName").Select()+", coalesce("+left+", ''), e.redacted_at IS NOT NULL, on_hold(e.id), coalesce(e.user_id::text, '') FROM "+fields.From+
+	// Whoever is going to start again hasn't left for good.
+	left := "CASE WHEN NOT EXISTS (SELECT FROM status_rows n JOIN list_options o ON o.id = n.status_id WHERE n.employee_id = e.id AND n.starts > $1::date AND NOT o.ends) THEN " + fields.Find("terminationDate").Select() + " END"
+	rows, err := l.db.Query(ctx, "SELECT e.id, "+fields.Find("displayName").Select()+", coalesce("+left+", ''), e.redacted_at IS NOT NULL, on_hold(e.id), coalesce(e.user_id::text, ''), (SELECT coalesce(string_agg(concat_ws(' ', q.id, q.copy, q.deletion, q.extended_to, q.closed_at), ',' ORDER BY q.id), '') FROM record_requests q WHERE q.employee_id = e.id) FROM "+fields.From+
 		" WHERE CASE WHEN $2::bigint[] IS NULL THEN "+left+" IS NOT NULL AND e.redacted_at IS NULL ELSE e.id = ANY($2) END ORDER BY 3, 2, 1", l.today, ids)
 	if err != nil {
 		return nil, err
 	}
 	all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*Person, error) {
 		p := &Person{}
-		return p, row.Scan(&p.ID, &p.Name, &p.Left, &p.Redacted, &p.Held, &p.user)
+		return p, row.Scan(&p.ID, &p.Name, &p.Left, &p.Redacted, &p.Held, &p.user, &p.requests)
 	})
 	if err != nil || len(all) == 0 {
 		return all, err
@@ -183,6 +186,16 @@ func (l *loader) load(ctx context.Context, ids []int64) ([]*Person, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// The profile counts from the day on which somebody last wrote down that they came or left.
+	written := map[int64]string{}
+	if rows, err = l.db.Query(ctx, "SELECT employee_id, to_char(max(made), 'YYYY-MM-DD') FROM (SELECT t.employee_id, "+guard.Days("{t.made_at}", l.zone)+" AS made FROM status_rows t WHERE t.employee_id = ANY($1)"+
+		" UNION ALL SELECT t.employee_id, "+guard.Days("{t.changed_at}", l.zone)+" FROM history_changes t WHERE t.employee_id = ANY($1) AND t.table_name = 'employmentStatus') x WHERE made IS NOT NULL GROUP BY 1", found); err != nil {
+		return nil, err
+	}
+	var made string
+	if _, err = pgx.ForEachRow(rows, []any{&id, &made}, func() error { written[id] = made; return nil }); err != nil {
+		return nil, err
+	}
 	// Every file has the longest periods of the categories that it was in.
 	if rows, err = l.db.Query(ctx, `SELECT employee_id, category_id, earlier, count(*), to_char(max((created_at AT TIME ZONE $2)::date), 'YYYY-MM-DD')
 		FROM employee_files WHERE employee_id = ANY($1) GROUP BY 1, 2, 3`, found, l.zone); err != nil {
@@ -205,7 +218,7 @@ func (l *loader) load(ctx context.Context, ids []int64) ([]*Person, error) {
 	order := l.rules.kinds()
 	for _, p := range all {
 		// The profile goes last, and not before the history of jobs would.
-		last := dated(p, Standing{Kind: Profile, Count: 1, Rows: 1, Kept: l.action == Redact}, l.rules.Periods[Job])
+		last := dated(p, Standing{Kind: Profile, Count: 1, Rows: 1, Kept: l.action == Redact, Made: written[p.ID]}, l.rules.Periods[Job])
 		for _, kind := range order {
 			s, ok := standings[p.ID][kind]
 			if !ok {
@@ -224,7 +237,7 @@ func (l *loader) load(ctx context.Context, ids []int64) ([]*Person, error) {
 
 // seen is a short text that changes with anything that decides whether records may go.
 func (p *Person) seen(rules *Rules, more ...any) string {
-	text, _ := json.Marshal([]any{p.ID, p.Name, p.Left, p.Redacted, p.Held, p.user != "", p.Kinds, rules.Version, more})
+	text, _ := json.Marshal([]any{p.ID, p.Name, p.Left, p.Redacted, p.Held, p.user != "", p.requests, p.Kinds, rules.Version, more})
 	sum := sha256.Sum256(text)
 	return hex.EncodeToString(sum[:8])
 }

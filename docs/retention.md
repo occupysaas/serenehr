@@ -38,7 +38,9 @@ Start from one of these, and change what you need:
 - **The name, employee number and status history go last,** when nothing else is left.
 - A kind is due as a whole, when the latest record in it is.
 - A file that is moved to another category keeps the longer periods, until an administrator confirms the shorter ones.
-- Whoever is hired again isn't due. If they leave again, the periods start again.
+- A record that you enter today counts from today, also if it is about somebody who left long ago. What comes from an
+  import counts from its own date.
+- Whoever is hired again isn't due, from the day on which you plan it. If they leave again, the periods start again.
 
 ## Delete what is due
 
@@ -51,13 +53,15 @@ you opened the page, nothing is deleted and you see how it is now.
 - **If they decide requests by name,** or something waits for them, choose who does that from now on.
 - **On the ordinary pages** you can delete as usual while somebody works here. Once they left, what the law still
   requires can only be deleted under Records.
-- **The list of deletions** has numbers and no names. An import from BambooHR leaves out whoever is on it, until you
+- **The list of deletions** has numbers and no names. Whoever may import people can tell from the preview that somebody
+  was deleted. An import from BambooHR leaves out whoever is on it, until you
   choose **Allow again**, for example after they were hired again.
 
 **Look at these yourself.** SereneHR can't find them:
 
 - Texts that others wrote, and the contents of files, can still mention the name.
 - If somebody had another name earlier, what others wrote or entered under it stays.
+- Lists that others saved can look for the name or the email address. In the person's own lists it is replaced.
 - The name of an API key is in the log. Don't put a person's name into it.
 - The email address on the careers page can be a person's.
 - A file with people to import can bring somebody back. Take them out of the file first.
@@ -86,7 +90,8 @@ records of others in similar jobs.
 - Everybody can go on working. SereneHR keeps what was there before a change, and administrators can read it.
   Files can't be deleted. Drafts that somebody is still writing aren't kept.
 - To keep what somebody wrote about others, add those people too.
-- **When you end it, the earlier versions are deleted at once.** Download them first if you need them.
+- **When you end it, the earlier versions are deleted at once,** except those of people whom another hold covers.
+  Download them first if you need them.
 
 ## Two settings of the server
 

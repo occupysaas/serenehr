@@ -61,6 +61,8 @@ type Part struct {
 	// become empty then.
 	Keep  bool
 	Notes []string
+	// Counted says that the rows are only counted here, and unask takes out of them what goes.
+	Counted bool
 }
 
 const own = "t.employee_id"
@@ -80,6 +82,7 @@ var Kinds = []struct {
 		{Table: "employees", Employee: "t.id", Columns: guard.VoluntaryColumns},
 		{Table: "photos", Employee: own, Where: "t.size = 'original'"},
 		{Table: "photos", Employee: own, Quiet: true},
+		{Table: "change_requests", Employee: own, Where: "t.fields ?| '{" + strings.Join(voluntaryNames(), ",") + "}'", Counted: true},
 	}},
 	{Reviews, []Part{
 		{Table: "goals", Employee: own, Made: "{t.created_at}"},
@@ -98,7 +101,7 @@ var Kinds = []struct {
 		changes("t.table_name LIKE 'custom\\_%'"),
 	}},
 	{TimeOff, []Part{
-		{Table: "time_off_entries", Employee: own, Made: "CASE WHEN t.created_by IS NULL OR t.kind IN ('opening', 'returned') OR EXISTS (SELECT FROM time_off_requests q WHERE q.id = t.request_id AND q.imported) THEN t.day ELSE {t.created_at} END",
+		{Table: "time_off_entries", Employee: own, Made: "CASE WHEN t.kind IN ('opening', 'returned') OR t.kind IN ('accrued', 'expired', 'reset') AND t.hours IS NULL OR EXISTS (SELECT FROM time_off_requests q WHERE q.id = t.request_id AND q.imported) THEN t.day ELSE {t.created_at} END",
 			Keep: true, Notes: []string{"note"}},
 		{Table: "time_off_requests", Employee: own, Made: "CASE WHEN t.imported THEN t.ends ELSE {t.created_at} END", Keep: true, Notes: []string{"note", "answer"}},
 		{Table: "time_off_request_days", Employee: "(SELECT q.employee_id FROM time_off_requests q WHERE q.id = t.request_id)", With: "time_off_requests", Keep: true},

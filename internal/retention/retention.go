@@ -473,20 +473,32 @@ func (s *Service) confirmCategory(w http.ResponseWriter, r *http.Request, _ *acc
 	if !ok {
 		return httpapi.Fail(http.StatusNotFound, "There is no file with this id.")
 	}
+	// What the page showed: somebody can move the file again meanwhile.
+	in, err := httpapi.ReadKnown[struct {
+		Category string   `json:"category"`
+		Earlier  []string `json:"earlier"`
+	}](w, r)
+	if err != nil {
+		return err
+	}
+	slices.Sort(in.Earlier)
 	if err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
 		if err := lock(r.Context(), tx); err != nil {
 			return err
 		}
 		var employee, category int64
-		var moved bool
-		if err := tx.QueryRow(r.Context(), "SELECT employee_id, category_id, earlier <> '{}' FROM employee_files WHERE id = $1 FOR UPDATE", id).Scan(&employee, &category, &moved); err != nil {
+		var earlier []string
+		if err := tx.QueryRow(r.Context(), "SELECT employee_id, category_id, earlier::text[] FROM employee_files WHERE id = $1 FOR UPDATE", id).Scan(&employee, &category, &earlier); err != nil {
 			if err == pgx.ErrNoRows {
 				return httpapi.Fail(http.StatusNotFound, "There is no file with this id.")
 			}
 			return err
 		}
-		if !moved {
+		if len(earlier) == 0 {
 			return nil
+		}
+		if slices.Sort(earlier); text(category) != in.Category || !slices.Equal(earlier, in.Earlier) {
+			return errChanged
 		}
 		if _, err := tx.Exec(r.Context(), "UPDATE employee_files SET earlier = '{}' WHERE id = $1", id); err != nil {
 			return err

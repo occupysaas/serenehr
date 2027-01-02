@@ -33,6 +33,10 @@ BEGIN
     HAVING count(*) > 0
     ON CONFLICT (kind, category_id) DO UPDATE
     SET required = greatest(retention_periods.required, EXCLUDED.required), kept = greatest(retention_periods.kept, EXCLUDED.kept);
+    -- Whoever looks at the rules now has to look again before changing them.
+    IF FOUND THEN
+        UPDATE retention_settings SET version = version + 1;
+    END IF;
     RETURN NULL;
 END $$;
 CREATE TRIGGER retention_category AFTER INSERT ON employee_file_categories FOR EACH ROW EXECUTE FUNCTION retention_category();
@@ -43,6 +47,8 @@ CREATE TRIGGER retention_medical AFTER UPDATE ON employee_file_categories FOR EA
 ALTER TABLE employee_files ADD COLUMN earlier bigint[] NOT NULL DEFAULT '{}';
 CREATE FUNCTION retention_moved() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    -- Somebody may be deleting everything in the other category.
+    PERFORM FROM employees WHERE id = OLD.employee_id FOR KEY SHARE;
     NEW.earlier := ARRAY(SELECT DISTINCT x FROM unnest(OLD.earlier || OLD.category_id) x WHERE x <> NEW.category_id ORDER BY x);
     RETURN NEW;
 END $$;
@@ -143,7 +149,17 @@ BEGIN
         WHEN 'approval_decisions' THEN (SELECT a.employee_id FROM approvals a WHERE a.id = (was ->> 'approval_id')::bigint)
         WHEN 'time_off_request_days' THEN (SELECT q.employee_id FROM time_off_requests q WHERE q.id = (was ->> 'request_id')::bigint)
         ELSE (was ->> 'employee_id')::bigint END;
-    IF employee IS NULL OR NOT on_hold(employee) OR NOT EXISTS (SELECT FROM employees e WHERE e.id = employee) THEN
+    -- A hold doesn't end before this is saved: then it takes this version with it. Whoever changes
+    -- a hold locks its people first, so that comes first here too.
+    IF employee IS NULL OR NOT on_hold(employee) THEN
+        RETURN NULL;
+    END IF;
+    PERFORM FROM employees e WHERE e.id = employee FOR KEY SHARE;
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+    PERFORM FROM holds h WHERE h.ended_at IS NULL AND (h.everybody OR EXISTS (SELECT FROM hold_people p WHERE p.hold_id = h.id AND p.employee_id = employee)) FOR SHARE;
+    IF NOT FOUND THEN
         RETURN NULL;
     END IF;
     IF TG_TABLE_NAME = 'review_papers' THEN
@@ -176,7 +192,7 @@ END $$;
 CREATE FUNCTION held_stays() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF on_hold(CASE TG_TABLE_NAME WHEN 'employees' THEN (to_jsonb(OLD) ->> 'id')::bigint ELSE (to_jsonb(OLD) ->> 'employee_id')::bigint END) THEN
-        PERFORM refuse('held');
+        PERFORM refuse('stays'); -- only administrators may know about holds
     END IF;
     RETURN OLD;
 END $$;

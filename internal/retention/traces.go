@@ -78,8 +78,8 @@ func unlink(ctx context.Context, tx pgx.Tx, id int64) error {
 		WHERE k.employee_id <> $1 AND $1::bigint::text IN (k.was ->> 'manager_id', k.was ->> 'shared_with', k.was ->> 'stand_in_id', k.was ->> 'writer_id')`, id, fields.Redacted)
 	batch.Queue("UPDATE kept_versions k SET was = jsonb_set(k.was, '{value}', to_jsonb($2::text)) FROM "+peopleFields+` f
 		WHERE k.source = 'custom_field_values' AND k.was ->> 'field_id' = f.id::text AND k.was ->> 'value' = $1::bigint::text AND k.employee_id <> $1`, id, fields.Redacted)
-	batch.Queue(`UPDATE kept_versions k SET was = jsonb_set(k.was, '{values}', k.was -> 'values' || (SELECT jsonb_object_agg(c.alias, $2::text) FROM (SELECT DISTINCT alias FROM `+peopleColumns+` x) c WHERE k.was -> 'values' ->> c.alias = $1::bigint::text))
-		WHERE k.source = 'custom_table_rows' AND k.employee_id <> $1 AND EXISTS (SELECT FROM `+peopleColumns+` c WHERE k.was -> 'values' ->> c.alias = $1::bigint::text)`, id, fields.Redacted)
+	batch.Queue(`UPDATE kept_versions k SET was = jsonb_set(k.was, '{values}', k.was -> 'values' || (SELECT jsonb_object_agg(c.alias, $2::text) FROM `+peopleColumns+` c WHERE k.was ->> 'table_id' = c.id::text AND k.was -> 'values' ->> c.alias = $1::bigint::text))
+		WHERE k.source = 'custom_table_rows' AND k.employee_id <> $1 AND EXISTS (SELECT FROM `+peopleColumns+` c WHERE k.was ->> 'table_id' = c.id::text AND k.was -> 'values' ->> c.alias = $1::bigint::text)`, id, fields.Redacted)
 	batch.Queue(`UPDATE kept_versions k SET was = jsonb_set(k.was, '{fields}', k.was -> 'fields' || (SELECT jsonb_object_agg(f.name, $2::text) FROM `+peopleFields+` f WHERE k.was -> 'fields' ->> f.name = $1::bigint::text))
 		WHERE k.source = 'change_requests' AND k.employee_id <> $1 AND EXISTS (SELECT FROM `+peopleFields+` f WHERE k.was -> 'fields' ->> f.name = $1::bigint::text)`, id, fields.Redacted)
 	return tx.SendBatch(ctx, batch).Close()
@@ -94,4 +94,17 @@ func forget(ctx context.Context, tx pgx.Tx, user string, number int64) error {
 	batch.Queue(`UPDATE kept_versions SET was = jsonb_set(was, '{steps}', replace((was -> 'steps')::text, '{"id": "' || $1::bigint || '", "kind": "person"}', '{"id": "", "kind": "person"}')::jsonb)
 		WHERE source = 'approvals' AND was ? 'steps'`, number)
 	return tx.SendBatch(ctx, batch).Close()
+}
+
+// unfilter takes somebody's own name, addresses and numbers out of the filters of the lists that
+// they shared, which others go on using. A filter that fits more people than them stays.
+func unfilter(ctx context.Context, tx pgx.Tx, user string) error {
+	_, err := tx.Exec(ctx, `WITH mine AS (
+			SELECT DISTINCT lower(btrim(x)) AS word FROM users u LEFT JOIN employees e ON e.user_id = u.id, unnest(ARRAY[u.email, u.name, e.first_name || ' ' || e.last_name, e.preferred_name || ' ' || e.last_name, e.first_name, e.last_name, e.middle_name, e.preferred_name,
+				e.employee_number, e.work_email, e.home_email, e.work_phone, e.mobile_phone, e.home_phone, e.linkedin_url, e.address1]) x WHERE u.id = $1 AND btrim(x) <> '')
+		UPDATE saved_lists l SET choices = jsonb_set(l.choices, '{filters}', (
+			SELECT jsonb_agg(CASE WHEN EXISTS (SELECT FROM mine WHERE mine.word = lower(btrim(f ->> 'contains')) OR mine.word ~ '[@/]' AND position(mine.word IN lower(f ->> 'contains')) > 0) THEN f || jsonb_build_object('contains', $2::text) ELSE f END ORDER BY n)
+			FROM jsonb_array_elements(l.choices -> 'filters') WITH ORDINALITY x(f, n)))
+		WHERE l.owner_id = $1 AND l.shared AND jsonb_typeof(l.choices -> 'filters') = 'array' AND l.choices -> 'filters' <> '[]'`, user, fields.Redacted)
+	return err
 }

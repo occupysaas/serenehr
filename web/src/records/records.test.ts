@@ -71,7 +71,8 @@ test('why something stays', () => {
 })
 
 test.each([
-  ['held', 'This person is on hold, so nothing of theirs can be deleted.'],
+  ['stays', 'This has to be kept for now. An administrator can say more.'],
+  ['held', 'Something went wrong. Check your connection, then try again.'],
   ['required', 'This person left, and this has to be kept for some time. An administrator sees until when under Records.'],
   ['rules', 'This person left. An administrator has to confirm the rules under Records before anything of theirs can be deleted.'],
   ['redacted', 'The name was taken out of these records. They can’t change anymore.'],

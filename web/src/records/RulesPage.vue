@@ -80,6 +80,8 @@ function check() {
 const body = (): Schemas['RecordRulesChange'] => ({ version: rules.value!.version, preset: preset.value, periods: rows.value.map((r) => ({ kind: r.kind, required: number(`${r.required}`), kept: number(`${r.kept}`) })) })
 
 const asking = ref(false)
+// What the question is about, also if the page changes meanwhile.
+let checked: Schemas['RecordRulesChange'] | undefined
 const busy = ref(false)
 const failed = ref('')
 const more = ref(0)
@@ -88,17 +90,18 @@ async function ask() {
   failed.value = ''
   if (!check()) return focusError('#rules')
   busy.value = true
-  const reply = await api.POST('/api/serenehr/1/records/rules/check', { body: body() }).catch(() => undefined)
+  checked = body()
+  const reply = await api.POST('/api/serenehr/1/records/rules/check', { body: checked }).catch(() => undefined)
   busy.value = false
   if (!reply?.data) return void (failed.value = t('error.connection'))
   more.value = reply.data.more
   asking.value = true
 }
 async function confirm() {
-  if (busy.value) return
+  if (busy.value || !checked) return
   busy.value = true
   failed.value = ''
-  const reply = await api.PUT('/api/serenehr/1/records/rules', { body: body() }).catch(() => undefined)
+  const reply = await api.PUT('/api/serenehr/1/records/rules', { body: checked }).catch(() => undefined)
   busy.value = false
   if (!reply?.response.ok) return void (failed.value = t(reasonOf(reply) === 'changed' ? 'records.rulesChanged' : 'error.connection'))
   before.value = now()

@@ -11325,6 +11325,16 @@
           "204": {
             "description": "Done."
           },
+          "400": {
+            "description": "Something in the request is wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Nobody is signed in.",
             "content": {
@@ -11352,6 +11362,26 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            }
+          },
+          "409": {
+            "description": "fields.reason is changed: the file was moved again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCategoryConfirm"
               }
             }
           }
@@ -30160,6 +30190,26 @@
                 }
               }
             }
+          }
+        }
+      },
+      "RecordCategoryConfirm": {
+        "type": "object",
+        "required": [
+          "category",
+          "earlier"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "The category that the file is in now."
+          },
+          "earlier": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Those it was in, as the page shows them. If that changed, the answer is 409."
           }
         }
       },

@@ -94,7 +94,7 @@ async function send() {
         <li v-for="p in people" :key="p.id"><bdi>{{ p.name }}</bdi>: {{ p.kinds.includes('profile') ? t('records.everything') : p.kinds.map((k) => kindName(t, k, names)).join(', ') }}</li>
       </ul>
       <div class="mb-4 grid gap-2">
-        <p v-if="action === 'redact'">{{ t('recordsDelete.redact') }}</p>
+        <p v-if="action === 'redact'">{{ t(whole ? 'recordsDelete.redact' : 'recordsDelete.redactPart') }}</p>
         <p v-if="whole">{{ t('recordsDelete.others') }}</p>
         <p>{{ t('recordsDelete.freeText') }}</p>
         <p class="font-bold">{{ t('recordsDelete.final') }}</p>

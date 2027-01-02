@@ -228,9 +228,9 @@ func TestRecordsDue(t *testing.T) {
 	ada.want(204, "PATCH", "/api/serenehr/1/employees/"+file+"/files/"+id, `{"categoryId":"`+tax+`"}`)
 	moved := ada.want(200, "GET", recordsPath+"/people/"+file, "").at("moved", 0).(map[string]any)
 	equal(t, "told", spaced(moved["id"], moved["category"], moved["earlier"]), fmt.Sprintf("%s %s [%s %s]", id, tax, general, medical))
-	ada.want(204, "POST", recordsPath+"/files/"+id+"/category", "")
+	ada.want(204, "POST", recordsPath+"/files/"+id+"/category", plainJSON(object{"category": moved["category"], "earlier": moved["earlier"]}))
 	equal(t, "confirmed", a.standing(file, "file:"+tax), "1 2020-01-01 2020-01-01")
-	ada.want(404, "POST", recordsPath+"/files/999/category", "")
+	ada.want(404, "POST", recordsPath+"/files/999/category", `{"category":"1","earlier":[]}`)
 
 	// New categories.
 	plain := ada.want(201, "POST", "/api/serenehr/1/file-categories", `{"name":"Parking"}`).at("id").(string)

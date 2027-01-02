@@ -88,11 +88,11 @@ function close(one: Schemas['RecordsRequest']) {
 
 const moving = ref('')
 const failed = ref(false)
-async function confirm(file: string) {
+async function confirm(file: Person['moved'][number]) {
   if (moving.value) return
-  moving.value = file
+  moving.value = file.id
   failed.value = false
-  const reply = await api.POST('/api/serenehr/1/records/files/{id}/category', { params: { path: { id: file } } }).catch(() => undefined)
+  const reply = await api.POST('/api/serenehr/1/records/files/{id}/category', { params: { path: { id: file.id } }, body: { category: file.category, earlier: file.earlier } }).catch(() => undefined)
   failed.value = !reply?.response.ok
   await load(true)
   moving.value = ''
@@ -162,7 +162,7 @@ async function confirm(file: string) {
             <p class="font-bold"><bdi>{{ f.name }}</bdi></p>
             <p class="text-sm text-muted">{{ t('records.movedFrom', { from: f.earlier.map((c) => names[`file:${c}`] ?? `#${c}`).join(', '), to: names[`file:${f.category}`] ?? `#${f.category}` }) }}</p>
           </div>
-          <AppButton :aria-busy="moving === f.id" :aria-label="`${t('records.confirmMove')}: ${f.name}`" @click="confirm(f.id)">{{ t('records.confirmMove') }}</AppButton>
+          <AppButton :aria-busy="moving === f.id" :aria-label="`${t('records.confirmMove')}: ${f.name}`" @click="confirm(f)">{{ t('records.confirmMove') }}</AppButton>
         </li>
       </ul>
       <div role="alert"><p v-if="failed" class="pt-2 font-bold text-accent">{{ t('error.connection') }}</p></div>

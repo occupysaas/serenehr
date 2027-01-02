@@ -187,15 +187,21 @@ func noteRequest(ctx context.Context, tx pgx.Tx, q *requestShown, what string) e
 	return note(ctx, tx, "change", "record_requests", "", []int64{employee}, []string{what})
 }
 
-// unask takes the voluntary details of somebody out of their requests for changes, so that no
-// earlier one says them and none that waits brings them back.
-func unask(ctx context.Context, tx pgx.Tx, employee int64) error {
+// voluntaryNames are the names of the voluntary fields.
+func voluntaryNames() []string {
 	var names []string
 	for _, f := range fields.All {
 		if slices.Contains(guard.VoluntaryColumns, f.Column) {
 			names = append(names, f.Name)
 		}
 	}
+	return names
+}
+
+// unask takes the voluntary details of somebody out of their requests for changes, so that no
+// earlier one says them and none that waits brings them back.
+func unask(ctx context.Context, tx pgx.Tx, employee int64) error {
+	names := voluntaryNames()
 	rows, err := tx.Query(ctx, "SELECT a.id FROM approvals a JOIN change_requests c ON c.approval_id = a.id WHERE c.employee_id = $1 AND a.state = 'pending' AND c.fields ?| $2 ORDER BY a.id", employee, names)
 	if err != nil {
 		return err
